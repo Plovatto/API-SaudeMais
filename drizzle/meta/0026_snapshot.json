@@ -1,9 +1,163 @@
 {
-  "id": "dd14ef4d-13ce-4f30-9ffb-9ccf45a47c6a",
+  "id": "34e014c3-f48d-4962-a956-e29ed8bf25ac",
   "prevId": "d4aaf928-ff15-4f15-b3b0-ada41b90df29",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.announcements": {
+      "name": "announcements",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "severity": {
+          "name": "severity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'info'"
+        },
+        "audience_roles": {
+          "name": "audience_roles",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "announcements_active_idx": {
+          "name": "announcements_active_idx",
+          "columns": [
+            {
+              "expression": "starts_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ends_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "announcements_created_by_fkey": {
+          "name": "announcements_created_by_fkey",
+          "tableFrom": "announcements",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "announcements_updated_by_fkey": {
+          "name": "announcements_updated_by_fkey",
+          "tableFrom": "announcements",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "announcements_title_check": {
+          "name": "announcements_title_check",
+          "value": "char_length(title) between 1 and 80 and title ~ '\\S'"
+        },
+        "announcements_body_check": {
+          "name": "announcements_body_check",
+          "value": "char_length(body) between 1 and 500 and body ~ '\\S'"
+        },
+        "announcements_severity_check": {
+          "name": "announcements_severity_check",
+          "value": "severity in ('info', 'warning', 'critical')"
+        },
+        "announcements_ends_at_check": {
+          "name": "announcements_ends_at_check",
+          "value": "ends_at is null or ends_at > starts_at"
+        },
+        "announcements_audience_roles_check": {
+          "name": "announcements_audience_roles_check",
+          "value": "cardinality(audience_roles) >= 1 and audience_roles <@ array['patient', 'doctor', 'admin']::text[]"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.audit_logs": {
       "name": "audit_logs",
       "schema": "",
@@ -2478,7 +2632,7 @@
       "checkConstraints": {
         "password_reset_tokens_purpose_check": {
           "name": "password_reset_tokens_purpose_check",
-          "value": "purpose in ('reset', 'welcome', 'verify')"
+          "value": "purpose in ('reset', 'welcome')"
         },
         "password_reset_tokens_token_hash_check": {
           "name": "password_reset_tokens_token_hash_check",
@@ -2805,12 +2959,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "email_verified_at": {
-          "name": "email_verified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2832,24 +2980,7 @@
           "notNull": false
         }
       },
-      "indexes": {
-        "users_unverified_created_at_idx": {
-          "name": "users_unverified_created_at_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "email_verified_at is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
