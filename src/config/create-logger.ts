@@ -45,14 +45,17 @@ export function serializeError(error: unknown) {
   return { type: queryError.name, message: 'Database query failed', code: cause?.code, constraint: cause?.constraint };
 }
 
-export function buildLoggerOptions(config: Pick<Env, 'NODE_ENV' | 'LOG_LEVEL'>): LoggerOptions {
+export function buildLoggerOptions(
+  config: Pick<Env, 'NODE_ENV' | 'LOG_LEVEL'>,
+  interactive = Boolean(process.stdout.isTTY),
+): LoggerOptions {
   const options: LoggerOptions = {
     level: config.LOG_LEVEL,
     redact: { paths: redactedPaths, censor: '[redacted]' },
     serializers: { err: serializeError },
   };
 
-  if (config.NODE_ENV === 'development') {
+  if (config.NODE_ENV === 'development' && interactive) {
     options.transport = {
       target: 'pino-pretty',
       options: { colorize: true, translateTime: 'HH:MM:ss' },

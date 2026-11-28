@@ -75,9 +75,10 @@ describe('logger redaction', () => {
 });
 
 describe('buildLoggerOptions', () => {
-  it('uses pretty output only in development', () => {
-    expect(buildLoggerOptions({ NODE_ENV: 'development', LOG_LEVEL: 'info' }).transport).toBeDefined();
-    expect(buildLoggerOptions({ NODE_ENV: 'production', LOG_LEVEL: 'info' }).transport).toBeUndefined();
-    expect(buildLoggerOptions({ NODE_ENV: 'test', LOG_LEVEL: 'info' }).transport).toBeUndefined();
+  it('uses pretty output only in development on a terminal', () => {
+    expect(buildLoggerOptions({ NODE_ENV: 'development', LOG_LEVEL: 'info' }, true).transport).toBeDefined();
+    expect(buildLoggerOptions({ NODE_ENV: 'development', LOG_LEVEL: 'info' }, false).transport).toBeUndefined();
+    expect(buildLoggerOptions({ NODE_ENV: 'production', LOG_LEVEL: 'info' }, true).transport).toBeUndefined();
+    expect(buildLoggerOptions({ NODE_ENV: 'test', LOG_LEVEL: 'info' }, true).transport).toBeUndefined();
   });
 });
