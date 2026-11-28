@@ -1,4 +1,4 @@
-import { asc, eq, ne, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -7,7 +7,9 @@ import {
   bookings,
   notifications,
   passwordResetTokens,
+  pendingSignUps,
   settings,
+  signUpMails,
   users,
   type BookingStatus,
 } from '@/database/schema/index.js';
@@ -17,7 +19,14 @@ import { as, HOUR, registration, START } from './support/users.js';
 
 const MINUTE = 60_000;
 const DAY = 24 * HOUR;
-const NOTHING_PURGED = { sessions: 0, resetTokens: 0, notifications: 0, auditLogs: 0, unverifiedAccounts: 0 };
+const NOTHING_PURGED = {
+  sessions: 0,
+  resetTokens: 0,
+  notifications: 0,
+  auditLogs: 0,
+  pendingSignUps: 0,
+  signUpMails: 0,
+};
 
 let context: Clinic;
 
@@ -236,35 +245,29 @@ describe('maintenance', () => {
     context.clock.advance(1);
     expect((await run()).purged).toEqual({ ...NOTHING_PURGED, sessions: 2, resetTokens: 1, notifications: 1, auditLogs: 1 });
     expect((await run()).purged).toEqual(NOTHING_PURGED);
-    const left = await context.db
-      .select({ id: passwordResetTokens.id })
-      .from(passwordResetTokens)
-      .where(ne(passwordResetTokens.purpose, 'verify'));
-    expect(left).toHaveLength(1);
+    expect(await context.db.select({ id: passwordResetTokens.id }).from(passwordResetTokens)).toHaveLength(1);
   });
 
-  it('deletes sign-ups never confirmed after 7 days, keeping confirmed accounts and pending ones with bookings', async () => {
-    const pending = async (email: string, age: number, verified = false) => {
-      const createdAt = later(-age);
-      const [row] = await context.db
-        .insert(users)
-        .values({
-          fullName: 'Cadastro Pendente',
-          email,
-          passwordHash: 'x',
-          createdAt,
-          emailVerifiedAt: verified ? createdAt : null,
-        })
-        .returning({ id: users.id });
-      return row?.id ?? '';
-    };
-    await pending('antigo@email.com', 7 * DAY + 1);
-    await pending('recente@email.com', 7 * DAY - 1);
-    await pending('confirmado@email.com', 30 * DAY, true);
-    await appointment(await pending('agendado@email.com', 30 * DAY), 'pending', later(DAY));
+  it('deletes expired sign-up requests and the record of sign-up e-mails after 2 days', async () => {
+    const pending = (email: string, expiresAt: Date) => ({
+      email,
+      fullName: 'Pedido Pendente',
+      passwordHash: 'x',
+      termsVersion: '2026-11-13',
+      tokenHash: email.length.toString(16).padStart(64, '0'),
+      createdAt: new Date(expiresAt.getTime() - DAY),
+      expiresAt,
+    });
+    await context.db
+      .insert(pendingSignUps)
+      .values([pending('vencido@email.com', later(-1)), pending('valido.pedido@email.com', later(MINUTE))]);
+    await context.db.insert(signUpMails).values([
+      { email: 'antigo@email.com', kind: 'confirmation', sentAt: later(-2 * DAY - 1) },
+      { email: 'recente@email.com', kind: 'notice', sentAt: later(-2 * DAY + MINUTE) },
+    ]);
 
-    expect((await run()).purged).toEqual({ ...NOTHING_PURGED, unverifiedAccounts: 1 });
-    const left = await context.db.select({ email: users.email }).from(users).where(sql`full_name = 'Cadastro Pendente'`);
-    expect(left.map(({ email }) => email).sort()).toEqual(['agendado@email.com', 'confirmado@email.com', 'recente@email.com']);
+    expect((await run()).purged).toEqual({ ...NOTHING_PURGED, pendingSignUps: 1, signUpMails: 1 });
+    const left = await context.db.select({ email: pendingSignUps.email }).from(pendingSignUps);
+    expect(left).toEqual([{ email: 'valido.pedido@email.com' }]);
   });
 });

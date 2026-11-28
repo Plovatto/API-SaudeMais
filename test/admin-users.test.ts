@@ -4,7 +4,16 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
 import { registerSchema } from '@/modules/users/user.model.js';
-import { anyText, as, buildUsersApp, HOUR, login, registerAndVerify, registration } from './support/users.js';
+import {
+  anyText,
+  as,
+  buildUsersApp,
+  HOUR,
+  login,
+  registerAndVerify,
+  registration,
+  takeVerificationToken,
+} from './support/users.js';
 
 const ADMIN = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
 
@@ -379,7 +388,6 @@ describe('POST /api/admin/users/:id/password-reset', () => {
   it('sends the link and records who asked for it', async () => {
     const context = await withAdmin();
     const id = await register(context);
-    context.clock.advance(HOUR);
 
     const response = await call(context, context.admin.token, 'post', `/api/admin/users/${id}/password-reset`);
     await context.mail.drain();
@@ -387,7 +395,7 @@ describe('POST /api/admin/users/:id/password-reset', () => {
     expect(response.status).toBe(202);
     expect(context.mailer.sent.at(-1)?.to).toBe('ana.silva@email.com');
     const tokens = await context.db.execute<{ requested_by: string }>(
-      sql`select requested_by from password_reset_tokens where purpose = 'reset'`,
+      sql`select requested_by from password_reset_tokens`,
     );
     expect(tokens.rows).toEqual([{ requested_by: context.admin.id }]);
   });
@@ -395,7 +403,6 @@ describe('POST /api/admin/users/:id/password-reset', () => {
   it('tells the admin when a link was sent too recently', async () => {
     const context = await withAdmin();
     const id = await register(context);
-    context.clock.advance(HOUR);
     await call(context, context.admin.token, 'post', `/api/admin/users/${id}/password-reset`).expect(202);
 
     const again = await call(context, context.admin.token, 'post', `/api/admin/users/${id}/password-reset`);
@@ -631,45 +638,22 @@ describe('POST /api/admin/users', () => {
   });
 });
 
-describe('sign-ups whose e-mail is not confirmed', () => {
-  const pending = async (context: Context, email = 'pendente@email.com') => {
-    await context.modules.signUp.service.register(registerSchema.parse(registration({ email })));
-    const { rows } = await context.db.execute<{ id: string }>(sql`select id from users where email = ${email}`);
-    return rows[0]?.id ?? '';
-  };
-
-  it('stay out of the list and answer 404 on the user routes', async () => {
+describe('pending sign-up requests', () => {
+  it('stop being valid once an admin creates an account with the same e-mail', async () => {
     const context = await withAdmin();
-    const id = await pending(context);
+    await context.modules.signUp.service.register(registerSchema.parse(registration({ email: 'carla.mendes@email.com' })));
+    const pendingLink = await takeVerificationToken(context, 'carla.mendes@email.com');
 
-    const list = await call(context, context.admin.token, 'get', '/api/admin/users?search=pendente');
-    const detail = await call(context, context.admin.token, 'get', `/api/admin/users/${id}`);
-    const grant = await call(context, context.admin.token, 'post', `/api/admin/users/${id}/roles/admin`);
-
-    expect(list.body).toMatchObject({ items: [], total: 0 });
-    expect(detail.status).toBe(404);
-    expect(grant.status).toBe(404);
-  });
-
-  it('give way to an account created by an admin, which is born confirmed', async () => {
-    const context = await withAdmin();
-    const id = await pending(context, 'carla.mendes@email.com');
-    await context.mail.drain();
-    const pendingLink = /#token=([A-Za-z0-9_-]{43})/.exec(context.mailer.sent.at(-1)?.text ?? '')?.[1];
-
-    const created = await call(context, context.admin.token, 'post', '/api/admin/users', {
+    await call(context, context.admin.token, 'post', '/api/admin/users', {
       fullName: 'Carla Mendes',
       email: 'carla.mendes@email.com',
       role: 'patient',
-    });
+    }).expect(201);
 
-    expect(created.status).toBe(201);
-    expect((created.body as { id: string }).id).not.toBe(id);
-    const { rows } = await context.db.execute<{ total: number; verified: number }>(sql`
-      select count(*)::int as total, count(email_verified_at)::int as verified
-      from users where email = 'carla.mendes@email.com'
-    `);
-    expect(rows[0]).toEqual({ total: 1, verified: 1 });
+    const { rows } = await context.db.execute<{ total: number }>(
+      sql`select count(*)::int as total from pending_sign_ups`,
+    );
+    expect(rows[0]?.total).toBe(0);
     await request(context.app).post('/api/users/verify-email').send({ token: pendingLink }).expect(400);
   });
 });

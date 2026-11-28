@@ -9,7 +9,7 @@ import { pageOf, type Page } from '../../lib/pagination.js';
 import { likePattern, unaccentMatch } from '../../lib/search.js';
 import { isoOrNull } from '../../lib/time.js';
 import { futureBookingCounts } from '../bookings/bookings.repository.js';
-import { hasRole, isVerified, publicUserColumns } from '../users/user.repository.js';
+import { hasRole, publicUserColumns } from '../users/user.repository.js';
 import type { AdminUser, AdminUserDetail, DoctorProfile, UsersQuery } from './admin-users.model.js';
 
 const ADMIN_SET_LOCK = 727_003;
@@ -50,7 +50,6 @@ export class AdminUserRepository {
 
   async page({ search, role, status, page, pageSize }: UsersQuery): Promise<Page<AdminUser>> {
     const filters: (SQL | undefined)[] = [
-      isVerified,
       search ? or(unaccentMatch(users.fullName, search), ilike(users.email, likePattern(search))) : undefined,
       role ? hasRole(role) : undefined,
       status === 'active'
@@ -71,10 +70,7 @@ export class AdminUserRepository {
   }
 
   async detail(id: string): Promise<AdminUserDetail | undefined> {
-    const [row] = await this.db
-      .select(adminUserColumns)
-      .from(users)
-      .where(and(eq(users.id, id), isVerified));
+    const [row] = await this.db.select(adminUserColumns).from(users).where(eq(users.id, id));
     if (!row) return undefined;
     const doctorProfile = row.roles.includes('doctor') ? await this.profileOf(this.db, id) : undefined;
     return { ...toAdminUser(row), doctorProfile: doctorProfile ?? null };
@@ -91,7 +87,7 @@ export class AdminUserRepository {
           deactivatedAt: users.deactivatedAt,
         })
         .from(users)
-        .where(and(eq(users.id, id), isVerified))
+        .where(eq(users.id, id))
         .for('no key update');
       return user ? work(tx, user) : undefined;
     });

@@ -100,7 +100,6 @@ export class SeedRepository {
         birthDate: users.birthDate,
         passwordHash: users.passwordHash,
         deactivatedAt: users.deactivatedAt,
-        emailVerifiedAt: users.emailVerifiedAt,
       })
       .from(users)
       .where(eq(users.id, id));
@@ -135,7 +134,6 @@ export class SeedRepository {
         passwordHash: spec.passwordHash,
         passwordChangedAt: null,
         deactivatedAt: null,
-        emailVerifiedAt: now,
         updatedAt: now,
       };
       await tx

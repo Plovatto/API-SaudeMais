@@ -8,10 +8,10 @@ export const adminHomeSchema = registry.register(
   z.object({
     patients: z.int().nonnegative().openapi({
       description:
-        'Contas ativas com o perfil de paciente e e-mail confirmado. Toda conta nasce paciente, então médicos e administradores também entram.',
+        'Contas ativas com o perfil de paciente. Toda conta nasce paciente, então médicos e administradores também entram.',
       example: 127,
     }),
-    doctors: z.int().nonnegative().openapi({ description: 'Contas ativas com o perfil de médico e e-mail confirmado.', example: 61 }),
+    doctors: z.int().nonnegative().openapi({ description: 'Contas ativas com o perfil de médico.', example: 61 }),
     appointmentsToday: countSchema(
       'Consultas que começam hoje no fuso de São Paulo pendentes, confirmadas, concluídas ou com falta registrada, sem as canceladas e as não confirmadas a tempo.',
       24,

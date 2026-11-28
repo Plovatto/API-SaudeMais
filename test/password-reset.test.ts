@@ -26,7 +26,6 @@ async function askDirectly(context: Context, email = 'ana.silva@email.com') {
 async function withAccount() {
   const context = await buildUsersApp();
   const token = await registerAndLogin(context.app);
-  context.clock.advance(61 * MINUTE);
   return { ...context, sessionToken: token };
 }
 
@@ -102,7 +101,7 @@ describe('POST /api/password-reset/request', () => {
 
   it('keeps the 30 seconds between links across midnight', async () => {
     const context = await withAccount();
-    context.clock.advance(Date.parse('2026-11-21T02:59:50Z') - context.clock.now().getTime());
+    context.clock.advance(Date.parse('2026-11-21T02:59:50Z') - START.getTime());
 
     expect(await askDirectly(context)).toBe(1);
     context.clock.advance(20_000);

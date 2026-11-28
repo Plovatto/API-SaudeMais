@@ -1,9 +1,11 @@
 import type pg from 'pg';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/database/migrate.js';
 import { createDb } from '@/database/pg-client.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
 import { registerSchema } from '@/modules/users/user.model.js';
+import { createSessionToken } from '@/modules/users/user.token.js';
 import { registerAndVerify, registration } from '../test/support/users.js';
 import { createCleanPool } from './support/pg-test-pool.js';
 
@@ -21,19 +23,39 @@ describe('users on PostgreSQL', () => {
     await pool.end();
   });
 
-  it('keeps one account and one open link when the same e-mail signs up twice at once', async () => {
+  it('keeps one request and sends one e-mail when the same address signs up twice at once', async () => {
     const signUp = (email: string) => context.modules.signUp.service.register(registerSchema.parse(registration({ email })));
 
     await Promise.all([signUp('carla@email.com'), signUp('CARLA@email.com')]);
     await context.mail.drain();
 
-    const { rows } = await pool.query<{ users: number; open: number }>(`
-      select count(distinct u.id)::int as users, count(t.id)::int as open
-      from users u left join password_reset_tokens t on t.user_id = u.id and t.used_at is null and t.revoked_at is null
-      where u.email = 'carla@email.com'
-    `);
-    expect(rows[0]).toEqual({ users: 1, open: 1 });
+    const { rows } = await pool.query<{ total: number }>(
+      "select count(*)::int as total from pending_sign_ups where email = 'carla@email.com'",
+    );
+    expect(rows[0]?.total).toBe(1);
     expect(context.mailer.sent.filter(({ to }) => to === 'carla@email.com')).toHaveLength(1);
+  });
+
+  it('creates one account when two links of the same e-mail are confirmed at once', async () => {
+    const links = [createSessionToken(), createSessionToken()];
+    for (const { tokenHash } of links) {
+      await pool.query(
+        `insert into pending_sign_ups (email, full_name, password_hash, terms_version, token_hash, expires_at)
+         values ('bruna@email.com', 'Bruna Lima', 'x', '2026-11-13', $1, now() + interval '1 day')`,
+        [tokenHash],
+      );
+    }
+
+    const responses = await Promise.all(
+      links.map(({ token }) => request(context.app).post('/api/users/verify-email').send({ token })),
+    );
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 400]);
+    const { rows } = await pool.query<{ users: number; pending: number }>(`
+      select (select count(*)::int from users where email = 'bruna@email.com') as users,
+        (select count(*)::int from pending_sign_ups where email = 'bruna@email.com') as pending
+    `);
+    expect(rows[0]).toEqual({ users: 1, pending: 0 });
   });
 
   it('generates time-ordered ids and keeps updated_at current', async () => {

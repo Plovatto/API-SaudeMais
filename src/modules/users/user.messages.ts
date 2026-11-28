@@ -11,11 +11,6 @@ export const invalidCredentials = { code: 'INVALID_CREDENTIALS', message: 'E-mai
 
 export const userInactive = { code: 'USER_INACTIVE', message: 'Esta conta está desativada.' };
 
-export const emailNotVerified = {
-  code: 'EMAIL_NOT_VERIFIED',
-  message: 'Confirme seu e-mail pelo link que enviamos antes de entrar. Se não recebeu, peça um novo.',
-};
-
 export const invalidCurrentPassword = {
   code: 'INVALID_CURRENT_PASSWORD',
   field: 'currentPassword',

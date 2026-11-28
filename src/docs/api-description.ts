@@ -23,7 +23,7 @@ Toda resposta de erro tem o mesmo formato:
 |---|---|
 | \`400\` | Corpo, parâmetros ou JSON inválidos |
 | \`401\` | Sem sessão, sessão expirada, credenciais incorretas ou chave de API inválida |
-| \`403\` | Conta desativada, e-mail ainda não confirmado no login ou sem o perfil exigido |
+| \`403\` | Conta desativada ou sem o perfil exigido |
 | \`404\` | Rota, método ou registro inexistente |
 | \`409\` | Conflito com o estado atual, como e-mail já cadastrado |
 | \`422\` | Regra de negócio não atendida, como senha atual incorreta |
@@ -50,7 +50,6 @@ Códigos comuns a todas as rotas. Cada rota lista também os códigos específic
 | \`INVALID_API_KEY\` | 401 | Rota do laboratório sem a chave \`X-Api-Key\` ou com chave inválida ou revogada |
 | \`INVALID_RESET_TOKEN\` | 400 | Link de redefinição de senha inválido, usado ou vencido |
 | \`INVALID_VERIFICATION_TOKEN\` | 400 | Link de confirmação de e-mail inválido, usado ou vencido |
-| \`EMAIL_NOT_VERIFIED\` | 403 | Login com a senha correta numa conta cujo e-mail ainda não foi confirmado pelo link do cadastro |
 | \`INVALID_CURRENT_PASSWORD\` | 422 | A senha atual informada na troca de senha está errada |
 | \`NOT_FOUND\` | 404 | O registro pedido não existe |
 | \`EMAIL_TAKEN\` | 409 | O e-mail já pertence a outra conta, sem distinguir maiúsculas |

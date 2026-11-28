@@ -17,7 +17,6 @@ import { limitRequests } from '../../middleware/rate-limit.js';
 import type { UserController } from './user.controller.js';
 import {
   currentSession,
-  emailNotVerified,
   invalidCredentials,
   invalidCurrentPassword,
   sessionNotFound,
@@ -48,16 +47,13 @@ documentOperation({
   tag: tags.accounts.name,
   summary: 'Entrar',
   description:
-    'Confere e-mail e senha e devolve um token de sessão. A conta precisa ter o e-mail confirmado pelo link enviado no cadastro. Sem "Lembrar de mim", a sessão expira após 12 horas sem uso; com ele, dura 7 dias. Nenhuma sessão passa de 7 dias. Senha errada e e-mail inexistente recebem a mesma resposta. Limites: 30 tentativas por IP e 5 senhas erradas por e-mail e IP a cada 15 minutos, e 50 senhas erradas por e-mail por hora. Esse último limite não vale para um IP que já tem sessão da conta, para que errar a senha de alguém não tranque essa pessoa no aparelho que ela usa.',
+    'Confere e-mail e senha e devolve um token de sessão. Um cadastro cujo e-mail ainda não foi confirmado não tem conta e recebe a mesma resposta de e-mail inexistente. Sem "Lembrar de mim", a sessão expira após 12 horas sem uso; com ele, dura 7 dias. Nenhuma sessão passa de 7 dias. Senha errada e e-mail inexistente recebem a mesma resposta. Limites: 30 tentativas por IP e 5 senhas erradas por e-mail e IP a cada 15 minutos, e 50 senhas erradas por e-mail por hora. Esse último limite não vale para um IP que já tem sessão da conta, para que errar a senha de alguém não tranque essa pessoa no aparelho que ela usa.',
   auth: publicSecurity,
   body: loginSchema,
   success: { status: 200, description: 'Login feito.', schema: loginResponseSchema },
   errors: {
     401: errorResponse(`E-mail ou senha incorretos (\`${invalidCredentials.code}\`).`, invalidCredentials),
-    403: errorResponse(
-      `Conta desativada (\`${userInactive.code}\`) ou e-mail ainda não confirmado (\`${emailNotVerified.code}\`). Só aparece com a senha correta.`,
-      emailNotVerified,
-    ),
+    403: errorResponse(`Conta desativada (\`${userInactive.code}\`). Só aparece com a senha correta.`, userInactive),
     503: serverBusyResponse,
   },
 });

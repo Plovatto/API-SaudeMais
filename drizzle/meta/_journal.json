@@ -194,8 +194,8 @@
     {
       "idx": 27,
       "version": "7",
-      "when": 1795902167578,
-      "tag": "0027_email_verification",
+      "when": 1795905931098,
+      "tag": "0027_sign_up_requests",
       "breakpoints": true
     }
   ]

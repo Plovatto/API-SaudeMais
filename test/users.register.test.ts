@@ -4,10 +4,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '@/config/logger.js';
 import { registerSchema } from '@/modules/users/user.model.js';
 import { TERMS_VERSION } from '@/modules/users/user.service.js';
-import { buildUsersApp, login, registerAndVerify, registration, takeVerificationToken } from './support/users.js';
+import {
+  buildUsersApp,
+  HOUR,
+  login,
+  nextResetToken,
+  registerAndVerify,
+  registration,
+  takeVerificationToken,
+} from './support/users.js';
 
 type Context = Awaited<ReturnType<typeof buildUsersApp>>;
 const SECOND = 1000;
+const INTRUDER = { fullName: 'Pessoa Intrusa', password: 'senha-do-intruso', passwordConfirmation: 'senha-do-intruso' };
 
 const register = (app: Context['app'], overrides: Record<string, unknown> = {}) =>
   request(app).post('/api/users/register').send(registration(overrides));
@@ -20,20 +29,9 @@ async function registerDirectly(context: Context, overrides: Record<string, unkn
   return context.mailer.sent.length;
 }
 
-async function account(context: Context, email = 'ana.silva@email.com') {
-  const { rows } = await context.db.execute<{
-    id: string;
-    full_name: string;
-    phone: string | null;
-    password_hash: string;
-    verified: boolean;
-    roles: string[];
-    terms: string[];
-  }>(sql`
-    select id, full_name, phone, password_hash, email_verified_at is not null as verified,
-      array(select role from user_roles where user_id = users.id) as roles,
-      array(select terms_version from terms_acceptances where user_id = users.id) as terms
-    from users where email = ${email}
+async function counts(context: Context) {
+  const { rows } = await context.db.execute<{ users: number; pending: number }>(sql`
+    select (select count(*)::int from users) as users, (select count(*)::int from pending_sign_ups) as pending
   `);
   return rows[0];
 }
@@ -50,7 +48,7 @@ describe('POST /api/users/register', () => {
     vi.restoreAllMocks();
   });
 
-  it('creates an unconfirmed patient account and e-mails a confirmation link', async () => {
+  it('keeps the request with its own data, creates no account and e-mails a confirmation link', async () => {
     const context = await buildUsersApp();
 
     const response = await register(context.app, { email: '  Ana.Silva@Email.com ' });
@@ -59,44 +57,42 @@ describe('POST /api/users/register', () => {
     expect(response.status).toBe(202);
     expect(response.body).toEqual({});
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(await account(context)).toMatchObject({
+    expect(await counts(context)).toEqual({ users: 0, pending: 1 });
+    const { rows } = await context.db.execute<Record<string, unknown>>(sql`
+      select email, full_name, phone, terms_version, password_hash from pending_sign_ups
+    `);
+    expect(rows[0]).toMatchObject({
+      email: 'ana.silva@email.com',
       full_name: 'Ana Maria Silva',
       phone: '+5511987654321',
-      verified: false,
-      roles: ['patient'],
-      terms: [TERMS_VERSION],
+      terms_version: TERMS_VERSION,
+      password_hash: expect.stringMatching(/^scrypt\$32768\$8\$1\$/) as unknown,
     });
   });
 
-  it('writes the confirmation e-mail with the front-end link valid for 24 hours', async () => {
+  it('writes a confirmation e-mail that warns strangers not to click and repeats nothing typed in the form', async () => {
     const context = await buildUsersApp();
 
-    await registerDirectly(context);
+    await registerDirectly(context, { fullName: 'Compre Agora Em Spam' });
 
-    expect(context.mailer.sent[0]).toMatchObject({ to: 'ana.silva@email.com', subject: 'Confirme seu e-mail no Saúde+' });
-    expect(context.mailer.sent[0]?.text).toContain('https://app.saudemais.test/confirmar-email#token=');
-    expect(context.mailer.sent[0]?.text).toContain('24 horas');
+    const [message] = context.mailer.sent;
+    expect(message).toMatchObject({ to: 'ana.silva@email.com', subject: 'Confirme seu e-mail no Saúde+' });
+    expect(message?.text).toContain('https://app.saudemais.test/confirmar-email#token=');
+    expect(message?.text).toContain('24 horas');
+    expect(message?.text).toContain('Se você não pediu esta conta, não abra o link');
+    expect(message?.text).not.toContain('Compre Agora');
+    expect(message?.text).not.toContain('98765');
   });
 
-  it('stores only a scrypt hash of the password', async () => {
+  it('answers a new e-mail, one with an account and one with a pending request exactly the same way', async () => {
     const context = await buildUsersApp();
-
-    await registerDirectly(context);
-
-    const stored = await account(context);
-    expect(stored?.password_hash).toMatch(/^scrypt\$32768\$8\$1\$/);
-    expect(stored?.password_hash).not.toContain('senha-segura-123');
-  });
-
-  it('answers a new, a confirmed and a pending e-mail exactly the same way', async () => {
-    const context = await buildUsersApp();
-    await registerAndVerify(context.app, { email: 'confirmada@email.com' });
+    await registerAndVerify(context.app, { email: 'conta@email.com' });
     await register(context.app, { email: 'pendente@email.com' }).expect(202);
-    context.clock.advance(31 * SECOND);
+    context.clock.advance(61 * SECOND);
 
     const answers = [
       await register(context.app, { email: 'nova@email.com' }),
-      await register(context.app, { email: 'confirmada@email.com' }),
+      await register(context.app, { email: 'conta@email.com' }),
       await register(context.app, { email: 'pendente@email.com' }),
     ].map(answer);
 
@@ -105,116 +101,110 @@ describe('POST /api/users/register', () => {
     expect(answers[0]).toMatchObject({ status: 202, body: {} });
   });
 
-  it('leaves a confirmed account untouched and tells its owner, with a link to create a new password', async () => {
+  it('leaves an existing account untouched and sends its owner a notice without any token', async () => {
     const context = await buildUsersApp();
     await registerAndVerify(context.app);
-    const before = await account(context);
-    context.clock.advance(31 * SECOND);
 
-    const sent = await registerDirectly(context, {
-      fullName: 'Outra Pessoa',
-      phone: '(21) 91234-5678',
-      password: 'senha-do-intruso',
-      passwordConfirmation: 'senha-do-intruso',
-    });
+    expect(await registerDirectly(context, INTRUDER)).toBe(1);
 
-    expect(sent).toBe(1);
-    expect(await account(context)).toEqual(before);
-    expect(context.mailer.sent[0]).toMatchObject({ to: 'ana.silva@email.com', subject: 'Você já tem conta no Saúde+' });
-    expect(context.mailer.sent[0]?.text).toContain('https://app.saudemais.test/login');
-    const resetToken = /redefinir-senha#token=([A-Za-z0-9_-]{43})/.exec(context.mailer.sent[0]?.text ?? '')?.[1];
+    const [message] = context.mailer.sent;
+    expect(message).toMatchObject({ to: 'ana.silva@email.com', subject: 'Você já tem conta no Saúde+' });
+    expect(message?.text).toContain('https://app.saudemais.test/login');
+    expect(message?.text).toContain('https://app.saudemais.test/esqueci-senha');
+    expect(message?.text).not.toContain('#token=');
+    expect(message?.text).not.toContain('Pessoa Intrusa');
+    expect(await counts(context)).toEqual({ users: 1, pending: 0 });
+    await login(context.app).expect(200);
+    await login(context.app, { password: INTRUDER.password }).expect(401);
+  });
+
+  it('keeps the open password reset link of the owner when the notice is sent', async () => {
+    const context = await buildUsersApp();
+    await registerAndVerify(context.app);
+    const resetToken = await nextResetToken(context, () =>
+      context.modules.passwordReset.service.request({ email: 'ana.silva@email.com' }),
+    );
+
+    await registerDirectly(context, INTRUDER);
+
     await request(context.app)
       .post('/api/password-reset/confirm')
       .send({ token: resetToken, password: 'nova-senha-456', passwordConfirmation: 'nova-senha-456' })
       .expect(204);
-    await login(context.app, { password: 'senha-do-intruso' }).expect(401);
-    await login(context.app, { password: 'nova-senha-456' }).expect(200);
   });
 
-  it('tells the owner of a deactivated account to talk to the clinic, without changing it', async () => {
-    const context = await buildUsersApp();
-    await registerAndVerify(context.app);
-    await context.db.execute(sql`update users set deactivated_at = now()`);
-    const before = await account(context);
-    context.clock.advance(31 * SECOND);
-
-    expect(await registerDirectly(context, { fullName: 'Outra Pessoa' })).toBe(1);
-
-    expect(await account(context)).toEqual(before);
-    expect(context.mailer.sent[0]).toMatchObject({ subject: 'Você já tem conta no Saúde+' });
-    expect(context.mailer.sent[0]?.text).toContain('fale com a equipe da clínica');
-    expect(context.mailer.sent[0]?.text).not.toContain('#token=');
-  });
-
-  it('replaces the data of a pending sign-up and invalidates its earlier link', async () => {
+  it('never lets a later request for the same e-mail change the first one', async () => {
     const context = await buildUsersApp();
     await register(context.app).expect(202);
-    const first = await takeVerificationToken(context, 'ana.silva@email.com');
-    const pending = await account(context);
-    context.clock.advance(31 * SECOND);
+    const victim = await takeVerificationToken(context, 'ana.silva@email.com');
+    context.clock.advance(61 * SECOND);
+    await register(context.app, INTRUDER).expect(202);
+    const intruder = await takeVerificationToken(context, 'ana.silva@email.com');
 
-    await register(context.app, {
-      fullName: 'Ana Souza',
-      phone: '',
-      password: 'outra-senha-789',
-      passwordConfirmation: 'outra-senha-789',
-    }).expect(202);
-    const second = await takeVerificationToken(context, 'ana.silva@email.com');
+    const confirmed = await verify(context.app, victim).expect(200);
 
-    expect(await account(context)).toMatchObject({ id: pending?.id, full_name: 'Ana Souza', phone: null });
-    await verify(context.app, first).expect(400);
-    await verify(context.app, second).expect(200);
-    await login(context.app).expect(401);
-    await login(context.app, { password: 'outra-senha-789' }).expect(200);
-  });
-
-  it('changes nothing in a pending sign-up while its account cannot receive another e-mail', async () => {
-    const context = await buildUsersApp();
-    await register(context.app).expect(202);
-    const first = await takeVerificationToken(context, 'ana.silva@email.com');
-    context.clock.advance(10 * SECOND);
-
-    const sent = await registerDirectly(context, {
-      password: 'senha-do-intruso',
-      passwordConfirmation: 'senha-do-intruso',
-    });
-
-    expect(sent).toBe(0);
-    await verify(context.app, first).expect(200);
+    expect(confirmed.body).toMatchObject({ user: { fullName: 'Ana Maria Silva' } });
     await login(context.app).expect(200);
-    await login(context.app, { password: 'senha-do-intruso' }).expect(401);
+    await login(context.app, { password: INTRUDER.password }).expect(401);
+    await verify(context.app, intruder).expect(400);
   });
 
-  it('sends at most one e-mail every 30 seconds and 5 per hour to the same account', async () => {
+  it('never lets an earlier request for the same e-mail decide the password of whoever confirms', async () => {
     const context = await buildUsersApp();
-    await registerAndVerify(context.app);
+    await register(context.app, INTRUDER).expect(202);
+    await takeVerificationToken(context, 'ana.silva@email.com');
+    context.clock.advance(61 * SECOND);
+    await register(context.app).expect(202);
+    const victim = await takeVerificationToken(context, 'ana.silva@email.com');
+
+    await verify(context.app, victim).expect(200);
+
+    await login(context.app).expect(200);
+    await login(context.app, { password: INTRUDER.password }).expect(401);
+    expect(await counts(context)).toEqual({ users: 1, pending: 0 });
+  });
+
+  it('sends at most 3 confirmations a day to the same address, one per minute', async () => {
+    const context = await buildUsersApp();
     const sent: number[] = [];
     const ask = async (advanceSeconds: number) => {
       context.clock.advance(advanceSeconds * SECOND);
       sent.push(await registerDirectly(context));
     };
 
-    await ask(31);
+    await ask(0);
     await ask(10);
-    for (let attempt = 0; attempt < 4; attempt += 1) await ask(31);
+    await ask(61);
+    await ask(61);
+    await ask(61);
+    await ask(24 * 3600);
 
-    expect(sent).toEqual([1, 1, 2, 3, 4, 4]);
+    expect(sent).toEqual([1, 1, 2, 3, 3, 4]);
+    expect((await counts(context))?.pending).toBe(4);
   });
 
-  it('keeps one account and one link when the same e-mail signs up twice at once', async () => {
+  it('sends at most 3 notices a day to the owner of an account, one per minute', async () => {
+    const context = await buildUsersApp();
+    await registerAndVerify(context.app);
+    const sent: number[] = [];
+    for (const advanceSeconds of [0, 10, 61, 61, 61]) {
+      context.clock.advance(advanceSeconds * SECOND);
+      sent.push(await registerDirectly(context));
+    }
+
+    expect(sent).toEqual([1, 1, 2, 3, 3]);
+  });
+
+  it('keeps one request and sends one e-mail when the same address signs up twice at once', async () => {
     const context = await buildUsersApp();
 
     await Promise.all([registerDirectly(context), registerDirectly(context, { email: 'ANA.SILVA@email.com' })]);
 
-    const { rows } = await context.db.execute<{ users: number; open: number }>(sql`
-      select (select count(*)::int from users) as users,
-        (select count(*)::int from password_reset_tokens where used_at is null and revoked_at is null) as open
-    `);
-    expect(rows[0]).toEqual({ users: 1, open: 1 });
+    expect(await counts(context)).toEqual({ users: 0, pending: 1 });
     expect(context.mailer.sent).toHaveLength(1);
   });
 
-  it('answers before creating the account and logs a failure instead of revealing it', async () => {
+  it('answers before doing any work and logs a failure instead of revealing it', async () => {
     const context = await buildUsersApp();
     vi.spyOn(context.modules.signUp.service, 'register').mockRejectedValue(new Error('database down'));
     const logged = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
@@ -233,6 +223,7 @@ describe('POST /api/users/register', () => {
     const context = await buildUsersApp();
 
     await registerDirectly(context);
+    context.clock.advance(HOUR);
 
     const { rows } = await context.db.execute<{ total: number }>(
       sql`select count(*)::int as total from notifications where type = 'user_registered'`,

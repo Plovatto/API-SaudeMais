@@ -48,7 +48,6 @@ export function createModules(deps: ModulesDeps) {
   const signUp = createSignUpModule({
     ...deps,
     users: users.service,
-    links: passwordReset.service,
     notifications: notifications.service,
   });
   const bookings = createBookingsModule({ db: deps.db, clock: deps.clock, notifications: notifications.service });

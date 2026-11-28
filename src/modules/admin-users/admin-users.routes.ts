@@ -73,7 +73,7 @@ document({
   operationId: 'adminListUsers',
   summary: 'Listar usuários',
   description:
-    'Lista paginada em ordem alfabética. `search` procura no nome (sem distinguir acentos) e no e-mail; `role` e `status` filtram por perfil e por conta ativa ou desativada. Cadastros com e-mail ainda não confirmado não aparecem aqui nem nas outras rotas de usuário, que respondem 404 para eles. Nunca mostra senhas, observações nem resultados.',
+    'Lista paginada em ordem alfabética. `search` procura no nome (sem distinguir acentos) e no e-mail; `role` e `status` filtram por perfil e por conta ativa ou desativada. Nunca mostra senhas, observações nem resultados.',
   query: usersQuery,
   success: { status: 200, description: 'Página de usuários.', schema: adminUserPageSchema },
 });
@@ -82,7 +82,7 @@ document({
   path: '/api/admin/users',
   operationId: 'adminCreateUser',
   summary: 'Cadastrar usuário',
-  description: `Cria uma conta de paciente, médico ou administrador. Toda conta também é paciente; para \`doctor\`, envie \`doctorProfile\` (o conselho vem da especialidade). A conta nasce sem senha utilizável: entrar antes de criar a senha responde \`INVALID_CREDENTIALS\`. Depois de salvar, a pessoa recebe por e-mail um link válido por ${WELCOME_TOKEN_HOURS} horas para criar a senha em \`POST /api/password-reset/confirm\`; esse link conta nos limites por conta de \`POST /api/admin/users/{id}/password-reset\`. Fica no registro de auditoria (\`user.created\`), já nasce com o e-mail confirmado (substitui um cadastro pendente com o mesmo e-mail, que ninguém confirmou) e, ao contrário do autocadastro, não gera o aviso \`user_registered\` para os administradores.`,
+  description: `Cria uma conta de paciente, médico ou administrador. Toda conta também é paciente; para \`doctor\`, envie \`doctorProfile\` (o conselho vem da especialidade). A conta nasce sem senha utilizável: entrar antes de criar a senha responde \`INVALID_CREDENTIALS\`. Depois de salvar, a pessoa recebe por e-mail um link válido por ${WELCOME_TOKEN_HOURS} horas para criar a senha em \`POST /api/password-reset/confirm\`; esse link conta nos limites por conta de \`POST /api/admin/users/{id}/password-reset\`. Pedidos de cadastro ainda não confirmados com o mesmo e-mail deixam de valer. Fica no registro de auditoria (\`user.created\`) e, ao contrário do autocadastro, não gera o aviso \`user_registered\` para os administradores.`,
   body: createUserSchema,
   conflict: conflictResponse(emailConflicts.users_email_key, inDoctorProfile(adminConflicts.registryTaken)),
   unprocessable: inDoctorProfile(unavailable.specialty),

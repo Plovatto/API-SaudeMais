@@ -25,7 +25,6 @@ import {
   MAX_AGE_YEARS,
   currentSession,
   emailConflicts,
-  emailNotVerified,
   invalidCredentials,
   invalidCurrentPassword,
   sessionNotFound,
@@ -92,8 +91,7 @@ export class UserService {
     const valid = await verifyPassword(password, candidate?.passwordHash ?? (await placeholderPasswordHash()));
     if (!candidate || !valid) throw new AppError(401, invalidCredentials.code, invalidCredentials.message);
     if (candidate.deactivatedAt) throw new AppError(403, userInactive.code, userInactive.message);
-    if (!candidate.emailVerifiedAt) throw new AppError(403, emailNotVerified.code, emailNotVerified.message);
-    const { passwordHash: _hash, deactivatedAt: _deactivated, emailVerifiedAt: _verified, ...user } = candidate;
+    const { passwordHash: _hash, deactivatedAt: _deactivated, ...user } = candidate;
     return this.startSession(user, remember, client);
   }
 
@@ -139,7 +137,7 @@ export class UserService {
   async ensureAccount({ fullName, email, password, roles }: SeedAccount): Promise<boolean> {
     const now = this.clock.now();
     const existing = await this.repository.findLoginCandidate(email);
-    if (existing?.emailVerifiedAt) {
+    if (existing) {
       const missing = roles.filter((role) => !existing.roles.includes(role));
       if (missing.length === 0) return false;
       if (existing.deactivatedAt || !(await verifyPassword(password, existing.passwordHash))) {
@@ -157,7 +155,6 @@ export class UserService {
         passwordHash,
         roles,
         termsVersion: null,
-        verified: true,
         now,
       });
       return true;

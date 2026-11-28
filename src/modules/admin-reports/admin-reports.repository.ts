@@ -6,7 +6,6 @@ import { examTypes, specialties, units } from '../../database/schema/catalog.js'
 import { users } from '../../database/schema/users.js';
 import { CLINIC_TIME_ZONE, type DayRange } from '../../lib/time.js';
 import { countWhere, startsWithin, statusTotals } from '../bookings/bookings.repository.js';
-import { isVerified } from '../users/user.repository.js';
 import { TOP_DOCTORS, TOP_ITEMS } from './admin-reports.model.js';
 
 interface Buckets {
@@ -172,7 +171,7 @@ export class AdminReportsRepository {
         signups: await tx
           .select({ bucket: bucketOf(users.createdAt, buckets), total: count() })
           .from(users)
-          .where(and(gte(users.createdAt, range.start), lt(users.createdAt, range.end), isVerified))
+          .where(and(gte(users.createdAt, range.start), lt(users.createdAt, range.end)))
           .groupBy(sql`1`),
       }),
       readSnapshot,

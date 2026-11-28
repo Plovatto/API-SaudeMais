@@ -115,7 +115,6 @@ export class SeedService {
       state.phone === null &&
       state.birthDate === null &&
       state.deactivatedAt === null &&
-      state.emailVerifiedAt !== null &&
       state.roles.join() === roles.join() &&
       state.profile?.specialtyId === specialty.id &&
       state.profile.unitId === unit.id &&

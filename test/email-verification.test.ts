@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '@/config/logger.js';
+import { TERMS_VERSION } from '@/modules/users/user.service.js';
 import {
   anyText,
   as,
@@ -28,18 +29,19 @@ const verify = (app: Context['app'], token: string) => request(app).post('/api/u
 const resend = (app: Context['app'], email = 'ana.silva@email.com') =>
   request(app).post('/api/users/verify-email/resend').send({ email });
 
-async function pendingSignUp() {
-  const context = await buildUsersApp();
-  await request(context.app).post('/api/users/register').send(registration()).expect(202);
-  const token = await takeVerificationToken(context, 'ana.silva@email.com');
-  return { ...context, token };
+async function pendingSignUp(context?: Context, overrides: Record<string, unknown> = {}) {
+  const current = context ?? (await buildUsersApp());
+  await request(current.app).post('/api/users/register').send(registration(overrides)).expect(202);
+  const token = await takeVerificationToken(current, 'ana.silva@email.com');
+  return { ...current, token };
 }
 
-async function verified(context: Context) {
-  const { rows } = await context.db.execute<{ verified: boolean }>(
-    sql`select email_verified_at is not null as verified from users where email = 'ana.silva@email.com'`,
-  );
-  return rows[0]?.verified;
+async function state(context: Context) {
+  const { rows } = await context.db.execute<{ users: number; pending: number }>(sql`
+    select (select count(*)::int from users where email = 'ana.silva@email.com') as users,
+      (select count(*)::int from pending_sign_ups where email = 'ana.silva@email.com') as pending
+  `);
+  return rows[0];
 }
 
 async function resendDirectly(context: Context, email = 'ana.silva@email.com') {
@@ -49,7 +51,7 @@ async function resendDirectly(context: Context, email = 'ana.silva@email.com') {
 }
 
 describe('POST /api/users/verify-email', () => {
-  it('confirms the e-mail and opens a session shaped like the login', async () => {
+  it('creates the account from the request and opens a session shaped like the login', async () => {
     const context = await pendingSignUp();
 
     const response = await verify(context.app, context.token);
@@ -67,14 +69,16 @@ describe('POST /api/users/verify-email', () => {
         roles: ['patient'],
       },
     });
-    expect(await verified(context)).toBe(true);
+    expect(await state(context)).toEqual({ users: 1, pending: 0 });
+    const terms = await context.db.execute<{ terms_version: string }>(sql`select terms_version from terms_acceptances`);
+    expect(terms.rows).toEqual([{ terms_version: TERMS_VERSION }]);
     await request(context.app)
       .get('/api/me')
       .set(as((response.body as { token: string }).token))
       .expect(200);
   });
 
-  it('notifies the administrators once the e-mail is confirmed', async () => {
+  it('notifies the administrators once the account is created', async () => {
     const context = await pendingSignUp();
     await createAdmin(context, 'admin@email.com');
 
@@ -96,7 +100,7 @@ describe('POST /api/users/verify-email', () => {
     expect(response.body).toEqual(INVALID);
   });
 
-  it('refuses a link after 24 hours', async () => {
+  it('refuses a link after 24 hours, creating nothing', async () => {
     const context = await pendingSignUp();
     context.clock.advance(24 * HOUR + SECOND);
 
@@ -104,7 +108,18 @@ describe('POST /api/users/verify-email', () => {
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual(INVALID);
-    expect(await verified(context)).toBe(false);
+    expect((await state(context))?.users).toBe(0);
+  });
+
+  it('invalidates the other requests of the e-mail once one is confirmed', async () => {
+    const context = await pendingSignUp();
+    context.clock.advance(61 * SECOND);
+    const second = await pendingSignUp(context);
+
+    await verify(context.app, second.token).expect(200);
+
+    expect((await verify(context.app, context.token)).body).toEqual(INVALID);
+    expect(await state(context)).toEqual({ users: 1, pending: 0 });
   });
 
   it('refuses a malformed token with a field error', async () => {
@@ -116,33 +131,21 @@ describe('POST /api/users/verify-email', () => {
     expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR', fields: { token: anyText } });
   });
 
-  it('never lets a confirmation link reset the password', async () => {
+  it('never mixes confirmation links and password reset links', async () => {
     const context = await pendingSignUp();
-
-    const response = await request(context.app)
-      .post('/api/password-reset/confirm')
-      .send({ token: context.token, password: 'nova-senha-456', passwordConfirmation: 'nova-senha-456' });
-
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({ code: 'INVALID_RESET_TOKEN' });
-    expect(await verified(context)).toBe(false);
-  });
-
-  it('never takes a password reset link as a confirmation, but resetting the password proves ownership', async () => {
-    const context = await pendingSignUp();
-    context.clock.advance(31 * SECOND);
+    await registerAndVerify(context.app, { email: 'outra@email.com' });
     const resetToken = await nextResetToken(context, () =>
-      context.modules.passwordReset.service.request({ email: 'ana.silva@email.com' }),
+      context.modules.passwordReset.service.request({ email: 'outra@email.com' }),
     );
 
     await verify(context.app, resetToken).expect(400);
-    await request(context.app)
+    const reset = await request(context.app)
       .post('/api/password-reset/confirm')
-      .send({ token: resetToken, password: 'nova-senha-456', passwordConfirmation: 'nova-senha-456' })
-      .expect(204);
+      .send({ token: context.token, password: 'nova-senha-456', passwordConfirmation: 'nova-senha-456' });
 
-    expect(await verified(context)).toBe(true);
-    await login(context.app, { password: 'nova-senha-456' }).expect(200);
+    expect(reset.status).toBe(400);
+    expect(reset.body).toMatchObject({ code: 'INVALID_RESET_TOKEN' });
+    expect((await state(context))?.users).toBe(0);
   });
 
   it('limits attempts from the same address', async () => {
@@ -160,9 +163,9 @@ describe('POST /api/users/verify-email/resend', () => {
     vi.restoreAllMocks();
   });
 
-  it('sends a new link to a pending sign-up and invalidates the earlier one', async () => {
+  it('sends a new link for the newest request and invalidates its earlier link', async () => {
     const context = await pendingSignUp();
-    context.clock.advance(31 * SECOND);
+    context.clock.advance(61 * SECOND);
 
     const response = await resend(context.app, ' ANA.SILVA@email.com ');
     const fresh = await takeVerificationToken(context, 'ana.silva@email.com');
@@ -173,24 +176,22 @@ describe('POST /api/users/verify-email/resend', () => {
     await verify(context.app, fresh).expect(200);
   });
 
-  it('answers unknown, confirmed and deactivated accounts the same way, without sending anything', async () => {
+  it('sends nothing to an unknown e-mail or one that already has an account', async () => {
     const context = await buildUsersApp();
-    await registerAndVerify(context.app, { email: 'confirmada@email.com' });
-    await registerAndVerify(context.app, { email: 'desativada@email.com' });
-    await context.db.execute(sql`update users set deactivated_at = now() where email = 'desativada@email.com'`);
-    context.clock.advance(31 * SECOND);
+    await registerAndVerify(context.app, { email: 'conta@email.com' });
+    context.clock.advance(61 * SECOND);
 
-    for (const email of ['ninguem@email.com', 'confirmada@email.com', 'desativada@email.com']) {
+    for (const email of ['ninguem@email.com', 'conta@email.com']) {
       await resend(context.app, email).expect(204);
       expect(await resendDirectly(context, email)).toBe(0);
     }
   });
 
-  it('follows the per-account limits of the confirmation e-mails', async () => {
+  it('follows the per-address limits of the confirmation e-mails', async () => {
     const context = await pendingSignUp();
 
     expect(await resendDirectly(context)).toBe(0);
-    context.clock.advance(31 * SECOND);
+    context.clock.advance(61 * SECOND);
     expect(await resendDirectly(context)).toBe(1);
   });
 
@@ -220,42 +221,27 @@ describe('POST /api/users/verify-email/resend', () => {
 });
 
 describe('login before confirming the e-mail', () => {
-  it('tells only whoever knows the password to confirm the e-mail first', async () => {
+  it('answers like an unknown e-mail, even with the password of the request', async () => {
     const context = await pendingSignUp();
 
-    const right = await login(context.app);
-    const wrong = await login(context.app, { password: 'senha-errada-123' });
+    const response = await login(context.app);
 
-    expect(right.status).toBe(403);
-    expect(right.body).toEqual({
-      code: 'EMAIL_NOT_VERIFIED',
-      message: 'Confirme seu e-mail pelo link que enviamos antes de entrar. Se não recebeu, peça um novo.',
-    });
-    expect(wrong.status).toBe(401);
-    expect(wrong.body).toMatchObject({ code: 'INVALID_CREDENTIALS' });
-  });
-
-  it('never accepts a session of an account whose e-mail is not confirmed', async () => {
-    const context = await buildUsersApp();
-    await registerAndVerify(context.app);
-    const { token } = (await login(context.app).expect(200)).body as { token: string };
-    await context.db.execute(sql`update users set email_verified_at = null`);
-
-    await request(context.app).get('/api/me').set(as(token)).expect(401);
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ code: 'INVALID_CREDENTIALS', message: 'E-mail ou senha incorretos.' });
   });
 });
 
 describe('accounts created by the system', () => {
-  it('creates the bootstrap admin confirmed, replacing a pending sign-up nobody confirmed', async () => {
+  it('creates the bootstrap admin and invalidates pending requests for its e-mail', async () => {
     const context = await pendingSignUp();
     const admin = { email: 'ana.silva@email.com', password: 'admin-segura-123' };
 
     await context.modules.users.bootstrap(admin);
 
-    expect(await verified(context)).toBe(true);
     await verify(context.app, context.token).expect(400);
     await login(context.app).expect(401);
     const response = await login(context.app, admin).expect(200);
     expect(response.body).toMatchObject({ user: { roles: ['admin', 'patient'] } });
+    expect(await state(context)).toEqual({ users: 1, pending: 0 });
   });
 });

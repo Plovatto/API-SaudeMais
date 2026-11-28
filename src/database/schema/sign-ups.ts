@@ -1,0 +1,48 @@
+import { sql } from 'drizzle-orm';
+import { check, index, pgTable, text, unique } from 'drizzle-orm/pg-core';
+import { citext, isE164, isOneOf, timestamptz, uuidv7Id } from './columns.js';
+
+export const signUpMailKinds = ['confirmation', 'notice'] as const;
+export type SignUpMailKind = (typeof signUpMailKinds)[number];
+
+export const pendingSignUps = pgTable(
+  'pending_sign_ups',
+  {
+    id: uuidv7Id(),
+    email: citext('email').notNull(),
+    fullName: text('full_name').notNull(),
+    phone: text('phone'),
+    passwordHash: text('password_hash').notNull(),
+    termsVersion: text('terms_version').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    expiresAt: timestamptz('expires_at').notNull(),
+  },
+  (table) => [
+    unique('pending_sign_ups_token_hash_key').on(table.tokenHash),
+    index('pending_sign_ups_email_idx').on(table.email),
+    index('pending_sign_ups_expires_at_idx').on(table.expiresAt),
+    check('pending_sign_ups_full_name_check', sql`char_length(full_name) between 2 and 120`),
+    check('pending_sign_ups_email_check', sql`char_length(email) between 3 and 254`),
+    check('pending_sign_ups_phone_check', isE164('phone')),
+    check('pending_sign_ups_password_hash_check', sql`char_length(password_hash) between 1 and 512`),
+    check('pending_sign_ups_terms_version_check', sql`char_length(terms_version) between 1 and 20`),
+    check('pending_sign_ups_token_hash_check', sql`token_hash ~ '^[0-9a-f]{64}$'`),
+    check('pending_sign_ups_period_check', sql`expires_at > created_at`),
+  ],
+);
+
+export const signUpMails = pgTable(
+  'sign_up_mails',
+  {
+    id: uuidv7Id(),
+    email: citext('email').notNull(),
+    kind: text('kind', { enum: signUpMailKinds }).notNull(),
+    sentAt: timestamptz('sent_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('sign_up_mails_email_kind_sent_at_idx').on(table.email, table.kind, table.sentAt),
+    index('sign_up_mails_sent_at_idx').on(table.sentAt),
+    check('sign_up_mails_kind_check', isOneOf('kind', signUpMailKinds)),
+  ],
+);

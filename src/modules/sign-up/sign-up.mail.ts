@@ -1,45 +1,31 @@
 import { composeMail } from '../../mail/compose.js';
 import type { MailMessage } from '../../mail/index.js';
 
-export function verificationEmail(to: string, link: string, hours: number): MailMessage {
+export function confirmationEmail(to: string, link: string, hours: number): MailMessage {
   return composeMail({
     to,
     subject: 'Confirme seu e-mail no Saúde+',
     heading: 'Confirme seu e-mail',
     paragraphs: [
-      'Recebemos o cadastro de uma conta no Saúde+ com este e-mail.',
-      `Abra o link abaixo em até ${hours} horas para confirmar que o e-mail é seu e entrar.`,
+      'Recebemos um pedido para criar uma conta no Saúde+ com este e-mail.',
+      `Se foi você, abra o link abaixo em até ${hours} horas para confirmar o e-mail e entrar.`,
     ],
     link: { href: link, label: 'Confirmar meu e-mail' },
-    footer: 'Se você não fez esse cadastro, ignore este e-mail. Sem a confirmação, a conta não é ativada.',
+    footer: 'Se você não pediu esta conta, não abra o link. Basta ignorar este e-mail: nenhuma conta é criada sem a confirmação.',
   });
 }
 
-function accountNotice(to: string, details: string[], link: { href: string; label: string }): MailMessage {
+export function accountExistsEmail(to: string, loginUrl: string, forgotPasswordUrl: string): MailMessage {
   return composeMail({
     to,
     subject: 'Você já tem conta no Saúde+',
     heading: 'Você já tem conta',
-    paragraphs: ['Alguém tentou criar uma conta no Saúde+ com este e-mail, mas ele já tem conta.', ...details],
-    link,
-    footer: 'Se não foi você, ignore este e-mail. Sua conta e sua senha continuam as mesmas.',
-  });
-}
-
-export function accountExistsEmail(to: string, resetLink: string, loginUrl: string, minutes: number): MailMessage {
-  return accountNotice(
-    to,
-    [
-      `Para entrar, use sua senha em ${loginUrl}.`,
-      `Se esqueceu a senha, abra o link abaixo em até ${minutes} minutos para criar uma nova.`,
+    paragraphs: [
+      'Recebemos um pedido para criar uma conta no Saúde+ com este e-mail, mas ele já tem conta.',
+      'Para entrar, use a sua senha no link abaixo.',
+      `Se esqueceu a senha, peça um link para criar uma nova em ${forgotPasswordUrl}. Se a conta estiver desativada, fale com a equipe da clínica.`,
     ],
-    { href: resetLink, label: 'Criar uma nova senha' },
-  );
-}
-
-export function inactiveAccountEmail(to: string, loginUrl: string): MailMessage {
-  return accountNotice(to, ['Essa conta está desativada. Para voltar a usá-la, fale com a equipe da clínica.'], {
-    href: loginUrl,
-    label: 'Ir para a entrada',
+    link: { href: loginUrl, label: 'Entrar no Saúde+' },
+    footer: 'Se não foi você, ignore este e-mail. Sua conta e sua senha continuam as mesmas.',
   });
 }

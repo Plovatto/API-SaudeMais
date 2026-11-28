@@ -1,67 +1,57 @@
 import { AppError } from '../../lib/app-error.js';
 import type { ClientInfo } from '../../lib/client-ip.js';
 import type { Clock } from '../../lib/clock.js';
-import { isUniqueViolation } from '../../lib/pg-errors.js';
 import { HOUR } from '../../lib/time.js';
+import type { MailQueue } from '../../mail/index.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
-import {
-  RESET_TOKEN_MINUTES,
-  resetLink,
-  type LinkKind,
-  type PasswordResetService,
-} from '../password-reset/password-reset.service.js';
 import type { LoginResponse, RegisterInput } from '../users/user.model.js';
 import { hashPassword } from '../users/user.password.js';
-import type { LoginCandidate, PendingSignUp, UserRepository } from '../users/user.repository.js';
 import { TERMS_VERSION, type UserService } from '../users/user.service.js';
-import { accountExistsEmail, inactiveAccountEmail, verificationEmail } from './sign-up.mail.js';
+import { createSessionToken, hashToken } from '../users/user.token.js';
+import { accountExistsEmail, confirmationEmail } from './sign-up.mail.js';
 import { invalidVerificationToken } from './sign-up.messages.js';
 import type { ResendVerificationInput, VerifyEmailInput } from './sign-up.model.js';
+import type { SignUpRepository } from './sign-up.repository.js';
 
-export const VERIFY_TOKEN_HOURS = 24;
+export const CONFIRMATION_HOURS = 24;
 
 export class SignUpService {
-  private readonly verifyLink: LinkKind;
-  private readonly existingLink: LinkKind;
-  private readonly inactiveLink: LinkKind;
-
   constructor(
-    private readonly users: UserRepository,
+    private readonly repository: SignUpRepository,
     private readonly accounts: UserService,
-    private readonly links: PasswordResetService,
     private readonly notifications: NotificationsService,
+    private readonly mail: MailQueue,
     private readonly clock: Clock,
-    appUrl: string,
-  ) {
-    const loginUrl = `${appUrl}/login`;
-    this.verifyLink = {
-      purpose: 'verify',
-      lifetimeMs: VERIFY_TOKEN_HOURS * HOUR,
-      path: '/confirmar-email',
-      mail: (to, link) => verificationEmail(to, link, VERIFY_TOKEN_HOURS),
-    };
-    this.existingLink = {
-      ...resetLink,
-      mail: (to, link) => accountExistsEmail(to, link, loginUrl, RESET_TOKEN_MINUTES),
-    };
-    this.inactiveLink = { ...resetLink, mail: (to) => inactiveAccountEmail(to, loginUrl) };
-  }
+    private readonly appUrl: string,
+  ) {}
 
   async register({ fullName, email, phone, password }: RegisterInput): Promise<void> {
     const passwordHash = await hashPassword(password);
-    await this.deliver(email, { fullName, phone, passwordHash, termsVersion: TERMS_VERSION, now: this.clock.now() });
-  }
-
-  async resend({ email }: ResendVerificationInput): Promise<void> {
-    const account = await this.users.findLoginCandidate(email);
-    if (account && !account.emailVerifiedAt && !account.deactivatedAt) {
-      await this.links.issueLink(account, this.verifyLink);
+    const { token, tokenHash, now, expiresAt } = this.newLink();
+    const outcome = await this.repository.request({
+      email,
+      fullName,
+      phone,
+      passwordHash,
+      termsVersion: TERMS_VERSION,
+      tokenHash,
+      now,
+      expiresAt,
+    });
+    if (outcome === 'confirmation') this.sendConfirmation(email, token);
+    if (outcome === 'notice') {
+      this.mail.enqueue(accountExistsEmail(email, `${this.appUrl}/login`, `${this.appUrl}/esqueci-senha`));
     }
   }
 
+  async resend({ email }: ResendVerificationInput): Promise<void> {
+    const { token, tokenHash, now, expiresAt } = this.newLink();
+    if (await this.repository.refresh(email, tokenHash, now, expiresAt)) this.sendConfirmation(email, token);
+  }
+
   async verify({ token }: VerifyEmailInput, client: ClientInfo): Promise<LoginResponse> {
-    const user = await this.links.verify(token, (tx, verified) =>
-      this.notifications.notifyAdmins(tx, { type: 'user_registered', params: { userId: verified.id } }),
+    const user = await this.repository.confirm(hashToken(token), this.clock.now(), (tx, created) =>
+      this.notifications.notifyAdmins(tx, { type: 'user_registered', params: { userId: created.id } }),
     );
     if (!user) {
       const { code, message } = invalidVerificationToken;
@@ -70,26 +60,12 @@ export class SignUpService {
     return this.accounts.startSession(user, false, client);
   }
 
-  private async deliver(email: string, pending: PendingSignUp, retried = false): Promise<void> {
-    const account = await this.users.findLoginCandidate(email);
-    if (account) return this.remind(account, pending);
-    try {
-      await this.users.createUser({ ...pending, email, roles: ['patient'], verified: false }, (tx, user) =>
-        this.links.storeLink(tx, user, this.verifyLink, null),
-      );
-    } catch (error) {
-      if (retried || !isUniqueViolation(error, 'users_email_key')) throw error;
-      await this.deliver(email, pending, true);
-    }
+  private newLink() {
+    const now = this.clock.now();
+    return { ...createSessionToken(), now, expiresAt: new Date(now.getTime() + CONFIRMATION_HOURS * HOUR) };
   }
 
-  private async remind(account: LoginCandidate, pending: PendingSignUp): Promise<void> {
-    if (account.emailVerifiedAt) {
-      await this.links.issueLink(account, account.deactivatedAt ? this.inactiveLink : this.existingLink);
-      return;
-    }
-    await this.links.issueLink(account, this.verifyLink, {
-      before: (tx) => this.users.replacePending(tx, account.id, pending),
-    });
+  private sendConfirmation(email: string, token: string): void {
+    this.mail.enqueue(confirmationEmail(email, `${this.appUrl}/confirmar-email#token=${token}`, CONFIRMATION_HOURS));
   }
 }

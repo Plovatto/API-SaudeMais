@@ -2,8 +2,7 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
-import { registerSchema } from '@/modules/users/user.model.js';
-import { as, buildUsersApp, login, registerAndVerify, registration } from './support/users.js';
+import { as, buildUsersApp, login, registerAndVerify } from './support/users.js';
 
 const ADMIN = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
 
@@ -15,15 +14,11 @@ async function withAdmin() {
 }
 
 describe('GET /api/admin/home', () => {
-  it('counts only active accounts per role, leaving out unconfirmed sign-ups', async () => {
+  it('counts only active accounts per role', async () => {
     const context = await withAdmin();
     for (const email of ['ana@email.com', 'bruno@email.com', 'carla@email.com']) {
       await registerAndVerify(context.app, { email });
     }
-    await context.modules.signUp.service.register(registerSchema.parse(registration({ email: 'pendente@email.com' })));
-    await context.db.execute(
-      sql`insert into user_roles (user_id, role) select id, 'doctor' from users where email = 'pendente@email.com'`,
-    );
     await context.db.execute(sql`update users set deactivated_at = now() where email = 'carla@email.com'`);
     const [bruno] = (
       await context.db.execute<{ id: string }>(sql`select id from users where email = 'bruno@email.com'`)
