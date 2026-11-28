@@ -171,10 +171,10 @@ describe('access', () => {
 
     await request(context.app).post('/api/users/verify-email').send({ token }).expect(500);
 
-    const rows = await context.db.execute<{ verified: number; notifications: number }>(
-      sql`select (select count(email_verified_at)::int from users where email = 'ana.silva@email.com') as verified, (select count(*)::int from notifications) as notifications`,
+    const rows = await context.db.execute<{ users: number; notifications: number }>(
+      sql`select (select count(*)::int from users where email = 'ana.silva@email.com') as users, (select count(*)::int from notifications) as notifications`,
     );
-    expect(rows.rows[0]).toEqual({ verified: 0, notifications: 0 });
+    expect(rows.rows[0]).toEqual({ users: 0, notifications: 0 });
     expect(await unread(context, context.admin.token, 'admin')).toBe(0);
     expect(counted).not.toHaveBeenCalled();
     await request(context.app).post('/api/users/verify-email').send({ token }).expect(200);
