@@ -24,7 +24,7 @@ describe('users on PostgreSQL', () => {
   });
 
   it('keeps one request and sends one e-mail when the same address signs up twice at once', async () => {
-    const signUp = (email: string) => context.modules.signUp.service.register(registerSchema.parse(registration({ email })));
+    const signUp = (email: string) => context.modules.signUp.service.register(registerSchema.parse(registration({ email })), null);
 
     await Promise.all([signUp('carla@email.com'), signUp('CARLA@email.com')]);
     await context.mail.drain();

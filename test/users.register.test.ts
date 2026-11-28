@@ -16,6 +16,7 @@ import {
 
 type Context = Awaited<ReturnType<typeof buildUsersApp>>;
 const SECOND = 1000;
+const HOME = '198.51.100.0/24';
 const INTRUDER = { fullName: 'Pessoa Intrusa', password: 'senha-do-intruso', passwordConfirmation: 'senha-do-intruso' };
 
 const register = (app: Context['app'], overrides: Record<string, unknown> = {}) =>
@@ -23,8 +24,8 @@ const register = (app: Context['app'], overrides: Record<string, unknown> = {}) 
 
 const verify = (app: Context['app'], token: string) => request(app).post('/api/users/verify-email').send({ token });
 
-async function registerDirectly(context: Context, overrides: Record<string, unknown> = {}) {
-  await context.modules.signUp.service.register(registerSchema.parse(registration(overrides)));
+async function registerDirectly(context: Context, overrides: Record<string, unknown> = {}, network = HOME) {
+  await context.modules.signUp.service.register(registerSchema.parse(registration(overrides)), network);
   await context.mail.drain();
   return context.mailer.sent.length;
 }
@@ -164,35 +165,58 @@ describe('POST /api/users/register', () => {
     expect(await counts(context)).toEqual({ users: 1, pending: 0 });
   });
 
-  it('sends at most 3 confirmations a day to the same address, one per minute', async () => {
+  it('gives each person who registers the same e-mail a link that creates the account with their own data', async () => {
     const context = await buildUsersApp();
-    const sent: number[] = [];
-    const ask = async (advanceSeconds: number) => {
-      context.clock.advance(advanceSeconds * SECOND);
-      sent.push(await registerDirectly(context));
-    };
+    await register(context.app).expect(202);
+    await takeVerificationToken(context, 'ana.silva@email.com');
+    context.clock.advance(61 * SECOND);
+    await register(context.app, { ...INTRUDER, phone: '' }).expect(202);
+    const second = await takeVerificationToken(context, 'ana.silva@email.com');
 
-    await ask(0);
-    await ask(10);
-    await ask(61);
-    await ask(61);
-    await ask(61);
-    await ask(24 * 3600);
+    const confirmed = await verify(context.app, second).expect(200);
 
-    expect(sent).toEqual([1, 1, 2, 3, 3, 4]);
-    expect((await counts(context))?.pending).toBe(4);
+    expect(confirmed.body).toMatchObject({ user: { fullName: 'Pessoa Intrusa', phone: null } });
+    await login(context.app, { password: INTRUDER.password }).expect(200);
+    await login(context.app).expect(401);
   });
 
-  it('sends at most 3 notices a day to the owner of an account, one per minute', async () => {
+  it('sends at most 2 confirmations a day to an address from the same network, one per minute', async () => {
     const context = await buildUsersApp();
-    await registerAndVerify(context.app);
     const sent: number[] = [];
-    for (const advanceSeconds of [0, 10, 61, 61, 61]) {
+    for (const advanceSeconds of [0, 10, 61, 61]) {
       context.clock.advance(advanceSeconds * SECOND);
       sent.push(await registerDirectly(context));
     }
+    context.clock.advance(61 * SECOND);
+    sent.push(await registerDirectly(context, {}, '203.0.113.0/24'));
+    context.clock.advance(24 * HOUR);
+    sent.push(await registerDirectly(context));
 
-    expect(sent).toEqual([1, 1, 2, 3, 3]);
+    expect(sent).toEqual([1, 1, 2, 2, 3, 4]);
+  });
+
+  it('sends at most 10 confirmations a day to an address however many networks ask', async () => {
+    const context = await buildUsersApp();
+    for (let network = 0; network < 11; network += 1) {
+      context.clock.advance(61 * SECOND);
+      await registerDirectly(context, {}, `10.0.${network}.0/24`);
+    }
+
+    expect(context.mailer.sent).toHaveLength(10);
+  });
+
+  it('caps the notices to the owner of an account per network in the same way', async () => {
+    const context = await buildUsersApp();
+    await registerAndVerify(context.app);
+    const sent: number[] = [];
+    for (const advanceSeconds of [0, 10, 61, 61]) {
+      context.clock.advance(advanceSeconds * SECOND);
+      sent.push(await registerDirectly(context));
+    }
+    context.clock.advance(61 * SECOND);
+    sent.push(await registerDirectly(context, {}, '203.0.113.0/24'));
+
+    expect(sent).toEqual([1, 1, 2, 2, 3]);
   });
 
   it('keeps one request and sends one e-mail when the same address signs up twice at once', async () => {

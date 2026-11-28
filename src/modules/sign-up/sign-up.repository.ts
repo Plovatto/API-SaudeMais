@@ -1,4 +1,4 @@
-import { and, desc, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { runAfterCommit, type AfterCommit, type Database, type Transaction } from '../../database/pg-client.js';
 import { pendingSignUps, signUpMails, type SignUpMailKind } from '../../database/schema/sign-ups.js';
 import { users } from '../../database/schema/users.js';
@@ -8,7 +8,7 @@ import { DAY, MINUTE } from '../../lib/time.js';
 import type { PublicUser } from '../users/user.model.js';
 import { insertAccount, lockEmail } from '../users/user.repository.js';
 
-export const SIGN_UP_MAIL_LIMITS = { perAddressPerDay: 3, minIntervalMs: MINUTE };
+export const SIGN_UP_MAIL_LIMITS = { perAddressPerDay: 10, perNetworkPerDay: 2, minIntervalMs: MINUTE };
 
 export interface SignUpRequest {
   email: string;
@@ -17,11 +17,18 @@ export interface SignUpRequest {
   passwordHash: string;
   termsVersion: string;
   tokenHash: string;
+  network: string | null;
   now: Date;
   expiresAt: Date;
 }
 
 export type SignUpOutcome = SignUpMailKind | 'none';
+
+interface SignUpMail {
+  email: string;
+  kind: SignUpMailKind;
+  network: string | null;
+}
 
 const usable = (tokenHash: string, now: Date) =>
   and(eq(pendingSignUps.tokenHash, tokenHash), gt(pendingSignUps.expiresAt, now));
@@ -37,34 +44,18 @@ export class SignUpRepository {
     private readonly limits: typeof SIGN_UP_MAIL_LIMITS,
   ) {}
 
-  request({ email, fullName, phone, passwordHash, termsVersion, tokenHash, now, expiresAt }: SignUpRequest) {
+  request({ email, fullName, phone, passwordHash, termsVersion, tokenHash, network, now, expiresAt }: SignUpRequest) {
     return this.db.transaction(async (tx): Promise<SignUpOutcome> => {
       await lockEmail(tx, email);
       const owner = await ownerOf(tx, email);
       if (owner) {
-        return owner !== EXAMPLE_ACCOUNT_ID && (await this.reserveMail(tx, email, 'notice', now)) ? 'notice' : 'none';
+        return owner !== EXAMPLE_ACCOUNT_ID && (await this.reserveMail(tx, { email, kind: 'notice', network }, now)) ? 'notice' : 'none';
       }
-      if (!(await this.reserveMail(tx, email, 'confirmation', now))) return 'none';
+      if (!(await this.reserveMail(tx, { email, kind: 'confirmation', network }, now))) return 'none';
       await tx
         .insert(pendingSignUps)
         .values({ email, fullName, phone, passwordHash, termsVersion, tokenHash, createdAt: now, expiresAt });
       return 'confirmation';
-    });
-  }
-
-  refresh(email: string, tokenHash: string, now: Date, expiresAt: Date): Promise<boolean> {
-    return this.db.transaction(async (tx) => {
-      await lockEmail(tx, email);
-      if (await ownerOf(tx, email)) return false;
-      const [latest] = await tx
-        .select({ id: pendingSignUps.id })
-        .from(pendingSignUps)
-        .where(eq(pendingSignUps.email, email))
-        .orderBy(desc(pendingSignUps.createdAt))
-        .limit(1);
-      if (!latest || !(await this.reserveMail(tx, email, 'confirmation', now))) return false;
-      await tx.update(pendingSignUps).set({ tokenHash, expiresAt }).where(eq(pendingSignUps.id, latest.id));
-      return true;
     });
   }
 
@@ -98,14 +89,23 @@ export class SignUpRepository {
     return user;
   }
 
-  private async reserveMail(tx: Transaction, email: string, kind: SignUpMailKind, now: Date): Promise<boolean> {
-    const allowed = await withinSendLimits(
-      tx,
-      { table: signUpMails, sentAt: signUpMails.sentAt, scope: and(eq(signUpMails.email, email), eq(signUpMails.kind, kind)) },
-      now,
-      { max: this.limits.perAddressPerDay, windowMs: DAY, minIntervalMs: this.limits.minIntervalMs },
-    );
-    if (allowed) await tx.insert(signUpMails).values({ email, kind, sentAt: now });
+  private async reserveMail(tx: Transaction, mail: SignUpMail, now: Date): Promise<boolean> {
+    const { email, kind, network } = mail;
+    const toAddress = and(eq(signUpMails.email, email), eq(signUpMails.kind, kind));
+    const fromNetwork = and(toAddress, network ? eq(signUpMails.network, network) : isNull(signUpMails.network));
+    const sent = (scope: typeof toAddress) => ({ table: signUpMails, sentAt: signUpMails.sentAt, scope });
+    const allowed =
+      (await withinSendLimits(tx, sent(toAddress), now, {
+        max: this.limits.perAddressPerDay,
+        windowMs: DAY,
+        minIntervalMs: this.limits.minIntervalMs,
+      })) &&
+      (await withinSendLimits(tx, sent(fromNetwork), now, {
+        max: this.limits.perNetworkPerDay,
+        windowMs: DAY,
+        minIntervalMs: 0,
+      }));
+    if (allowed) await tx.insert(signUpMails).values({ ...mail, sentAt: now });
     return allowed;
   }
 }

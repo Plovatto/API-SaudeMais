@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/database/migrate.js';
 import { createDb } from '@/database/pg-client.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
+import { createSessionToken } from '@/modules/users/user.token.js';
 import { as, registerAndVerify } from '../test/support/users.js';
 import { createCleanPool } from './support/pg-test-pool.js';
 
@@ -96,5 +97,33 @@ describe('admins on PostgreSQL', () => {
     expect(winner).toBe(200);
     expect([403, 409]).toContain(loser);
     expect(await activeAdmins()).toBe(1);
+  });
+
+  it('ends with one account when a link is confirmed while an admin creates the same e-mail', async () => {
+    const admin = await session(ADMIN);
+    const { token, tokenHash } = createSessionToken();
+    await pool.query(
+      `insert into pending_sign_ups (email, full_name, password_hash, terms_version, token_hash, expires_at)
+       values ('disputa@email.com', 'Pessoa Pendente', 'x', '2026-11-13', $1, now() + interval '1 day')`,
+      [tokenHash],
+    );
+
+    const [confirmed, created] = await Promise.all([
+      request(context.app).post('/api/users/verify-email').send({ token }),
+      request(context.app)
+        .post('/api/admin/users')
+        .set(as(admin.token))
+        .send({ fullName: 'Pessoa Cadastrada', email: 'disputa@email.com', role: 'patient' }),
+    ]);
+
+    expect([
+      [200, 409],
+      [400, 201],
+    ]).toContainEqual([confirmed.status, created.status]);
+    const { rows } = await pool.query<{ users: number; pending: number }>(`
+      select (select count(*)::int from users where email = 'disputa@email.com') as users,
+        (select count(*)::int from pending_sign_ups where email = 'disputa@email.com') as pending
+    `);
+    expect(rows[0]).toEqual({ users: 1, pending: 0 });
   });
 });

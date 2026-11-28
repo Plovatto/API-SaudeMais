@@ -1,5 +1,5 @@
 {
-  "id": "c83191b9-ae88-45cb-bc4b-c7b93efaf4f6",
+  "id": "0f4f4495-7152-4541-87f3-4bf1d709bbd3",
   "prevId": "34e014c3-f48d-4962-a956-e29ed8bf25ac",
   "version": "7",
   "dialect": "postgresql",
@@ -2935,6 +2935,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "network": {
+          "name": "network",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "sent_at": {
           "name": "sent_at",
           "type": "timestamp with time zone",
@@ -2995,6 +3001,10 @@
         "sign_up_mails_kind_check": {
           "name": "sign_up_mails_kind_check",
           "value": "kind in ('confirmation', 'notice')"
+        },
+        "sign_up_mails_network_check": {
+          "name": "sign_up_mails_network_check",
+          "value": "char_length(network) between 1 and 64"
         }
       },
       "isRLSEnabled": false

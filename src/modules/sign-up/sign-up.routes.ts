@@ -4,17 +4,17 @@ import { documentOperation } from '../../docs/operation.js';
 import { publicSecurity } from '../../docs/registry.js';
 import { tags } from '../../docs/tags.js';
 import { runInBackground } from '../../lib/background.js';
-import { clientInfo } from '../../lib/client-ip.js';
-import { DAY, MINUTE } from '../../lib/time.js';
+import { clientInfo, clientNetwork } from '../../lib/client-ip.js';
+import { MINUTE } from '../../lib/time.js';
 import { noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { loginResponseSchema, registerSchema } from '../users/user.model.js';
 import { invalidVerificationToken } from './sign-up.messages.js';
-import { resendVerificationSchema, verifyEmailSchema } from './sign-up.model.js';
+import { verifyEmailSchema } from './sign-up.model.js';
 import { SIGN_UP_MAIL_LIMITS } from './sign-up.repository.js';
 import { CONFIRMATION_HOURS, type SignUpService } from './sign-up.service.js';
 
-const LIMITS = `${SIGN_UP_MAIL_LIMITS.perAddressPerDay} por dia e um por minuto para cada endereço`;
+const LIMITS = `no máximo ${SIGN_UP_MAIL_LIMITS.perNetworkPerDay} por dia para cada endereço vindos da mesma rede (/24 no IPv4, /64 no IPv6), ${SIGN_UP_MAIL_LIMITS.perAddressPerDay} por dia para cada endereço no total e um por minuto`;
 
 documentOperation({
   method: 'post',
@@ -22,7 +22,7 @@ documentOperation({
   operationId: 'registerUser',
   tag: tags.accounts.name,
   summary: 'Pedir a criação de uma conta',
-  description: `Recebe o pedido de uma conta de paciente. A resposta é sempre 202, sem corpo, antes de qualquer consulta, exista ou não uma conta com o e-mail, para não revelar quem tem conta; o e-mail é comparado sem distinguir maiúsculas. Nenhuma conta é criada aqui: o pedido fica guardado com os próprios dados (nome, telefone, senha e aceite dos termos de uso e da política de privacidade em vigor) e o e-mail recebe um link válido por ${CONFIRMATION_HOURS} horas para \`POST /api/users/verify-email\`. Cada pedido tem o seu link, e um novo pedido para o mesmo e-mail nunca altera os dados de outro. Se o e-mail já tem conta, nada muda nela e o dono recebe um aviso com o endereço de entrada e o da página "Esqueci a senha". Os e-mails não repetem nada do que foi digitado e seguem limites por destinatário (confirmações e avisos: ${LIMITS}); fora deles nada é enviado nem guardado. Pedidos não confirmados são apagados depois que vencem. Limite: 10 pedidos por hora por IP.`,
+  description: `Recebe o pedido de uma conta de paciente. A resposta é sempre 202, sem corpo, antes de qualquer consulta, exista ou não uma conta com o e-mail, para não revelar quem tem conta; o e-mail é comparado sem distinguir maiúsculas. Nenhuma conta é criada aqui: o pedido fica guardado com os próprios dados (nome, telefone, senha e aceite dos termos de uso e da política de privacidade em vigor) e o e-mail recebe um link válido por ${CONFIRMATION_HOURS} horas para \`POST /api/users/verify-email\`. Cada pedido tem o seu link, e um novo pedido para o mesmo e-mail nunca altera os dados de outro. Se o e-mail já tem conta, nada muda nela e o dono recebe um aviso com o endereço de entrada e o da página "Esqueci a senha". Para pedir outro link, basta enviar o cadastro de novo. Os e-mails não repetem nada do que foi digitado e seguem limites por destinatário, contados à parte para confirmações e avisos (${LIMITS}); fora deles nada é enviado nem guardado. Pedidos não confirmados são apagados depois que vencem. Limite: 10 pedidos por hora por IP.`,
   auth: publicSecurity,
   body: registerSchema,
   success: { status: 202, description: 'Pedido recebido. A confirmação ou o aviso segue por e-mail.' },
@@ -47,40 +47,21 @@ documentOperation({
   },
 });
 
-documentOperation({
-  method: 'post',
-  path: '/api/users/verify-email/resend',
-  operationId: 'resendEmailVerification',
-  tag: tags.accounts.name,
-  summary: 'Pedir um novo link de confirmação',
-  description: `Se o e-mail tem pedido de conta pendente e ainda não tem conta, envia um novo link, válido por ${CONFIRMATION_HOURS} horas, para o pedido mais recente; o link anterior desse pedido deixa de valer. A resposta é sempre 204, antes de qualquer consulta, para não revelar quem tem conta. Segue os limites por destinatário das confirmações (${LIMITS}). Limite: 10 pedidos por IP a cada 15 minutos e 30 por dia.`,
-  auth: publicSecurity,
-  body: resendVerificationSchema,
-  success: { status: 204, description: 'Pedido recebido. Se houver pedido pendente com o e-mail, o link segue por e-mail.' },
-});
-
 export function createSignUpRouter(service: SignUpService): Router {
   const registerLimit = limitRequests(10, 60 * MINUTE);
   const verifyLimit = limitRequests(20, 15 * MINUTE);
-  const resendLimit = limitRequests(10, 15 * MINUTE);
-  const resendDailyLimit = limitRequests(30, DAY);
   const register: RequestHandler = (req, res) => {
     const input = registerSchema.parse(req.body);
+    const network = clientNetwork(req);
     res.status(202).end();
-    runInBackground(() => service.register(input), 'Sign-up failed');
+    runInBackground(() => service.register(input, network), 'Sign-up failed');
   };
   const verify: RequestHandler = async (req, res) => {
     res.status(200).json(await service.verify(verifyEmailSchema.parse(req.body), clientInfo(req)));
-  };
-  const resend: RequestHandler = (req, res) => {
-    const input = resendVerificationSchema.parse(req.body);
-    res.status(204).end();
-    runInBackground(() => service.resend(input), 'E-mail verification resend failed');
   };
 
   const router = Router();
   router.post('/api/users/register', registerLimit, register);
   router.post('/api/users/verify-email', noStore, verifyLimit, verify);
-  router.post('/api/users/verify-email/resend', resendLimit, resendDailyLimit, resend);
   return router;
 }

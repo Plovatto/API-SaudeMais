@@ -22,8 +22,10 @@ CREATE TABLE "sign_up_mails" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"email" "citext" NOT NULL,
 	"kind" text NOT NULL,
+	"network" text,
 	"sent_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "sign_up_mails_kind_check" CHECK (kind in ('confirmation', 'notice'))
+	CONSTRAINT "sign_up_mails_kind_check" CHECK (kind in ('confirmation', 'notice')),
+	CONSTRAINT "sign_up_mails_network_check" CHECK (char_length(network) between 1 and 64)
 );
 --> statement-breakpoint
 CREATE INDEX "pending_sign_ups_email_idx" ON "pending_sign_ups" USING btree ("email");--> statement-breakpoint

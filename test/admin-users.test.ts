@@ -641,7 +641,10 @@ describe('POST /api/admin/users', () => {
 describe('pending sign-up requests', () => {
   it('stop being valid once an admin creates an account with the same e-mail', async () => {
     const context = await withAdmin();
-    await context.modules.signUp.service.register(registerSchema.parse(registration({ email: 'carla.mendes@email.com' })));
+    await context.modules.signUp.service.register(
+      registerSchema.parse(registration({ email: 'carla.mendes@email.com' })),
+      null,
+    );
     const pendingLink = await takeVerificationToken(context, 'carla.mendes@email.com');
 
     await call(context, context.admin.token, 'post', '/api/admin/users', {

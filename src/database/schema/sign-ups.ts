@@ -38,11 +38,13 @@ export const signUpMails = pgTable(
     id: uuidv7Id(),
     email: citext('email').notNull(),
     kind: text('kind', { enum: signUpMailKinds }).notNull(),
+    network: text('network'),
     sentAt: timestamptz('sent_at').notNull().defaultNow(),
   },
   (table) => [
     index('sign_up_mails_email_kind_sent_at_idx').on(table.email, table.kind, table.sentAt),
     index('sign_up_mails_sent_at_idx').on(table.sentAt),
     check('sign_up_mails_kind_check', isOneOf('kind', signUpMailKinds)),
+    check('sign_up_mails_network_check', sql`char_length(network) between 1 and 64`),
   ],
 );

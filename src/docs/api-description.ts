@@ -98,7 +98,7 @@ Códigos comuns a todas as rotas. Cada rota lista também os códigos específic
 
 ## Autenticação
 
-Crie uma conta em \`POST /api/users/register\` e entre em \`POST /api/users/login\` para receber o token. As rotas que exigem login mostram um cadeado e recebem o token no cabeçalho:
+Peça a conta em \`POST /api/users/register\`; ela é criada quando a pessoa confirma o link recebido por e-mail em \`POST /api/users/verify-email\`, que já devolve o token da sessão, sem precisar de login à parte. Depois, entre em \`POST /api/users/login\` para receber um novo token. As rotas que exigem login mostram um cadeado e recebem o token no cabeçalho:
 
 \`\`\`http
 Authorization: Bearer <token>
