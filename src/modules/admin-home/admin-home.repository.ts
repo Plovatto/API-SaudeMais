@@ -4,6 +4,7 @@ import { bookings, effectiveStatus, type BookingStatus } from '../../database/sc
 import { userRoles, users, type Role } from '../../database/schema/users.js';
 import type { DayRange } from '../../lib/time.js';
 import { startsWithin } from '../bookings/bookings.repository.js';
+import { isVerified } from '../users/user.repository.js';
 
 const countedToday: BookingStatus[] = ['pending', 'confirmed', 'completed', 'no_show'];
 
@@ -15,7 +16,7 @@ export class AdminHomeRepository {
       .select({ total: countDistinct(users.id) })
       .from(users)
       .innerJoin(userRoles, eq(userRoles.userId, users.id))
-      .where(and(eq(userRoles.role, role), isNull(users.deactivatedAt)));
+      .where(and(eq(userRoles.role, role), isNull(users.deactivatedAt), isVerified));
     return row?.total ?? 0;
   }
 

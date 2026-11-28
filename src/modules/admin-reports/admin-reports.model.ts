@@ -177,7 +177,7 @@ export const adminInsightsSchema = registry.register(
       }),
     signups: z
       .object({
-        total: countSchema('Contas criadas no período.', 18),
+        total: countSchema('Contas criadas no período, sem contar cadastros com e-mail ainda não confirmado.', 18),
         series: z
           .array(
             z.object({

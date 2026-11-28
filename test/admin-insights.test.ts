@@ -155,7 +155,11 @@ describe('GET /api/admin/reports/insights', () => {
     expect(totals).toEqual([...totals].sort((a, b) => b - a));
   });
 
-  it('counts new accounts per day and per week', async () => {
+  it('counts new accounts per day and per week, leaving out unconfirmed sign-ups', async () => {
+    await context.db.execute(sql`
+      insert into users (full_name, email, password_hash, created_at)
+      values ('Cadastro Pendente', 'pendente@email.com', 'x', '2026-11-19T13:00:00Z')
+    `);
     const daily = (await insightsOf()).signups;
     const weekly = (await insightsOf({ from: '2026-09-01', to: '2026-11-20' })).signups;
 
