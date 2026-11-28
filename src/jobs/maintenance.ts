@@ -1,11 +1,14 @@
-import { asc, inArray, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, lte, notExists, sql } from 'drizzle-orm';
 import { logger } from '../config/logger.js';
-import type { Database } from '../database/pg-client.js';
+import type { Database, Transaction } from '../database/pg-client.js';
 import { settings } from '../database/schema/catalog.js';
 import { auditLogs } from '../database/schema/audit-logs.js';
+import { bookings } from '../database/schema/bookings.js';
+import { doctorProfiles } from '../database/schema/doctor-profiles.js';
 import { notifications } from '../database/schema/notifications.js';
 import { passwordResetTokens } from '../database/schema/password-reset-tokens.js';
 import { sessions } from '../database/schema/sessions.js';
+import { users } from '../database/schema/users.js';
 import type { Clock } from '../lib/clock.js';
 import { readSettings } from '../lib/settings.js';
 import { DAY, HOUR } from '../lib/time.js';
@@ -16,31 +19,71 @@ import type { NotificationsService } from '../modules/notifications/notification
 const MAINTENANCE_LOCK = 727_004;
 
 const RESET_TOKEN_RETENTION = 48 * HOUR;
-const AUDIT_PURGE_BATCH = 5000;
+const UNVERIFIED_RETENTION = 7 * DAY;
+const PURGE_BATCH = 5000;
 
-async function purgeAuditLogs(db: Database, before: Date): Promise<number> {
+async function purgeInBatches(
+  db: Database,
+  deleteBatch: (tx: Transaction, limit: number) => Promise<unknown[]>,
+): Promise<number> {
   let purged = 0;
   for (;;) {
-    const batch = await db.transaction((tx) =>
-      tx
-        .delete(auditLogs)
-        .where(
-          inArray(
-            auditLogs.id,
-            tx
-              .select({ id: auditLogs.id })
-              .from(auditLogs)
-              .where(lt(auditLogs.createdAt, before))
-              .orderBy(asc(auditLogs.createdAt))
-              .limit(AUDIT_PURGE_BATCH),
-          ),
-        )
-        .returning({ id: auditLogs.id }),
-    );
+    const batch = await db.transaction((tx) => deleteBatch(tx, PURGE_BATCH));
     purged += batch.length;
-    if (batch.length < AUDIT_PURGE_BATCH) return purged;
+    if (batch.length < PURGE_BATCH) return purged;
   }
 }
+
+const purgeAuditLogs = (db: Database, before: Date) =>
+  purgeInBatches(db, (tx, limit) =>
+    tx
+      .delete(auditLogs)
+      .where(
+        inArray(
+          auditLogs.id,
+          tx
+            .select({ id: auditLogs.id })
+            .from(auditLogs)
+            .where(lt(auditLogs.createdAt, before))
+            .orderBy(asc(auditLogs.createdAt))
+            .limit(limit),
+        ),
+      )
+      .returning({ id: auditLogs.id }),
+  );
+
+const purgeUnverifiedAccounts = (db: Database, before: Date) =>
+  purgeInBatches(db, (tx, limit) => {
+    const stale = and(isNull(users.emailVerifiedAt), lt(users.createdAt, before));
+    return tx
+      .delete(users)
+      .where(
+        and(
+          stale,
+          inArray(
+            users.id,
+            tx
+              .select({ id: users.id })
+              .from(users)
+              .where(
+                and(
+                  stale,
+                  notExists(tx.select({ id: bookings.id }).from(bookings).where(eq(bookings.patientId, users.id))),
+                  notExists(
+                    tx
+                      .select({ id: doctorProfiles.userId })
+                      .from(doctorProfiles)
+                      .where(eq(doctorProfiles.userId, users.id)),
+                  ),
+                ),
+              )
+              .orderBy(asc(users.createdAt))
+              .limit(limit),
+          ),
+        ),
+      )
+      .returning({ id: users.id });
+  });
 
 interface MaintenanceDeps {
   db: Database;
@@ -105,8 +148,9 @@ export function createMaintenance({
       };
     });
     const auditLogsPurged = await purgeAuditLogs(db, before(retention.auditDays * DAY));
+    const unverifiedAccounts = await purgeUnverifiedAccounts(db, before(UNVERIFIED_RETENTION));
     notificationsService.forget(recipients);
-    return { ...purged, auditLogs: auditLogsPurged };
+    return { ...purged, auditLogs: auditLogsPurged, unverifiedAccounts };
   };
 
   const run = async () => ({
