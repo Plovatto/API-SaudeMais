@@ -1,11 +1,10 @@
 import type pg from 'pg';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/database/migrate.js';
 import { createDb } from '@/database/pg-client.js';
 import { PasswordResetRepository } from '@/modules/password-reset/password-reset.repository.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
-import { registration } from '../test/support/users.js';
+import { registerAndVerify } from '../test/support/users.js';
 import { createCleanPool } from './support/pg-test-pool.js';
 
 const MINUTE = 60_000;
@@ -22,8 +21,7 @@ describe('password reset links on PostgreSQL', () => {
     const db = createDb(pool);
     const { app } = buildTestApp({}, { db });
     for (const email of ['ana@email.com', 'bruno@email.com', 'carla@email.com']) {
-      const created = await request(app).post('/api/users/register').send(registration({ email })).expect(201);
-      ids.push((created.body as { id: string }).id);
+      ids.push(await registerAndVerify(app, { email }));
     }
     resets = new PasswordResetRepository(db, { perUserPerHour: 5, minIntervalMs: 30_000 });
   });
