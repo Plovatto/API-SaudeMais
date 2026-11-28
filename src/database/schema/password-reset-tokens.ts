@@ -3,7 +3,7 @@ import { check, foreignKey, index, pgTable, text, unique, uniqueIndex, uuid } fr
 import { isOneOf, timestamptz, uuidv7Id } from './columns.js';
 import { users } from './users.js';
 
-export const resetTokenPurposes = ['reset', 'welcome'] as const;
+export const resetTokenPurposes = ['reset', 'welcome', 'verify'] as const;
 export type ResetTokenPurpose = (typeof resetTokenPurposes)[number];
 
 export const passwordResetTokens = pgTable(

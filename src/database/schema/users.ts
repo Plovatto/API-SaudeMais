@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, date, foreignKey, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, date, foreignKey, index, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { citext, isE164, isOneOf, timestamptz, uuidv7Id } from './columns.js';
 
 export const roles = ['patient', 'doctor', 'admin'] as const;
@@ -17,12 +17,14 @@ export const users = pgTable(
     birthDate: date('birth_date', { mode: 'string' }),
     passwordHash: text('password_hash').notNull(),
     passwordChangedAt: timestamptz('password_changed_at'),
+    emailVerifiedAt: timestamptz('email_verified_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
     deactivatedAt: timestamptz('deactivated_at'),
   },
   (table) => [
     unique('users_email_key').on(table.email),
+    index('users_unverified_created_at_idx').on(table.createdAt).where(sql`email_verified_at is null`),
     check('users_full_name_check', sql`char_length(full_name) between 2 and 120`),
     check('users_email_check', sql`char_length(email) between 3 and 254`),
     check('users_phone_check', isE164('phone')),
