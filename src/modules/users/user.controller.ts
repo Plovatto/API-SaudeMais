@@ -1,12 +1,11 @@
 import type { RequestHandler } from 'express';
-import { clientIp } from '../../lib/client-ip.js';
+import { clientInfo } from '../../lib/client-ip.js';
 import { idParams } from '../../lib/params.js';
 import { authOf } from '../../middleware/auth.js';
-import { changePasswordSchema, loginSchema, registerSchema, updateProfileSchema } from './user.model.js';
+import { changePasswordSchema, loginSchema, updateProfileSchema } from './user.model.js';
 import type { UserService } from './user.service.js';
 
 export interface UserController {
-  register: RequestHandler;
   login: RequestHandler;
   logout: RequestHandler;
   profile: RequestHandler;
@@ -20,16 +19,8 @@ export interface UserController {
 
 export function createUserController(service: UserService): UserController {
   return {
-    register: async (req, res) => {
-      const user = await service.register(registerSchema.parse(req.body));
-      res.status(201).json(user);
-    },
     login: async (req, res) => {
-      const session = await service.login(loginSchema.parse(req.body), {
-        ip: clientIp(req),
-        userAgent: req.get('user-agent')?.slice(0, 512) ?? null,
-      });
-      res.status(200).json(session);
+      res.status(200).json(await service.login(loginSchema.parse(req.body), clientInfo(req)));
     },
     logout: async (req, res) => {
       await service.logout(authOf(req).sessionId);

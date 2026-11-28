@@ -2,9 +2,9 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { expect, vi } from 'vitest';
 import type { Database } from '@/database/pg-client.js';
-import { loginSchema, registerSchema } from '@/modules/users/user.model.js';
+import { loginSchema, normalizeEmail } from '@/modules/users/user.model.js';
 import type { UserService } from '@/modules/users/user.service.js';
-import { buildTestApp } from './build-test-app.js';
+import { buildTestApp, mailboxOf, type Mailbox } from './build-test-app.js';
 import { createTestDb } from './create-test-db.js';
 import { fixedClock } from './fixed-clock.js';
 
@@ -35,17 +35,41 @@ export function registration(overrides: Record<string, unknown> = {}) {
 }
 
 type App = Awaited<ReturnType<typeof buildUsersApp>>['app'];
-type Mailbox = Pick<Awaited<ReturnType<typeof buildUsersApp>>, 'mail' | 'mailer'>;
+
+const linkTokenIn = (text: string | undefined) => /#token=([A-Za-z0-9_-]{43})/.exec(text ?? '')?.[1];
 
 export async function nextResetToken({ mail, mailer }: Mailbox, send: () => PromiseLike<unknown>): Promise<string> {
   const before = mailer.sent.length;
   await send();
   return vi.waitFor(async () => {
     await mail.drain();
-    const token = /#token=([A-Za-z0-9_-]{43})/.exec(mailer.sent.at(before)?.text ?? '')?.[1];
+    const token = linkTokenIn(mailer.sent.at(before)?.text);
     if (!token) throw new Error('No reset link was sent');
     return token;
   });
+}
+
+export function takeVerificationToken({ mail, mailer }: Mailbox, email: string): Promise<string> {
+  return vi.waitFor(async () => {
+    await mail.drain();
+    const index = mailer.sent.findIndex(({ to, text }) => to === email && text.includes('/confirmar-email#token='));
+    const token = linkTokenIn(mailer.sent[index]?.text);
+    if (!token) throw new Error('No verification link was sent');
+    mailer.sent.splice(index, 1);
+    return token;
+  });
+}
+
+export async function registerAndVerify(app: App, account: Record<string, unknown> = {}) {
+  const email = normalizeEmail(String(registration(account).email));
+  await request(app).post('/api/users/register').send(registration(account)).expect(202);
+  const token = await takeVerificationToken(mailboxOf(app), email);
+  const verified = (await request(app).post('/api/users/verify-email').send({ token }).expect(200)).body as {
+    token: string;
+    user: { id: string };
+  };
+  await request(app).post('/api/users/logout').set(as(verified.token)).expect(204);
+  return verified.user.id;
 }
 
 export function login(app: App, body: Record<string, unknown> = {}) {
@@ -63,7 +87,7 @@ export async function registerAndLogin(
   body: Record<string, unknown> = {},
   account: Record<string, unknown> = {},
 ) {
-  await request(app).post('/api/users/register').send(registration(account)).expect(201);
+  await registerAndVerify(app, account);
   const response = await login(app, { email: registration(account).email, ...body }).expect(200);
   return (response.body as { token: string }).token;
 }
@@ -73,7 +97,7 @@ export function signUp(app: App, email: string, fullName = 'Paciente de Teste') 
 }
 
 export async function createPatient({ auth }: { auth: UserService }, email: string) {
-  await auth.register(registerSchema.parse(registration({ email })));
+  await auth.ensureAccount({ fullName: registration().fullName, email, password: registration().password, roles: ['patient'] });
   const credentials = loginSchema.parse({ email, password: registration().password });
   return (await auth.login(credentials, { ip: null, userAgent: null })).token;
 }

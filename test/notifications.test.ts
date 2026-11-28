@@ -7,7 +7,16 @@ import type { Role } from '@/database/schema/users.js';
 import { MINUTE } from '@/lib/time.js';
 import { NotificationsRepository } from '@/modules/notifications/notifications.repository.js';
 import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
-import { anyText, as, buildUsersApp, login, registration } from './support/users.js';
+import { registerSchema } from '@/modules/users/user.model.js';
+import {
+  anyText,
+  as,
+  buildUsersApp,
+  login,
+  registerAndVerify,
+  registration,
+  takeVerificationToken,
+} from './support/users.js';
 
 const ADMIN = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
 const PATH = '/api/notifications';
@@ -37,13 +46,9 @@ async function withAdmin() {
   return { ...context, admin: await session(context, ADMIN) };
 }
 
-async function register(context: Context, fullName: string, email: string) {
+function register(context: Context, fullName: string, email: string) {
   context.clock.advance(MINUTE);
-  const created = await request(context.app)
-    .post('/api/users/register')
-    .send(registration({ fullName, email }))
-    .expect(201);
-  return (created.body as { id: string }).id;
+  return registerAndVerify(context.app, { fullName, email });
 }
 
 async function newBooking(context: Context): Promise<string> {
@@ -145,30 +150,34 @@ describe('access', () => {
     expect((await request(context.app).post(`${PATH}/not-a-uuid/read`).set(as(patient.token))).status).toBe(400);
   });
 
-  it('does not notify anyone when the registration fails or a seed account is created', async () => {
+  it('does not notify anyone for a sign-up with a taken e-mail or a seed account', async () => {
     const context = await withAdmin();
     await context.modules.users.service.ensureAccount(EXAMPLE_PATIENT);
     await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
-    await request(context.app).post('/api/users/register').send(registration()).expect(409);
+    context.clock.advance(MINUTE);
+    await context.modules.signUp.service.register(registerSchema.parse(registration()));
 
     const rows = await context.db.execute<{ total: number }>(sql`select count(*)::int as total from notifications`);
     expect(rows.rows[0]?.total).toBe(1);
   });
 
-  it('rolls the registration back and keeps the cached count when the notification insert fails', async () => {
+  it('rolls the confirmation back and keeps the cached count when the notification insert fails', async () => {
     const context = await withAdmin();
+    await context.modules.signUp.service.register(registerSchema.parse(registration()));
+    const token = await takeVerificationToken(context, 'ana.silva@email.com');
     expect(await unread(context, context.admin.token, 'admin')).toBe(0);
     const counted = vi.spyOn(NotificationsRepository.prototype, 'unreadCount');
     vi.spyOn(NotificationsRepository.prototype, 'insert').mockRejectedValueOnce(new Error('insert failed'));
 
-    await request(context.app).post('/api/users/register').send(registration()).expect(500);
+    await request(context.app).post('/api/users/verify-email').send({ token }).expect(500);
 
-    const rows = await context.db.execute<{ users: number; notifications: number }>(
-      sql`select (select count(*)::int from users where email = 'ana.silva@email.com') as users, (select count(*)::int from notifications) as notifications`,
+    const rows = await context.db.execute<{ verified: number; notifications: number }>(
+      sql`select (select count(email_verified_at)::int from users where email = 'ana.silva@email.com') as verified, (select count(*)::int from notifications) as notifications`,
     );
-    expect(rows.rows[0]).toEqual({ users: 0, notifications: 0 });
+    expect(rows.rows[0]).toEqual({ verified: 0, notifications: 0 });
     expect(await unread(context, context.admin.token, 'admin')).toBe(0);
     expect(counted).not.toHaveBeenCalled();
+    await request(context.app).post('/api/users/verify-email').send({ token }).expect(200);
   });
 });
 

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '@/config/logger.js';
 import { CLINIC_TIME_ZONE, startOfDayIn } from '@/lib/time.js';
 import { PasswordResetRepository } from '@/modules/password-reset/password-reset.repository.js';
-import { buildUsersApp, login, nextResetToken, registerAndLogin, registration, START } from './support/users.js';
+import { buildUsersApp, login, nextResetToken, registerAndLogin, START } from './support/users.js';
 
 type Context = Awaited<ReturnType<typeof buildUsersApp>>;
 const MINUTE = 60_000;
@@ -26,6 +26,7 @@ async function askDirectly(context: Context, email = 'ana.silva@email.com') {
 async function withAccount() {
   const context = await buildUsersApp();
   const token = await registerAndLogin(context.app);
+  context.clock.advance(61 * MINUTE);
   return { ...context, sessionToken: token };
 }
 
@@ -101,7 +102,7 @@ describe('POST /api/password-reset/request', () => {
 
   it('keeps the 30 seconds between links across midnight', async () => {
     const context = await withAccount();
-    context.clock.advance(Date.parse('2026-11-21T02:59:50Z') - START.getTime());
+    context.clock.advance(Date.parse('2026-11-21T02:59:50Z') - context.clock.now().getTime());
 
     expect(await askDirectly(context)).toBe(1);
     context.clock.advance(20_000);
@@ -113,8 +114,9 @@ describe('POST /api/password-reset/request', () => {
     const context = await buildUsersApp();
     const ids: string[] = [];
     for (const email of ['a@email.com', 'b@email.com', 'c@email.com']) {
-      const created = await request(context.app).post('/api/users/register').send(registration({ email }));
-      ids.push((created.body as { id: string }).id);
+      await context.auth.ensureAccount({ fullName: 'Paciente', email, password: 'senha-segura-123', roles: ['patient'] });
+      const { rows } = await context.db.execute<{ id: string }>(sql`select id from users where email = ${email}`);
+      ids.push(rows[0]?.id ?? '');
     }
     const resets = new PasswordResetRepository(context.db, { perUserPerHour: 5, minIntervalMs: 30_000 });
     const dayStart = startOfDayIn(CLINIC_TIME_ZONE, context.clock.now()).getTime();

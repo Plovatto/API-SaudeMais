@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/database/migrate.js';
 import { createDb } from '@/database/pg-client.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
-import { as, registration } from '../test/support/users.js';
+import { as, registerAndVerify } from '../test/support/users.js';
 import { createCleanPool } from './support/pg-test-pool.js';
 
 const ADMIN = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
@@ -34,11 +34,7 @@ describe('admins on PostgreSQL', () => {
   };
 
   const makeAdmin = async (token: string, email: string, password: string) => {
-    const created = await request(context.app)
-      .post('/api/users/register')
-      .send(registration({ email, password, passwordConfirmation: password }))
-      .expect(201);
-    const id = (created.body as { id: string }).id;
+    const id = await registerAndVerify(context.app, { email, password, passwordConfirmation: password });
     await request(context.app)
       .post(`/api/admin/users/${id}/roles/admin`)
       .set(as(token))
@@ -76,11 +72,11 @@ describe('admins on PostgreSQL', () => {
 
   it('never lets two admins remove each other at the same time', async () => {
     const first = await session(ADMIN);
-    const created = await request(context.app)
-      .post('/api/users/register')
-      .send(registration({ email: OTHER.email, password: OTHER.password, passwordConfirmation: OTHER.password }))
-      .expect(201);
-    const otherId = (created.body as { id: string }).id;
+    const otherId = await registerAndVerify(context.app, {
+      email: OTHER.email,
+      password: OTHER.password,
+      passwordConfirmation: OTHER.password,
+    });
     await request(context.app)
       .post(`/api/admin/users/${otherId}/roles/admin`)
       .set(as(first.token))

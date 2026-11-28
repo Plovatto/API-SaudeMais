@@ -3,19 +3,18 @@ import type { AfterCommit, Transaction } from '../../database/pg-client.js';
 import type { Role } from '../../database/schema/users.js';
 import { AppError, invalidData, notFound, unprocessable, unprocessableField } from '../../lib/app-error.js';
 import { unauthenticated } from '../../middleware/auth.js';
+import type { ClientInfo } from '../../lib/client-ip.js';
 import type { Clock } from '../../lib/clock.js';
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
 import { definedFields } from '../../lib/defined.js';
 import { isUniqueViolation } from '../../lib/pg-errors.js';
 import { CLINIC_TIME_ZONE, DAY, HOUR, MINUTE, civilDateIn, civilYearsBefore } from '../../lib/time.js';
-import type { NotificationsService } from '../notifications/notifications.service.js';
 import type {
   ChangePasswordInput,
   LoginInput,
   LoginResponse,
   Profile,
   PublicUser,
-  RegisterInput,
   SessionView,
   UpdateProfileInput,
 } from './user.model.js';
@@ -25,6 +24,7 @@ import {
   MAX_AGE_YEARS,
   currentSession,
   emailConflicts,
+  emailNotVerified,
   invalidCredentials,
   invalidCurrentPassword,
   sessionNotFound,
@@ -43,11 +43,6 @@ export interface SessionPolicy {
   idleHours: number;
   maxDays: number;
   maxSessionsPerUser: number;
-}
-
-interface ClientInfo {
-  ip: string | null;
-  userAgent: string | null;
 }
 
 export interface AuthContext {
@@ -74,17 +69,8 @@ export class UserService {
     private readonly repository: UserRepository,
     private readonly clock: Clock,
     private readonly policy: SessionPolicy,
-    private readonly notifications: NotificationsService,
     private readonly sessions: SessionCache,
   ) {}
-
-  async register({ fullName, email, phone, password }: RegisterInput): Promise<PublicUser> {
-    const passwordHash = await hashPassword(password);
-    return this.createAccount(
-      { fullName, email, phone, passwordHash, roles: ['patient'], termsVersion: TERMS_VERSION },
-      (tx, user) => this.notifications.notifyAdmins(tx, { type: 'user_registered', params: { userId: user.id } }),
-    );
-  }
 
   knownDevice(email: string, ip: string | undefined): Promise<boolean> {
     return email && ip && isIP(ip) ? this.repository.hasSessionFrom(email, ip, this.clock.now()) : Promise.resolve(false);
@@ -101,17 +87,22 @@ export class UserService {
   }
 
   async login({ email, password, remember }: LoginInput, client: ClientInfo): Promise<LoginResponse> {
-    const now = this.clock.now();
     const candidate = await this.repository.findLoginCandidate(email);
     const valid = await verifyPassword(password, candidate?.passwordHash ?? (await placeholderPasswordHash()));
     if (!candidate || !valid) throw new AppError(401, invalidCredentials.code, invalidCredentials.message);
     if (candidate.deactivatedAt) throw new AppError(403, userInactive.code, userInactive.message);
+    if (!candidate.emailVerifiedAt) throw new AppError(403, emailNotVerified.code, emailNotVerified.message);
+    const { passwordHash: _hash, deactivatedAt: _deactivated, emailVerifiedAt: _verified, ...user } = candidate;
+    return this.startSession(user, remember, client);
+  }
 
+  async startSession(user: PublicUser, remember: boolean, client: ClientInfo): Promise<LoginResponse> {
+    const now = this.clock.now();
     const absoluteExpiresAt = new Date(now.getTime() + this.policy.maxDays * DAY);
     const expiresAt = remember ? absoluteExpiresAt : this.idleExpiry(now, absoluteExpiresAt);
     const { token, tokenHash } = createSessionToken();
     const sessionId = await this.repository.createSession({
-      userId: candidate.id,
+      userId: user.id,
       tokenHash,
       remember,
       userAgent: client.userAgent,
@@ -121,10 +112,8 @@ export class UserService {
       absoluteExpiresAt,
     });
     this.sessions.invalidateSessions(
-      await this.repository.pruneSessions(candidate.id, sessionId, now, this.policy.maxSessionsPerUser),
+      await this.repository.pruneSessions(user.id, sessionId, now, this.policy.maxSessionsPerUser),
     );
-
-    const { passwordHash: _hash, deactivatedAt: _deactivated, ...user } = candidate;
     return { token, expiresAt: expiresAt.toISOString(), user };
   }
 
@@ -149,7 +138,7 @@ export class UserService {
   async ensureAccount({ fullName, email, password, roles }: SeedAccount): Promise<boolean> {
     const now = this.clock.now();
     const existing = await this.repository.findLoginCandidate(email);
-    if (existing) {
+    if (existing?.emailVerifiedAt) {
       const missing = roles.filter((role) => !existing.roles.includes(role));
       if (missing.length === 0) return false;
       if (existing.deactivatedAt || !(await verifyPassword(password, existing.passwordHash))) {
@@ -167,6 +156,7 @@ export class UserService {
         passwordHash,
         roles,
         termsVersion: null,
+        verified: true,
         now,
       });
       return true;

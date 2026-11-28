@@ -5,10 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/database/migrate.js';
 import { createDb } from '@/database/pg-client.js';
 import { EXAMPLE_PATIENT, SAMPLE_BOOKINGS } from '@/modules/seed/seed.data.js';
-import { registerSchema } from '@/modules/users/user.model.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
 import { fixedClock } from '../test/support/fixed-clock.js';
-import { registration, START } from '../test/support/users.js';
+import { createPatient, START } from '../test/support/users.js';
 import { createCleanPool } from './support/pg-test-pool.js';
 
 const MAINTENANCE_LOCK = 727_004;
@@ -81,9 +80,7 @@ describe('maintenance on PostgreSQL', () => {
   });
 
   it('sends one reminder when two runners claim the same booking', async () => {
-    await context.modules.users.service.register(
-      registerSchema.parse(registration({ email: 'lembrete@email.com' })),
-    );
+    await createPatient({ auth: context.modules.users.service }, 'lembrete@email.com');
     await pool.query(`
       insert into bookings (kind, patient_id, unit_id, doctor_id, specialty_id, visit_type, starts_at, ends_at, status)
       select 'appointment', patient.id, p.unit_id, p.user_id, p.specialty_id, 'routine',

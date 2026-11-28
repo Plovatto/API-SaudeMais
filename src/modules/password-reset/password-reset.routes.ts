@@ -16,7 +16,7 @@ documentOperation({
   tag: tags.accounts.name,
   summary: 'Pedir link para redefinir a senha',
   description:
-    'Envia ao e-mail um link válido por 30 minutos. A resposta é sempre 204 e sai antes de qualquer busca, exista ou não uma conta ativa com o e-mail, para não revelar quem tem conta. Só contas ativas recebem o link, no máximo um a cada 30 segundos e 5 por hora; fora disso nada é enviado. Pedir de novo invalida o link anterior. Limite: 10 pedidos por IP a cada 15 minutos e 30 por dia.',
+    'Envia ao e-mail um link válido por 30 minutos. A resposta é sempre 204 e sai antes de qualquer busca, exista ou não uma conta ativa com o e-mail, para não revelar quem tem conta. Só contas ativas recebem o link, no máximo um a cada 30 segundos e 5 por hora, contando também os e-mails do cadastro (`POST /api/users/register` e `POST /api/users/verify-email/resend`); fora disso nada é enviado. Pedir de novo invalida o link anterior. Limite: 10 pedidos por IP a cada 15 minutos e 30 por dia.',
   auth: publicSecurity,
   body: resetRequestSchema,
   success: { status: 204, description: 'Pedido recebido. Se houver conta ativa com o e-mail, o link segue por e-mail.' },
@@ -29,7 +29,7 @@ documentOperation({
   tag: tags.accounts.name,
   summary: 'Criar uma nova senha com o link',
   description:
-    'Troca a senha usando o token do link, seja o de redefinição ou o de criação de senha enviado quando um administrador cadastra a conta. O token vale uma vez só; depois da troca, todas as sessões da conta são encerradas. Limite: 20 tentativas por IP a cada 15 minutos.',
+    'Troca a senha usando o token do link, seja o de redefinição ou o de criação de senha enviado quando um administrador cadastra a conta. O token vale uma vez só e confirma o e-mail da conta, se ainda não confirmado; o link de confirmação do cadastro não serve aqui. Depois da troca, todas as sessões da conta são encerradas. Limite: 20 tentativas por IP a cada 15 minutos.',
   auth: publicSecurity,
   body: resetConfirmSchema,
   success: { status: 204, description: 'Senha redefinida.' },

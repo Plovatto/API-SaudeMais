@@ -36,7 +36,8 @@ describe('example account', () => {
     const { db } = context;
     await db.execute(sql`
       update users set full_name = 'Visitante', email = 'outra@pessoa.com', phone = '+5511999999999',
-        birth_date = '1990-01-01', password_hash = 'x', deactivated_at = now() where id = ${EXAMPLE_MULTI_ID}
+        birth_date = '1990-01-01', password_hash = 'x', deactivated_at = now(), email_verified_at = null
+        where id = ${EXAMPLE_MULTI_ID}
     `);
     await db.execute(sql`delete from user_roles where user_id = ${EXAMPLE_MULTI_ID} and role = 'admin'`);
     await db.execute(sql`update doctor_profiles set appointment_duration_min = 45 where user_id = ${EXAMPLE_MULTI_ID}`);

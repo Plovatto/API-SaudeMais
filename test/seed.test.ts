@@ -42,6 +42,18 @@ describe('sample data', () => {
     expect(profile.rows).toEqual([{ council: 'CRM', registry_uf: 'SP' }]);
   });
 
+  it('creates every account with the e-mail confirmed', async () => {
+    const context = await buildUsersApp();
+
+    await context.modules.seed.service.seed();
+
+    const { rows } = await context.db.execute<{ total: number; pending: number }>(
+      sql`select count(*)::int as total, count(*) filter (where email_verified_at is null)::int as pending from users`,
+    );
+    expect(rows[0]?.total).toBeGreaterThan(0);
+    expect(rows[0]?.pending).toBe(0);
+  });
+
   it('seeds catalogs, doctors and patients without duplicating anything on a second run', async () => {
     const context = await buildUsersApp();
 

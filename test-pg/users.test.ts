@@ -1,40 +1,43 @@
 import type pg from 'pg';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/database/migrate.js';
 import { createDb } from '@/database/pg-client.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
-import { registration } from '../test/support/users.js';
+import { registerSchema } from '@/modules/users/user.model.js';
+import { registerAndVerify, registration } from '../test/support/users.js';
 import { createCleanPool } from './support/pg-test-pool.js';
 
 describe('users on PostgreSQL', () => {
   let pool: pg.Pool;
-  let app: ReturnType<typeof buildTestApp>['app'];
+  let context: ReturnType<typeof buildTestApp>;
 
   beforeAll(async () => {
     pool = await createCleanPool();
     await runMigrations(pool);
-    app = buildTestApp({}, { db: createDb(pool) }).app;
+    context = buildTestApp({}, { db: createDb(pool) });
   });
 
   afterAll(async () => {
     await pool.end();
   });
 
-  it('accepts only one of two simultaneous sign-ups with the same e-mail', async () => {
-    const [first, second] = await Promise.all([
-      request(app).post('/api/users/register').send(registration({ email: 'carla@email.com' })),
-      request(app).post('/api/users/register').send(registration({ email: 'CARLA@email.com' })),
-    ]);
+  it('keeps one account and one open link when the same e-mail signs up twice at once', async () => {
+    const signUp = (email: string) => context.modules.signUp.service.register(registerSchema.parse(registration({ email })));
 
-    expect([first.status, second.status].sort()).toEqual([201, 409]);
-    const users = await pool.query<{ total: number }>("select count(*)::int as total from users where email = 'carla@email.com'");
-    expect(users.rows[0]?.total).toBe(1);
+    await Promise.all([signUp('carla@email.com'), signUp('CARLA@email.com')]);
+    await context.mail.drain();
+
+    const { rows } = await pool.query<{ users: number; open: number }>(`
+      select count(distinct u.id)::int as users, count(t.id)::int as open
+      from users u left join password_reset_tokens t on t.user_id = u.id and t.used_at is null and t.revoked_at is null
+      where u.email = 'carla@email.com'
+    `);
+    expect(rows[0]).toEqual({ users: 1, open: 1 });
+    expect(context.mailer.sent.filter(({ to }) => to === 'carla@email.com')).toHaveLength(1);
   });
 
   it('generates time-ordered ids and keeps updated_at current', async () => {
-    const created = await request(app).post('/api/users/register').send(registration({ email: 'davi@email.com' }));
-    const id = (created.body as { id: string }).id;
+    const id = await registerAndVerify(context.app, { email: 'davi@email.com' });
 
     await pool.query("update users set full_name = 'Davi Souza' where id = $1", [id]);
     const row = await pool.query<{ version: string; touched: boolean }>(

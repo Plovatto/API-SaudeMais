@@ -64,7 +64,7 @@ export class AdminUserService {
     const user = await withConstraintConflicts(
       () =>
         this.accounts.createAccount(
-          { fullName, email, phone, passwordHash, roles, termsVersion: null, grantedBy: actor.actorId },
+          { fullName, email, phone, passwordHash, roles, termsVersion: null, grantedBy: actor.actorId, verified: true },
           async (tx, created) => {
             if (!(await this.repository.isActiveAdmin(tx, actor.actorId))) throw forbidden();
             if (doctorProfile) await this.saveDoctorProfile(tx, created.id, doctorProfile, inDoctorProfile);

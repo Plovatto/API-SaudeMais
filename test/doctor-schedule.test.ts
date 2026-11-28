@@ -6,7 +6,7 @@ import { WEEKDAYS, WORKDAYS } from '@/lib/week.js';
 import { DoctorScheduleRepository } from '@/modules/doctor-schedule/doctor-schedule.repository.js';
 import { DEFAULT_SCHEDULE, DoctorScheduleService } from '@/modules/doctor-schedule/doctor-schedule.service.js';
 import { EXAMPLE_DOCTOR } from '@/modules/seed/seed.data.js';
-import { as, buildUsersApp, login, registerAndLogin, registration } from './support/users.js';
+import { as, buildUsersApp, login, registerAndLogin, registerAndVerify } from './support/users.js';
 
 type Context = Awaited<ReturnType<typeof buildUsersApp>>;
 type Range = { startMin: number; endMin: number };
@@ -57,10 +57,7 @@ async function exampleDoctorToken(context: Context) {
 describe('access', () => {
   it('serves the schedule only to doctors', async () => {
     const context = await withDoctor();
-    await request(context.app)
-      .post('/api/users/register')
-      .send(registration({ fullName: 'Paulo Souza', email: 'paulo@email.com' }))
-      .expect(201);
+    await registerAndVerify(context.app, { fullName: 'Paulo Souza', email: 'paulo@email.com' });
     const patient = ((await login(context.app, { email: 'paulo@email.com' })).body as { token: string }).token;
 
     expect((await request(context.app).get(PATH)).status).toBe(401);

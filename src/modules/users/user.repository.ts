@@ -1,4 +1,4 @@
-import { and, eq, gt, gte, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gt, gte, isNotNull, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { runAfterCommit, type AfterCommit, type Database, type Transaction } from '../../database/pg-client.js';
 import { sessions } from '../../database/schema/sessions.js';
 import { termsAcceptances, userRoles, users, type Role } from '../../database/schema/users.js';
@@ -18,7 +18,18 @@ export function hasRole(role: Role): SQL<boolean> {
   return sql<boolean>`exists (select 1 from ${userRoles} where ${userRoles.userId} = ${users.id} and ${userRoles.role} = ${role})`;
 }
 
+export const isVerified = isNotNull(users.emailVerifiedAt);
+
 type Writer = Pick<Database, 'update' | 'delete'>;
+
+export async function markVerified(db: Pick<Database, 'update'>, userId: string, now: Date): Promise<boolean> {
+  const verified = await db
+    .update(users)
+    .set({ emailVerifiedAt: now })
+    .where(and(eq(users.id, userId), isNull(users.emailVerifiedAt)))
+    .returning({ id: users.id });
+  return verified.length > 0;
+}
 
 export async function applyNewPassword(
   db: Writer,
@@ -39,6 +50,11 @@ export async function applyNewPassword(
     .where(and(eq(sessions.userId, userId), keepSessionId ? ne(sessions.id, keepSessionId) : undefined));
 }
 
+async function acceptTerms(tx: Transaction, userId: string, termsVersion: string | null, acceptedAt: Date) {
+  if (!termsVersion) return;
+  await tx.insert(termsAcceptances).values({ userId, termsVersion, acceptedAt }).onConflictDoNothing();
+}
+
 export interface NewUser {
   fullName: string;
   email: string;
@@ -47,12 +63,16 @@ export interface NewUser {
   roles: Role[];
   termsVersion: string | null;
   grantedBy?: string | undefined;
+  verified: boolean;
   now: Date;
 }
 
-interface LoginCandidate extends PublicUser {
+export type PendingSignUp = Pick<NewUser, 'fullName' | 'phone' | 'passwordHash' | 'termsVersion' | 'now'>;
+
+export interface LoginCandidate extends PublicUser {
   passwordHash: string;
   deactivatedAt: Date | null;
+  emailVerifiedAt: Date | null;
 }
 
 interface NewSession {
@@ -89,19 +109,38 @@ export class UserRepository {
   }
 
   async createUser(
-    { fullName, email, phone, passwordHash, roles, termsVersion, grantedBy, now }: NewUser,
+    { fullName, email, phone, passwordHash, roles, termsVersion, grantedBy, verified, now }: NewUser,
     onCreated?: (tx: Transaction, user: PublicUser) => Promise<AfterCommit>,
   ): Promise<PublicUser> {
     const [user, afterCommit] = await this.db.transaction(async (tx) => {
-      const [row] = await tx.insert(users).values({ fullName, email, phone, passwordHash }).returning(userColumns);
+      if (verified) await tx.delete(users).where(and(eq(users.email, email), isNull(users.emailVerifiedAt)));
+      const [row] = await tx
+        .insert(users)
+        .values({ fullName, email, phone, passwordHash, emailVerifiedAt: verified ? now : null })
+        .returning(userColumns);
       if (!row) throw new Error('User insert returned no row');
       await tx.insert(userRoles).values(roles.map((role) => ({ userId: row.id, role, grantedBy, grantedAt: now })));
-      if (termsVersion) await tx.insert(termsAcceptances).values({ userId: row.id, termsVersion, acceptedAt: now });
+      await acceptTerms(tx, row.id, termsVersion, now);
       const created = { ...row, roles: [...roles].sort() };
       return [created, await onCreated?.(tx, created)] as const;
     });
     runAfterCommit(afterCommit);
     return user;
+  }
+
+  async replacePending(
+    tx: Transaction,
+    userId: string,
+    { fullName, phone, passwordHash, termsVersion, now }: PendingSignUp,
+  ): Promise<boolean> {
+    const replaced = await tx
+      .update(users)
+      .set({ fullName, phone: phone ?? null, passwordHash })
+      .where(and(eq(users.id, userId), isNull(users.emailVerifiedAt)))
+      .returning({ id: users.id });
+    if (replaced.length === 0) return false;
+    await acceptTerms(tx, userId, termsVersion, now);
+    return true;
   }
 
   async grantRoles(userId: string, roles: Role[], now: Date): Promise<void> {
@@ -117,6 +156,7 @@ export class UserRepository {
         ...publicUserColumns,
         passwordHash: users.passwordHash,
         deactivatedAt: users.deactivatedAt,
+        emailVerifiedAt: users.emailVerifiedAt,
       })
       .from(users)
       .where(eq(users.email, email));
@@ -202,6 +242,7 @@ export class UserRepository {
           eq(sessions.tokenHash, tokenHash),
           gt(sessions.expiresAt, now),
           isNull(users.deactivatedAt),
+          isVerified,
           or(isNull(users.passwordChangedAt), gte(sessions.createdAt, users.passwordChangedAt)),
         ),
       );
