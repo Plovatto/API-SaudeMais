@@ -7,7 +7,9 @@ import {
   bookings,
   notifications,
   passwordResetTokens,
+  pendingSignUps,
   settings,
+  signUpMails,
   users,
   type BookingStatus,
 } from '@/database/schema/index.js';
@@ -17,7 +19,14 @@ import { as, HOUR, registration, START } from './support/users.js';
 
 const MINUTE = 60_000;
 const DAY = 24 * HOUR;
-const NOTHING_PURGED = { sessions: 0, resetTokens: 0, notifications: 0, auditLogs: 0 };
+const NOTHING_PURGED = {
+  sessions: 0,
+  resetTokens: 0,
+  notifications: 0,
+  auditLogs: 0,
+  pendingSignUps: 0,
+  signUpMails: 0,
+};
 
 let context: Clinic;
 
@@ -232,10 +241,33 @@ describe('maintenance', () => {
       })),
     );
 
-    expect((await run()).purged).toEqual({ sessions: 0, resetTokens: 1, notifications: 1, auditLogs: 1 });
+    expect((await run()).purged).toEqual({ ...NOTHING_PURGED, resetTokens: 1, notifications: 1, auditLogs: 1 });
     context.clock.advance(1);
-    expect((await run()).purged).toEqual({ sessions: 2, resetTokens: 1, notifications: 1, auditLogs: 1 });
+    expect((await run()).purged).toEqual({ ...NOTHING_PURGED, sessions: 2, resetTokens: 1, notifications: 1, auditLogs: 1 });
     expect((await run()).purged).toEqual(NOTHING_PURGED);
     expect(await context.db.select({ id: passwordResetTokens.id }).from(passwordResetTokens)).toHaveLength(1);
+  });
+
+  it('deletes expired sign-up requests and the record of sign-up e-mails after 2 days', async () => {
+    const pending = (email: string, expiresAt: Date) => ({
+      email,
+      fullName: 'Pedido Pendente',
+      passwordHash: 'x',
+      termsVersion: '2026-11-13',
+      tokenHash: email.length.toString(16).padStart(64, '0'),
+      createdAt: new Date(expiresAt.getTime() - DAY),
+      expiresAt,
+    });
+    await context.db
+      .insert(pendingSignUps)
+      .values([pending('vencido@email.com', later(-1)), pending('valido.pedido@email.com', later(MINUTE))]);
+    await context.db.insert(signUpMails).values([
+      { email: 'antigo@email.com', kind: 'confirmation', sentAt: later(-2 * DAY - 1) },
+      { email: 'recente@email.com', kind: 'notice', sentAt: later(-2 * DAY + MINUTE) },
+    ]);
+
+    expect((await run()).purged).toEqual({ ...NOTHING_PURGED, pendingSignUps: 1, signUpMails: 1 });
+    const left = await context.db.select({ email: pendingSignUps.email }).from(pendingSignUps);
+    expect(left).toEqual([{ email: 'valido.pedido@email.com' }]);
   });
 });

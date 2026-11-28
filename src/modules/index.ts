@@ -23,6 +23,7 @@ import { createNotificationsModule } from './notifications/index.js';
 import { createPasswordResetModule } from './password-reset/index.js';
 import { createPatientBookingsModule } from './patient-bookings/index.js';
 import { createSeedModule } from './seed/index.js';
+import { createSignUpModule } from './sign-up/index.js';
 import { createUsersModule, type SessionPolicy } from './users/index.js';
 import { SessionCache } from './users/user.session-cache.js';
 
@@ -42,8 +43,13 @@ export function createModules(deps: ModulesDeps) {
     ...deps,
     onDelivered: (deliveries) => email.notifier.deliver(deliveries),
   });
-  const users = createUsersModule({ ...deps, notifications: notifications.service, sessions });
+  const users = createUsersModule({ ...deps, sessions });
   const passwordReset = createPasswordResetModule({ ...deps, sessions });
+  const signUp = createSignUpModule({
+    ...deps,
+    users: users.service,
+    notifications: notifications.service,
+  });
   const bookings = createBookingsModule({ db: deps.db, clock: deps.clock, notifications: notifications.service });
   const catalog = createCatalogModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const adminUsers = createAdminUsersModule({
@@ -119,6 +125,7 @@ export function createModules(deps: ModulesDeps) {
   return {
     users,
     passwordReset,
+    signUp,
     catalog,
     adminUsers,
     seed,
@@ -133,6 +140,7 @@ export function createModules(deps: ModulesDeps) {
     maintenance,
     routers: [
       users.router,
+      signUp.router,
       passwordReset.router,
       catalog.router,
       adminUsers.router,

@@ -12,7 +12,8 @@ API do Saúde+, um sistema de agendamento de consultas e exames para pacientes, 
 
 ## Funcionalidades
 
-- Cadastro, login com token opaco guardado como hash, sessões revogáveis e redefinição de senha por e-mail
+- Cadastro só depois da confirmação do e-mail por link, sem revelar quais e-mails já têm conta; os pedidos não confirmados vencem em 24 horas e são apagados
+- Login com token opaco guardado como hash, sessões revogáveis e redefinição de senha por e-mail
 - Perfis de paciente, médico e administrador, concedidos só pelo administrador
 - Vagas geradas pela agenda do médico, pelo horário da unidade e pela política, no fuso de São Paulo
 - Reserva dupla impedida no próprio banco por exclusion constraints, mesmo com pedidos simultâneos
@@ -144,7 +145,7 @@ A API roda em Docker na [Northflank](https://northflank.com/), com o banco no [N
 
 O `Dockerfile` tem dois estágios e usuário sem privilégios. A imagem já define `NODE_ENV=production` e escuta na porta `8080`. Em produção, `TRUST_PROXY_HOPS`, `CORS_ORIGIN` (só a origem do front, ex.: `https://saudemais.plovatto.dev`), `APP_PUBLIC_URL` (endereço do front usado nos links dos e-mails), `DATABASE_URL` e `MAIL_DRIVER=smtp` com `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` são obrigatórias. `SMTP_HOST` e `SMTP_PORT` têm padrão `smtp.gmail.com` e `465`.
 
-A manutenção (pedidos expirados, conclusões automáticas, lembretes e limpeza) roda dentro da própria API. O simulador do laboratório é um job agendado com a mesma imagem, comando `node dist/scripts/lab-simulator.js`, frequência `0 9 * * *` (UTC, 06:00 em São Paulo) e as variáveis `LAB_API_URL` e `LAB_API_KEY`. Para rodar a manutenção como job em vez de dentro da API, use o comando `node dist/jobs/run.js maintenance` e defina `MAINTENANCE_SCHEDULER=false` no serviço.
+A manutenção (pedidos expirados, conclusões automáticas, lembretes e limpeza, inclusive dos pedidos de cadastro vencidos) roda dentro da própria API. O simulador do laboratório é um job agendado com a mesma imagem, comando `node dist/scripts/lab-simulator.js`, frequência `0 9 * * *` (UTC, 06:00 em São Paulo) e as variáveis `LAB_API_URL` e `LAB_API_KEY`. Para rodar a manutenção como job em vez de dentro da API, use o comando `node dist/jobs/run.js maintenance` e defina `MAINTENANCE_SCHEDULER=false` no serviço.
 
 ## Testes
 

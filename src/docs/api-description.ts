@@ -49,6 +49,7 @@ Códigos comuns a todas as rotas. Cada rota lista também os códigos específic
 | \`EXAMPLE_ACCOUNT_RESTRICTED\` | 403 | A conta de exemplo tentou uma alteração que a restauração diária não desfaz; veja Contas de exemplo |
 | \`INVALID_API_KEY\` | 401 | Rota do laboratório sem a chave \`X-Api-Key\` ou com chave inválida ou revogada |
 | \`INVALID_RESET_TOKEN\` | 400 | Link de redefinição de senha inválido, usado ou vencido |
+| \`INVALID_VERIFICATION_TOKEN\` | 400 | Link de confirmação de e-mail inválido, usado ou vencido |
 | \`INVALID_CURRENT_PASSWORD\` | 422 | A senha atual informada na troca de senha está errada |
 | \`NOT_FOUND\` | 404 | O registro pedido não existe |
 | \`EMAIL_TAKEN\` | 409 | O e-mail já pertence a outra conta, sem distinguir maiúsculas |
@@ -97,7 +98,7 @@ Códigos comuns a todas as rotas. Cada rota lista também os códigos específic
 
 ## Autenticação
 
-Crie uma conta em \`POST /api/users/register\` e entre em \`POST /api/users/login\` para receber o token. As rotas que exigem login mostram um cadeado e recebem o token no cabeçalho:
+Peça a conta em \`POST /api/users/register\`; ela é criada quando a pessoa confirma o link recebido por e-mail em \`POST /api/users/verify-email\`, que já devolve o token da sessão, sem precisar de login à parte. Depois, entre em \`POST /api/users/login\` para receber um novo token. As rotas que exigem login mostram um cadeado e recebem o token no cabeçalho:
 
 \`\`\`http
 Authorization: Bearer <token>

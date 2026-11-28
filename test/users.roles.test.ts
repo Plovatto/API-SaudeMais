@@ -15,7 +15,7 @@ import { TEST_CORS_ORIGIN } from './support/build-test-app.js';
 import { createTestDb } from './support/create-test-db.js';
 import { fixedClock } from './support/fixed-clock.js';
 import { MemoryMailer } from './support/memory-mailer.js';
-import { as, login, registration, START } from './support/users.js';
+import { as, createPatient, login, START } from './support/users.js';
 
 const ADMIN = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
 
@@ -54,9 +54,8 @@ describe('role authorization', () => {
   });
 
   it('refuses an account without the required role', async () => {
-    const { app } = await buildRolesApp();
-    await request(app).post('/api/users/register').send(registration()).expect(201);
-    const token = await tokenOf(app, 'ana.silva@email.com', 'senha-segura-123');
+    const { app, users } = await buildRolesApp();
+    const token = await createPatient({ auth: users.service }, 'ana.silva@email.com');
 
     const response = await request(app).get('/probe/admin').set(as(token));
 
@@ -89,11 +88,8 @@ describe('initial accounts', () => {
   });
 
   it('refuses to promote an existing account whose password does not match', async () => {
-    const { app, db, users } = await buildRolesApp();
-    await request(app)
-      .post('/api/users/register')
-      .send(registration({ email: ADMIN.email }))
-      .expect(201);
+    const { db, users } = await buildRolesApp();
+    await createPatient({ auth: users.service }, ADMIN.email);
 
     await expect(users.bootstrap(ADMIN)).rejects.toThrow(/password does not match/);
     const rows = await db.execute<{ total: number }>(
@@ -103,11 +99,8 @@ describe('initial accounts', () => {
   });
 
   it('can run on every start without duplicating accounts, and promotes an existing account that proves its password', async () => {
-    const { app, db, users } = await buildRolesApp();
-    await request(app)
-      .post('/api/users/register')
-      .send(registration({ email: ADMIN.email, password: ADMIN.password, passwordConfirmation: ADMIN.password }))
-      .expect(201);
+    const { db, users } = await buildRolesApp();
+    await users.service.ensureAccount({ fullName: 'Ana Maria Silva', ...ADMIN, roles: ['patient'] });
 
     await users.bootstrap(ADMIN);
     await users.bootstrap(ADMIN);

@@ -1,8 +1,9 @@
-import { and, eq, gt, gte, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../../database/pg-client.js';
 import { passwordResetTokens, type ResetTokenPurpose } from '../../database/schema/password-reset-tokens.js';
 import { users } from '../../database/schema/users.js';
 import { recordAudit, type AuditEntry } from '../../lib/audit.js';
+import { withinSendLimits } from '../../lib/send-limits.js';
 import { HOUR } from '../../lib/time.js';
 import { applyNewPassword } from '../users/user.repository.js';
 
@@ -33,17 +34,13 @@ export class PasswordResetRepository {
   issue({ userId, requestedBy, tokenHash, now, expiresAt, audit }: NewResetToken): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_NAMESPACE}, hashtext(${userId}))`);
-      const recentSince = new Date(now.getTime() - this.limits.minIntervalMs);
-      const hourSince = new Date(now.getTime() - HOUR);
-      const since = new Date(Math.min(recentSince.getTime(), hourSince.getTime()));
-      const [counts] = await tx
-        .select({
-          lastHour: sql<number>`count(*) filter (where ${passwordResetTokens.createdAt} >= ${hourSince})::int`,
-          recent: sql<number>`count(*) filter (where ${passwordResetTokens.createdAt} > ${recentSince})::int`,
-        })
-        .from(passwordResetTokens)
-        .where(and(eq(passwordResetTokens.userId, userId), gte(passwordResetTokens.createdAt, since)));
-      if (!counts || counts.lastHour >= this.limits.perUserPerHour || counts.recent > 0) return false;
+      const allowed = await withinSendLimits(
+        tx,
+        { table: passwordResetTokens, sentAt: passwordResetTokens.createdAt, scope: eq(passwordResetTokens.userId, userId) },
+        now,
+        { max: this.limits.perUserPerHour, windowMs: HOUR, minIntervalMs: this.limits.minIntervalMs },
+      );
+      if (!allowed) return false;
       await tx
         .update(passwordResetTokens)
         .set({ revokedAt: now })

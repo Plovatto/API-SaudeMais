@@ -1,6 +1,7 @@
 import { and, eq, gt, gte, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { runAfterCommit, type AfterCommit, type Database, type Transaction } from '../../database/pg-client.js';
 import { sessions } from '../../database/schema/sessions.js';
+import { pendingSignUps } from '../../database/schema/sign-ups.js';
 import { termsAcceptances, userRoles, users, type Role } from '../../database/schema/users.js';
 import { isoOrNull } from '../../lib/time.js';
 import type { Profile, PublicUser } from './user.model.js';
@@ -16,6 +17,12 @@ export const publicUserColumns = {
 
 export function hasRole(role: Role): SQL<boolean> {
   return sql<boolean>`exists (select 1 from ${userRoles} where ${userRoles.userId} = ${users.id} and ${userRoles.role} = ${role})`;
+}
+
+const EMAIL_LOCK = 727_006;
+
+export async function lockEmail(tx: Transaction, email: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${EMAIL_LOCK}, hashtext(lower(${email})))`);
 }
 
 type Writer = Pick<Database, 'update' | 'delete'>;
@@ -48,6 +55,18 @@ export interface NewUser {
   termsVersion: string | null;
   grantedBy?: string | undefined;
   now: Date;
+}
+
+export async function insertAccount(
+  tx: Transaction,
+  { fullName, email, phone, passwordHash, roles, termsVersion, grantedBy, now }: NewUser,
+): Promise<PublicUser> {
+  await tx.delete(pendingSignUps).where(eq(pendingSignUps.email, email));
+  const [row] = await tx.insert(users).values({ fullName, email, phone, passwordHash }).returning(userColumns);
+  if (!row) throw new Error('User insert returned no row');
+  await tx.insert(userRoles).values(roles.map((role) => ({ userId: row.id, role, grantedBy, grantedAt: now })));
+  if (termsVersion) await tx.insert(termsAcceptances).values({ userId: row.id, termsVersion, acceptedAt: now });
+  return { ...row, roles: [...roles].sort() };
 }
 
 interface LoginCandidate extends PublicUser {
@@ -89,15 +108,12 @@ export class UserRepository {
   }
 
   async createUser(
-    { fullName, email, phone, passwordHash, roles, termsVersion, grantedBy, now }: NewUser,
+    account: NewUser,
     onCreated?: (tx: Transaction, user: PublicUser) => Promise<AfterCommit>,
   ): Promise<PublicUser> {
     const [user, afterCommit] = await this.db.transaction(async (tx) => {
-      const [row] = await tx.insert(users).values({ fullName, email, phone, passwordHash }).returning(userColumns);
-      if (!row) throw new Error('User insert returned no row');
-      await tx.insert(userRoles).values(roles.map((role) => ({ userId: row.id, role, grantedBy, grantedAt: now })));
-      if (termsVersion) await tx.insert(termsAcceptances).values({ userId: row.id, termsVersion, acceptedAt: now });
-      const created = { ...row, roles: [...roles].sort() };
+      await lockEmail(tx, account.email);
+      const created = await insertAccount(tx, account);
       return [created, await onCreated?.(tx, created)] as const;
     });
     runAfterCommit(afterCommit);

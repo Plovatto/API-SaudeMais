@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '@/config/logger.js';
 import { CLINIC_TIME_ZONE, startOfDayIn } from '@/lib/time.js';
 import { PasswordResetRepository } from '@/modules/password-reset/password-reset.repository.js';
-import { buildUsersApp, login, nextResetToken, registerAndLogin, registration, START } from './support/users.js';
+import { buildUsersApp, login, nextResetToken, registerAndLogin, START } from './support/users.js';
 
 type Context = Awaited<ReturnType<typeof buildUsersApp>>;
 const MINUTE = 60_000;
@@ -113,8 +113,9 @@ describe('POST /api/password-reset/request', () => {
     const context = await buildUsersApp();
     const ids: string[] = [];
     for (const email of ['a@email.com', 'b@email.com', 'c@email.com']) {
-      const created = await request(context.app).post('/api/users/register').send(registration({ email }));
-      ids.push((created.body as { id: string }).id);
+      await context.auth.ensureAccount({ fullName: 'Paciente', email, password: 'senha-segura-123', roles: ['patient'] });
+      const { rows } = await context.db.execute<{ id: string }>(sql`select id from users where email = ${email}`);
+      ids.push(rows[0]?.id ?? '');
     }
     const resets = new PasswordResetRepository(context.db, { perUserPerHour: 5, minIntervalMs: 30_000 });
     const dayStart = startOfDayIn(CLINIC_TIME_ZONE, context.clock.now()).getTime();

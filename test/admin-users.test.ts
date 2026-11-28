@@ -3,7 +3,17 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
-import { anyText, as, buildUsersApp, HOUR, login, registration } from './support/users.js';
+import { registerSchema } from '@/modules/users/user.model.js';
+import {
+  anyText,
+  as,
+  buildUsersApp,
+  HOUR,
+  login,
+  registerAndVerify,
+  registration,
+  takeVerificationToken,
+} from './support/users.js';
 
 const ADMIN = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
 
@@ -20,10 +30,8 @@ async function withAdmin() {
 
 type Context = Awaited<ReturnType<typeof withAdmin>>;
 
-async function register(context: { app: Context['app'] }, overrides: Record<string, unknown> = {}) {
-  const created = await request(context.app).post('/api/users/register').send(registration(overrides)).expect(201);
-  return (created.body as { id: string }).id;
-}
+const register = (context: { app: Context['app'] }, overrides: Record<string, unknown> = {}) =>
+  registerAndVerify(context.app, overrides);
 
 const call = (
   context: { app: Context['app'] },
@@ -627,5 +635,28 @@ describe('POST /api/admin/users', () => {
     await context.mail.drain();
     expect(await accountsWith(context, person.email)).toBe(0);
     expect(context.mailer.sent.map((message) => message.to)).not.toContain(person.email);
+  });
+});
+
+describe('pending sign-up requests', () => {
+  it('stop being valid once an admin creates an account with the same e-mail', async () => {
+    const context = await withAdmin();
+    await context.modules.signUp.service.register(
+      registerSchema.parse(registration({ email: 'carla.mendes@email.com' })),
+      null,
+    );
+    const pendingLink = await takeVerificationToken(context, 'carla.mendes@email.com');
+
+    await call(context, context.admin.token, 'post', '/api/admin/users', {
+      fullName: 'Carla Mendes',
+      email: 'carla.mendes@email.com',
+      role: 'patient',
+    }).expect(201);
+
+    const { rows } = await context.db.execute<{ total: number }>(
+      sql`select count(*)::int as total from pending_sign_ups`,
+    );
+    expect(rows[0]?.total).toBe(0);
+    await request(context.app).post('/api/users/verify-email').send({ token: pendingLink }).expect(400);
   });
 });

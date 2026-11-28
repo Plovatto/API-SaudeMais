@@ -129,12 +129,11 @@ describe('notification e-mails', () => {
     await createAdmin(context, 'admin.um@email.com');
     const quiet = await createAdmin(context, 'admin.dois@email.com');
     await choose(quiet, { preferences: [{ topic: 'user_registration', enabled: false }] }).expect(200);
-    await vi.waitFor(() => expect(sentTo('admin.um@email.com')).toHaveLength(1));
 
     await signUp(context.app, 'nova.paciente@email.com');
 
-    await vi.waitFor(() => expect(sentTo('admin.um@email.com')).toHaveLength(2));
-    const last = sentTo('admin.um@email.com')[1];
+    await vi.waitFor(() => expect(sentTo('admin.um@email.com')).toHaveLength(1));
+    const last = sentTo('admin.um@email.com')[0];
     expect(last).toMatchObject({ subject: 'Nova conta no Saúde+ · Saúde+' });
     expect(last?.text).toContain('https://app.saudemais.test/admin/usuarios');
     expect(last?.text).not.toContain('nova.paciente@email.com');

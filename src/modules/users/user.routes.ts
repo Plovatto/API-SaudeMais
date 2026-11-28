@@ -17,7 +17,6 @@ import { limitRequests } from '../../middleware/rate-limit.js';
 import type { UserController } from './user.controller.js';
 import {
   currentSession,
-  emailConflicts,
   invalidCredentials,
   invalidCurrentPassword,
   sessionNotFound,
@@ -30,8 +29,6 @@ import {
   loginSchema,
   normalizeEmail,
   profileSchema,
-  publicUserSchema,
-  registerSchema,
   sessionSchema,
   updateProfileSchema,
 } from './user.model.js';
@@ -45,29 +42,12 @@ const ipOf = (req: Request) => ipKeyGenerator(req.ip ?? '');
 
 documentOperation({
   method: 'post',
-  path: '/api/users/register',
-  operationId: 'registerUser',
-  tag: tags.accounts.name,
-  summary: 'Criar conta',
-  description:
-    'Cria uma conta de paciente e registra o aceite dos termos de uso e da política de privacidade em vigor. O e-mail é comparado sem distinguir maiúsculas. Para entrar, use depois o login. Limite: 10 cadastros por hora por IP.',
-  auth: publicSecurity,
-  body: registerSchema,
-  success: { status: 201, description: 'Conta criada, só com o perfil de paciente.', schema: publicUserSchema },
-  errors: {
-    409: errorResponse('E-mail já cadastrado (`EMAIL_TAKEN`).', fieldErrorExample(emailConflicts.users_email_key)),
-    503: serverBusyResponse,
-  },
-});
-
-documentOperation({
-  method: 'post',
   path: '/api/users/login',
   operationId: 'login',
   tag: tags.accounts.name,
   summary: 'Entrar',
   description:
-    'Confere e-mail e senha e devolve um token de sessão. Sem "Lembrar de mim", a sessão expira após 12 horas sem uso; com ele, dura 7 dias. Nenhuma sessão passa de 7 dias. Senha errada e e-mail inexistente recebem a mesma resposta. Limites: 30 tentativas por IP e 5 senhas erradas por e-mail e IP a cada 15 minutos, e 50 senhas erradas por e-mail por hora. Esse último limite não vale para um IP que já tem sessão da conta, para que errar a senha de alguém não tranque essa pessoa no aparelho que ela usa.',
+    'Confere e-mail e senha e devolve um token de sessão. Um cadastro cujo e-mail ainda não foi confirmado não tem conta e recebe a mesma resposta de e-mail inexistente. Sem "Lembrar de mim", a sessão expira após 12 horas sem uso; com ele, dura 7 dias. Nenhuma sessão passa de 7 dias. Senha errada e e-mail inexistente recebem a mesma resposta. Limites: 30 tentativas por IP e 5 senhas erradas por e-mail e IP a cada 15 minutos, e 50 senhas erradas por e-mail por hora. Esse último limite não vale para um IP que já tem sessão da conta, para que errar a senha de alguém não tranque essa pessoa no aparelho que ela usa.',
   auth: publicSecurity,
   body: loginSchema,
   success: { status: 200, description: 'Login feito.', schema: loginResponseSchema },
@@ -185,7 +165,6 @@ interface UserRouterDeps {
 }
 
 export function createUserRouter({ controller, requireAuth, knownDevice }: UserRouterDeps): Router {
-  const registerLimit = limitRequests(10, 60 * MINUTE);
   const loginLimitByIp = limitRequests(30, 15 * MINUTE);
   const loginLimitByEmailAndIp = limitRequests(5, 15 * MINUTE, {
     skipSuccessfulRequests: true,
@@ -205,7 +184,6 @@ export function createUserRouter({ controller, requireAuth, knownDevice }: UserR
   });
 
   const router = Router();
-  router.post('/api/users/register', registerLimit, controller.register);
   router.post('/api/users/login', noStore, loginLimitByIp, loginLimitByEmailAndIp, loginLimitByEmail, controller.login);
   router.post('/api/users/logout', sessionLimit, requireAuth, controller.logout);
   router.get('/api/me', noStore, profileLimit, requireAuth, controller.profile);

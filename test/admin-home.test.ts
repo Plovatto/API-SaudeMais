@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
-import { as, buildUsersApp, login, registration } from './support/users.js';
+import { as, buildUsersApp, login, registerAndVerify } from './support/users.js';
 
 const ADMIN = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
 
@@ -17,7 +17,7 @@ describe('GET /api/admin/home', () => {
   it('counts only active accounts per role', async () => {
     const context = await withAdmin();
     for (const email of ['ana@email.com', 'bruno@email.com', 'carla@email.com']) {
-      await request(context.app).post('/api/users/register').send(registration({ email })).expect(201);
+      await registerAndVerify(context.app, { email });
     }
     await context.db.execute(sql`update users set deactivated_at = now() where email = 'carla@email.com'`);
     const [bruno] = (
@@ -47,10 +47,7 @@ describe('GET /api/admin/home', () => {
   it('counts the appointments of the São Paulo day, without the cancelled and the expired ones', async () => {
     const context = await withAdmin();
     await context.modules.seed.service.seed();
-    await request(context.app)
-      .post('/api/users/register')
-      .send(registration({ email: 'ana@email.com' }))
-      .expect(201);
+    await registerAndVerify(context.app, { email: 'ana@email.com' });
     const insert = (email: string, startsAt: string, status = 'confirmed') =>
       context.db.execute(sql`
         insert into bookings (kind, patient_id, unit_id, doctor_id, specialty_id, visit_type, starts_at, ends_at, status, cancelled_at, cancelled_by_role)
@@ -77,7 +74,7 @@ describe('GET /api/admin/home', () => {
 
   it('is only for admins', async () => {
     const context = await withAdmin();
-    await request(context.app).post('/api/users/register').send(registration()).expect(201);
+    await registerAndVerify(context.app);
     const patient = ((await login(context.app).expect(200)).body as { token: string }).token;
 
     expect((await request(context.app).get('/api/admin/home')).status).toBe(401);

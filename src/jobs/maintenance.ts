@@ -1,11 +1,13 @@
 import { asc, inArray, lt, lte, sql } from 'drizzle-orm';
+import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { logger } from '../config/logger.js';
-import type { Database } from '../database/pg-client.js';
+import type { Database, Transaction } from '../database/pg-client.js';
 import { settings } from '../database/schema/catalog.js';
 import { auditLogs } from '../database/schema/audit-logs.js';
 import { notifications } from '../database/schema/notifications.js';
 import { passwordResetTokens } from '../database/schema/password-reset-tokens.js';
 import { sessions } from '../database/schema/sessions.js';
+import { pendingSignUps, signUpMails } from '../database/schema/sign-ups.js';
 import type { Clock } from '../lib/clock.js';
 import { readSettings } from '../lib/settings.js';
 import { DAY, HOUR } from '../lib/time.js';
@@ -16,30 +18,28 @@ import type { NotificationsService } from '../modules/notifications/notification
 const MAINTENANCE_LOCK = 727_004;
 
 const RESET_TOKEN_RETENTION = 48 * HOUR;
-const AUDIT_PURGE_BATCH = 5000;
+const SIGN_UP_MAIL_RETENTION = 2 * DAY;
+const PURGE_BATCH = 5000;
 
-async function purgeAuditLogs(db: Database, before: Date): Promise<number> {
+async function purgeInBatches(
+  db: Database,
+  deleteBatch: (tx: Transaction, limit: number) => Promise<unknown[]>,
+): Promise<number> {
   let purged = 0;
   for (;;) {
-    const batch = await db.transaction((tx) =>
-      tx
-        .delete(auditLogs)
-        .where(
-          inArray(
-            auditLogs.id,
-            tx
-              .select({ id: auditLogs.id })
-              .from(auditLogs)
-              .where(lt(auditLogs.createdAt, before))
-              .orderBy(asc(auditLogs.createdAt))
-              .limit(AUDIT_PURGE_BATCH),
-          ),
-        )
-        .returning({ id: auditLogs.id }),
-    );
+    const batch = await db.transaction((tx) => deleteBatch(tx, PURGE_BATCH));
     purged += batch.length;
-    if (batch.length < AUDIT_PURGE_BATCH) return purged;
+    if (batch.length < PURGE_BATCH) return purged;
   }
+}
+
+function purgeBefore(db: Database, table: PgTable, id: AnyPgColumn, at: AnyPgColumn, before: Date) {
+  return purgeInBatches(db, (tx, limit) =>
+    tx
+      .delete(table)
+      .where(inArray(id, tx.select({ id }).from(table).where(lt(at, before)).orderBy(asc(at)).limit(limit)))
+      .returning({ id }),
+  );
 }
 
 interface MaintenanceDeps {
@@ -104,9 +104,28 @@ export function createMaintenance({
         },
       };
     });
-    const auditLogsPurged = await purgeAuditLogs(db, before(retention.auditDays * DAY));
+    const auditLogsPurged = await purgeBefore(
+      db,
+      auditLogs,
+      auditLogs.id,
+      auditLogs.createdAt,
+      before(retention.auditDays * DAY),
+    );
+    const pendingSignUpsPurged = await purgeBefore(db, pendingSignUps, pendingSignUps.id, pendingSignUps.expiresAt, now);
+    const signUpMailsPurged = await purgeBefore(
+      db,
+      signUpMails,
+      signUpMails.id,
+      signUpMails.sentAt,
+      before(SIGN_UP_MAIL_RETENTION),
+    );
     notificationsService.forget(recipients);
-    return { ...purged, auditLogs: auditLogsPurged };
+    return {
+      ...purged,
+      auditLogs: auditLogsPurged,
+      pendingSignUps: pendingSignUpsPurged,
+      signUpMails: signUpMailsPurged,
+    };
   };
 
   const run = async () => ({

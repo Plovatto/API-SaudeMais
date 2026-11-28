@@ -3,11 +3,11 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { buildTestApp } from './support/build-test-app.js';
 import { createTestDb } from './support/create-test-db.js';
-import { anyText, buildUsersApp, HOUR, login, registration, START } from './support/users.js';
+import { anyText, buildUsersApp, HOUR, login, registerAndVerify, START } from './support/users.js';
 
 async function withAccount() {
   const context = await buildUsersApp();
-  await request(context.app).post('/api/users/register').send(registration()).expect(201);
+  await registerAndVerify(context.app);
   return context;
 }
 
@@ -98,7 +98,7 @@ describe('POST /api/users/login', () => {
   it('stores no address when the forwarded one is not a valid IP', async () => {
     const db = await createTestDb();
     const { app } = buildTestApp({ TRUST_PROXY_HOPS: 2 }, { db });
-    await request(app).post('/api/users/register').send(registration()).expect(201);
+    await registerAndVerify(app);
 
     const response = await login(app).set('X-Forwarded-For', 'not-an-ip, 10.0.0.1');
 
@@ -121,10 +121,7 @@ describe('POST /api/users/login', () => {
 
   it('blocks an e-mail after 5 wrong passwords from the same address while other accounts keep working', async () => {
     const { app } = await withAccount();
-    await request(app)
-      .post('/api/users/register')
-      .send(registration({ email: 'bruno@email.com' }))
-      .expect(201);
+    await registerAndVerify(app, { email: 'bruno@email.com' });
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await login(app, { password: 'senha-errada-123' }).expect(401);
     }
@@ -140,7 +137,7 @@ describe('POST /api/users/login', () => {
   it('keeps the owner signing in from a known address after wrong passwords from many others', async () => {
     const db = await createTestDb();
     const { app } = buildTestApp({ TRUST_PROXY_HOPS: 1 }, { db });
-    await request(app).post('/api/users/register').send(registration()).expect(201);
+    await registerAndVerify(app);
     const from = (ip: string, body: Record<string, unknown> = {}) => login(app, body).set('X-Forwarded-For', ip);
     await from('198.51.100.1').expect(200);
     for (let attempt = 0; attempt < 50; attempt += 1) {
