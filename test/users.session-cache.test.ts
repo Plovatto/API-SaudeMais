@@ -142,7 +142,8 @@ describe('session cache invalidation', () => {
   });
 
   it('drops every session when a password reset is confirmed', async () => {
-    const { app, auth, mail, mailer, token } = await withPatient();
+    const { app, auth, clock, mail, mailer, token } = await withPatient();
+    clock.advance(HOUR);
     const reset = await nextResetToken({ mail, mailer }, () =>
       request(app).post('/api/password-reset/request').send({ email: 'ana.silva@email.com' }).expect(204),
     );
