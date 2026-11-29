@@ -32,12 +32,12 @@ const encounterDoctors = alias(users, 'encounter_doctors');
 const doctorSpecialties = (doctorId: string) =>
   sql`select ${doctorProfiles.specialtyId} from ${doctorProfiles} where ${doctorProfiles.userId} = ${doctorId}`;
 
-const filters: Record<EncounterFilter, (doctorId: string) => SQL | undefined> = {
-  all: () => undefined,
-  mine: (doctorId) => and(eq(bookings.kind, 'appointment'), eq(bookings.doctorId, doctorId)),
-  specialties: (doctorId) =>
-    and(eq(bookings.kind, 'appointment'), sql`${bookings.specialtyId} in (${doctorSpecialties(doctorId)})`),
-};
+function filterWhere(filter: EncounterFilter, doctorId: string): SQL | undefined {
+  if (filter === 'mine') return and(eq(bookings.kind, 'appointment'), eq(bookings.doctorId, doctorId));
+  if (filter === 'specialties')
+    return and(eq(bookings.kind, 'appointment'), sql`${bookings.specialtyId} in (${doctorSpecialties(doctorId)})`);
+  return undefined;
+}
 
 const byBooking = <T extends { bookingId: string }>(rows: readonly T[]) => {
   const map = new Map<string, T[]>();
@@ -156,7 +156,7 @@ export async function readEncounters(scope: ChartScope, filter: EncounterFilter)
   const page = await tx
     .select({ ...sortColumns, id: bookings.id, kind: bookings.kind })
     .from(bookings)
-    .where(and(eq(bookings.patientId, patientId), filters[filter](doctorId), afterWhere))
+    .where(and(eq(bookings.patientId, patientId), filterWhere(filter, doctorId), afterWhere))
     .orderBy(...orderBy)
     .limit(limit + 1);
   const ids = (kind: 'appointment' | 'exam') => page.filter((row) => row.kind === kind).map((row) => row.id);
