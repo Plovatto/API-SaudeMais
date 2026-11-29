@@ -108,7 +108,7 @@ export const createUserSchema = registry.register(
           role === 'doctor'
             ? {
                 pt: 'Informe especialidade, unidade e registro do médico.',
-                en: 'Enter the doctor specialty, unit and registration.',
+                en: "Enter the doctor's specialty, unit and registration.",
               }
             : {
                 pt: 'Envie o perfil médico só para o perfil de médico.',

@@ -17,7 +17,7 @@ export const doctorAppointmentsQuery = paginationQuery
       .enum(agendaTabs, {
         ...localized({
           pt: 'Escolha entre a confirmar, confirmadas, aguardando registro, histórico e todas.',
-          en: 'Choose between to confirm, confirmed, awaiting record, history and all.',
+          en: 'Choose one of: to confirm, confirmed, awaiting record, history or all.',
         }),
       })
       .default('pending')

@@ -118,6 +118,25 @@ describe('POST /api/appointments/:id/complete with metrics', () => {
     expect(await storedMetrics(awaiting.id)).toEqual([]);
   });
 
+  it('explains invalid metrics in English when Accept-Language is en', async () => {
+    const awaiting = await started(party, slot('2026-12-17', '11:00'), slot('2026-11-17', '11:30'));
+
+    const response = await record(party.doctor, 'complete', awaiting.id, {
+      startsAt: awaiting.startsAt,
+      metrics: { systolic: 120, weightKg: 70.123 },
+    }).set('Accept-Language', 'en');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      message: 'Invalid data.',
+      code: 'VALIDATION_ERROR',
+      fields: {
+        'metrics.diastolic': 'Enter the diastolic pressure together with the systolic.',
+        'metrics.weightKg': 'Enter the weight with at most two decimal places.',
+      },
+    });
+  });
+
   it('saves no metrics when the completion is refused with 409', async () => {
     const future = await book(party.patient, party.owner, slot('2026-12-15', '11:30'));
     await confirm(party.doctor, future.id, { startsAt: future.startsAt }).expect(200);
