@@ -19,6 +19,9 @@ describe('negotiateLocale', () => {
     ['a refused language', 'en;q=0,pt;q=0.1', 'pt'],
     ['upper case tags', 'EN-GB', 'en'],
     ['malformed weights', 'en;q=abc,pt;q=0.3', 'pt'],
+    ['the wildcard covering languages not listed', 'en;q=0.5,*', 'pt'],
+    ['a refused default', 'pt;q=0', 'en'],
+    ['every language refused', 'pt;q=0,en;q=0', 'pt'],
   ])('resolves %s', (_case, header, locale) => {
     expect(negotiateLocale(header)).toBe(locale);
   });
@@ -27,7 +30,7 @@ describe('negotiateLocale', () => {
     expect(DEFAULT_LOCALE).toBe('pt');
   });
 
-  it('ignores headers longer than any real browser sends', () => {
+  it('reads only the first ranges of headers longer than any real browser sends', () => {
     expect(negotiateLocale(`${'xx;q=0.1,'.repeat(200)}en`)).toBe('pt');
   });
 });

@@ -114,6 +114,7 @@ export class SeedService {
       state.email.toLowerCase() === EXAMPLE_MULTI.email &&
       state.phone === null &&
       state.birthDate === null &&
+      state.locale === null &&
       state.deactivatedAt === null &&
       state.roles.join() === roles.join() &&
       state.profile?.specialtyId === specialty.id &&

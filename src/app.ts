@@ -64,8 +64,8 @@ export function createApp({ config = env, logger = defaultLogger, routers = [] }
     }),
   );
   app.use(cors({ origin: config.CORS_ORIGIN, maxAge: 600 }));
-  app.use(express.json({ limit: '100kb' }));
   app.use(resolveLocale);
+  app.use(express.json({ limit: '100kb' }));
 
   app.use(createHealthRouter());
   app.use(
