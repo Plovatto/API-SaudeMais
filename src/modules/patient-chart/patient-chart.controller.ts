@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import { actorOf } from '../../middleware/auth.js';
 import { patientParams } from '../exam-results/exam-results.model.js';
-import { timelineQuery } from './patient-chart.model.js';
+import { encountersQuery, examsQuery } from './patient-chart.model.js';
 import type { PatientChartService } from './patient-chart.service.js';
 
 export function createPatientChartController(service: PatientChartService) {
@@ -9,9 +9,13 @@ export function createPatientChartController(service: PatientChartService) {
     summary: (async (req, res) => {
       res.json(await service.summary(patientParams.parse(req.params).patientId, actorOf(req)));
     }) satisfies RequestHandler,
-    timeline: (async (req, res) => {
+    encounters: (async (req, res) => {
       const { patientId } = patientParams.parse(req.params);
-      res.json(await service.timeline(patientId, timelineQuery.parse(req.query), actorOf(req)));
+      res.json(await service.encounters(patientId, encountersQuery.parse(req.query), actorOf(req)));
+    }) satisfies RequestHandler,
+    exams: (async (req, res) => {
+      const { patientId } = patientParams.parse(req.params);
+      res.json(await service.exams(patientId, examsQuery.parse(req.query), actorOf(req)));
     }) satisfies RequestHandler,
   };
 }
