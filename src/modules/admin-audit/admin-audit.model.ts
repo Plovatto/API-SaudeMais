@@ -69,7 +69,7 @@ const auditLogSchema = registry.register(
       description: '`user` para contas, `integration` para sistemas externos e `system` para rotinas automáticas.',
     }),
     actor: nullableRef(actorSchema).openapi({
-      description: 'Conta que agiu. Nulo para rotinas automáticas, integrações e contas que não existem mais.',
+      description: 'Conta que agiu. Nulo para rotinas automáticas, integrações, contas que não existem mais e contas excluídas pela própria pessoa.',
     }),
     action: z
       .string()

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
 import { notifications } from '../../database/schema/notifications.js';
 import { users, type Role } from '../../database/schema/users.js';
@@ -45,7 +45,13 @@ export class NotificationsRepository {
   constructor(private readonly db: Database) {}
 
   async insert(tx: Transaction, rows: NewNotification[]): Promise<void> {
-    await tx.insert(notifications).values(rows);
+    const anonymized = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(inArray(users.id, [...new Set(rows.map(({ userId }) => userId))]), isNotNull(users.anonymizedAt)));
+    const gone = new Set(anonymized.map(({ id }) => id));
+    const kept = rows.filter(({ userId }) => !gone.has(userId));
+    if (kept.length > 0) await tx.insert(notifications).values(kept);
   }
 
   async activeAdminIds(tx: Transaction): Promise<string[]> {

@@ -84,6 +84,7 @@ export async function insertAccount(
 interface LoginCandidate extends PublicUser {
   passwordHash: string;
   deactivatedAt: Date | null;
+  anonymizedAt: Date | null;
 }
 
 interface NewSession {
@@ -145,6 +146,7 @@ export class UserRepository {
         ...publicUserColumns,
         passwordHash: users.passwordHash,
         deactivatedAt: users.deactivatedAt,
+        anonymizedAt: users.anonymizedAt,
       })
       .from(users)
       .where(eq(users.email, email));

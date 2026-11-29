@@ -41,6 +41,8 @@ export const auditActions = [
   'translation_glossary.created',
   'translation_glossary.updated',
   'translation_glossary.deleted',
+  'user.data_exported',
+  'user.anonymized',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 
