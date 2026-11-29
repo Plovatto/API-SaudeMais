@@ -1,2 +1,0 @@
-ALTER TABLE "users" ADD COLUMN "anonymized_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "users" ADD CONSTRAINT "users_anonymized_check" CHECK (anonymized_at is null or (deactivated_at is not null and password_changed_at is not null and phone is null and birth_date is null and locale is null and email = 'deleted-' || id::text || '@anonymized.invalid'));

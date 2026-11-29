@@ -225,13 +225,6 @@
       "when": 1795948434322,
       "tag": "0031_translation_glossary",
       "breakpoints": true
-    },
-    {
-      "idx": 32,
-      "version": "7",
-      "when": 1795963353544,
-      "tag": "0032_account_anonymization",
-      "breakpoints": true
     }
   ]
 }
