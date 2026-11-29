@@ -4,7 +4,7 @@ import type { Clock } from '../../lib/clock.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import type { CancelReason } from '../bookings/bookings.repository.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
-import { detectSourceLocale } from '../content-translations/content-translations.free-text.js';
+import { cancelReasonOf } from '../bookings/bookings.texts.js';
 import { hashToken } from '../users/user.token.js';
 import {
   attendanceLinkExpired,
@@ -59,12 +59,12 @@ export class AttendanceService {
   }
 
   async cancel({ token, reason }: AttendanceCancelInput): Promise<void> {
-    const reasonLocale = await detectSourceLocale(reason);
+    const cancelReason = await cancelReasonOf(reason);
     const afterCommit = await this.repository.transaction(async (tx) => {
       const now = this.clock.now();
       const target = usable(await this.repository.target(hashToken(token), tx), now);
       if (!(await this.repository.markUsed(tx, target.tokenId, now))) throw conflictError(attendanceLinkExpired);
-      return this.cancelTarget(tx, target, reason && reasonLocale ? { text: reason, locale: reasonLocale } : null);
+      return this.cancelTarget(tx, target, cancelReason);
     });
     runAfterCommit(afterCommit);
   }
