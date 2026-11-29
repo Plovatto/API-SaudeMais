@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { BRAND, BRAND_COLOR } from './brand.js';
 
-export const PDF_COLORS = { brand: BRAND_COLOR, ink: '#132322', mute: '#637372', line: '#d0d9d9', band: '#edf4f4' };
+export const PDF_COLORS = { brand: BRAND_COLOR, ink: '#132322', mute: '#637372', line: '#e3e9e9', band: '#edf4f4' };
 export const PDF_MARGIN = 48;
 
 const REPLACEMENTS: Record<string, string> = {
@@ -67,35 +67,51 @@ export function openPdf(info: PDFKit.DocumentInfo) {
     if (doc.y + height > bottom()) doc.addPage();
   };
 
-  const table = (columns: PdfColumn[], rows: PdfCell[][]) => {
+  const table = (columns: PdfColumn[], rows: PdfCell[][], total?: PdfCell[]) => {
     const tableHeader = () => {
       const top = doc.y;
-      doc.rect(PDF_MARGIN, top - 3, width, 16).fill(PDF_COLORS.band);
       doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.mute);
       for (const { label, x, width: columnWidth, align } of columns) {
-        doc.text(label, x, top, { width: columnWidth, align, lineBreak: false });
+        doc.text(printable(label), x, top, { width: columnWidth, align, lineBreak: false });
       }
-      doc.y = top + 18;
+      doc.y = top + 13;
+      rule(PDF_COLORS.ink);
+      doc.y += 6;
     };
-    tableHeader();
-    for (const row of rows) {
-      if (doc.y > bottom() - 48) {
-        doc.addPage();
-        tableHeader();
-      }
+    const line = (row: PdfCell[], strong: boolean) => {
       const top = doc.y;
       let end = top;
       row.forEach((cell, index) => {
-        const { text, color = PDF_COLORS.ink, bold = false } = typeof cell === 'string' ? { text: cell } : cell;
+        const { text, color = PDF_COLORS.ink, bold = strong } = typeof cell === 'string' ? { text: cell } : cell;
         const { x, width: columnWidth, align } = columns[index] ?? { x: PDF_MARGIN, width };
         doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9).fillColor(color);
         doc.text(printable(text), x, top, { width: columnWidth, align });
         end = Math.max(end, doc.y);
       });
-      doc.y = end + 6;
-      rule();
-      doc.y += 6;
+      doc.y = end + 5;
+    };
+    const pageBreak = () => {
+      doc.addPage();
+      tableHeader();
+    };
+    tableHeader();
+    rows.forEach((row, index) => {
+      if (doc.y > bottom() - 40) pageBreak();
+      line(row, false);
+      if (index < rows.length - 1) {
+        rule();
+        doc.y += 5;
+      }
+    });
+    if (total && rows.length > 0) {
+      if (doc.y > bottom() - 40) pageBreak();
+      else {
+        rule(PDF_COLORS.ink);
+        doc.y += 5;
+      }
+      line(total, true);
     }
+    doc.y += 4;
   };
 
   const finish = (footer?: (page: number, pages: number) => string) => {

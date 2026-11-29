@@ -47,13 +47,11 @@ export const SERIES_COLUMNS: { key: StatusKey; label: string }[] = [
 
 export const RANKINGS = [
   {
-    sheet: 'Especialidades',
     heading: 'Especialidades mais procuradas',
     label: 'Especialidade',
     of: (report: AdminReport) => report.topSpecialties,
   },
   {
-    sheet: 'Exames',
     heading: 'Exames mais procurados',
     label: 'Tipo de exame',
     of: (report: AdminReport) => report.topExamTypes,
@@ -83,14 +81,14 @@ const outcomeColumns = <Row extends Outcomes>(...kinds: BreakdownColumn<Row>[]):
 ];
 
 function breakdown<Row extends Outcomes & { name: string }>(
-  sheet: string,
+  complete: boolean,
   heading: string,
   label: string,
   rowsOf: (insights: ExportInsights) => Row[],
   columns: BreakdownColumn<Row>[],
 ) {
   return {
-    sheet,
+    complete,
     heading,
     labels: columns.map((column) => column.label),
     label,
@@ -101,14 +99,14 @@ function breakdown<Row extends Outcomes & { name: string }>(
 
 export const BREAKDOWNS = [
   breakdown<ExportInsights['doctors'][number]>(
-    'Médicos',
+    false,
     'Médicos com mais consultas',
     'Médico',
     ({ doctors }) => doctors,
     outcomeColumns(),
   ),
   breakdown<ExportInsights['units'][number]>(
-    'Unidades',
+    true,
     'Agendamentos por unidade',
     'Unidade',
     ({ units }) => units,
@@ -119,6 +117,12 @@ export const BREAKDOWNS = [
   ),
 ];
 
+export const seriesTotal = ({ series }: AdminReport, key: StatusKey) =>
+  series.reduce((sum, bucket) => sum + bucket[key], 0);
+
+export const columnTotals = (rows: readonly { values: readonly number[] }[]) =>
+  rows.reduce<number[]>((sums, { values }) => values.map((value, index) => (sums[index] ?? 0) + value), []);
+
 export const percentFormat = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
 
 export const civilDayLabel = (date: string) => date.split('-').reverse().join('/');
@@ -127,6 +131,9 @@ export const periodLabel = ({ period }: AdminReport) => `${civilDayLabel(period.
 
 export const seriesStartLabel = ({ period }: AdminReport) =>
   period.granularity === 'day' ? 'Dia' : 'Início da semana';
+
+export const seriesTitle = ({ period }: AdminReport) =>
+  period.granularity === 'day' ? 'Agendamentos por dia' : 'Agendamentos por semana';
 
 export const isEmptyReport = ({ appointments, exams }: AdminReport) => appointments.total + exams.total === 0;
 

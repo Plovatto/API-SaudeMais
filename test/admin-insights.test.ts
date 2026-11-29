@@ -233,8 +233,9 @@ describe('GET /api/admin/reports/export with insights', () => {
     const report = await insightsOf();
     const workbook = workbookOf(response.body as Buffer);
 
-    expect(workbook.names).toEqual(['Resumo', 'Série', 'Especialidades', 'Exames', 'Médicos', 'Unidades']);
-    expect(workbook.sheet(5)).toEqual([
+    expect(workbook.names).toEqual(['Relatório']);
+    const doctors = workbook.section('Médicos com mais consultas');
+    expect([doctors.header, ...doctors.rows]).toEqual([
       ['Médico', 'Total', 'Realizados', 'Faltas', 'Cancelados'],
       ...report.doctors.map(({ name, total, completed, noShow, cancelled }) => [
         name,
@@ -244,7 +245,8 @@ describe('GET /api/admin/reports/export with insights', () => {
         cancelled,
       ]),
     ]);
-    expect(workbook.sheet(6)).toEqual([
+    const units = workbook.section('Agendamentos por unidade');
+    expect([units.header, ...units.rows]).toEqual([
       ['Unidade', 'Total', 'Consultas', 'Exames', 'Realizados', 'Faltas', 'Cancelados'],
       ...report.units.map(({ name, total, appointments, exams, completed, noShow, cancelled }) => [
         name,
