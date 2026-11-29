@@ -158,7 +158,9 @@ describe('POST /api/integrations/signature/signatures', () => {
     const future = authority.sign(entry, new Date(START.getTime() + 10 * 60_000));
     expect((await submit(future)).body).toMatchObject({ code: 'SIGNED_AT_OUT_OF_RANGE' });
     const valid = authority.sign(entry, START);
-    expect((await submit({ ...valid, certificate: `${valid.certificate.slice(0, -2)}AA` })).body).toMatchObject({
+    const forged = valid.certificate.at(-3) === 'A' ? 'B' : 'A';
+    const tampered = `${valid.certificate.slice(0, -3)}${forged}${valid.certificate.slice(-2)}`;
+    expect((await submit({ ...valid, certificate: tampered })).body).toMatchObject({
       code: 'INVALID_CERTIFICATE',
     });
     expect((await submit({ ...valid, signature: 'x' })).status).toBe(400);

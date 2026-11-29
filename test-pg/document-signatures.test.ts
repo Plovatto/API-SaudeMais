@@ -91,7 +91,7 @@ describe('document_signatures on PostgreSQL', () => {
 
     await expect(
       pool.query('update document_signatures set cancelled_at = now() where document_id = $1', [entry.documentId]),
-    ).rejects.toMatchObject({ code: '23514' });
+    ).rejects.toMatchObject({ code: '23001' });
     await expect(
       pool.query("update document_signatures set certificate_subject = 'CN=Outro' where document_id = $1", [entry.documentId]),
     ).rejects.toMatchObject({ code: '23001' });

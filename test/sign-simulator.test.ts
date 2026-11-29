@@ -62,9 +62,9 @@ describe('signature crypto', () => {
   });
 
   it('pins only Ed25519 public keys', () => {
-    const rsa = generateKeyPairSync('rsa', { modulusLength: 1024 }).publicKey;
+    const exchange = generateKeyPairSync('x25519').publicKey;
     expect(ed25519PublicKey(ca.publicKey)?.asymmetricKeyType).toBe('ed25519');
-    expect(ed25519PublicKey(spkiOf(rsa).toString('base64'))).toBeNull();
+    expect(ed25519PublicKey(spkiOf(exchange).toString('base64'))).toBeNull();
     expect(ed25519PublicKey('not base64')).toBeNull();
     expect(() => new SignatureVerifier(['x'])).toThrow(/Ed25519/);
   });
