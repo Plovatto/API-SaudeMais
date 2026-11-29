@@ -9,7 +9,7 @@ import { pageOf, type Page } from '../../lib/pagination.js';
 import { likePattern, unaccentMatch } from '../../lib/search.js';
 import { isoOrNull } from '../../lib/time.js';
 import { futureBookingCounts } from '../bookings/bookings.repository.js';
-import { hasRole, publicUserColumns } from '../users/user.repository.js';
+import { hasOnlyRole, hasRole, publicUserColumns } from '../users/user.repository.js';
 import type { AdminUser, AdminUserDetail, DoctorProfile, UsersQuery } from './admin-users.model.js';
 
 const ADMIN_SET_LOCK = 727_003;
@@ -51,7 +51,7 @@ export class AdminUserRepository {
   async page({ search, role, status, page, pageSize }: UsersQuery): Promise<Page<AdminUser>> {
     const filters: (SQL | undefined)[] = [
       search ? or(unaccentMatch(users.fullName, search), ilike(users.email, likePattern(search))) : undefined,
-      role ? hasRole(role) : undefined,
+      role === 'patient' ? hasOnlyRole(role) : role ? hasRole(role) : undefined,
       status === 'active'
         ? isNull(users.deactivatedAt)
         : status === 'inactive'
