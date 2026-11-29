@@ -17,6 +17,7 @@ import {
 import { readerName } from '../catalog/catalog.model.js';
 import { doctorSchema } from '../doctors/doctors.model.js';
 import { notificationSchema } from '../notifications/notifications.model.js';
+import { MAX_PENDING_RATINGS, RATING_WINDOW_DAYS, ratingStateShape } from '../visit-ratings/visit-ratings.model.js';
 
 const bookingScopes = ['upcoming', 'past'] as const;
 
@@ -73,6 +74,7 @@ const patientBookingSchema = registry.register(
     attendanceConfirmedAt,
     cancellation: cancellationSchema,
     actions: bookingActionsSchema,
+    ...ratingStateShape,
   }),
 );
 
@@ -111,6 +113,9 @@ export const patientHomeSchema = registry.register(
       .array(patientBookingSchema)
       .openapi({ description: 'Os próximos agendamentos, do mais próximo para o mais distante.' }),
     counts: countsSchema,
+    pendingRatings: z.array(patientBookingSchema).openapi({
+      description: `Até ${MAX_PENDING_RATINGS} consultas ou exames concluídos nos últimos ${RATING_WINDOW_DAYS} dias que o paciente ainda pode avaliar, do mais recente para o mais antigo.`,
+    }),
     lastNotification: nullableRef(notificationSchema).openapi({
       description: 'O aviso mais recente do perfil de paciente, lido ou não.',
     }),

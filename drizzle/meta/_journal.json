@@ -253,6 +253,13 @@
       "when": 1795973378931,
       "tag": "0035_clinical_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795974346002,
+      "tag": "0036_visit_ratings",
+      "breakpoints": true
     }
   ]
 }

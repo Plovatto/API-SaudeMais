@@ -34,6 +34,7 @@ import { createTranslationGlossaryModule } from './translation-glossary/index.js
 import { createUnitClosuresModule } from './unit-closures/index.js';
 import { createUsersModule, type SessionPolicy } from './users/index.js';
 import { SessionCache } from './users/user.session-cache.js';
+import { createVisitRatingsModule } from './visit-ratings/index.js';
 
 export interface ModulesDeps {
   db: Database;
@@ -172,7 +173,13 @@ export function createModules(deps: ModulesDeps) {
     freeText,
   });
   const adminAudit = createAdminAuditModule({ db: deps.db, requireAuth: users.requireAuth });
-  const adminReports = createAdminReportsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const adminReports = createAdminReportsModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    freeText,
+  });
+  const visitRatings = createVisitRatingsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const maintenance = createMaintenance({
     db: deps.db,
     clock: deps.clock,
@@ -236,6 +243,7 @@ export function createModules(deps: ModulesDeps) {
       email.routerFor(users.requireAuth),
       attendance.router,
       unitClosures.router,
+      visitRatings.router,
     ],
   };
 }

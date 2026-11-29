@@ -57,7 +57,7 @@ export function insertExam(
   publicCode: string,
   startsAt: string,
   status: string,
-  { createdAt, reschedules, ...cancellation }: Cancellation & Extras = {},
+  { createdAt, reschedules, email = REPORT_PATIENT, ...cancellation }: Cancellation & Extras & { email?: string } = {},
 ) {
   return db.execute(sql`
     insert into bookings (kind, patient_id, unit_id, exam_type_id, public_code, lane, starts_at, ends_at,
@@ -67,7 +67,7 @@ export function insertExam(
       ${startsAt}::timestamptz + interval '20 minutes', ${cancellationColumns(status, cancellation)},
       ${extraColumns({ createdAt, reschedules })}
     from users u, unit_exam_offers o join exam_types e on e.id = o.exam_type_id
-    where u.email = ${REPORT_PATIENT} and e.code = ${code}
+    where u.email = ${email} and e.code = ${code}
     limit 1
   `);
 }

@@ -107,6 +107,9 @@ describe('POST /api/appointments', () => {
       },
       doctorActions: null,
       metrics: null,
+      rating: null,
+      canRate: false,
+      rateUntil: null,
       events: [
         {
           type: 'created',

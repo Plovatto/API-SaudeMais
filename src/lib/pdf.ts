@@ -4,6 +4,8 @@ import { BRAND, BRAND_COLOR } from './brand.js';
 export const PDF_COLORS = { brand: BRAND_COLOR, ink: '#132322', mute: '#637372', line: '#e3e9e9', band: '#edf4f4' };
 export const PDF_MARGIN = 48;
 
+const ROW_ROOM = 40;
+
 const REPLACEMENTS: Record<string, string> = {
   '≤': '<=',
   '≥': '>=',
@@ -78,11 +80,24 @@ export function openPdf(info: PDFKit.DocumentInfo) {
       rule(PDF_COLORS.ink);
       doc.y += 6;
     };
+    const styleOf = (cell: PdfCell, strong: boolean) =>
+      typeof cell === 'string' ? { text: cell, color: PDF_COLORS.ink, bold: strong } : { color: PDF_COLORS.ink, bold: strong, ...cell };
+    const fits = (row: PdfCell[], strong: boolean) => {
+      const height = Math.max(
+        0,
+        ...row.map((cell, index) => {
+          const { text, bold } = styleOf(cell, strong);
+          doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9);
+          return doc.heightOfString(printable(text), { width: (columns[index] ?? { width }).width });
+        }),
+      );
+      return doc.y + Math.max(ROW_ROOM, height + 10) <= bottom();
+    };
     const line = (row: PdfCell[], strong: boolean) => {
       const top = doc.y;
       let end = top;
       row.forEach((cell, index) => {
-        const { text, color = PDF_COLORS.ink, bold = strong } = typeof cell === 'string' ? { text: cell } : cell;
+        const { text, color, bold } = styleOf(cell, strong);
         const { x, width: columnWidth, align } = columns[index] ?? { x: PDF_MARGIN, width };
         doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9).fillColor(color);
         doc.text(printable(text), x, top, { width: columnWidth, align });
@@ -96,7 +111,7 @@ export function openPdf(info: PDFKit.DocumentInfo) {
     };
     tableHeader();
     rows.forEach((row, index) => {
-      if (doc.y > bottom() - 40) pageBreak();
+      if (!fits(row, false)) pageBreak();
       line(row, false);
       if (index < rows.length - 1) {
         rule();
@@ -104,7 +119,7 @@ export function openPdf(info: PDFKit.DocumentInfo) {
       }
     });
     if (total && rows.length > 0) {
-      if (doc.y > bottom() - 40) pageBreak();
+      if (!fits(total, true)) pageBreak();
       else {
         rule(PDF_COLORS.ink);
         doc.y += 5;
