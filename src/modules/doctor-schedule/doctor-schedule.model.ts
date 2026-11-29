@@ -2,6 +2,7 @@ import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { APPOINTMENT_DURATIONS } from '../../database/schema/doctor-profiles.js';
 import { MAX_TIME_OFF_REASON } from '../../database/schema/doctor-schedule.js';
+import { translatedOnRead } from '../content-translations/content-translations.model.js';
 import { registry } from '../../docs/registry.js';
 import { localized } from '../../lib/messages.js';
 import { endMinute, endsAfterStart, startMinute, weekday, weekList } from '../../lib/week.js';
@@ -135,7 +136,10 @@ export const timeOffSchema = registry.register(
   'DoctorTimeOff',
   z.object({
     date: timeOffDate,
-    reason: z.string().nullable().openapi({ example: 'Congresso de cardiologia' }),
+    reason: z
+      .string()
+      .nullable()
+      .openapi({ description: `Motivo da folga.${translatedOnRead}`, example: 'Congresso de cardiologia' }),
   }),
 );
 

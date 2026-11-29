@@ -4,11 +4,13 @@ import type { Clock } from '../../lib/clock.js';
 import type { Locale } from '../../lib/locale.js';
 import type { Page, Pagination } from '../../lib/pagination.js';
 import { noExamReview, resultNotFound } from './exam-results.messages.js';
+import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { ExamResult, ExamResultSummary } from './exam-results.model.js';
 import { renderResultPdf, resultFileName } from './exam-results.pdf.js';
 import type { ExamResultsRepository } from './exam-results.repository.js';
+import { localizeResults, localizeVersions } from './exam-results.texts.js';
 
-function summaryOf({ booking, current }: ExamResult): ExamResultSummary {
+function summaryOf({ booking, current }: Pick<ExamResult, 'booking' | 'current'>): ExamResultSummary {
   const flagged = current.items?.filter((item) => item.flag !== 'normal').map((item) => item.name) ?? [];
   return {
     bookingId: booking.id,
@@ -23,18 +25,31 @@ function summaryOf({ booking, current }: ExamResult): ExamResultSummary {
 export class ExamResultsService {
   constructor(
     private readonly repository: ExamResultsRepository,
+    private readonly freeText: FreeTextTranslator,
     private readonly clock: Clock,
   ) {}
 
   async patientResult(bookingId: string, actor: Actor): Promise<ExamResult> {
     const result = await this.repository.patientResult(bookingId, actor);
     if (!result) throw notFound(resultNotFound);
-    return result;
+    const [localized] = await localizeResults(this.freeText, [result]);
+    if (!localized) throw notFound(resultNotFound);
+    return localized;
   }
 
   async patientResults(pagination: Pagination, actor: Actor): Promise<Page<ExamResultSummary>> {
     const page = await this.repository.patientResults(pagination, actor);
-    return { ...page, items: page.items.map(summaryOf) };
+    const currents = await localizeVersions(
+      this.freeText,
+      page.items.map(({ resultId, current }) => ({ resultId, version: current })),
+    );
+    return {
+      ...page,
+      items: page.items.flatMap(({ booking }, index) => {
+        const current = currents[index];
+        return current ? [summaryOf({ booking, current })] : [];
+      }),
+    };
   }
 
   async patientPdf(bookingId: string, actor: Actor, patientName: string, locale: Locale) {
@@ -48,6 +63,6 @@ export class ExamResultsService {
   async doctorResults(patientId: string, pagination: Pagination, actor: Actor): Promise<Page<ExamResult>> {
     const page = await this.repository.doctorResults(patientId, pagination, actor, this.clock.now());
     if (!page) throw new AppError(403, noExamReview.code, noExamReview.message);
-    return page;
+    return { ...page, items: await localizeResults(this.freeText, page.items) };
   }
 }

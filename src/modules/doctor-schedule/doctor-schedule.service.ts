@@ -5,6 +5,7 @@ import type { Message } from '../../lib/messages.js';
 import { isExclusionViolation } from '../../lib/pg-errors.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
 import { MAX_BOOKING_HORIZON_DAYS } from '../catalog/catalog.model.js';
+import { detectSourceLocale, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { isWorkday, WEEKDAYS } from '../../lib/week.js';
 import { scheduleMessages } from './doctor-schedule.messages.js';
 import type {
@@ -17,7 +18,7 @@ import type {
   TimeOff,
   UnitHour,
 } from './doctor-schedule.model.js';
-import type { DoctorScheduleRepository } from './doctor-schedule.repository.js';
+import type { DoctorScheduleRepository, StoredTimeOff } from './doctor-schedule.repository.js';
 
 const DEFAULT_RANGES = [
   { startMin: 8 * 60, endMin: 12 * 60 },
@@ -79,6 +80,7 @@ const lastBlockableDay = (now: Date) => civilDate(Date.parse(today(now)) + MAX_B
 export class DoctorScheduleService {
   constructor(
     private readonly repository: DoctorScheduleRepository,
+    private readonly freeText: FreeTextTranslator,
     private readonly clock: Clock,
   ) {}
 
@@ -117,17 +119,31 @@ export class DoctorScheduleService {
   async timeOff(doctorId: string): Promise<TimeOff[]> {
     const entries = await this.repository.timeOff(doctorId, today(this.clock.now()));
     if (!entries) throw profileMissing();
-    return entries;
+    const reasons = await this.reasonsOf(entries);
+    return entries.map(({ date }, index) => ({ date, reason: reasons[index] ?? null }));
   }
 
   async block(doctorId: string, { date, reason }: CreateTimeOffInput, actor: Actor): Promise<CreatedTimeOff> {
     const now = this.clock.now();
     if (date < today(now)) throw unprocessableField(scheduleMessages.pastDate);
     if (date > lastBlockableDay(now)) throw unprocessableField(scheduleMessages.tooFar);
-    const result = await this.repository.block({ doctorId, date, reason: reason || null, actor, now });
+    const sourceLocale = await detectSourceLocale(reason);
+    const result = await this.repository.block({ doctorId, date, reason: reason || null, sourceLocale, actor, now });
     if (result === 'missing') throw profileMissing();
     if (result === 'exists') throw conflictError(scheduleMessages.timeOffExists);
-    return result;
+    return { date: result.date, reason: result.reason, warnings: result.warnings };
+  }
+
+  private reasonsOf(entries: readonly StoredTimeOff[]): Promise<(string | null)[]> {
+    return this.freeText.translate(
+      entries.map(({ id, reason, sourceLocale }) => ({
+        entity: 'doctor_time_off',
+        id,
+        field: 'reason',
+        text: reason,
+        sourceLocale,
+      })),
+    );
   }
 
   async unblock(doctorId: string, date: string, actor: Actor): Promise<void> {

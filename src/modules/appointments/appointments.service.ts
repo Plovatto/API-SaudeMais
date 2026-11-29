@@ -1,12 +1,15 @@
 import { runAfterCommit, type AfterCommit, type Transaction } from '../../database/pg-client.js';
 import { conflictError, notFound, unprocessableField, type FieldConflict } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
+import type { Locale } from '../../lib/locale.js';
 import { CLINIC_TIME_ZONE } from '../../lib/time.js';
 import { slotAt } from '../../lib/time-slots.js';
 import { forbidden } from '../../middleware/auth.js';
 import { patientConflict } from '../bookings/bookings.messages.js';
 import type { BookingSide, Outcome, SeenBooking } from '../bookings/bookings.repository.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
+import { translateBookingTexts } from '../bookings/bookings.texts.js';
+import { detectSourceLocale, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { SlotContext } from '../doctors/doctors.repository.js';
 import { doctorNotFound } from '../doctors/doctors.messages.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
@@ -44,13 +47,15 @@ export class AppointmentsService {
     private readonly repository: AppointmentsRepository,
     private readonly notifications: NotificationsService,
     private readonly bookings: BookingsService,
+    private readonly freeText: FreeTextTranslator,
     private readonly clock: Clock,
   ) {}
 
   async book(patientId: string, input: BookAppointmentInput): Promise<Appointment> {
     if (input.doctorId === patientId) throw unprocessableField(appointmentRules.selfBooking);
+    const notesSourceLocale = await detectSourceLocale(input.notes);
     const { id, afterCommit } = await this.bookings.writeAsPatient(patientId, exclusionConflicts, (tx) =>
-      this.create(tx, patientId, input),
+      this.create(tx, patientId, input, notesSourceLocale),
     );
     runAfterCommit(afterCommit);
     return this.detail(id, patientViewer(patientId));
@@ -63,9 +68,10 @@ export class AppointmentsService {
 
   async cancel(id: string, viewer: Viewer, { startsAt, reason }: CancelAppointmentInput): Promise<Appointment> {
     ensureParty(viewer);
+    const reasonLocale = await detectSourceLocale(reason);
     return this.change(id, viewer, appointmentConflicts.invalidState, (role) => {
       if (role === 'doctor' && !reason) throw unprocessableField(appointmentRules.reasonRequired);
-      const canceller = { role, userId: viewer.userId, reason: reason || null };
+      const canceller = { role, userId: viewer.userId, reason: reason && reasonLocale ? { text: reason, locale: reasonLocale } : null };
       return (tx) => this.bookings.cancelSeen(tx, { id, startsAt: new Date(startsAt) }, canceller);
     });
   }
@@ -145,13 +151,16 @@ export class AppointmentsService {
   private async find(id: string, viewer: Viewer): Promise<Appointment> {
     const appointment = await this.repository.find(id, viewer, this.clock.now());
     if (!appointment) throw notFound(appointmentNotFound);
-    return appointment;
+    const [translated] = await translateBookingTexts(this.freeText, [appointment]);
+    if (!translated) throw notFound(appointmentNotFound);
+    return translated;
   }
 
   private async create(
     tx: Transaction,
     patientId: string,
     { doctorId, specialtyId, visitType, notes, ...input }: BookAppointmentInput,
+    notesSourceLocale: Locale | null,
   ) {
     const now = this.clock.now();
     const context = await this.repository.lockDoctor(tx, { doctorId, specialtyId, now });
@@ -167,6 +176,7 @@ export class AppointmentsService {
       startsAt,
       endsAt,
       notes: notes || null,
+      notesSourceLocale: notes ? notesSourceLocale : null,
       now,
     });
     const afterCommit = await this.notifications.notify(tx, [

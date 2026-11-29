@@ -4,6 +4,7 @@ import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
 import { definedFields } from '../../lib/defined.js';
 import { currentLocale } from '../../lib/locale-context.js';
+import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { saveTranslations } from '../content-translations/content-translations.repository.js';
 import { hasTexts, sourceTexts, splitTexts, textsByLocale } from '../content-translations/content-translations.texts.js';
 import { announcementNotFound, endNotAfterStart } from './announcements.messages.js';
@@ -21,6 +22,7 @@ const dateOrNull = (value: string | null | undefined) => (value ? new Date(value
 export class AnnouncementsService {
   constructor(
     private readonly repository: AnnouncementsRepository,
+    private readonly freeText: FreeTextTranslator,
     private readonly clock: Clock,
   ) {}
 
@@ -29,7 +31,20 @@ export class AnnouncementsService {
   }
 
   async visible(role: Role) {
-    return { items: await this.repository.visible(role, this.clock.now(), currentLocale()) };
+    const rows = await this.repository.visible(role, this.clock.now());
+    const texts = await this.freeText.translate(
+      rows.flatMap(({ id, title, body, sourceLocale }) => [
+        { entity, id, field: 'title', text: title, sourceLocale },
+        { entity, id, field: 'body', text: body, sourceLocale },
+      ]),
+    );
+    return {
+      items: rows.map(({ sourceLocale: _sourceLocale, ...row }, index) => ({
+        ...row,
+        title: texts[2 * index] ?? row.title,
+        body: texts[2 * index + 1] ?? row.body,
+      })),
+    };
   }
 
   create(actor: Actor, input: CreateAnnouncementInput) {

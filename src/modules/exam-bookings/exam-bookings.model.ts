@@ -1,6 +1,7 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import type { BookingStatus } from '../../database/schema/bookings.js';
+import { translatedOnRead } from '../content-translations/content-translations.model.js';
 import { registry } from '../../docs/registry.js';
 import { uuidParam } from '../../lib/params.js';
 import { boundedText } from '../../lib/text.js';
@@ -80,7 +81,7 @@ export const examBookingSchema = registry.register(
       .openapi({ description: 'Código para apresentar na unidade.', example: 'EX-7F3K2Q' }),
     startsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:00:00.000Z' }),
     endsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:10:00.000Z' }),
-    notes: z.string().nullable().openapi({ description: 'Observações do paciente.' }),
+    notes: z.string().nullable().openapi({ description: `Observações do paciente.${translatedOnRead}` }),
     examType: examTypeSchema.pick({ id: true, name: true, kind: true, preparationNotes: true }),
     unit: doctorSchema.shape.unit,
     hasResult: z

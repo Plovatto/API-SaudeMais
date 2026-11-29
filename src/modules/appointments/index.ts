@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import type { Database } from '../../database/pg-client.js';
 import type { Clock } from '../../lib/clock.js';
 import { createRequireRole } from '../../middleware/auth.js';
+import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import { createAppointmentsController } from './appointments.controller.js';
@@ -15,10 +16,18 @@ interface AppointmentsModuleDeps {
   requireAuth: RequestHandler;
   notifications: NotificationsService;
   bookings: BookingsService;
+  freeText: FreeTextTranslator;
 }
 
-export function createAppointmentsModule({ db, clock, requireAuth, notifications, bookings }: AppointmentsModuleDeps) {
-  const service = new AppointmentsService(new AppointmentsRepository(db), notifications, bookings, clock);
+export function createAppointmentsModule({
+  db,
+  clock,
+  requireAuth,
+  notifications,
+  bookings,
+  freeText,
+}: AppointmentsModuleDeps) {
+  const service = new AppointmentsService(new AppointmentsRepository(db), notifications, bookings, freeText, clock);
   const router = createAppointmentsRouter({
     controller: createAppointmentsController(service),
     requireAuth,

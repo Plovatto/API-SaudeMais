@@ -1,25 +1,35 @@
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
-import { createDb, createPool } from '../database/pg-client.js';
+import type pg from 'pg';
+import { createDb, createPool, type Database } from '../database/pg-client.js';
 import { createMailer, MailQueue } from '../mail/index.js';
 import { createModulesFromEnv } from '../modules/index.js';
+import { createSourceLocaleBackfill } from './source-locales.js';
 
-const [job] = process.argv.slice(2);
-if (job !== 'maintenance') {
-  logger.fatal({ job }, 'Unknown job; available: maintenance');
+const jobs: Record<string, (db: Database, pool: pg.Pool) => Promise<unknown>> = {
+  maintenance: async (db) => {
+    const mail = new MailQueue(createMailer(env, logger), logger);
+    const { maintenance, email } = createModulesFromEnv(env, db, mail);
+    await maintenance.runExclusive();
+    await email.notifier.settled();
+    await mail.drain();
+  },
+  'source-locales': (db, pool) => createSourceLocaleBackfill(db).runExclusive(pool),
+};
+
+const [job = ''] = process.argv.slice(2);
+const work = jobs[job];
+if (!work) {
+  logger.fatal({ job }, `Unknown job; available: ${Object.keys(jobs).join(', ')}`);
   process.exit(1);
 }
 
 const pool = createPool(env.DATABASE_URL);
 
 try {
-  const mail = new MailQueue(createMailer(env, logger), logger);
-  const { maintenance, email } = createModulesFromEnv(env, createDb(pool), mail);
-  await maintenance.runExclusive();
-  await email.notifier.settled();
-  await mail.drain();
+  await work(createDb(pool), pool);
 } catch (err) {
-  logger.fatal({ err }, 'Maintenance failed');
+  logger.fatal({ err, job }, 'Job failed');
   process.exitCode = 1;
 } finally {
   await pool.end();

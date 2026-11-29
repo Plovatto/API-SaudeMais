@@ -221,7 +221,7 @@ export type SampleBookingSeed = { dayOffset: number; minute: number } & (
     }
 );
 
-export const SAMPLE_TIME_OFF = { dayOffset: 13, reason: 'Congresso médico' } as const;
+export const SAMPLE_TIME_OFF = { dayOffset: 13, reason: 'Congresso médico', sourceLocale: 'pt' } as const;
 
 export const SAMPLE_BOOKINGS: readonly SampleBookingSeed[] = [
   { kind: 'appointment', visitType: 'routine', dayOffset: 2, minute: 9 * 60, history: ['pending'] },

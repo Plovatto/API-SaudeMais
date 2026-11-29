@@ -13,6 +13,7 @@ import { healthMetrics } from '../../database/schema/health-metrics.js';
 import { users } from '../../database/schema/users.js';
 import { pageOf } from '../../lib/pagination.js';
 import { latestMetrics } from '../appointments/appointments.repository.js';
+import type { UntranslatedPage } from '../bookings/bookings.texts.js';
 import {
   actionsAt,
   bookingColumns,
@@ -46,7 +47,7 @@ async function countsOf(tx: Transaction, patientId: string, now: Date) {
 export class PatientBookingsRepository {
   constructor(private readonly db: Database) {}
 
-  page(patientId: string, query: PatientBookingsQuery, now: Date): Promise<PatientBookingPage> {
+  page(patientId: string, query: PatientBookingsQuery, now: Date): Promise<UntranslatedPage<PatientBookingPage>> {
     const { scope, kind, status, ...pagination } = query;
     const { where: inScope, order } = scopes[scope](now);
     const where = and(
@@ -81,7 +82,8 @@ export class PatientBookingsRepository {
         ...page,
         items: page.items.map((row) => {
           const { view, actions } = splitActions(row, row.kind, actionsOf);
-          return { ...viewOf(view), actions };
+          const { booking, locales } = viewOf(view);
+          return { booking: { ...booking, actions }, locales, names: [row.doctor?.fullName] };
         }),
         counts: await countsOf(tx, patientId, now),
       };

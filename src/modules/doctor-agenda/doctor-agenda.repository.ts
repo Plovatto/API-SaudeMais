@@ -22,6 +22,7 @@ import {
   statusTotals,
   viewOf,
 } from '../bookings/bookings.repository.js';
+import type { UntranslatedPage } from '../bookings/bookings.texts.js';
 import type { AgendaTab, DoctorAppointmentPage, DoctorAppointmentsQuery } from './doctor-agenda.model.js';
 
 const HOME_ITEMS = 3;
@@ -74,7 +75,10 @@ async function list(tx: Transaction, { doctorId, tab, from, to, search, now, ...
   const page = await pageOf(select, pagination, () => tx.$count(bookings, where));
   return {
     ...page,
-    items: page.items.map((row) => ({ ...viewOf(row), actions: doctorActions(row, now) })),
+    items: page.items.map((row) => {
+      const { booking, locales } = viewOf(row);
+      return { booking: { ...booking, actions: doctorActions(row, now) }, locales, names: [row.patient.fullName] };
+    }),
   };
 }
 
@@ -102,7 +106,7 @@ async function todayOf(tx: Transaction, doctorId: string, day: DayRange, now: Da
 export class DoctorAgendaRepository {
   constructor(private readonly db: Database) {}
 
-  page(doctorId: string, query: DoctorAppointmentsQuery, now: Date): Promise<DoctorAppointmentPage> {
+  page(doctorId: string, query: DoctorAppointmentsQuery, now: Date): Promise<UntranslatedPage<DoctorAppointmentPage>> {
     return this.db.transaction(
       async (tx) => ({
         ...(await list(tx, { doctorId, now, ...query })),

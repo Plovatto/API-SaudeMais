@@ -191,6 +191,7 @@ A suíte em `test-pg/` (`npm run test:pg`) roda em PostgreSQL real e cobre exclu
 | `npm run db:generate`          | Gera uma migration a partir do schema                    |
 | `npm run db:seed`              | Cria o catálogo e as contas de exemplo que faltam        |
 | `npm run jobs:run maintenance` | Executa a manutenção uma vez (usa `dist`)                |
+| `npm run jobs:run source-locales` | Preenche o idioma dos textos livres antigos (usa `dist`) |
 | `npm run lab:simulate`         | Publica resultados simulados do laboratório (usa `dist`) |
 | `npm run translation:models`   | Baixa e confere os modelos de tradução                   |
 | `npm run translation:evaluate` | Mede detecção e tradução no corpus (precisa dos modelos) |

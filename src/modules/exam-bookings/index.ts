@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import type { Database } from '../../database/pg-client.js';
 import type { Clock } from '../../lib/clock.js';
 import { createRequireRole } from '../../middleware/auth.js';
+import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
 import { createExamBookingsController } from './exam-bookings.controller.js';
 import { ExamBookingsRepository } from './exam-bookings.repository.js';
@@ -13,10 +14,11 @@ interface ExamBookingsModuleDeps {
   clock: Clock;
   requireAuth: RequestHandler;
   bookings: BookingsService;
+  freeText: FreeTextTranslator;
 }
 
-export function createExamBookingsModule({ db, clock, requireAuth, bookings }: ExamBookingsModuleDeps) {
-  const service = new ExamBookingsService(new ExamBookingsRepository(db), bookings, clock);
+export function createExamBookingsModule({ db, clock, requireAuth, bookings, freeText }: ExamBookingsModuleDeps) {
+  const service = new ExamBookingsService(new ExamBookingsRepository(db), bookings, freeText, clock);
   const router = createExamBookingsRouter({
     controller: createExamBookingsController(service),
     requireAuth,

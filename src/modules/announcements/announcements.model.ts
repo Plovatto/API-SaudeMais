@@ -6,6 +6,7 @@ import {
   MAX_ANNOUNCEMENT_TITLE,
 } from '../../database/schema/announcements.js';
 import { roles } from '../../database/schema/users.js';
+import { translatedOnRead } from '../content-translations/content-translations.model.js';
 import { registry } from '../../docs/registry.js';
 import { localized } from '../../lib/messages.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
@@ -141,8 +142,10 @@ const visibleAnnouncementSchema = registry.register(
   'VisibleAnnouncement',
   z.object({
     id: z.uuid(),
-    title: z.string().openapi({ example: 'Manutenção programada' }),
-    body: z.string().openapi({ example: 'O sistema ficará fora do ar no sábado, das 2h às 4h.' }),
+    title: z.string().openapi({ description: `Título.${translatedOnRead}`, example: 'Manutenção programada' }),
+    body: z
+      .string()
+      .openapi({ description: `Texto.${translatedOnRead}`, example: 'O sistema ficará fora do ar no sábado, das 2h às 4h.' }),
     severity: z.enum(announcementSeverities),
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime().nullable(),

@@ -54,6 +54,13 @@ export function createModules(deps: ModulesDeps) {
     users: users.service,
     notifications: notifications.service,
   });
+  const contentTranslations = createContentTranslationsModule({
+    db: deps.db,
+    clock: deps.clock,
+    translation,
+    requireAuth: users.requireAuth,
+  });
+  const { freeText } = contentTranslations;
   const bookings = createBookingsModule({ db: deps.db, clock: deps.clock, notifications: notifications.service });
   const catalog = createCatalogModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const adminUsers = createAdminUsersModule({
@@ -65,7 +72,12 @@ export function createModules(deps: ModulesDeps) {
     bookings: bookings.service,
     users: users.service,
   });
-  const doctorSchedule = createDoctorScheduleModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const doctorSchedule = createDoctorScheduleModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    freeText,
+  });
   const labIntegration = createLabIntegrationModule({
     db: deps.db,
     clock: deps.clock,
@@ -87,29 +99,42 @@ export function createModules(deps: ModulesDeps) {
     requireAuth: users.requireAuth,
     notifications: notifications.service,
     bookings: bookings.service,
+    freeText,
   });
   const examBookings = createExamBookingsModule({
     db: deps.db,
     clock: deps.clock,
     requireAuth: users.requireAuth,
     bookings: bookings.service,
+    freeText,
   });
   const patientBookings = createPatientBookingsModule({
     db: deps.db,
     clock: deps.clock,
     requireAuth: users.requireAuth,
     notifications: notifications.service,
+    freeText,
   });
   const doctorAgenda = createDoctorAgendaModule({
     db: deps.db,
     clock: deps.clock,
     requireAuth: users.requireAuth,
     notifications: notifications.service,
+    freeText,
   });
-  const examResults = createExamResultsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const examResults = createExamResultsModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    freeText,
+  });
   const adminHome = createAdminHomeModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
-  const announcements = createAnnouncementsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
-  const contentTranslations = createContentTranslationsModule({ translation, requireAuth: users.requireAuth });
+  const announcements = createAnnouncementsModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    freeText,
+  });
   const adminAudit = createAdminAuditModule({ db: deps.db, requireAuth: users.requireAuth });
   const adminReports = createAdminReportsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const maintenance = createMaintenance({
@@ -144,6 +169,7 @@ export function createModules(deps: ModulesDeps) {
     email,
     maintenance,
     translation,
+    freeText,
     routers: [
       users.router,
       signUp.router,

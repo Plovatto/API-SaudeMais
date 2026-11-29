@@ -3,6 +3,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { systemClock } from '@/lib/clock.js';
 import { WEEKDAYS, WORKDAYS } from '@/lib/week.js';
+import type { FreeTextTranslator } from '@/modules/content-translations/content-translations.free-text.js';
 import { DoctorScheduleRepository } from '@/modules/doctor-schedule/doctor-schedule.repository.js';
 import { DEFAULT_SCHEDULE, DoctorScheduleService } from '@/modules/doctor-schedule/doctor-schedule.service.js';
 import { EXAMPLE_DOCTOR } from '@/modules/seed/seed.data.js';
@@ -316,7 +317,7 @@ describe('atomic replace', () => {
       constraint: 'doctor_schedule_ranges_no_overlap_excl',
     });
     const repository = { replace: () => Promise.reject(violation) } as unknown as DoctorScheduleRepository;
-    const service = new DoctorScheduleService(repository, systemClock);
+    const service = new DoctorScheduleService(repository, {} as FreeTextTranslator, systemClock);
 
     await expect(service.save('id', week({}), { actorId: 'id', ip: null })).rejects.toMatchObject({
       status: 422,

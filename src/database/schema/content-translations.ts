@@ -7,6 +7,12 @@ import { locales } from './locales.js';
 export const translatableEntities = ['specialty', 'unit', 'exam_type', 'announcement'] as const;
 export type TranslatableEntity = (typeof translatableEntities)[number];
 
+export const machineEntities = ['booking', 'doctor_time_off', 'exam_result'] as const;
+export type MachineEntity = (typeof machineEntities)[number];
+
+const contentEntities = [...translatableEntities, ...machineEntities] as const;
+export type ContentEntity = (typeof contentEntities)[number];
+
 export const translationOrigins = ['human', 'machine'] as const;
 export type TranslationOrigin = (typeof translationOrigins)[number];
 
@@ -20,12 +26,17 @@ export const translatableFields = {
 export type TranslatableField<E extends TranslatableEntity> = keyof (typeof translatableFields)[E] & string;
 
 export const MAX_TRANSLATION_TEXT = 1000;
+export const MAX_MACHINE_TEXT = 2000;
 const MAX_CATALOG_NAME = 80;
+
+const reviewedUpTo = (limit: number) =>
+  `(char_length(text) <= ${limit} or (origin = 'machine' and char_length(text) <= ${MAX_MACHINE_TEXT}))`;
+const machineText = `char_length(text) <= ${MAX_MACHINE_TEXT}`;
 
 export const contentTranslations = pgTable(
   'content_translations',
   {
-    entityType: text('entity_type', { enum: translatableEntities }).notNull(),
+    entityType: text('entity_type', { enum: contentEntities }).notNull(),
     entityId: uuid('entity_id').notNull(),
     field: text('field').notNull(),
     locale: text('locale', { enum: locales }).notNull(),
@@ -40,15 +51,18 @@ export const contentTranslations = pgTable(
       name: 'content_translations_pkey',
       columns: [table.entityType, table.entityId, table.field, table.locale],
     }),
-    check('content_translations_entity_type_check', isOneOf('entity_type', translatableEntities)),
+    check('content_translations_entity_type_check', isOneOf('entity_type', contentEntities)),
     check(
       'content_translations_field_check',
       sql.raw(
         [
-          `(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and char_length(text) <= ${MAX_CATALOG_NAME})`,
-          `(entity_type = 'exam_type' and field = 'preparation_notes' and char_length(text) <= ${MAX_TRANSLATION_TEXT})`,
-          `(entity_type = 'announcement' and field = 'title' and char_length(text) <= ${MAX_ANNOUNCEMENT_TITLE})`,
-          `(entity_type = 'announcement' and field = 'body' and char_length(text) <= ${MAX_ANNOUNCEMENT_BODY})`,
+          `(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and ${reviewedUpTo(MAX_CATALOG_NAME)})`,
+          `(entity_type = 'exam_type' and field = 'preparation_notes' and ${reviewedUpTo(MAX_TRANSLATION_TEXT)})`,
+          `(entity_type = 'announcement' and field = 'title' and ${reviewedUpTo(MAX_ANNOUNCEMENT_TITLE)})`,
+          `(entity_type = 'announcement' and field = 'body' and ${reviewedUpTo(MAX_ANNOUNCEMENT_BODY)})`,
+          `(entity_type = 'booking' and field in ('notes', 'cancel_reason') and ${machineText})`,
+          `(entity_type = 'doctor_time_off' and field = 'reason' and ${machineText})`,
+          `(entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and ${machineText})`,
         ].join(' or '),
       ),
     ),
@@ -56,6 +70,10 @@ export const contentTranslations = pgTable(
     check('content_translations_source_locale_check', isOneOf('source_locale', locales)),
     check('content_translations_locales_check', sql`source_locale <> locale`),
     check('content_translations_origin_check', isOneOf('origin', translationOrigins)),
+    check(
+      'content_translations_machine_only_check',
+      sql`not (${isOneOf('entity_type', machineEntities)}) or origin = 'machine'`,
+    ),
     check('content_translations_text_check', sql.raw(`text ~ '\\S'`)),
     check('content_translations_source_hash_check', sql`source_hash ~ '^[0-9a-f]{64}$'`),
   ],
