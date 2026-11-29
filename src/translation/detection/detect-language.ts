@@ -1,11 +1,13 @@
 import { translationLanguages, type TranslationLanguage } from '../languages.js';
 import { emptyScores, isKnownWord, lexiconScores, type LanguageScores } from '../lexicon/index.js';
 import { protectedSpans, stripSpans } from '../protection.js';
-import { words } from '../text.js';
+import { isShouting, sentenceCase, words } from '../text.js';
 import { eldScores, fastTextScores } from './statistical.js';
 
 export interface DetectionOptions {
   authorLocale?: TranslationLanguage | undefined;
+  tieBreaker?: TranslationLanguage | undefined;
+  titleCase?: boolean | undefined;
   candidates?: readonly TranslationLanguage[] | undefined;
   protectedTerms?: readonly string[] | undefined;
 }
@@ -47,13 +49,14 @@ interface Content {
   letters: number;
 }
 
-function translatableContent(text: string, protectedTerms: readonly string[] = []): Content | null {
+function translatableContent(original: string, protectedTerms: readonly string[] = [], titleCase = false): Content | null {
+  const text = isShouting(original) ? sentenceCase(original) : original;
   const spans = protectedSpans(text, protectedTerms);
   const stripped = stripSpans(text, spans);
   const found = meaningfulWords(stripped);
   const letters = found.join('').length;
   const minimum = spans.length > 0 ? MIN_LETTERS_AROUND_PROTECTED : MIN_LETTERS;
-  if (letters < minimum || looksLikeProperNames(found)) return null;
+  if (letters < minimum || (!titleCase && looksLikeProperNames(found))) return null;
   return { stripped, letters };
 }
 
@@ -103,7 +106,7 @@ function ranked(votes: readonly Vote[], candidates: readonly TranslationLanguage
 
 export async function detectLanguage(text: string, options: DetectionOptions = {}): Promise<DetectedLanguage | null> {
   const candidates = options.candidates?.length ? options.candidates : translationLanguages;
-  const content = translatableContent(text.slice(0, MAX_ANALYSED_LENGTH), options.protectedTerms);
+  const content = translatableContent(text.slice(0, MAX_ANALYSED_LENGTH), options.protectedTerms, options.titleCase);
   if (content === null) return null;
   const { stripped, letters } = content;
   const prior = options.authorLocale && candidates.includes(options.authorLocale) ? options.authorLocale : undefined;
@@ -120,6 +123,7 @@ export async function detectLanguage(text: string, options: DetectionOptions = {
   if (!best || weight <= 0) return null;
   const confidence = best.score / weight;
   const margin = (best.score - (second?.score ?? 0)) / weight;
-  if (margin < TIE_MARGIN && prior) return { language: prior, confidence };
+  const tie = prior ?? (options.tieBreaker && candidates.includes(options.tieBreaker) ? options.tieBreaker : undefined);
+  if (margin < TIE_MARGIN && tie) return { language: tie, confidence };
   return { language: best.language, confidence };
 }

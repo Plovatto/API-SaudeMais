@@ -64,9 +64,9 @@ export function createModules(deps: ModulesDeps) {
     glossary: glossary.store,
     requireAuth: users.requireAuth,
   });
-  const { freeText } = contentTranslations;
+  const { freeText, prefill } = contentTranslations;
   const bookings = createBookingsModule({ db: deps.db, clock: deps.clock, notifications: notifications.service });
-  const catalog = createCatalogModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const catalog = createCatalogModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth, prefill });
   const adminUsers = createAdminUsersModule({
     db: deps.db,
     clock: deps.clock,
@@ -144,6 +144,7 @@ export function createModules(deps: ModulesDeps) {
     clock: deps.clock,
     requireAuth: users.requireAuth,
     freeText,
+    prefill,
   });
   const adminAudit = createAdminAuditModule({ db: deps.db, requireAuth: users.requireAuth });
   const adminReports = createAdminReportsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
@@ -181,6 +182,7 @@ export function createModules(deps: ModulesDeps) {
     translation,
     glossary,
     freeText,
+    prefill,
     routers: [
       users.router,
       signUp.router,

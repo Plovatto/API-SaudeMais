@@ -12,6 +12,7 @@ export class ContentTranslationsService {
       target: to,
       authorLocale: from,
       glossary: await this.glossary.current(),
+      titleCase: true,
     });
     return { text: outcome.translated ? outcome.text : null, from: outcome.source };
   }

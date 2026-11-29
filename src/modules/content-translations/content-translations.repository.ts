@@ -46,11 +46,15 @@ interface LocalizedColumn<E extends TranslatableEntity> {
 
 export type ReaderLocale = Locale | SQL<Locale>;
 
+function readable(source: AnyPgColumn): SQL {
+  return sql`(${ct.origin} = 'human' or ${ct.sourceHash} = encode(sha256(convert_to(${source}::text, 'UTF8')), 'hex'))`;
+}
+
 export function localizedText<E extends TranslatableEntity>(
   { entity, field, id, source, sourceLocale }: LocalizedColumn<E>,
   locale: ReaderLocale,
 ): SQL<string> {
-  return sql<string>`coalesce((select ${ct.text} from ${ct} where ${ct.entityType} = ${entity} and ${ct.entityId} = ${id} and ${ct.field} = ${dbField(entity, field)} and ${ct.locale} = ${locale} and ${ct.origin} = 'human' and ${sourceLocale} <> ${locale} and ${source} is not null), ${source}::text)`;
+  return sql<string>`coalesce((select ${ct.text} from ${ct} where ${ct.entityType} = ${entity} and ${ct.entityId} = ${id} and ${ct.field} = ${dbField(entity, field)} and ${ct.locale} = ${locale} and ${readable(source)} and ${sourceLocale} <> ${locale} and ${source} is not null), ${source}::text)`;
 }
 
 export function localizedOrder<E extends TranslatableEntity>(
@@ -73,14 +77,14 @@ export function matchesTranslatedText<E extends TranslatableEntity>(
         eq(ct.entityType, entity),
         eq(ct.entityId, id),
         eq(ct.field, dbField(entity, field)),
-        eq(ct.origin, 'human'),
+        readable(source),
         unaccentMatch(ct.text, search),
       ),
     );
   return or(unaccentMatch(sql`${source}::text`, search), exists(translated));
 }
 
-export async function humanTranslations<E extends TranslatableEntity>(
+export async function storedTranslations<E extends TranslatableEntity>(
   db: Reader,
   entity: E,
   ids: readonly string[],
@@ -88,16 +92,16 @@ export async function humanTranslations<E extends TranslatableEntity>(
 ): Promise<StoredTranslation<TranslatableField<E>>[]> {
   if (ids.length === 0) return [];
   const rows = await db
-    .select({ entityId: ct.entityId, field: ct.field, locale: ct.locale, text: ct.text, sourceHash: ct.sourceHash })
+    .select({
+      entityId: ct.entityId,
+      field: ct.field,
+      locale: ct.locale,
+      text: ct.text,
+      origin: ct.origin,
+      sourceHash: ct.sourceHash,
+    })
     .from(ct)
-    .where(
-      and(
-        eq(ct.entityType, entity),
-        inArray(ct.entityId, [...ids]),
-        eq(ct.origin, 'human'),
-        locale ? eq(ct.locale, locale) : undefined,
-      ),
-    );
+    .where(and(eq(ct.entityType, entity), inArray(ct.entityId, [...ids]), locale ? eq(ct.locale, locale) : undefined));
   const fields = apiFields(entity);
   return rows.flatMap(({ field, ...row }) => {
     const api = fields.get(field);
@@ -164,7 +168,7 @@ export async function localizeRows<E extends TranslatableEntity, Row extends Tra
   locale: Locale,
 ): Promise<Omit<Row, 'sourceLocale'>[]> {
   const pending = rows.filter((row) => row.sourceLocale !== locale).map((row) => row.id);
-  const stored = await humanTranslations(db, entity, pending, locale);
+  const stored = await storedTranslations(db, entity, pending, locale);
   return rows.map((row) => localize(entity, row, stored, locale));
 }
 
@@ -174,7 +178,7 @@ export async function withTranslationDetails<E extends TranslatableEntity, Row e
   rows: readonly Row[],
   locale: Locale,
 ): Promise<(Omit<Row, 'sourceLocale'> & TranslationDetails<TranslatableField<E>>)[]> {
-  const stored = await humanTranslations(
+  const stored = await storedTranslations(
     db,
     entity,
     rows.map((row) => row.id),
