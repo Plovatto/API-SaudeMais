@@ -15,3 +15,4 @@ export * from './sessions.js';
 export * from './sign-ups.js';
 export * from './translation-glossary.js';
 export * from './users.js';
+export * from './visit-ratings.js';

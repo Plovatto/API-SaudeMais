@@ -253,7 +253,7 @@ describe('GET /api/admin/reports/export', () => {
       },
     };
 
-    await new AdminReportsService(repository, drifting).export({ format: 'xlsx' }, 'pt');
+    await new AdminReportsService(repository, context.modules.freeText, drifting).export({ format: 'xlsx' }, 'pt');
 
     expect(report.mock.calls[0]?.[0]).toEqual(insights.mock.calls[0]?.[0]);
     expect(report.mock.calls[0]?.[2]).toEqual(insights.mock.calls[0]?.[2]);

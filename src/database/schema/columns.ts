@@ -19,5 +19,7 @@ export const timestamps = () => ({
   updatedAt: timestamptz('updated_at').notNull().defaultNow(),
 });
 
+export const quotedList = (values: readonly string[]) => values.map((value) => `'${value}'`).join(', ');
+
 export const isOneOf = <const T extends readonly [string, ...string[]]>(column: string, values: T) =>
-  sql.raw(`${column} in (${values.map((value) => `'${value}'`).join(', ')})`);
+  sql.raw(`${column} in (${quotedList(values)})`);

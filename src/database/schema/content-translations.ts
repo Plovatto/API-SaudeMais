@@ -7,7 +7,7 @@ import { locales } from './locales.js';
 export const translatableEntities = ['specialty', 'unit', 'exam_type', 'announcement'] as const;
 export type TranslatableEntity = (typeof translatableEntities)[number];
 
-export const machineEntities = ['booking', 'doctor_time_off', 'exam_result'] as const;
+export const machineEntities = ['booking', 'doctor_time_off', 'exam_result', 'visit_rating'] as const;
 export type MachineEntity = (typeof machineEntities)[number];
 
 const contentEntities = [...translatableEntities, ...machineEntities] as const;
@@ -64,6 +64,7 @@ export const contentTranslations = pgTable(
           `(entity_type = 'booking' and field in ('notes', 'cancel_reason') and ${machineText})`,
           `(entity_type = 'doctor_time_off' and field = 'reason' and ${machineText})`,
           `(entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and ${machineText})`,
+          `(entity_type = 'visit_rating' and field = 'comment' and ${machineText})`,
         ].join(' or '),
       ),
     ),

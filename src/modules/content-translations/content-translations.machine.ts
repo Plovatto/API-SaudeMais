@@ -11,6 +11,7 @@ import {
 } from '../../database/schema/content-translations.js';
 import { doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { examResults, examResultVersions } from '../../database/schema/exam-results.js';
+import { visitRatings } from '../../database/schema/visit-ratings.js';
 import type { Locale } from '../../lib/locale.js';
 import { contentHash } from './content-translations.texts.js';
 
@@ -70,6 +71,7 @@ const machineSources: Record<FreeTextEntity, MachineSource> = {
         ? sql`exists (select 1 from ${examResultVersions} cross join lateral jsonb_array_elements(coalesce(${examResultVersions.payload} -> 'items', '[]'::jsonb)) as item where ${examResultVersions.resultId} = ${examResults.id} and item ->> 'name' = ${text})`
         : undefined,
   },
+  visit_rating: columnSource(visitRatings, visitRatings.bookingId, { comment: visitRatings.comment }),
 };
 
 export async function storedTexts(

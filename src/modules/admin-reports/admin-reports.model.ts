@@ -2,6 +2,8 @@ import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { countSchema } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
+import { bookingKinds } from '../../database/schema/bookings.js';
+import { MAX_RATING_SCORE, visitRatingTags } from '../../database/schema/visit-ratings.js';
 import { readerName } from '../catalog/catalog.model.js';
 import { civilDay, periodShape, withPeriodRules } from '../doctors/doctors.model.js';
 
@@ -10,6 +12,8 @@ export const DEFAULT_REPORT_DAYS = 30;
 export const MAX_DAILY_DAYS = 62;
 export const TOP_ITEMS = 5;
 export const TOP_DOCTORS = 10;
+export const TOP_TAGS = 3;
+export const LATEST_COMMENTS = 50;
 
 export const reportsQuery = z.strictObject({
   from: civilDay.optional().openapi({
@@ -125,6 +129,46 @@ const outcomeShape = {
   cancelled: countSchema('Cancelados.', 5),
 };
 
+const shareSchema = (description: string, example: number | null) =>
+  z.number().min(0).nullable().openapi({ description, example });
+
+const averageSchema = (description: string, example: number | null) =>
+  z.number().min(1).max(MAX_RATING_SCORE).nullable().openapi({ description, example });
+
+const satisfactionShape = {
+  average: averageSchema('Média das notas, com uma casa; nula sem avaliações.', 4.6),
+  ratings: countSchema('Avaliações dos agendamentos do período.', 12),
+  distribution: z
+    .array(z.int().nonnegative())
+    .length(MAX_RATING_SCORE)
+    .openapi({ description: 'Avaliações por nota, de 1 a 5 estrelas, nessa ordem.', example: [0, 0, 1, 3, 8] }),
+  topTags: z
+    .array(
+      z.object({
+        tag: z.enum(visitRatingTags).openapi({ example: 'punctuality' }),
+        total: countSchema('Avaliações com essa etiqueta.', 7),
+      }),
+    )
+    .openapi({ description: `As ${TOP_TAGS} etiquetas mais marcadas, da mais para a menos; empates pela ordem fixa das etiquetas.` }),
+};
+
+const operationShape = {
+  offered: countSchema(
+    'Vagas oferecidas no período pela grade semanal atual, dentro do horário da unidade, sem os dias de folga.',
+    120,
+  ),
+  booked: countSchema('Consultas do período pendentes, confirmadas, concluídas ou com falta.', 90),
+  occupancy: shareSchema(
+    'Consultas marcadas sobre vagas oferecidas, com três casas; passa de 1 quando a grade encolheu depois das marcações e é nula sem vagas.',
+    0.75,
+  ),
+  completed: countSchema('Consultas concluídas.', 70),
+  noShow: countSchema('Faltas registradas.', 5),
+  noShowRate: shareSchema('Faltas sobre concluídas mais faltas, com três casas; nula sem nenhuma das duas.', 0.067),
+  lateCancellations: countSchema('Cancelamentos tardios do paciente.', 3),
+  ...satisfactionShape,
+};
+
 export const adminInsightsSchema = registry.register(
   'AdminInsights',
   z.object({
@@ -195,12 +239,90 @@ export const adminInsightsSchema = registry.register(
         total: countSchema('Soma das remarcações desses agendamentos.', 11),
       })
       .openapi({ description: 'Remarcações dos agendamentos do período.' }),
+    occupancy: z
+      .object({
+        offered: operationShape.offered,
+        booked: operationShape.booked,
+        occupancy: operationShape.occupancy,
+      })
+      .openapi({ description: 'Ocupação da grade de todos os médicos no período.' }),
+    satisfaction: z
+      .object({
+        average: satisfactionShape.average,
+        ratings: satisfactionShape.ratings,
+        series: z
+          .array(
+            z.object({
+              start: z.iso.date().openapi({ description: 'Primeiro dia do intervalo.', example: '2026-10-22' }),
+              average: averageSchema('Média das notas dos agendamentos do intervalo; nula sem avaliações.', 4.5),
+              ratings: countSchema('Avaliações dos agendamentos do intervalo.', 3),
+            }),
+          )
+          .openapi({ description: 'Satisfação por intervalo, com os mesmos intervalos da série do relatório.' }),
+      })
+      .openapi({ description: 'Satisfação das consultas e exames do período, pelo início do agendamento.' }),
   }),
 );
 
-export function rateOf(part: number, rest: number): number | null {
-  const whole = part + rest;
+export const adminOperationsSchema = registry.register(
+  'AdminOperations',
+  z.object({
+    period: periodSchema,
+    doctors: z
+      .array(z.object({ id: z.uuid(), name: z.string().openapi({ example: 'Dra. Ana Ferreira' }), ...operationShape }))
+      .openapi({
+        description:
+          'Médicos com vagas ou consultas no período, com ocupação da grade, faltas, cancelamentos tardios e satisfação das consultas, da maior para a menor ocupação; empates pelo nome.',
+      }),
+    units: z
+      .array(z.object({ id: z.uuid(), name: readerName('Unidade Centro'), ...operationShape }))
+      .openapi({
+        description:
+          'Unidades com vagas ou agendamentos no período. Ocupação e faltas contam as consultas dos médicos da unidade; cancelamentos tardios e satisfação contam consultas e exames. Da maior para a menor ocupação; empates pelo nome.',
+      }),
+    leadTime: z
+      .array(
+        z.object({
+          kind: z.enum(bookingKinds).openapi({ example: 'appointment' }),
+          bookings: countSchema('Agendamentos do período desse tipo, em qualquer situação.', 80),
+          averageHours: z.number().nonnegative().nullable().openapi({
+            description: 'Antecedência média entre o pedido e o início, em horas, com uma casa; nula sem agendamentos.',
+            example: 101.5,
+          }),
+        }),
+      )
+      .openapi({ description: 'Antecedência média por tipo, consultas primeiro.' }),
+    satisfaction: z
+      .object(satisfactionShape)
+      .openapi({ description: 'Satisfação geral das consultas e exames do período.' }),
+    comments: z
+      .array(
+        z.object({
+          kind: z.enum(bookingKinds).openapi({ example: 'appointment' }),
+          doctor: z.string().nullable().openapi({ description: 'Médico da consulta; nulo em exames.', example: 'Dra. Ana Ferreira' }),
+          unit: readerName('Unidade Centro'),
+          visitedOn: z.iso.date().openapi({ description: 'Dia do atendimento, no fuso de São Paulo.', example: '2026-11-12' }),
+          score: z.int().min(1).max(MAX_RATING_SCORE).openapi({ example: 5 }),
+          comment: z.string().openapi({ description: 'Comentário, traduzido para o idioma da requisição quando preciso.', example: 'Fui muito bem atendida.' }),
+          ratedOn: z.iso.date().openapi({ description: 'Dia da avaliação, no fuso de São Paulo.', example: '2026-11-13' }),
+        }),
+      )
+      .openapi({
+        description: `Os ${LATEST_COMMENTS} comentários mais recentes das avaliações dos agendamentos do período, do mais novo para o mais antigo. Nunca identificam o paciente.`,
+      }),
+  }),
+);
+
+export function shareOf(part: number, whole: number): number | null {
   return whole === 0 ? null : Math.round((part / whole) * 1000) / 1000;
+}
+
+export function rateOf(part: number, rest: number): number | null {
+  return shareOf(part, part + rest);
+}
+
+export function averageOf(points: number, count: number): number | null {
+  return count === 0 ? null : Math.round((points / count) * 10) / 10;
 }
 
 export type ReportsQuery = z.infer<typeof reportsQuery>;
@@ -208,3 +330,4 @@ export type ReportExportQuery = z.infer<typeof reportExportQuery>;
 export type ReportFormat = ReportExportQuery['format'];
 export type AdminReport = z.infer<typeof adminReportSchema>;
 export type AdminInsights = z.infer<typeof adminInsightsSchema>;
+export type AdminOperations = z.infer<typeof adminOperationsSchema>;
