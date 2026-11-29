@@ -51,6 +51,7 @@ const NOTICE_PATHS: Record<NotificationType, (bookingId: string | null, role: Ro
   appointment_expired: () => '/paciente/consultas/nova',
   exam_result_available: (bookingId) => (bookingId ? `/paciente/exames/${bookingId}/resultado` : bookingsPage()),
   user_registered: () => '/admin/usuarios',
+  document_issued: (bookingId) => (bookingId ? `${bookingsPage()}?aba=realizados&id=${bookingId}` : bookingsPage()),
 };
 
 const footerFor = (appUrl: string, role: Role, locale: Locale) =>

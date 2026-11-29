@@ -41,6 +41,9 @@ export const auditActions = [
   'translation_glossary.created',
   'translation_glossary.updated',
   'translation_glossary.deleted',
+  'clinical_document.issued',
+  'clinical_document.revoked',
+  'clinical_document.read',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 

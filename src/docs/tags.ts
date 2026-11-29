@@ -41,6 +41,11 @@ export const tags = {
     description:
       'Rotas do laboratório parceiro, autenticadas pela chave de API no cabeçalho `X-Api-Key`: lista de exames que aguardam resultado e publicação de resultados. Não usam sessão nem devolvem dados pessoais.',
   },
+  documents: {
+    name: 'Documentos',
+    description:
+      'Conferência pública de receitas, atestados e declarações pelo código de verificação impresso no PDF. Não exige login nem devolve dados do paciente.',
+  },
 } as const;
 
 export const tagList = Object.values(tags);

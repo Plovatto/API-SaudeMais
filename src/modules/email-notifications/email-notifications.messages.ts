@@ -32,6 +32,14 @@ const CANCELLERS: Record<string, Message> = {
 
 const NO_CANCELLER: Message = { pt: '', en: '' };
 
+const DOCUMENT_KINDS: Record<string, Message> = {
+  prescription: { pt: 'uma receita', en: 'a prescription' },
+  certificate: { pt: 'um atestado', en: 'a medical certificate' },
+  attendance_declaration: { pt: 'uma declaração de comparecimento', en: 'an attendance declaration' },
+};
+
+const ANY_DOCUMENT: Message = { pt: 'um documento', en: 'a document' };
+
 const agendaLabel: Message = { pt: 'Abrir a agenda', en: 'Open the schedule' };
 export const bookingsLabel: Message = { pt: 'Ver meus agendamentos', en: 'See my bookings' };
 
@@ -103,6 +111,17 @@ export const NOTICE_COPY: Record<NotificationType, NoticeCopy> = {
       en: 'A new person created a patient account on Saúde+.',
     }),
     label: { pt: 'Ver usuários', en: 'See users' },
+  },
+  document_issued: {
+    subject: { pt: 'Novo documento da sua consulta', en: 'New document from your appointment' },
+    body: ({ at, params }) => {
+      const kind = DOCUMENT_KINDS[String(params.kind)] ?? ANY_DOCUMENT;
+      return {
+        pt: `O médico emitiu ${kind.pt} da sua consulta${at.pt}. Você pode baixar o PDF no detalhe do agendamento.`,
+        en: `The doctor issued ${kind.en} for your appointment${at.en}. You can download the PDF from the booking details.`,
+      };
+    },
+    label: { pt: 'Ver o documento', en: 'See the document' },
   },
 };
 
