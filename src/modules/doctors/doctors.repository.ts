@@ -52,10 +52,11 @@ const bookable = and(
 export class DoctorsRepository {
   constructor(private readonly db: Database) {}
 
-  page({ specialtyId, search, page, pageSize }: DoctorsQuery, locale: Locale): Promise<Page<Doctor>> {
+  page({ specialtyId, id, search, page, pageSize }: DoctorsQuery, locale: Locale): Promise<Page<Doctor>> {
     const where = and(
       bookable,
       specialtyId ? eq(doctorProfiles.specialtyId, specialtyId) : undefined,
+      id ? eq(users.id, id) : undefined,
       search ? unaccentMatch(users.fullName, search) : undefined,
     );
     const query = joinProfile(this.db.select(doctorColumns(locale)).from(users).$dynamic())
