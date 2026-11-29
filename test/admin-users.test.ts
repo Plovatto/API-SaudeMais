@@ -116,11 +116,9 @@ describe('GET /api/admin/users', () => {
       );
 
     expect((await list('role=admin')).items.map((u) => u.fullName)).toEqual(['Administrador']);
-    expect((await list('page=2&pageSize=2&role=patient')).items.map((u) => u.fullName)).toEqual([
-      'Bruno Lima',
-      'Carla Dias',
-    ]);
-    expect((await list('pageSize=2&role=patient')).total).toBe(4);
+    expect((await list('page=2&pageSize=2&role=patient')).items.map((u) => u.fullName)).toEqual(['Carla Dias']);
+    expect((await list('pageSize=2&role=patient')).total).toBe(3);
+    expect((await list('role=patient')).items.map((u) => u.fullName)).not.toContain('Administrador');
     expect((await list('status=inactive')).total).toBe(0);
   });
 

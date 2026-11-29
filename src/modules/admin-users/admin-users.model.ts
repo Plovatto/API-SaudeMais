@@ -40,7 +40,10 @@ const ufs = [
 
 export const usersQuery = paginationQuery.extend({
   search: searchText.openapi({ description: 'Parte do nome (sem distinguir acentos nem maiúsculas) ou do e-mail.' }),
-  role: z.enum(roles).optional().openapi({ description: 'Só contas com este perfil.' }),
+  role: z.enum(roles).optional().openapi({
+    description:
+      'Só contas com este perfil. `patient` traz só quem é apenas paciente, sem perfil de médico nem de administrador.',
+  }),
   status: z.enum(['active', 'inactive']).optional().openapi({ description: 'Só contas ativas ou só desativadas.' }),
 });
 

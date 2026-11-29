@@ -19,6 +19,10 @@ export function hasRole(role: Role): SQL<boolean> {
   return sql<boolean>`exists (select 1 from ${userRoles} where ${userRoles.userId} = ${users.id} and ${userRoles.role} = ${role})`;
 }
 
+export function hasOnlyRole(role: Role): SQL<boolean> {
+  return sql<boolean>`${hasRole(role)} and not exists (select 1 from ${userRoles} where ${userRoles.userId} = ${users.id} and ${userRoles.role} <> ${role})`;
+}
+
 const EMAIL_LOCK = 727_006;
 
 export async function lockEmail(tx: Transaction, email: string): Promise<void> {
