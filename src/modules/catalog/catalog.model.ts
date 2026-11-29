@@ -203,6 +203,16 @@ export const examTypeSchema = registry.register(
   z.object({ id: z.uuid(), ...examTypeFields, isActive: z.boolean() }),
 );
 
+export const inReaderLanguage =
+  'no idioma da requisição (`Accept-Language`): a tradução revisada quando existe, senão o texto original';
+
+export const readerName = (example: string) =>
+  z.string().openapi({ description: `Nome ${inReaderLanguage}.`, example });
+
+export const readerExamType = examTypeSchema
+  .pick({ id: true, kind: true })
+  .extend({ name: readerName('Hemograma') });
+
 export const adminExamTypeSchema = registry.register(
   'AdminExamType',
   examTypeSchema.extend(

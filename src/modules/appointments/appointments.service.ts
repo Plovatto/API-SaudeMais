@@ -2,6 +2,7 @@ import { runAfterCommit, type AfterCommit, type Transaction } from '../../databa
 import { conflictError, notFound, unprocessableField, type FieldConflict } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import type { Locale } from '../../lib/locale.js';
+import { currentLocale } from '../../lib/locale-context.js';
 import { CLINIC_TIME_ZONE } from '../../lib/time.js';
 import { slotAt } from '../../lib/time-slots.js';
 import { forbidden } from '../../middleware/auth.js';
@@ -149,7 +150,7 @@ export class AppointmentsService {
   }
 
   private async find(id: string, viewer: Viewer): Promise<Appointment> {
-    const appointment = await this.repository.find(id, viewer, this.clock.now());
+    const appointment = await this.repository.find(id, viewer, this.clock.now(), currentLocale());
     if (!appointment) throw notFound(appointmentNotFound);
     const [translated] = await translateBookingTexts(this.freeText, [appointment]);
     if (!translated) throw notFound(appointmentNotFound);

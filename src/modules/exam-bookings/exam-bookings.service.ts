@@ -2,6 +2,7 @@ import type { Transaction } from '../../database/pg-client.js';
 import { conflictError, notFound, unprocessableField } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import type { Locale } from '../../lib/locale.js';
+import { currentLocale } from '../../lib/locale-context.js';
 import { civilPeriodIn, CLINIC_TIME_ZONE } from '../../lib/time.js';
 import { slotAt, slotDays } from '../../lib/time-slots.js';
 import { patientConflict } from '../bookings/bookings.messages.js';
@@ -81,7 +82,7 @@ export class ExamBookingsService {
   }
 
   async detail(id: string, patientId: string): Promise<ExamBooking> {
-    const exam = await this.repository.find(id, patientId, this.clock.now());
+    const exam = await this.repository.find(id, patientId, this.clock.now(), currentLocale());
     if (!exam) throw notFound(examBookingNotFound);
     const [translated] = await translateBookingTexts(this.freeText, [exam]);
     if (!translated) throw notFound(examBookingNotFound);

@@ -6,6 +6,7 @@ import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { uuidParam } from '../../lib/params.js';
 import { searchText } from '../../lib/search.js';
 import { DAY } from '../../lib/time.js';
+import { readerName } from '../catalog/catalog.model.js';
 
 export const MAX_AVAILABILITY_DAYS = 31;
 
@@ -21,12 +22,12 @@ export const doctorSchema = registry.register(
     fullName: z.string().openapi({ example: 'Dra. Ana Ferreira' }),
     specialty: z.object({
       id: z.uuid(),
-      name: z.string().openapi({ example: 'Nutrição' }),
+      name: readerName('Nutrição'),
       council: z.string().openapi({ example: 'CRN' }),
     }),
     unit: z.object({
       id: z.uuid(),
-      name: z.string().openapi({ example: 'Unidade Central' }),
+      name: readerName('Unidade Central'),
       address: z.string().openapi({ example: 'Rua das Flores, 123 - Centro, São Paulo - SP' }),
       phone: z.string().openapi({ example: '+551133334444' }),
     }),

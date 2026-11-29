@@ -4,8 +4,11 @@ import { readSnapshot, type Database, type Transaction } from '../../database/pg
 import { bookings, effectiveStatus } from '../../database/schema/bookings.js';
 import { examTypes, specialties, units } from '../../database/schema/catalog.js';
 import { users } from '../../database/schema/users.js';
+import type { Locale } from '../../lib/locale.js';
 import { CLINIC_TIME_ZONE, type DayRange } from '../../lib/time.js';
 import { countWhere, startsWithin, statusTotals } from '../bookings/bookings.repository.js';
+import type { CatalogEntity } from '../catalog/catalog.messages.js';
+import { catalogName, catalogNameOrder } from '../catalog/catalog.names.js';
 import { TOP_DOCTORS, TOP_ITEMS } from './admin-reports.model.js';
 
 interface Buckets {
@@ -15,8 +18,8 @@ interface Buckets {
 
 interface Ranked {
   table: PgTable;
+  entity: CatalogEntity;
   id: AnyPgColumn;
-  name: AnyPgColumn;
   on: SQL;
 }
 
@@ -46,19 +49,20 @@ function within<T extends PgSelect>(query: T, range: DayRange) {
   return query.where(startsWithin(range));
 }
 
-function topOf(tx: Transaction, range: DayRange, { table, id, name, on }: Ranked) {
-  const query = tx.select({ id: sql<string>`${id}`, name: sql<string>`${name}`, total: count() }).from(bookings);
+function topOf(tx: Transaction, range: DayRange, locale: Locale, { table, entity, id, on }: Ranked) {
+  const name = catalogName(entity, locale);
+  const query = tx.select({ id: sql<string>`${id}`, name, total: count() }).from(bookings);
   return within(query.$dynamic(), range)
     .innerJoin(table, on)
     .groupBy(id)
-    .orderBy(desc(count()), asc(name))
+    .orderBy(desc(count()), catalogNameOrder(entity, locale), asc(id))
     .limit(TOP_ITEMS);
 }
 
 export class AdminReportsRepository {
   constructor(private readonly db: Database) {}
 
-  report(range: DayRange, buckets: Buckets, now: Date) {
+  report(range: DayRange, buckets: Buckets, now: Date, locale: Locale) {
     return this.db.transaction(
       async (tx) => ({
         kinds: await within(
@@ -80,16 +84,16 @@ export class AdminReportsRepository {
             .$dynamic(),
           range,
         ).groupBy(sql`1`),
-        topSpecialties: await topOf(tx, range, {
+        topSpecialties: await topOf(tx, range, locale, {
           table: specialties,
+          entity: 'specialty',
           id: specialties.id,
-          name: specialties.name,
           on: eq(specialties.id, bookings.specialtyId),
         }),
-        topExamTypes: await topOf(tx, range, {
+        topExamTypes: await topOf(tx, range, locale, {
           table: examTypes,
+          entity: 'exam_type',
           id: examTypes.id,
-          name: examTypes.name,
           on: eq(examTypes.id, bookings.examTypeId),
         }),
       }),
@@ -97,7 +101,7 @@ export class AdminReportsRepository {
     );
   }
 
-  insights(range: DayRange, buckets: Buckets, now: Date) {
+  insights(range: DayRange, buckets: Buckets, now: Date, locale: Locale) {
     const { completed, noShow, cancelled } = statusTotals(now);
     const outcomes = { completed, noShow, cancelled };
     return this.db.transaction(
@@ -153,7 +157,7 @@ export class AdminReportsRepository {
           tx
             .select({
               id: units.id,
-              name: units.name,
+              name: catalogName('unit', locale),
               total: count(),
               appointments: countWhere(eq(bookings.kind, 'appointment')),
               exams: countWhere(eq(bookings.kind, 'exam')),
@@ -167,7 +171,7 @@ export class AdminReportsRepository {
         )
           .innerJoin(units, eq(units.id, bookings.unitId))
           .groupBy(units.id)
-          .orderBy(desc(count()), asc(units.name)),
+          .orderBy(desc(count()), catalogNameOrder('unit', locale), asc(units.id)),
         signups: await tx
           .select({ bucket: bucketOf(users.createdAt, buckets), total: count() })
           .from(users)

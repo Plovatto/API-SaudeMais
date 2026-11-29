@@ -7,6 +7,7 @@ import { definedFields } from '../../lib/defined.js';
 import { refuseExampleEscalation } from '../../lib/example-account.js';
 import type { Actor, AuditEntry } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
+import { currentLocale } from '../../lib/locale-context.js';
 import { forbidden } from '../../middleware/auth.js';
 import type { BookingSide } from '../bookings/bookings.repository.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
@@ -83,7 +84,7 @@ export class AdminUserService {
   }
 
   async detail(id: string): Promise<AdminUserDetail> {
-    return (await this.repository.detail(id)) ?? Promise.reject(notFound(userNotFound));
+    return (await this.repository.detail(id, currentLocale())) ?? Promise.reject(notFound(userNotFound));
   }
 
   async impact(id: string): Promise<DeactivationImpact> {

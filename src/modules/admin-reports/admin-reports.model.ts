@@ -2,6 +2,7 @@ import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { countSchema } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
+import { readerName } from '../catalog/catalog.model.js';
 import { civilDay, periodShape, withPeriodRules } from '../doctors/doctors.model.js';
 
 export const MAX_REPORT_DAYS = 366;
@@ -74,7 +75,7 @@ const kindTotalsSchema = z.object({
 
 const rankedSchema = z.object({
   id: z.uuid(),
-  name: z.string().openapi({ example: 'Cardiologia' }),
+  name: readerName('Cardiologia'),
   total: countSchema(
     'Agendamentos do período em qualquer situação, inclusive cancelados e não confirmados a tempo.',
     42,
@@ -166,7 +167,7 @@ export const adminInsightsSchema = registry.register(
       .array(
         z.object({
           id: z.uuid(),
-          name: z.string().openapi({ example: 'Unidade Centro' }),
+          name: readerName('Unidade Centro'),
           ...outcomeShape,
           appointments: countSchema('Consultas do período.', 30),
           exams: countSchema('Exames do período.', 12),

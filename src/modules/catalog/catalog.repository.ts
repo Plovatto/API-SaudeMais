@@ -38,10 +38,7 @@ import type {
 } from './catalog.model.js';
 import { hasActiveFuture } from '../bookings/bookings.repository.js';
 import {
-  localizedOrder,
-  localizedText,
   localizeRows,
-  matchesTranslatedText,
   saveTranslations,
   withTranslationDetails,
 } from '../content-translations/content-translations.repository.js';
@@ -56,6 +53,7 @@ import {
   type SourceTexts,
 } from '../content-translations/content-translations.texts.js';
 import { capacityInUse, inUse, type CatalogEntity, type Conflict } from './catalog.messages.js';
+import { catalogName, catalogNameOrder, catalogNameSearch } from './catalog.names.js';
 
 export type { Actor };
 type ExamTypeStatus = 'missing' | 'inactive' | 'active';
@@ -176,15 +174,6 @@ type UnitRow = Omit<Unit, 'hours'> & { sourceLocale: Locale };
 type Translatable<Input> = Input & { translations?: LocaleTexts<string> | undefined };
 type Changes<Input> = Omit<Input, 'translations'>;
 
-const localizedName = (entity: CatalogEntity, locale: Locale) => {
-  const { id, name, sourceLocale } = lockable[entity];
-  return localizedOrder({ entity, field: 'name', id, source: name, sourceLocale }, locale);
-};
-
-const nameSearch = (db: Pick<Database, 'select'>, entity: CatalogEntity, search: string | undefined) => {
-  const { id, name } = lockable[entity];
-  return search ? matchesTranslatedText(db, { entity, field: 'name', id, source: name }, search) : undefined;
-};
 type HourRow = Unit['hours'][number];
 type PolicyRow = Omit<Policy, 'updatedAt'> & { updatedAt: Date };
 
@@ -200,7 +189,7 @@ export class CatalogRepository {
       .select(specialtyColumns)
       .from(specialties)
       .where(eq(specialties.isActive, true))
-      .orderBy(localizedName('specialty', locale), asc(specialties.id));
+      .orderBy(catalogNameOrder('specialty', locale), asc(specialties.id));
     return localizeRows(this.db, 'specialty', rows, locale);
   }
 
@@ -209,7 +198,7 @@ export class CatalogRepository {
       .select(examTypeColumns)
       .from(examTypes)
       .where(eq(examTypes.isActive, true))
-      .orderBy(localizedName('exam_type', locale), asc(examTypes.id));
+      .orderBy(catalogNameOrder('exam_type', locale), asc(examTypes.id));
     return localizeRows(this.db, 'exam_type', rows, locale);
   }
 
@@ -234,41 +223,41 @@ export class CatalogRepository {
       .select(unitColumns)
       .from(units)
       .where(and(eq(units.isActive, true), offersExam))
-      .orderBy(localizedName('unit', locale), asc(units.id));
+      .orderBy(catalogNameOrder('unit', locale), asc(units.id));
     return localizeRows(this.db, 'unit', await this.withHours(rows), locale);
   }
 
   async specialtyPage({ search, ...pagination }: CatalogPageQuery, locale: Locale): Promise<Page<AdminSpecialty>> {
-    const where = nameSearch(this.db, 'specialty', search);
+    const where = catalogNameSearch(this.db, 'specialty', search);
     const query = this.db
       .select(specialtyColumns)
       .from(specialties)
       .where(where)
-      .orderBy(localizedName('specialty', locale), asc(specialties.id))
+      .orderBy(catalogNameOrder('specialty', locale), asc(specialties.id))
       .$dynamic();
     const page = await pageOf(query, pagination, () => this.db.$count(specialties, where));
     return { ...page, items: await withTranslationDetails(this.db, 'specialty', page.items, locale) };
   }
 
   async unitPage({ search, ...pagination }: CatalogPageQuery, locale: Locale): Promise<Page<AdminUnit>> {
-    const where = nameSearch(this.db, 'unit', search);
+    const where = catalogNameSearch(this.db, 'unit', search);
     const query = this.db
       .select(unitColumns)
       .from(units)
       .where(where)
-      .orderBy(localizedName('unit', locale), asc(units.id))
+      .orderBy(catalogNameOrder('unit', locale), asc(units.id))
       .$dynamic();
     const page = await pageOf(query, pagination, () => this.db.$count(units, where));
     return { ...page, items: await withTranslationDetails(this.db, 'unit', await this.withHours(page.items), locale) };
   }
 
   async examTypePage({ search, ...pagination }: CatalogPageQuery, locale: Locale): Promise<Page<AdminExamType>> {
-    const where = nameSearch(this.db, 'exam_type', search);
+    const where = catalogNameSearch(this.db, 'exam_type', search);
     const query = this.db
       .select(examTypeColumns)
       .from(examTypes)
       .where(where)
-      .orderBy(localizedName('exam_type', locale), asc(examTypes.id))
+      .orderBy(catalogNameOrder('exam_type', locale), asc(examTypes.id))
       .$dynamic();
     const page = await pageOf(query, pagination, () => this.db.$count(examTypes, where));
     return { ...page, items: await withTranslationDetails(this.db, 'exam_type', page.items, locale) };
@@ -374,21 +363,17 @@ export class CatalogRepository {
   }
 
   offersOf(unitId: string, locale: Locale): Promise<ExamOffer[]> {
-    const name = localizedText(
-      { entity: 'exam_type', field: 'name', id: examTypes.id, source: examTypes.name, sourceLocale: examTypes.sourceLocale },
-      locale,
-    );
     return this.db
       .select({
         examTypeId: unitExamOffers.examTypeId,
-        examTypeName: name,
+        examTypeName: catalogName('exam_type', locale),
         capacityPerSlot: unitExamOffers.capacityPerSlot,
         isActive: unitExamOffers.isActive,
       })
       .from(unitExamOffers)
       .innerJoin(examTypes, eq(examTypes.id, unitExamOffers.examTypeId))
       .where(eq(unitExamOffers.unitId, unitId))
-      .orderBy(sql`lower(${name})`, asc(examTypes.id));
+      .orderBy(catalogNameOrder('exam_type', locale), asc(examTypes.id));
   }
 
   saveOffer(unitId: string, examTypeId: string, input: SaveOfferInput, actor: Actor): Promise<void> {

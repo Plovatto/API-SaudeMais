@@ -1,7 +1,7 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bookings, settings, users, type BookingStatus } from '@/database/schema/index.js';
+import { bookings, contentTranslations, settings, users, type BookingStatus } from '@/database/schema/index.js';
 import { lockSeen, moveBooking } from '@/modules/bookings/bookings.repository.js';
 import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
 import { createDoctor, doctorNamed, setupClinic, type Clinic } from './support/doctors.js';
@@ -265,8 +265,26 @@ describe('reminders', () => {
     );
     const reminder = sentTo(english).find(({ subject }) => subject.startsWith('Your appointment reminder'));
     expect(reminder?.text).toContain('Reminder: your appointment with Dr. Carlos Mendes is on');
+    expect(reminder?.text).toContain('at Central Unit (');
     expect(reminder?.html).toContain('lang="en"');
     expect(sentTo(PATIENT_EMAIL).map(({ subject }) => subject)).toEqual(['Lembrete do seu agendamento · Saúde+']);
+    expect(sentTo(PATIENT_EMAIL)[0]?.text).toContain('na Unidade Central (');
+  });
+
+  it('names the unit as registered in a reminder whose language has no reviewed translation', async () => {
+    const english = 'bruno.email@email.com';
+    await createPatient(context, english);
+    await context.db.update(users).set({ locale: 'en' }).where(eq(users.email, english));
+    const carlos = await doctorNamed(context, 'Dr. Carlos Mendes');
+    await context.db
+      .delete(contentTranslations)
+      .where(and(eq(contentTranslations.entityType, 'unit'), eq(contentTranslations.entityId, carlos.unit.id)));
+    await appointment(english, 'confirmed', later(23 * HOUR));
+
+    await runMaintenance();
+
+    await vi.waitFor(() => expect(sentTo(english)).toHaveLength(1));
+    expect(sentTo(english)[0]?.text).toContain('at Unidade Central (');
   });
 
   it('follows the reminder lead time configured in the policy', async () => {

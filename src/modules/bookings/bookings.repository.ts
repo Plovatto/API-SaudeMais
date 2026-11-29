@@ -18,6 +18,7 @@ import { users } from '../../database/schema/users.js';
 import type { Locale } from '../../lib/locale.js';
 import { readSettings } from '../../lib/settings.js';
 import { HOUR, isoOrNull, type DayRange } from '../../lib/time.js';
+import { catalogName } from '../catalog/catalog.names.js';
 import type { TextLocales } from './bookings.texts.js';
 import { bookingActions, type BookingActions, type PolicySettings, type PolicySubject } from './booking-policy.js';
 
@@ -71,10 +72,10 @@ interface Change {
   >;
 }
 
-export const placeColumns = {
-  specialty: { id: specialties.id, name: specialties.name, council: specialties.council },
-  unit: { id: units.id, name: units.name, address: units.address, phone: units.phone },
-};
+export const placeColumns = (locale: Locale) => ({
+  specialty: { id: specialties.id, name: catalogName('specialty', locale), council: specialties.council },
+  unit: { id: units.id, name: catalogName('unit', locale), address: units.address, phone: units.phone },
+});
 
 export const cancellationColumns = {
   byRole: bookings.cancelledByRole,
@@ -84,14 +85,14 @@ export const cancellationColumns = {
   cancelledAt: bookings.cancelledAt,
 };
 
-export const bookingColumns = (now: Date) => ({
+export const bookingColumns = (now: Date, locale: Locale) => ({
   id: bookings.id,
   status: effectiveStatus(now),
   startsAt: bookings.startsAt,
   endsAt: bookings.endsAt,
   notes: bookings.notes,
   notesLocale: bookings.notesSourceLocale,
-  ...placeColumns,
+  ...placeColumns(locale),
   cancellation: cancellationColumns,
 });
 

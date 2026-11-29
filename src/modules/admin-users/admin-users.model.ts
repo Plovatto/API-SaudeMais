@@ -7,6 +7,7 @@ import { localized, translate } from '../../lib/messages.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { uuidParam } from '../../lib/params.js';
 import { searchText } from '../../lib/search.js';
+import { readerName } from '../catalog/catalog.model.js';
 import { email, optionalPhone, personName, publicUserSchema } from '../users/user.model.js';
 
 const ufs = [
@@ -152,10 +153,10 @@ const doctorProfileSchema = registry.register(
   'DoctorProfile',
   z.object({
     specialtyId: z.uuid(),
-    specialtyName: z.string().openapi({ example: 'Cardiologia' }),
+    specialtyName: readerName('Cardiologia'),
     council: z.string().openapi({ example: 'CRM' }),
     unitId: z.uuid(),
-    unitName: z.string().openapi({ example: 'Unidade Central' }),
+    unitName: readerName('Unidade Central'),
     registryNumber: z.string().openapi({ example: '123456' }),
     registryUf: z.string().openapi({ example: 'SP' }),
   }),

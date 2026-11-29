@@ -5,7 +5,7 @@ import { translatedOnRead } from '../content-translations/content-translations.m
 import { registry } from '../../docs/registry.js';
 import { paginatedSchema } from '../../lib/pagination.js';
 import { uuidParam } from '../../lib/params.js';
-import { examTypeSchema } from '../catalog/catalog.model.js';
+import { readerExamType } from '../catalog/catalog.model.js';
 import { doctorSchema } from '../doctors/doctors.model.js';
 import { resultItemSchema } from '../lab-integration/lab-integration.model.js';
 
@@ -60,7 +60,7 @@ export const examResultSchema = registry.register(
     booking: z.object({
       id: z.uuid(),
       publicCode: z.string().openapi({ example: 'EX-7F3K2Q' }),
-      examType: examTypeSchema.pick({ id: true, name: true, kind: true }),
+      examType: readerExamType,
       unit: doctorSchema.shape.unit,
       startsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:00:00.000Z' }),
     }),
@@ -77,7 +77,7 @@ const examResultSummarySchema = registry.register(
   'ExamResultSummary',
   z.object({
     bookingId: z.uuid(),
-    examType: examTypeSchema.pick({ id: true, name: true, kind: true }),
+    examType: readerExamType,
     startsAt: z.iso.datetime().openapi({ description: 'Início do exame.', example: '2026-11-04T11:00:00.000Z' }),
     issuedAt: z.iso.datetime().openapi({ description: 'Emissão da versão atual no laboratório.' }),
     amended: z.boolean().openapi({ description: 'Se a versão atual é uma retificação.' }),

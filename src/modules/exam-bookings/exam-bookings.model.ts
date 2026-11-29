@@ -12,7 +12,7 @@ import {
   instant,
   seenStartsAt,
 } from '../appointments/appointments.model.js';
-import { examTypeSchema } from '../catalog/catalog.model.js';
+import { examTypeSchema, inReaderLanguage, readerExamType } from '../catalog/catalog.model.js';
 import { doctorSchema, periodShape, reschedulingShape, slotSchema, withPeriodRules } from '../doctors/doctors.model.js';
 
 const examStatuses = ['confirmed', 'cancelled', 'completed'] as const satisfies readonly BookingStatus[];
@@ -82,7 +82,11 @@ export const examBookingSchema = registry.register(
     startsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:00:00.000Z' }),
     endsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:10:00.000Z' }),
     notes: z.string().nullable().openapi({ description: `Observações do paciente.${translatedOnRead}` }),
-    examType: examTypeSchema.pick({ id: true, name: true, kind: true, preparationNotes: true }),
+    examType: readerExamType.extend({
+      preparationNotes: examTypeSchema.shape.preparationNotes.openapi({
+        description: `Orientações de preparo ${inReaderLanguage}.`,
+      }),
+    }),
     unit: doctorSchema.shape.unit,
     hasResult: z
       .boolean()

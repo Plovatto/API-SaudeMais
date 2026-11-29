@@ -15,6 +15,7 @@ import {
   splitActions,
   viewOf,
 } from '../bookings/bookings.repository.js';
+import { catalogName, examPreparation } from '../catalog/catalog.names.js';
 import type { Untranslated } from '../bookings/bookings.texts.js';
 import { hoursOf } from '../doctor-schedule/doctor-schedule.repository.js';
 import { slotPolicy } from '../doctors/doctors.repository.js';
@@ -163,7 +164,7 @@ export class ExamBookingsRepository {
     return row;
   }
 
-  find(id: string, patientId: string, now: Date): Promise<Untranslated<ExamBooking> | undefined> {
+  find(id: string, patientId: string, now: Date, locale: Locale): Promise<Untranslated<ExamBooking> | undefined> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({
@@ -176,11 +177,11 @@ export class ExamBookingsRepository {
           notesLocale: bookings.notesSourceLocale,
           examType: {
             id: examTypes.id,
-            name: examTypes.name,
+            name: catalogName('exam_type', locale),
             kind: examTypes.kind,
-            preparationNotes: examTypes.preparationNotes,
+            preparationNotes: examPreparation(locale),
           },
-          unit: placeColumns.unit,
+          unit: placeColumns(locale).unit,
           hasResult,
           cancellation: cancellationColumns,
           createdAt: bookings.createdAt,
