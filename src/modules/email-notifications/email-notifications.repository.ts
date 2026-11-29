@@ -8,6 +8,7 @@ import { DEFAULT_LOCALE, type Locale } from '../../database/schema/locales.js';
 import { users } from '../../database/schema/users.js';
 import { EXAMPLE_ACCOUNT_ID } from '../../lib/example-account.js';
 import { readSettings } from '../../lib/settings.js';
+import { discardAttendanceTokens, storeAttendanceTokens } from '../attendance/attendance.repository.js';
 import { catalogName } from '../catalog/catalog.names.js';
 
 const doctorUsers = alias(users, 'doctor_users');
@@ -31,7 +32,10 @@ export interface Reminder extends Recipient {
   unitName: string;
   unitAddress: string;
   doctorName: string | null;
+  attendanceToken: string;
 }
+
+export type NewToken = () => { token: string; tokenHash: string };
 
 export class EmailNotificationsRepository {
   constructor(private readonly db: Database) {}
@@ -61,18 +65,21 @@ export class EmailNotificationsRepository {
       .where(and(inArray(users.id, userIds), wantsEmail(topic)));
   }
 
-  async releaseReminders(bookingIds: string[], claimedAt: Date): Promise<void> {
-    await this.db
-      .update(bookings)
-      .set({ remindedAt: null })
-      .where(and(inArray(bookings.id, bookingIds), eq(bookings.remindedAt, claimedAt)));
+  releaseReminders(bookingIds: string[], claimedAt: Date): Promise<void> {
+    return this.db.transaction(async (tx) => {
+      await discardAttendanceTokens(tx, bookingIds, claimedAt);
+      await tx
+        .update(bookings)
+        .set({ remindedAt: null })
+        .where(and(inArray(bookings.id, bookingIds), eq(bookings.remindedAt, claimedAt)));
+    });
   }
 
   async reminderLeadHours(): Promise<number> {
     return (await readSettings(this.db, { reminderLeadHours: settings.reminderLeadHours })).reminderLeadHours;
   }
 
-  claimReminders(now: Date, until: Date): Promise<Reminder[]> {
+  claimReminders(now: Date, until: Date, newToken: NewToken): Promise<Reminder[]> {
     return this.db.transaction(async (tx) => {
       const due = await tx
         .update(bookings)
@@ -87,7 +94,7 @@ export class EmailNotificationsRepository {
         )
         .returning({ id: bookings.id });
       if (due.length === 0) return [];
-      return tx
+      const rows = await tx
         .select({
           ...recipientColumns,
           bookingId: bookings.id,
@@ -102,6 +109,13 @@ export class EmailNotificationsRepository {
         .innerJoin(units, eq(units.id, bookings.unitId))
         .leftJoin(doctorUsers, eq(doctorUsers.id, bookings.doctorId))
         .where(and(inArray(bookings.id, due.map(({ id }) => id)), wantsEmail('booking_reminder')));
+      const reminders = rows.map((row) => ({ ...row, ...newToken() }));
+      await storeAttendanceTokens(
+        tx,
+        reminders.map(({ bookingId, tokenHash, startsAt }) => ({ bookingId, tokenHash, expiresAt: startsAt })),
+        now,
+      );
+      return reminders.map(({ tokenHash: _tokenHash, token, ...reminder }) => ({ ...reminder, attendanceToken: token }));
     });
   }
 }

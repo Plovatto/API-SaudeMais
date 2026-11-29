@@ -1,5 +1,5 @@
 {
-  "id": "18374d19-98f4-4c49-bdfa-f290cd983817",
+  "id": "254df88a-cdd2-46f8-beb0-ae94ab47dd9d",
   "prevId": "87c5b088-f4d4-4e01-ad7b-06eff56b467d",
   "version": "7",
   "dialect": "postgresql",
@@ -165,6 +165,129 @@
         "announcements_audience_roles_check": {
           "name": "announcements_audience_roles_check",
           "value": "cardinality(audience_roles) >= 1 and audience_roles <@ array['patient', 'doctor', 'admin']::text[]"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.attendance_tokens": {
+      "name": "attendance_tokens",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "attendance_tokens_booking_id_created_at_idx": {
+          "name": "attendance_tokens_booking_id_created_at_idx",
+          "columns": [
+            {
+              "expression": "booking_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "attendance_tokens_expires_at_idx": {
+          "name": "attendance_tokens_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "attendance_tokens_booking_id_fkey": {
+          "name": "attendance_tokens_booking_id_fkey",
+          "tableFrom": "attendance_tokens",
+          "tableTo": "bookings",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "attendance_tokens_token_hash_key": {
+          "name": "attendance_tokens_token_hash_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "attendance_tokens_token_hash_check": {
+          "name": "attendance_tokens_token_hash_check",
+          "value": "token_hash ~ '^[0-9a-f]{64}$'"
+        },
+        "attendance_tokens_period_check": {
+          "name": "attendance_tokens_period_check",
+          "value": "expires_at > created_at"
+        },
+        "attendance_tokens_used_check": {
+          "name": "attendance_tokens_used_check",
+          "value": "used_at is null or used_at >= created_at"
         }
       },
       "isRLSEnabled": false
@@ -474,7 +597,7 @@
       "checkConstraints": {
         "booking_events_event_type_check": {
           "name": "booking_events_event_type_check",
-          "value": "event_type in ('created', 'rescheduled', 'confirmed', 'cancelled', 'completed', 'no_show', 'expired', 'result_received')"
+          "value": "event_type in ('created', 'rescheduled', 'confirmed', 'cancelled', 'completed', 'no_show', 'expired', 'result_received', 'attendance_confirmed')"
         },
         "booking_events_actor_type_check": {
           "name": "booking_events_actor_type_check",
@@ -604,6 +727,12 @@
         },
         "reminded_at": {
           "name": "reminded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attendance_confirmed_at": {
+          "name": "attendance_confirmed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -884,6 +1013,10 @@
         "bookings_not_self_check": {
           "name": "bookings_not_self_check",
           "value": "doctor_id <> patient_id"
+        },
+        "bookings_attendance_check": {
+          "name": "bookings_attendance_check",
+          "value": "attendance_confirmed_at is null or (status in ('confirmed', 'completed', 'no_show') and attendance_confirmed_at < starts_at)"
         }
       },
       "isRLSEnabled": false
@@ -1648,11 +1781,11 @@
       "checkConstraints": {
         "content_translations_entity_type_check": {
           "name": "content_translations_entity_type_check",
-          "value": "entity_type in ('specialty', 'unit', 'exam_type', 'announcement', 'booking', 'doctor_time_off', 'exam_result', 'visit_rating')"
+          "value": "entity_type in ('specialty', 'unit', 'exam_type', 'announcement', 'booking', 'doctor_time_off', 'exam_result')"
         },
         "content_translations_field_check": {
           "name": "content_translations_field_check",
-          "value": "(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'exam_type' and field = 'preparation_notes' and (char_length(text) <= 1000 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'title' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'body' and (char_length(text) <= 500 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'booking' and field in ('notes', 'cancel_reason') and char_length(text) <= 2000) or (entity_type = 'doctor_time_off' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and char_length(text) <= 2000) or (entity_type = 'visit_rating' and field = 'comment' and char_length(text) <= 2000)"
+          "value": "(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'exam_type' and field = 'preparation_notes' and (char_length(text) <= 1000 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'title' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'body' and (char_length(text) <= 500 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'booking' and field in ('notes', 'cancel_reason') and char_length(text) <= 2000) or (entity_type = 'doctor_time_off' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and char_length(text) <= 2000)"
         },
         "content_translations_locale_check": {
           "name": "content_translations_locale_check",
@@ -1672,7 +1805,7 @@
         },
         "content_translations_machine_only_check": {
           "name": "content_translations_machine_only_check",
-          "value": "not (entity_type in ('booking', 'doctor_time_off', 'exam_result', 'visit_rating')) or origin = 'machine'"
+          "value": "not (entity_type in ('booking', 'doctor_time_off', 'exam_result')) or origin = 'machine'"
         },
         "content_translations_text_check": {
           "name": "content_translations_text_check",
@@ -3692,109 +3825,6 @@
         "users_locale_check": {
           "name": "users_locale_check",
           "value": "locale in ('pt', 'en')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.visit_ratings": {
-      "name": "visit_ratings",
-      "schema": "",
-      "columns": {
-        "booking_id": {
-          "name": "booking_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "score": {
-          "name": "score",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tags": {
-          "name": "tags",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "comment": {
-          "name": "comment",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "comment_source_locale": {
-          "name": "comment_source_locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "visit_ratings_comment_created_at_idx": {
-          "name": "visit_ratings_comment_created_at_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "comment is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "visit_ratings_booking_id_fkey": {
-          "name": "visit_ratings_booking_id_fkey",
-          "tableFrom": "visit_ratings",
-          "tableTo": "bookings",
-          "columnsFrom": [
-            "booking_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "visit_ratings_score_check": {
-          "name": "visit_ratings_score_check",
-          "value": "score between 1 and 5"
-        },
-        "visit_ratings_tags_check": {
-          "name": "visit_ratings_tags_check",
-          "value": "tags <@ array['punctuality', 'attention', 'clarity', 'facility', 'booking_ease']::text[] and coalesce(array_ndims(tags), 1) = 1"
-        },
-        "visit_ratings_comment_check": {
-          "name": "visit_ratings_comment_check",
-          "value": "char_length(comment) <= 500 and comment ~ '\\S'"
-        },
-        "visit_ratings_comment_source_locale_check": {
-          "name": "visit_ratings_comment_source_locale_check",
-          "value": "comment_source_locale in ('pt', 'en')"
-        },
-        "visit_ratings_source_locales_check": {
-          "name": "visit_ratings_source_locales_check",
-          "value": "comment is not null or comment_source_locale is null"
         }
       },
       "isRLSEnabled": false
