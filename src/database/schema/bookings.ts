@@ -20,6 +20,7 @@ export const bookingEventTypes = [
   'no_show',
   'expired',
   'result_received',
+  'attendance_confirmed',
 ] as const;
 export const bookingActorTypes = ['patient', 'doctor', 'admin', 'system', 'integration'] as const;
 
@@ -48,6 +49,7 @@ export const bookings = pgTable(
     cancelledBy: uuid('cancelled_by'),
     cancelledAt: timestamptz('cancelled_at'),
     remindedAt: timestamptz('reminded_at'),
+    attendanceConfirmedAt: timestamptz('attendance_confirmed_at'),
     doctorId: uuid('doctor_id'),
     specialtyId: uuid('specialty_id'),
     visitType: text('visit_type', { enum: visitTypes }),
@@ -116,6 +118,10 @@ export const bookings = pgTable(
       sql`(status = 'cancelled') = (cancelled_at is not null and cancelled_by_role is not null) and (cancelled_at is null) = (cancelled_by_role is null) and (status = 'cancelled' or (not late_cancellation and cancel_reason is null)) and (cancelled_by is null) = (cancelled_by_role is null or cancelled_by_role = 'system') and (cancelled_by_role is distinct from 'doctor' or cancel_reason is not null)`,
     ),
     check('bookings_not_self_check', sql`doctor_id <> patient_id`),
+    check(
+      'bookings_attendance_check',
+      sql`attendance_confirmed_at is null or (status in ('confirmed', 'completed', 'no_show') and attendance_confirmed_at < starts_at)`,
+    ),
   ],
 );
 

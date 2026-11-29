@@ -41,6 +41,11 @@ export const tags = {
     description:
       'Rotas do laboratório parceiro, autenticadas pela chave de API no cabeçalho `X-Api-Key`: lista de exames que aguardam resultado e publicação de resultados. Não usam sessão nem devolvem dados pessoais.',
   },
+  attendance: {
+    name: 'Presença',
+    description:
+      'Confirmação de presença pelo paciente: pelo link do lembrete por e-mail, sem login, autorizada pelo token do link, e pelo app, com o perfil de paciente.',
+  },
 } as const;
 
 export const tagList = Object.values(tags);

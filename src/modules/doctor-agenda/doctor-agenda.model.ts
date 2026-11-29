@@ -52,6 +52,7 @@ const doctorAppointmentSchema = registry.register(
       notes: true,
       specialty: true,
       unit: true,
+      attendanceConfirmedAt: true,
       cancellation: true,
     })
     .extend({

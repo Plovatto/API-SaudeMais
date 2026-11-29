@@ -143,6 +143,7 @@ describe('GET /api/patient/bookings', () => {
       publicCode: null,
       hasResult: false,
       unit: carlos.unit,
+      attendanceConfirmedAt: null,
       cancellation: null,
       actions: {
         canCancel: true,
@@ -151,6 +152,7 @@ describe('GET /api/patient/bookings', () => {
         canReschedule: true,
         rescheduleBlockedReason: null,
         reschedulesLeft: 2,
+        canConfirmAttendance: false,
       },
     });
     expect(page.items[1]).toMatchObject({ status: 'confirmed', actions: { canCancel: true, lateCancellation: false } });
@@ -224,6 +226,7 @@ describe('GET /api/patient/bookings', () => {
         canReschedule: false,
         rescheduleBlockedReason: 'closed',
         reschedulesLeft: 2,
+        canConfirmAttendance: false,
       });
     }
   });
@@ -270,6 +273,7 @@ describe('allowed actions', () => {
       canReschedule: false,
       rescheduleBlockedReason: 'window_closed',
       reschedulesLeft: 2,
+      canConfirmAttendance: true,
     });
     expect(items.find((item) => item.id === early.id)?.actions.lateCancellation).toBe(false);
 

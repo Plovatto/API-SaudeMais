@@ -1,5 +1,10 @@
 import type { Locale } from '../../lib/locale.js';
-import type { FreeText, FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
+import {
+  detectSourceLocale,
+  type FreeText,
+  type FreeTextTranslator,
+} from '../content-translations/content-translations.free-text.js';
+import type { CancelReason } from './bookings.repository.js';
 
 interface TranslatableBooking {
   id: string;
@@ -10,6 +15,11 @@ interface TranslatableBooking {
 export interface TextLocales {
   notes: Locale | null;
   cancelReason: Locale | null;
+}
+
+export async function cancelReasonOf(reason: string | undefined): Promise<CancelReason | null> {
+  const locale = await detectSourceLocale(reason);
+  return reason && locale ? { text: reason, locale } : null;
 }
 
 export interface Untranslated<T> {

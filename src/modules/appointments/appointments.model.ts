@@ -183,6 +183,12 @@ export const cancellationSchema = z
   .nullable()
   .openapi({ description: 'Dados do cancelamento; nulo enquanto não foi cancelado. Só as partes veem o motivo.' });
 
+export const attendanceConfirmedAt = z.iso.datetime().nullable().openapi({
+  description:
+    'Quando o paciente confirmou que vai comparecer, pelo link do lembrete ou pelo app; nulo enquanto não confirmou. Volta a nulo se o agendamento for reagendado ou cancelado.',
+  example: null,
+});
+
 export const bookingActionsSchema = registry.register(
   'BookingActions',
   z
@@ -214,6 +220,11 @@ export const bookingActionsSchema = registry.register(
       reschedulesLeft: z.int().nonnegative().openapi({
         description: 'Quantos reagendamentos ainda cabem pelo limite da política (`maxReschedules`).',
         example: 2,
+      }),
+      canConfirmAttendance: z.boolean().openapi({
+        description:
+          'Se o paciente pode confirmar presença: agendamento confirmado que ainda não começou e cuja presença ainda não foi confirmada.',
+        example: true,
       }),
     })
     .openapi({ description: 'O que o paciente pode fazer, calculado pela política de agendamento.' }),
@@ -288,6 +299,7 @@ export const appointmentSchema = registry.register(
     doctor: person.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', fullName: 'Dr. Carlos Mendes' } }),
     specialty: doctorSchema.shape.specialty,
     unit: doctorSchema.shape.unit,
+    attendanceConfirmedAt,
     cancellation: cancellationSchema,
     createdAt: z.iso.datetime(),
     patientActions: nullableRef(bookingActionsSchema).openapi({
