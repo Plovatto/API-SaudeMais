@@ -10,6 +10,7 @@ import { CLINIC_TIME_ZONE, type DayRange } from '../../lib/time.js';
 import { countWhere, startsWithin, statusTotals } from '../bookings/bookings.repository.js';
 import type { CatalogEntity } from '../catalog/catalog.messages.js';
 import { catalogName, catalogNameOrder } from '../catalog/catalog.names.js';
+import { bookable } from '../doctors/doctors.repository.js';
 import { LATEST_COMMENTS, TOP_DOCTORS, TOP_ITEMS } from './admin-reports.model.js';
 
 interface Buckets {
@@ -41,7 +42,7 @@ const bucketOf = (column: AnyPgColumn, { from, days }: Buckets) =>
 
 const localStart = sql`${bookings.startsAt} at time zone ${CLINIC_TIME_ZONE}`;
 
-const localDay = (column: AnyPgColumn) => sql<string>`to_char(${column} at time zone ${CLINIC_TIME_ZONE}, 'YYYY-MM-DD')`;
+const localMonth = (column: AnyPgColumn) => sql<string>`to_char(${column} at time zone ${CLINIC_TIME_ZONE}, 'YYYY-MM')`;
 
 const bookedStatuses: BookingStatus[] = ['pending', 'confirmed', 'completed', 'no_show'];
 
@@ -59,21 +60,25 @@ export type OfferedRow = {
 function offeredSlots(tx: Transaction, { from, to }: Period) {
   return tx.execute<OfferedRow>(sql`
     with offered as (
-      select p.user_id as doctor_id,
+      select doctor_profiles.user_id as doctor_id,
         sum(greatest(floor((least(r.end_min, h.close_min) - (r.start_min
           + ceil(greatest(h.open_min - r.start_min, 0)::numeric / d.minutes) * d.minutes)) / d.minutes::numeric), 0))::int as offered
-      from doctor_profiles p
-      join specialties s on s.id = p.specialty_id
-      cross join lateral (select coalesce(p.appointment_duration_min, s.appointment_duration_min) as minutes) d
-      join doctor_schedule_days sd on sd.doctor_id = p.user_id and sd.is_active
+      from doctor_profiles
+      join users on users.id = doctor_profiles.user_id
+      join specialties on specialties.id = doctor_profiles.specialty_id
+      join units on units.id = doctor_profiles.unit_id
+      cross join lateral (
+        select coalesce(doctor_profiles.appointment_duration_min, specialties.appointment_duration_min) as minutes
+      ) d
+      join doctor_schedule_days sd on sd.doctor_id = doctor_profiles.user_id and sd.is_active
       join doctor_schedule_ranges r on r.doctor_id = sd.doctor_id and r.weekday = sd.weekday
-      join unit_hours h on h.unit_id = p.unit_id and h.weekday = sd.weekday
+      join unit_hours h on h.unit_id = doctor_profiles.unit_id and h.weekday = sd.weekday
       join generate_series(${from}::date, ${to}::date, interval '1 day') as day(at)
         on extract(dow from day.at)::int = sd.weekday
-      where not exists (
-        select 1 from doctor_time_off t where t.doctor_id = p.user_id and t.date = day.at::date
+      where ${bookable} and not exists (
+        select 1 from doctor_time_off t where t.doctor_id = doctor_profiles.user_id and t.date = day.at::date
       )
-      group by p.user_id
+      group by doctor_profiles.user_id
     )
     select p.user_id as "id", u.full_name as "name", p.unit_id as "unitId", coalesce(o.offered, 0)::int as "offered"
     from doctor_profiles p
@@ -81,8 +86,6 @@ function offeredSlots(tx: Transaction, { from, to }: Period) {
     left join offered o on o.doctor_id = p.user_id
   `) as Promise<{ rows: OfferedRow[] }>;
 }
-
-
 
 const leadHours = sql`greatest(extract(epoch from ${bookings.startsAt} - ${bookings.createdAt}) / 3600, 0)`;
 
@@ -204,11 +207,10 @@ export class AdminReportsRepository {
             kind: sql<BookingKind>`${bookings.kind}`,
             doctor: users.fullName,
             unit: catalogName('unit', locale),
-            visitedOn: localDay(bookings.startsAt),
+            visitedIn: localMonth(bookings.startsAt),
             score: visitRatings.score,
             comment: sql<string>`${visitRatings.comment}`,
             locale: visitRatings.commentSourceLocale,
-            ratedOn: localDay(visitRatings.createdAt),
           })
           .from(visitRatings)
           .innerJoin(bookings, eq(bookings.id, visitRatings.bookingId))

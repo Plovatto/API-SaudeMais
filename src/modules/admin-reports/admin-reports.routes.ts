@@ -49,7 +49,7 @@ documentOperation({
   operationId: 'getAdminReportOperations',
   tag: tags.administration.name,
   summary: 'Ver os indicadores operacionais',
-  description: `Complementa \`GET /api/admin/reports\` com os mesmos períodos e regras: por médico e por unidade, a ocupação da grade (consultas marcadas sobre vagas oferecidas pela grade semanal atual, dentro do horário da unidade e sem os dias de folga), faltas e taxa de faltas, cancelamentos tardios e a satisfação das avaliações (média, total, distribuição de 1 a 5 e etiquetas mais marcadas); a antecedência média por tipo; a satisfação geral; e os ${LATEST_COMMENTS} comentários mais recentes com médico, unidade, dia e nota, traduzidos para o idioma da requisição quando preciso. Tudo lido no mesmo instante do banco. Nunca identifica o paciente. Limite: 30 requisições por minuto por IP.`,
+  description: `Complementa \`GET /api/admin/reports\` com os mesmos períodos e regras: por médico e por unidade, a ocupação da grade (consultas marcadas sobre vagas oferecidas pela grade semanal atual, dentro do horário da unidade e sem os dias de folga), faltas e taxa de faltas, cancelamentos tardios e a satisfação das avaliações (média, total, distribuição de 1 a 5 e etiquetas mais marcadas); a antecedência média por tipo; a satisfação geral; e os ${LATEST_COMMENTS} comentários mais recentes com médico, unidade, mês e nota, traduzidos para o idioma da requisição quando preciso. Tudo lido no mesmo instante do banco. Nunca identifica o paciente. Limite: 30 requisições por minuto por IP.`,
   query: reportsQuery,
   success: { status: 200, description: 'Indicadores operacionais do período.', schema: adminOperationsSchema },
   errors: { 403: forbiddenResponse },

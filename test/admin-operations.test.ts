@@ -160,10 +160,9 @@ describe('GET /api/admin/reports/operations', () => {
         kind: 'appointment',
         doctor: ANA,
         unit: expect.any(String) as string,
-        visitedOn: '2026-11-09',
+        visitedIn: '2026-11',
         score: 5,
         comment: 'Excelente atendimento.',
-        ratedOn: '2026-11-10',
       },
     ]);
     expect(JSON.stringify(body)).not.toContain('ana.silva');
@@ -177,6 +176,16 @@ describe('GET /api/admin/reports/operations', () => {
     expect(body.comments).toEqual([]);
     expect(body.satisfaction).toEqual({ average: null, ratings: 0, distribution: [0, 0, 0, 0, 0], topTags: [] });
     await operations(PERIOD, context.patient).expect(403);
+  });
+
+  it('offers no slots for deactivated doctors', async () => {
+    await context.db.execute(sql`update users set deactivated_at = now() where id = ${anaId}`);
+    try {
+      const body = (await operations(PERIOD).expect(200)).body as Operations;
+      expect(body.doctors.find((row) => row.id === anaId)).toMatchObject({ offered: 0, booked: 4, occupancy: null });
+    } finally {
+      await context.db.execute(sql`update users set deactivated_at = null where id = ${anaId}`);
+    }
   });
 });
 
@@ -212,8 +221,8 @@ describe('GET /api/admin/reports/export with operations', () => {
     ]);
     expect(satisfaction.rows).toEqual([[ANA, 2, 4, 0, 0, 1, 0, 1, 'Pontualidade, Atenção']]);
     expect(workbook.section('Comentários mais recentes')).toMatchObject({
-      header: ['Atendimento', 'Médico', 'Unidade', 'Nota', 'Comentário'],
-      rows: [['09/11/2026', ANA, expect.any(String), 5, 'Excelente atendimento.']],
+      header: ['Mês do atendimento', 'Médico', 'Unidade', 'Nota', 'Comentário'],
+      rows: [['11/2026', ANA, expect.any(String), 5, 'Excelente atendimento.']],
     });
   });
 
@@ -222,7 +231,7 @@ describe('GET /api/admin/reports/export with operations', () => {
     const pdf = await exportOf('pdf', 'en').expect(200);
 
     expect(workbook.section('Satisfaction by doctor').rows).toEqual([[ANA, 2, 4, 0, 0, 1, 0, 1, 'Punctuality, Attention']]);
-    expect(workbook.section('Latest comments').rows[0]?.[0]).toBe('11/09/2026');
+    expect(workbook.section('Latest comments').rows[0]?.[0]).toBe('11/2026');
     expect(pdf.headers['content-type']).toBe('application/pdf');
     expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
   });

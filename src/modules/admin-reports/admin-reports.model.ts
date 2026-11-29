@@ -301,10 +301,15 @@ export const adminOperationsSchema = registry.register(
           kind: z.enum(bookingKinds).openapi({ example: 'appointment' }),
           doctor: z.string().nullable().openapi({ description: 'Médico da consulta; nulo em exames.', example: 'Dra. Ana Ferreira' }),
           unit: readerName('Unidade Centro'),
-          visitedOn: z.iso.date().openapi({ description: 'Dia do atendimento, no fuso de São Paulo.', example: '2026-11-12' }),
+          visitedIn: z
+            .string()
+            .regex(/^\d{4}-\d{2}$/)
+            .openapi({
+              description: 'Mês do atendimento, no fuso de São Paulo; o dia fica de fora para não identificar o paciente.',
+              example: '2026-11',
+            }),
           score: z.int().min(1).max(MAX_RATING_SCORE).openapi({ example: 5 }),
           comment: z.string().openapi({ description: 'Comentário, traduzido para o idioma da requisição quando preciso.', example: 'Fui muito bem atendida.' }),
-          ratedOn: z.iso.date().openapi({ description: 'Dia da avaliação, no fuso de São Paulo.', example: '2026-11-13' }),
         }),
       )
       .openapi({

@@ -53,7 +53,7 @@ export const reportText = {
   average: { pt: 'Média', en: 'Average' },
   topTags: { pt: 'Destaques', en: 'Highlights' },
   latestComments: { pt: 'Comentários mais recentes', en: 'Latest comments' },
-  visitDay: { pt: 'Atendimento', en: 'Visit' },
+  visitMonth: { pt: 'Mês do atendimento', en: 'Visit month' },
   score: { pt: 'Nota', en: 'Score' },
   comment: { pt: 'Comentário', en: 'Comment' },
 } satisfies Record<string, Message>;

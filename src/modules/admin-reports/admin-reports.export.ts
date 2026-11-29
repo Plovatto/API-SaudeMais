@@ -215,9 +215,9 @@ export const BREAKDOWNS = [
   breakdown<AdminOperations['comments'][number]>({
     complete: false,
     heading: text.latestComments,
-    label: text.visitDay,
+    label: text.visitMonth,
     rowsOf: ({ operations }) => operations.comments,
-    nameOf: ({ visitedOn }, locale) => formatCivilDay(visitedOn, locale),
+    nameOf: ({ visitedIn }) => visitedIn.split('-').reverse().join('/'),
     columns: [
       { label: text.doctor, of: ({ doctor }) => doctor, format: 'text' },
       { label: text.unit, of: ({ unit }) => unit, format: 'text' },
