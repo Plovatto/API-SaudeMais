@@ -162,7 +162,17 @@ export class UserService {
       await this.repository.createUser({ ...account, identity });
       return true;
     } catch (error) {
-      if (isUniqueViolation(error, 'users_cpf_key')) return this.ensureAccount({ fullName, email, password, roles });
+      if (isUniqueViolation(error, 'users_cpf_key')) return this.createWithoutIdentity(account);
+      if (!isUniqueViolation(error, 'users_email_key')) throw error;
+      return false;
+    }
+  }
+
+  private async createWithoutIdentity(account: NewUser): Promise<boolean> {
+    try {
+      await this.repository.createUser(account);
+      return true;
+    } catch (error) {
       if (!isUniqueViolation(error, 'users_email_key')) throw error;
       return false;
     }
@@ -187,7 +197,7 @@ export class UserService {
     }
     const changes = definedFields({ fullName, phone, birthDate, sex, locale });
     const saved = await withConstraintConflicts(() => this.repository.updateProfile(userId, changes, cpf), cpfConflicts);
-    if (!saved) throw conflictError(cpfLocked);
+    if (!saved && cpf !== undefined) throw conflictError(cpfLocked);
     this.sessions.invalidateUser(userId);
     return this.profile(userId);
   }

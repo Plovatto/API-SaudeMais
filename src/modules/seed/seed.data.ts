@@ -5,6 +5,7 @@ import { EXAMPLE_ACCOUNT_ID } from '../../lib/example-account.js';
 import { WORKDAYS } from '../../lib/week.js';
 import type { HealthMetricsInput } from '../appointments/appointments.model.js';
 import type { ResultInput } from '../lab-integration/lab-integration.model.js';
+import type { PatientIdentity } from '../users/user.repository.js';
 import type { SeedAccount } from '../users/user.service.js';
 
 export interface SpecialtySeed {
@@ -151,6 +152,8 @@ export const EXAMPLE_MULTI: SeedAccount = {
   password: 'completo-demo-123',
   roles: [...EXAMPLE_MULTI_ROLES],
 };
+
+export const EXAMPLE_MULTI_IDENTITY: PatientIdentity = { cpf: '48291573646', sex: 'male', birthDate: '1980-05-20' };
 
 export const EXAMPLE_MULTI_PROFILE: DoctorProfileTarget = {
   specialty: 'Clínica Geral',

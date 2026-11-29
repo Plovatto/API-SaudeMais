@@ -10,11 +10,13 @@ import { emailPreferences } from '../../database/schema/email-preferences.js';
 import { sessions } from '../../database/schema/sessions.js';
 import { userRoles, users, type Role } from '../../database/schema/users.js';
 import type { Locale } from '../../lib/locale.js';
+import { isUniqueViolation } from '../../lib/pg-errors.js';
 import type { HealthMetricsInput } from '../appointments/appointments.model.js';
 import { saveTranslations } from '../content-translations/content-translations.repository.js';
 import { insertMetrics } from '../appointments/appointments.repository.js';
 import type { FieldTexts, SourceTexts } from '../content-translations/content-translations.texts.js';
 import { freeLanes, lanesInUse } from '../exam-bookings/exam-bookings.repository.js';
+import type { PatientIdentity } from '../users/user.repository.js';
 import type { ExamTypeSeed, SampleResultSeed, SpecialtySeed, UnitSeed } from './seed.data.js';
 
 interface SpecialtyRef {
@@ -48,6 +50,7 @@ export interface ExampleAccountSpec {
   unitId: string;
   registryNumber: string;
   registryUf: string;
+  identity: PatientIdentity;
 }
 
 const profileKey = { userId: doctorProfiles.userId };
@@ -166,9 +169,7 @@ export class SeedRepository {
         fullName: spec.fullName,
         email: spec.email,
         phone: null,
-        birthDate: null,
-        cpf: null,
-        sex: null,
+        ...spec.identity,
         locale: null,
         passwordHash: spec.passwordHash,
         passwordChangedAt: null,
@@ -215,6 +216,17 @@ export class SeedRepository {
       await tx.delete(emailPreferences).where(eq(emailPreferences.userId, spec.id));
       return registryHolder === undefined;
     });
+  }
+
+  async completeIdentity(email: string, identity: PatientIdentity): Promise<void> {
+    try {
+      await this.db
+        .update(users)
+        .set(identity)
+        .where(and(eq(users.email, email), isNull(users.cpf), isNull(users.sex), isNull(users.birthDate)));
+    } catch (error) {
+      if (!isUniqueViolation(error, 'users_cpf_key')) throw error;
+    }
   }
 
   async userIdByEmail(email: string): Promise<string | undefined> {

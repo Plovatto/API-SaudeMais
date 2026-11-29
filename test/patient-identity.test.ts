@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { formatCpf, isValidCpf, maskCpf } from '@/lib/cpf.js';
-import { EXAMPLE_PATIENT, SAMPLE_PATIENTS } from '@/modules/seed/seed.data.js';
+import { EXAMPLE_MULTI, EXAMPLE_MULTI_IDENTITY, EXAMPLE_PATIENT, SAMPLE_PATIENTS } from '@/modules/seed/seed.data.js';
 import { doctorNamed, setupClinic, type Clinic, type Doctor } from './support/doctors.js';
 import { offerOf } from './support/exams.js';
 import {
@@ -209,6 +209,17 @@ describe('profile identity', () => {
     const blocked = await patch(context.app, token, { cpf: OTHER_CPF });
 
     expect(blocked.status).toBe(429);
+    const other = await legacyPatient(context, 'livre@email.com');
+    await patch(context.app, other, { cpf: OTHER_CPF }).expect(200);
+  });
+
+  it('does not count saved changes against the refusal limit', async () => {
+    const context = await buildUsersApp();
+    const token = await registerAndLogin(context.app);
+
+    for (let attempt = 0; attempt < 11; attempt += 1) {
+      await patch(context.app, token, { fullName: `Ana ${String.fromCharCode(65 + attempt)}` }).expect(200);
+    }
   });
 });
 
@@ -316,9 +327,54 @@ describe('who sees the CPF', () => {
 });
 
 describe('seed identities', () => {
+  it('completes the identity of demo patients seeded before it existed', async () => {
+    const context = await buildUsersApp();
+    const { fullName, email, password, roles } = EXAMPLE_PATIENT;
+    await context.modules.users.service.ensureAccount({ fullName, email, password, roles });
+
+    await context.modules.seed.service.seed();
+    const rows = await context.db.execute<Record<string, unknown>>(
+      sql`select cpf, sex, birth_date from users where email = ${EXAMPLE_PATIENT.email}`,
+    );
+
+    expect(rows.rows).toEqual([
+      { cpf: EXAMPLE_PATIENT.identity?.cpf, sex: 'female', birth_date: EXAMPLE_PATIENT.identity?.birthDate },
+    ]);
+  }, 60_000);
+
+  it('gives the shared example account a fixed fake identity that a visitor cannot replace', async () => {
+    const context = await buildUsersApp();
+    await context.modules.seed.service.seedMultiProfile();
+    const token = (
+      (await login(context.app, { email: EXAMPLE_MULTI.email, password: EXAMPLE_MULTI.password }).expect(200)).body as {
+        token: string;
+      }
+    ).token;
+
+    const me = await request(context.app).get('/api/me').set(as(token));
+    const replaced = await patch(context.app, token, { cpf: OTHER_CPF });
+
+    expect(me.body).toMatchObject({ cpf: EXAMPLE_MULTI_IDENTITY.cpf, identityComplete: true });
+    expect(replaced.status).toBe(409);
+  }, 60_000);
+
+  it('keeps the admin edit to name and phone', async () => {
+    const context = await buildUsersApp();
+    const admin = await createAdmin(context, 'admin@clinica.test');
+    await registerAndLogin(context.app);
+    const id = (await context.db.execute<{ id: string }>(sql`select id from users where email = ${ANA}`)).rows[0]?.id;
+
+    const response = await request(context.app)
+      .patch(`/api/admin/users/${id}`)
+      .set(as(admin))
+      .send({ cpf: OTHER_CPF });
+
+    expect(response.status).toBe(400);
+  });
+
   it('uses valid, distinct fake CPFs that let the demo patients book', async () => {
     const identities = [EXAMPLE_PATIENT, ...SAMPLE_PATIENTS].map(({ identity }) => identity);
-    const cpfs = identities.map((identity) => identity?.cpf ?? '');
+    const cpfs = [...identities.map((identity) => identity?.cpf ?? ''), EXAMPLE_MULTI_IDENTITY.cpf];
 
     expect(cpfs.every(isValidCpf)).toBe(true);
     expect(new Set(cpfs).size).toBe(cpfs.length);

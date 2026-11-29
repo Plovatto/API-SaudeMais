@@ -56,6 +56,11 @@ export const optionalPhone = z
   .optional()
   .openapi(phoneDescription);
 
+export const phoneChange = z
+  .union([z.null(), z.literal('').transform(() => null), phoneNumber])
+  .optional()
+  .openapi({ ...phoneDescription, description: `${phoneDescription.description} Envie \`null\` para remover.` });
+
 export const cpf = z
   .string()
   .max(20, localized(invalidCpf))
@@ -139,10 +144,7 @@ export const updateProfileSchema = registry.register(
   z
     .strictObject({
       fullName: personName.optional(),
-      phone: z
-        .union([z.null(), z.literal('').transform(() => null), phoneNumber])
-        .optional()
-        .openapi({ ...phoneDescription, description: `${phoneDescription.description} Envie \`null\` para remover.` }),
+      phone: phoneChange,
       birthDate: birthDate.optional().openapi({
         description: `Data de nascimento (AAAA-MM-DD), de no máximo ${MAX_AGE_YEARS} anos atrás até hoje no fuso de São Paulo. Uma data já salva continua aceita. Não pode ser removida.`,
         example: '1986-03-12',
