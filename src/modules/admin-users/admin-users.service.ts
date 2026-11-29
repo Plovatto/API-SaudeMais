@@ -36,7 +36,7 @@ import type {
 import type { AdminUserRepository, LockedUser } from './admin-users.repository.js';
 
 const normalized = ({ specialtyId, rqe }: DoctorProfileInput['specialties'][number]): DoctorSpecialtyInput => ({
-  specialtyId,
+  specialtyId: specialtyId.toLowerCase(),
   rqe: rqe ?? null,
 });
 

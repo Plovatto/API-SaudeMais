@@ -25,9 +25,6 @@ export interface DoctorProfileRow {
   registryUf: string;
 }
 
-export const practices = (doctor: AnyPgColumn, specialty: SQL | AnyPgColumn | string): SQL =>
-  sql`exists (select 1 from ${doctorSpecialties} where ${doctorSpecialties.doctorId} = ${doctor} and ${doctorSpecialties.specialtyId} = ${specialty})`;
-
 export const practicesActive = (doctor: AnyPgColumn, specialtyId?: string): SQL =>
   sql`exists (select 1 from ${doctorSpecialties} join ${specialties} on ${specialties.id} = ${doctorSpecialties.specialtyId} where ${and(
     sql`${doctorSpecialties.doctorId} = ${doctor}`,
@@ -58,6 +55,20 @@ export async function insertSpecialties(
   await tx
     .insert(doctorSpecialties)
     .values(list.map(({ specialtyId, rqe }, position) => ({ doctorId, specialtyId, council, position, rqe })));
+}
+
+export async function specialtyIdsOf(
+  db: Pick<Database, 'select'>,
+  doctorId: string,
+  onlyActive = false,
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: doctorSpecialties.specialtyId })
+    .from(doctorSpecialties)
+    .innerJoin(specialties, eq(specialties.id, doctorSpecialties.specialtyId))
+    .where(and(eq(doctorSpecialties.doctorId, doctorId), onlyActive ? eq(specialties.isActive, true) : undefined))
+    .orderBy(asc(doctorSpecialties.position));
+  return rows.map(({ id }) => id);
 }
 
 export async function specialtiesOf(

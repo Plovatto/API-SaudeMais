@@ -15,6 +15,7 @@ import { catalogName } from '../catalog/catalog.names.js';
 import {
   saveDoctorProfile,
   specialtiesOf,
+  specialtyIdsOf,
   type DoctorProfileRow,
   type DoctorSpecialtyInput,
 } from '../doctors/doctor-specialties.js';
@@ -155,6 +156,7 @@ export class AdminUserRepository {
       .select({ id: specialties.id, council: specialties.council, isActive: specialties.isActive })
       .from(specialties)
       .where(inArray(specialties.id, ids))
+      .orderBy(asc(specialties.id))
       .for('share');
   }
 
@@ -189,12 +191,7 @@ export class AdminUserRepository {
       .where(eq(doctorProfiles.userId, userId));
     const [row] = await (lock ? query.for('no key update') : query);
     if (!row) return undefined;
-    const listed = await tx
-      .select({ id: doctorSpecialties.specialtyId })
-      .from(doctorSpecialties)
-      .where(eq(doctorSpecialties.doctorId, userId))
-      .orderBy(asc(doctorSpecialties.position));
-    return { ...row, specialtyIds: listed.map(({ id }) => id) };
+    return { ...row, specialtyIds: await specialtyIdsOf(tx, userId) };
   }
 
   saveProfile(tx: Transaction, userId: string, profile: DoctorProfileRow, list: DoctorSpecialtyInput[]) {

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { setupClinic, type Clinic } from './support/doctors.js';
+import { listDoctors, setupClinic, type Clinic, type DoctorPage } from './support/doctors.js';
 import { anyText } from './support/users.js';
 
 const councilKey = expect.stringMatching(/_council_fkey$/) as unknown;
@@ -100,6 +100,24 @@ describe('doctor_specialties constraints', () => {
     await expect(
       context.db.execute(sql`delete from doctor_specialties where doctor_id = ${doctorId} and position = 0`),
     ).rejects.toMatchObject({ cause: { constraint: 'doctor_profiles_primary_specialty_fkey' } });
+  });
+
+  it('lists a doctor by an active specialty when the primary one was deactivated in the catalog', async () => {
+    await context.db.execute(sql`
+      insert into doctor_specialties (doctor_id, specialty_id, council, position) values (${doctorId}, ${dermatology}, 'CRM', 1)
+    `);
+    await context.db.execute(sql`update specialties set is_active = false where id = ${cardiology}`);
+
+    const page = (await listDoctors(context, context.patient, { specialtyId: dermatology }).expect(200)).body as DoctorPage;
+    const byPrimary = (await listDoctors(context, context.patient, { specialtyId: cardiology }).expect(200))
+      .body as DoctorPage;
+    const doctor = page.items.find((item) => item.id === doctorId);
+
+    expect(doctor?.specialty).toMatchObject({ id: dermatology, name: 'Dermatologia' });
+    expect(doctor?.specialties.map(({ id }) => id)).toEqual([dermatology]);
+    expect(byPrimary.items).toEqual([]);
+    await context.db.execute(sql`update specialties set is_active = true where id = ${cardiology}`);
+    await context.db.execute(sql`delete from doctor_specialties where doctor_id = ${doctorId} and position = 1`);
   });
 
   it('keeps the specialty limit of the policy between 1 and 10', async () => {

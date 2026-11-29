@@ -37,7 +37,7 @@ export const doctorSchema = registry.register(
   z.object({
     id: z.uuid(),
     fullName: z.string().openapi({ example: 'Dra. Ana Ferreira' }),
-    specialty: specialtyRefSchema.openapi({ description: 'Especialidade principal do médico (a primeira da lista dele).' }),
+    specialty: specialtyRefSchema.openapi({ description: 'Especialidade principal: a primeira de `specialties`, ou seja, a primeira especialidade ativa do médico.' }),
     specialties: z.array(doctorSpecialtySchema).openapi({
       description: 'Especialidades ativas que o médico atende, na ordem definida; a primeira é a principal.',
     }),

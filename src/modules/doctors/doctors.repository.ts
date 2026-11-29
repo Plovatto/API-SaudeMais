@@ -3,7 +3,7 @@ import type { PgSelect } from 'drizzle-orm/pg-core';
 import { readSnapshot, type Database } from '../../database/pg-client.js';
 import { bookings, isActiveFuture } from '../../database/schema/bookings.js';
 import { settings, specialties, units } from '../../database/schema/catalog.js';
-import { appointmentDuration, doctorProfiles, doctorSpecialties } from '../../database/schema/doctor-profiles.js';
+import { appointmentDuration, doctorProfiles } from '../../database/schema/doctor-profiles.js';
 import { doctorScheduleDays, doctorScheduleRanges } from '../../database/schema/doctor-schedule.js';
 import { users } from '../../database/schema/users.js';
 import type { Locale } from '../../lib/locale.js';
@@ -15,7 +15,7 @@ import { placeColumns } from '../bookings/bookings.repository.js';
 import { blockedDatesFrom, hoursOf } from '../doctor-schedule/doctor-schedule.repository.js';
 import { closedDatesFrom, type DayPeriod } from '../unit-closures/unit-closures.availability.js';
 import { hasRole } from '../users/user.repository.js';
-import { practicesActive, specialtiesOf } from './doctor-specialties.js';
+import { practicesActive, specialtiesOf, specialtyIdsOf } from './doctor-specialties.js';
 import type { Doctor, DoctorsQuery } from './doctors.model.js';
 
 export type SlotContext = Pick<
@@ -74,7 +74,15 @@ export class DoctorsRepository {
       locale,
       true,
     );
-    return { ...result, items: result.items.map((doctor) => ({ ...doctor, specialties: listed.get(doctor.id) ?? [] })) };
+    return {
+      ...result,
+      items: result.items.map((doctor) => {
+        const active = listed.get(doctor.id) ?? [];
+        const [primary] = active;
+        const specialty = primary ? { id: primary.id, name: primary.name, council: primary.council } : doctor.specialty;
+        return { ...doctor, specialty, specialties: active };
+      }),
+    };
   }
 
   bookingContext(
@@ -134,17 +142,13 @@ export async function slotContext(
     )
     .where(and(eq(doctorScheduleRanges.doctorId, doctorId), eq(doctorScheduleDays.isActive, true)));
   const { durationMin, unitId } = doctor;
-  const specialtyIds = await db
-    .select({ id: doctorSpecialties.specialtyId })
-    .from(doctorSpecialties)
-    .innerJoin(specialties, eq(specialties.id, doctorSpecialties.specialtyId))
-    .where(and(eq(doctorSpecialties.doctorId, doctorId), eq(specialties.isActive, true)));
+  const specialtyIds = await specialtyIdsOf(db, doctorId, true);
   const policy = await slotPolicy(db);
   const window = bookingWindow(policy, now);
   const closedDates = await closedDatesFrom(db, unitId, window);
   return {
     durationMin,
-    specialtyIds: specialtyIds.map(({ id }) => id),
+    specialtyIds,
     ranges,
     unitHours: await hoursOf(db, unitId),
     blockedDates: [...(await blockedDatesFrom(db, doctorId, window)), ...closedDates],
