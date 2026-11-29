@@ -3,7 +3,7 @@ import type { PgSelect } from 'drizzle-orm/pg-core';
 import { readSnapshot, type Database } from '../../database/pg-client.js';
 import { bookings, isActiveFuture } from '../../database/schema/bookings.js';
 import { settings, specialties, units } from '../../database/schema/catalog.js';
-import { appointmentDuration, doctorProfiles } from '../../database/schema/doctor-profiles.js';
+import { appointmentDuration, doctorProfiles, doctorSpecialties } from '../../database/schema/doctor-profiles.js';
 import { doctorScheduleDays, doctorScheduleRanges } from '../../database/schema/doctor-schedule.js';
 import { users } from '../../database/schema/users.js';
 import type { Locale } from '../../lib/locale.js';
@@ -15,12 +15,13 @@ import { placeColumns } from '../bookings/bookings.repository.js';
 import { blockedDatesFrom, hoursOf } from '../doctor-schedule/doctor-schedule.repository.js';
 import { closedDatesFrom, type DayPeriod } from '../unit-closures/unit-closures.availability.js';
 import { hasRole } from '../users/user.repository.js';
+import { practicesActive, specialtiesOf } from './doctor-specialties.js';
 import type { Doctor, DoctorsQuery } from './doctors.model.js';
 
 export type SlotContext = Pick<
   SlotRequest,
   'ranges' | 'unitHours' | 'durationMin' | 'minLeadMinutes' | 'bookingHorizonDays' | 'blockedDates'
-> & { specialtyId: string; closedDates: string[] };
+> & { specialtyIds: string[]; closedDates: string[] };
 
 interface Period {
   from: Date;
@@ -45,17 +46,17 @@ function joinProfile<Q extends PgSelect>(query: Q) {
 export const bookable = and(
   hasRole('doctor'),
   isNull(users.deactivatedAt),
-  eq(specialties.isActive, true),
+  practicesActive(users.id),
   eq(units.isActive, true),
 );
 
 export class DoctorsRepository {
   constructor(private readonly db: Database) {}
 
-  page({ specialtyId, id, search, page, pageSize }: DoctorsQuery, locale: Locale): Promise<Page<Doctor>> {
+  async page({ specialtyId, id, search, page, pageSize }: DoctorsQuery, locale: Locale): Promise<Page<Doctor>> {
     const where = and(
       bookable,
-      specialtyId ? eq(doctorProfiles.specialtyId, specialtyId) : undefined,
+      specialtyId ? practicesActive(users.id, specialtyId) : undefined,
       id ? eq(users.id, id) : undefined,
       search ? unaccentMatch(users.fullName, search) : undefined,
     );
@@ -63,10 +64,17 @@ export class DoctorsRepository {
       .where(where)
       .orderBy(asc(users.fullName), asc(users.id))
       .$dynamic();
-    return pageOf(query, { page, pageSize }, async () => {
+    const result = await pageOf(query, { page, pageSize }, async () => {
       const [row] = await joinProfile(this.db.select({ total: count() }).from(users).$dynamic()).where(where);
       return row?.total ?? 0;
     });
+    const listed = await specialtiesOf(
+      this.db,
+      result.items.map((doctor) => doctor.id),
+      locale,
+      true,
+    );
+    return { ...result, items: result.items.map((doctor) => ({ ...doctor, specialties: listed.get(doctor.id) ?? [] })) };
   }
 
   bookingContext(
@@ -104,7 +112,6 @@ export async function slotContext(
     db
       .select({
         durationMin: appointmentDuration,
-        specialtyId: specialties.id,
         unitId: units.id,
       })
       .from(users)
@@ -126,13 +133,18 @@ export async function slotContext(
       ),
     )
     .where(and(eq(doctorScheduleRanges.doctorId, doctorId), eq(doctorScheduleDays.isActive, true)));
-  const { durationMin, specialtyId, unitId } = doctor;
+  const { durationMin, unitId } = doctor;
+  const specialtyIds = await db
+    .select({ id: doctorSpecialties.specialtyId })
+    .from(doctorSpecialties)
+    .innerJoin(specialties, eq(specialties.id, doctorSpecialties.specialtyId))
+    .where(and(eq(doctorSpecialties.doctorId, doctorId), eq(specialties.isActive, true)));
   const policy = await slotPolicy(db);
   const window = bookingWindow(policy, now);
   const closedDates = await closedDatesFrom(db, unitId, window);
   return {
     durationMin,
-    specialtyId,
+    specialtyIds: specialtyIds.map(({ id }) => id),
     ranges,
     unitHours: await hoursOf(db, unitId),
     blockedDates: [...(await blockedDatesFrom(db, doctorId, window)), ...closedDates],

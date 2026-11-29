@@ -145,10 +145,14 @@ describe('sample data', () => {
         insert into units (name, address, phone) values ('Unidade Sul', 'Av. Ipiranga, 987', '+551155556666') returning id
       ), p as (
         insert into users (full_name, email, password_hash) values ('Outra Pessoa', 'outra@email.com', 'x') returning id
+      ), profile as (
+        insert into doctor_profiles (user_id, specialty_id, council, unit_id, registry_number, registry_uf)
+        select p.id, s.id, 'CRM', u.id, ${EXAMPLE_DOCTOR_PROFILE.registryNumber}, ${EXAMPLE_DOCTOR_PROFILE.registryUf}
+        from p, s, u
+        returning user_id, specialty_id, council
       )
-      insert into doctor_profiles (user_id, specialty_id, council, unit_id, registry_number, registry_uf)
-      select p.id, s.id, 'CRM', u.id, ${EXAMPLE_DOCTOR_PROFILE.registryNumber}, ${EXAMPLE_DOCTOR_PROFILE.registryUf}
-      from p, s, u
+      insert into doctor_specialties (doctor_id, specialty_id, council, position)
+      select user_id, specialty_id, council, 0 from profile
     `);
 
     const warnings = await context.modules.seed.service.seed();

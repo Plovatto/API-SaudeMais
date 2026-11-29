@@ -3,7 +3,7 @@ import type { Database } from '../../database/pg-client.js';
 import { bookingEvents, bookings } from '../../database/schema/bookings.js';
 import { examTypes, specialties, unitExamOffers, unitHours, units } from '../../database/schema/catalog.js';
 import type { TranslatableEntity, TranslatableField } from '../../database/schema/content-translations.js';
-import { doctorProfiles } from '../../database/schema/doctor-profiles.js';
+import { doctorProfiles, doctorSpecialties } from '../../database/schema/doctor-profiles.js';
 import { doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { integrationClients } from '../../database/schema/integration-clients.js';
 import { emailPreferences } from '../../database/schema/email-preferences.js';
@@ -14,6 +14,7 @@ import type { HealthMetricsInput } from '../appointments/appointments.model.js';
 import { saveTranslations } from '../content-translations/content-translations.repository.js';
 import { insertMetrics } from '../appointments/appointments.repository.js';
 import type { FieldTexts, SourceTexts } from '../content-translations/content-translations.texts.js';
+import { insertSpecialties } from '../doctors/doctor-specialties.js';
 import { freeLanes, lanesInUse } from '../exam-bookings/exam-bookings.repository.js';
 import type { ExamTypeSeed, SampleResultSeed, SpecialtySeed, UnitSeed } from './seed.data.js';
 
@@ -194,6 +195,7 @@ export class SeedRepository {
         appointmentDurationMin: null,
       };
       const profile = { ...place, registryNumber: spec.registryNumber, registryUf: spec.registryUf };
+      await tx.delete(doctorSpecialties).where(eq(doctorSpecialties.doctorId, spec.id));
       const saved = registryHolder
         ? await tx.update(doctorProfiles).set(place).where(eq(doctorProfiles.userId, spec.id)).returning(profileKey)
         : await tx
@@ -201,6 +203,7 @@ export class SeedRepository {
             .values({ userId: spec.id, ...profile })
             .onConflictDoUpdate({ target: doctorProfiles.userId, set: profile })
             .returning(profileKey);
+      if (saved.length > 0) await insertSpecialties(tx, spec.id, spec.council, [{ specialtyId: spec.specialtyId, rqe: null }]);
       const roles = saved.length > 0 ? [...spec.roles] : spec.roles.filter((role) => role !== 'doctor');
       await tx.delete(userRoles).where(and(eq(userRoles.userId, spec.id), notInArray(userRoles.role, roles)));
       await tx
@@ -232,10 +235,12 @@ export class SeedRepository {
 
   grantDoctorProfile({ userId, specialty, unitId, registryNumber, registryUf, now }: DoctorProfileSeed): Promise<void> {
     return this.db.transaction(async (tx) => {
-      await tx
+      const created = await tx
         .insert(doctorProfiles)
         .values({ userId, specialtyId: specialty.id, council: specialty.council, unitId, registryNumber, registryUf })
-        .onConflictDoNothing({ target: doctorProfiles.userId });
+        .onConflictDoNothing({ target: doctorProfiles.userId })
+        .returning({ userId: doctorProfiles.userId });
+      if (created.length > 0) await insertSpecialties(tx, userId, specialty.council, [{ specialtyId: specialty.id, rqe: null }]);
       await tx.insert(userRoles).values({ userId, role: 'doctor', grantedAt: now }).onConflictDoNothing();
     });
   }

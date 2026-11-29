@@ -11,20 +11,35 @@ import { readerName } from '../catalog/catalog.model.js';
 export const MAX_AVAILABILITY_DAYS = 31;
 
 export const doctorsQuery = paginationQuery.extend({
-  specialtyId: uuidParam.optional().openapi({ description: 'Só médicos desta especialidade.' }),
+  specialtyId: uuidParam.optional().openapi({ description: 'Só médicos que atendem esta especialidade, entre todas as dele.' }),
   id: uuidParam.optional().openapi({ description: 'Só este médico, por exemplo o do retorno sugerido.' }),
   search: searchText.openapi({ description: 'Parte do nome do médico, sem distinguir acentos nem maiúsculas.' }),
 });
+
+export const specialtyRefSchema = z.object({
+  id: z.uuid(),
+  name: readerName('Nutrição'),
+  council: z.string().openapi({ example: 'CRN' }),
+});
+
+export const doctorSpecialtySchema = registry.register(
+  'DoctorSpecialty',
+  specialtyRefSchema.extend({
+    rqe: z
+      .string()
+      .nullable()
+      .openapi({ description: 'Registro de Qualificação de Especialista, quando informado.', example: '12345' }),
+  }),
+);
 
 export const doctorSchema = registry.register(
   'Doctor',
   z.object({
     id: z.uuid(),
     fullName: z.string().openapi({ example: 'Dra. Ana Ferreira' }),
-    specialty: z.object({
-      id: z.uuid(),
-      name: readerName('Nutrição'),
-      council: z.string().openapi({ example: 'CRN' }),
+    specialty: specialtyRefSchema.openapi({ description: 'Especialidade principal do médico (a primeira da lista dele).' }),
+    specialties: z.array(doctorSpecialtySchema).openapi({
+      description: 'Especialidades ativas que o médico atende, na ordem definida; a primeira é a principal.',
     }),
     unit: z.object({
       id: z.uuid(),
@@ -105,4 +120,5 @@ export const availabilitySchema = registry.register(
 export type DoctorsQuery = z.infer<typeof doctorsQuery>;
 export type AvailabilityQuery = z.infer<typeof availabilityQuery>;
 export type Doctor = z.infer<typeof doctorSchema>;
+export type DoctorSpecialtyView = z.infer<typeof doctorSpecialtySchema>;
 export type Availability = z.infer<typeof availabilitySchema>;
