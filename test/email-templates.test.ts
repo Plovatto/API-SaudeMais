@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import type { Locale } from '@/lib/locale.js';
+import { runWithLocale } from '@/lib/locale-context.js';
+import { clinicDateTime } from '@/lib/time.js';
 import { composeMail } from '@/mail/compose.js';
 import { topicOf } from '@/modules/email-notifications/email-notifications.model.js';
-import { noticeEmail } from '@/modules/email-notifications/email-notifications.templates.js';
+import { noticeEmail, reminderEmail } from '@/modules/email-notifications/email-notifications.templates.js';
+import { welcomeEmail } from '@/modules/password-reset/password-reset.mail.js';
 
 const APP = 'https://app.saudemais.test';
-const recipient = { userId: 'u1', email: 'dra@email.com', fullName: 'Helena <b>Prado</b>' };
+const recipient = { userId: 'u1', email: 'dra@email.com', fullName: 'Helena <b>Prado</b>', locale: null as Locale | null };
 
 describe('composeMail', () => {
   it('escapes every piece of text that goes into the html', () => {
     const mail = composeMail({
       to: 'a@email.com',
+      locale: 'pt',
       subject: 'Assunto',
       paragraphs: ['Olá, <script>alert(1)</script> & "amigos"'],
       link: { href: `${APP}/x?a=1&b="2"`, label: 'Abrir <link>' },
@@ -27,6 +32,7 @@ describe('composeMail', () => {
 describe('mail layout', () => {
   const mail = composeMail({
     to: 'a@email.com',
+    locale: 'pt',
     subject: 'Assunto',
     heading: 'Título <do> e-mail',
     paragraphs: ['Primeiro parágrafo.', 'Segundo parágrafo.'],
@@ -64,6 +70,7 @@ describe('mail layout', () => {
   it('leaves out the legal links when the link has no web address', () => {
     const plain = composeMail({
       to: 'a@email.com',
+      locale: 'pt',
       subject: 'Assunto',
       paragraphs: ['Texto.'],
       link: { href: 'mailto:a@email.com', label: 'Escrever' },
@@ -102,5 +109,91 @@ describe('notification topics', () => {
     expect(mail.text).toContain(`${APP}/medico/agenda`);
     expect(mail.text).toContain(`${APP}/medico/perfil`);
     expect(mail.html).toContain('Olá, Helena.');
+  });
+});
+
+describe('mail language', () => {
+  const english = { ...recipient, locale: 'en' as const };
+  const cancelled = { startsAt: '2026-11-23T13:00:00.000Z', cancelledByRole: 'admin' };
+
+  it('writes the layout in the language of the message', () => {
+    const mail = composeMail({
+      to: 'a@email.com',
+      locale: 'en',
+      subject: 'Subject',
+      paragraphs: ['Text.'],
+      link: { href: `${APP}/entrar`, label: 'Sign in' },
+    });
+
+    expect(mail.html).toContain('lang="en"');
+    expect(mail.html).toContain('Your health, your schedule, all in one place.');
+    expect(mail.html).toContain('Button not working? Copy the link below.');
+    expect(mail.html).toContain('Privacy policy</a>');
+    expect(mail.html).toContain('This is an automated message.');
+    expect(mail.html).not.toContain('Sua saúde');
+  });
+
+  it('writes a notice in the language the recipient chose, with its date format', () => {
+    const mail = noticeEmail('appointment_cancelled', cancelled, 'b1', 'patient', english, APP);
+
+    expect(mail.subject).toBe('Booking cancelled · Saúde+');
+    expect(mail.text).toContain('Hello, Helena.');
+    expect(mail.text).toContain(
+      'The booking on 11/23/2026, 10:00 AM was cancelled by the administration. You can book another time whenever you like.',
+    );
+    expect(mail.text).toContain(`See the bookings: ${APP}/paciente/agendamentos`);
+    expect(mail.text).toContain(`turn it off at ${APP}/paciente/perfil.`);
+  });
+
+  it('writes a notice in portuguese when the recipient chose no language, whatever the language of the request', () => {
+    const during = runWithLocale('en', () => noticeEmail('appointment_cancelled', cancelled, 'b1', 'doctor', recipient, APP));
+
+    expect(during.subject).toBe('Agendamento cancelado · Saúde+');
+    expect(during.html).toContain('lang="pt-BR"');
+  });
+
+
+  it('writes a reminder in the language the patient chose, keeping names and places as stored', () => {
+    const reminder = {
+      ...english,
+      bookingId: 'b1',
+      kind: 'appointment' as const,
+      startsAt: new Date('2026-11-23T13:00:00.000Z'),
+      unitName: 'Unidade Centro',
+      unitAddress: 'Rua das Flores, 100',
+      doctorName: 'Dra. Ana Ferreira',
+    };
+
+    const mail = reminderEmail(reminder, APP);
+    const exam = reminderEmail({ ...reminder, kind: 'exam', locale: 'pt' }, APP);
+
+    expect(mail.subject).toBe('Your appointment reminder · Saúde+');
+    expect(mail.text).toContain(
+      'Reminder: your appointment with Dra. Ana Ferreira is on Monday, November 23 at 10:00 AM, at Unidade Centro (Rua das Flores, 100).',
+    );
+    expect(mail.text).toContain('Arrive 15 minutes early and bring a photo ID.');
+    expect(exam.subject).toBe('Lembrete do seu exame · Saúde+');
+    expect(exam.text).toContain('Lembrete: seu exame é segunda-feira, 23 de novembro às 10:00, na Unidade Centro');
+  });
+});
+
+describe('welcome e-mail', () => {
+  it('points an english reader to the "Forgot password" link of the sign-in screen', () => {
+    const mail = welcomeEmail('a@email.com', `${APP}/redefinir-senha#token=x`, 72, 'en');
+
+    expect(mail.subject).toBe('Your Saúde+ account was created');
+    expect(mail.text).toContain('within 72 hours');
+    expect(mail.text).toContain('tap "Forgot password" on the sign-in screen');
+  });
+});
+
+describe('clinic date and time', () => {
+  it('writes the hour without a leading zero in english and keeps portuguese as before', () => {
+    const afternoon = new Date('2026-11-23T17:30:00.000Z');
+    const early = new Date('2026-11-23T03:05:00.000Z');
+
+    expect(clinicDateTime('en').format(afternoon)).toBe('11/23/2026, 2:30 PM');
+    expect(clinicDateTime('pt').format(afternoon)).toBe('23/11/2026, 14:30');
+    expect(clinicDateTime('pt').format(early)).toBe('23/11/2026, 00:05');
   });
 });

@@ -1,5 +1,5 @@
 import { AppError } from '../../lib/app-error.js';
-import type { Locale } from '../../lib/locale.js';
+import { recipientLocale, type Locale } from '../../lib/locale.js';
 import type { ClientInfo } from '../../lib/client-ip.js';
 import type { Clock } from '../../lib/clock.js';
 import { HOUR } from '../../lib/time.js';
@@ -46,12 +46,14 @@ export class SignUpService {
       now,
       expiresAt: new Date(now.getTime() + CONFIRMATION_HOURS * HOUR),
     });
-    if (outcome === 'confirmation') {
+    if (outcome.kind === 'confirmation') {
       const link = `${this.appUrl}/confirmar-email#token=${token}`;
-      this.mail.enqueue(confirmationEmail(email, link, CONFIRMATION_HOURS));
+      this.mail.enqueue(confirmationEmail(email, link, CONFIRMATION_HOURS, locale));
     }
-    if (outcome === 'notice') {
-      this.mail.enqueue(accountExistsEmail(email, `${this.appUrl}/login`, `${this.appUrl}/esqueci-senha`));
+    if (outcome.kind === 'notice') {
+      this.mail.enqueue(
+        accountExistsEmail(email, `${this.appUrl}/login`, `${this.appUrl}/esqueci-senha`, recipientLocale(outcome.locale)),
+      );
     }
   }
 

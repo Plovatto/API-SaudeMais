@@ -4,6 +4,23 @@ export { DEFAULT_LOCALE, locales, type Locale };
 
 export const CONTENT_LANGUAGE: Record<Locale, string> = { pt: 'pt-BR', en: 'en' };
 
+export function recipientLocale(chosen: Locale | null | undefined, requesterLocale?: Locale): Locale {
+  return chosen ?? requesterLocale ?? DEFAULT_LOCALE;
+}
+
+const INTL_LOCALE: Record<Locale, string> = { pt: 'pt-BR', en: 'en-US' };
+
+export function perLocale<T>(make: (tag: string, locale: Locale) => T): (locale: Locale) => T {
+  const made = new Map<Locale, T>();
+  return (locale) => {
+    const cached = made.get(locale);
+    if (cached !== undefined) return cached;
+    const value = make(INTL_LOCALE[locale], locale);
+    made.set(locale, value);
+    return value;
+  };
+}
+
 const MAX_RANGES = 32;
 const WEIGHT = /^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/;
 

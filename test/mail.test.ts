@@ -102,6 +102,7 @@ describe('mail drivers', () => {
     const delivery = vi.spyOn(transporter, 'sendMail');
     const branded = composeMail({
       to: message.to,
+      locale: 'pt',
       subject: message.subject,
       paragraphs: ['Use o link para redefinir a senha.'],
       link: { href: 'https://app.saudemais.test/redefinir-senha', label: 'Redefinir minha senha' },

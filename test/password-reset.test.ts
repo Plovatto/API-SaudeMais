@@ -18,7 +18,7 @@ const confirmReset = (app: Context['app'], token: string, password = 'nova-senha
 const sentToken = (context: Context) => nextResetToken(context, () => requestReset(context.app).expect(204));
 
 async function askDirectly(context: Context, email = 'ana.silva@email.com') {
-  await context.modules.passwordReset.service.request({ email });
+  await context.modules.passwordReset.service.request({ email }, 'pt');
   await context.mail.drain();
   return context.mailer.sent.length;
 }
@@ -47,7 +47,30 @@ describe('POST /api/password-reset/request', () => {
     expect(context.mailer.sent[0]?.text).toContain('https://app.saudemais.test/redefinir-senha#token=');
   });
 
+  it('writes the link in the language the account chose, else in the language of the request', async () => {
+    const context = await withAccount();
+    const sendWith = async (locale: string | null, language?: string) => {
+      await context.db.execute(sql`update users set locale = ${locale}`);
+      context.clock.advance(MINUTE);
+      const reset = requestReset(context.app);
+      await nextResetToken(context, () => (language ? reset.set('Accept-Language', language) : reset).expect(204));
+      return context.mailer.sent.at(-1);
+    };
+
+    const chosen = await sendWith('en');
+    const unchosen = await sendWith(null, 'en');
+    const portuguese = await sendWith('pt', 'en');
+
+    expect(chosen?.subject).toBe('Reset your Saúde+ password');
+    expect(chosen?.text).toContain('within 30 minutes');
+    expect(chosen?.text).toContain('Reset my password: https://app.saudemais.test/redefinir-senha#token=');
+    expect(unchosen?.subject).toBe('Reset your Saúde+ password');
+    expect(portuguese?.subject).toBe('Redefinição de senha do Saúde+');
+
+  });
+
   it('answers an unknown e-mail the same way, without sending anything', async () => {
+
     const context = await withAccount();
 
     const response = await requestReset(context.app, 'ninguem@email.com');
