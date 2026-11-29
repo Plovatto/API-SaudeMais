@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/database/migrate.js';
 import { createDb } from '@/database/pg-client.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
-import { as, cpfFor, registerAndLogin, registration, takeVerificationToken } from '../test/support/users.js';
+import { as, cpfFor, createPatient, registration, takeVerificationToken } from '../test/support/users.js';
 import { createCleanPool } from './support/pg-test-pool.js';
 
 describe('patient identity on PostgreSQL', () => {
@@ -21,6 +21,8 @@ describe('patient identity on PostgreSQL', () => {
     await pool.end();
   });
 
+  const patient = (email: string) => createPatient({ auth: context.modules.users.service }, email);
+
   const idOf = async (email: string) => {
     const { rows } = await pool.query<{ id: string }>('select id from users where email = $1', [email]);
     return rows[0]?.id;
@@ -33,7 +35,7 @@ describe('patient identity on PostgreSQL', () => {
     ['repeated digits', '11111111111'],
   ])('refuses a CPF with %s in users and in pending sign-ups', async (_case, cpf) => {
     const email = `cpf.${cpf.length}.${cpf.slice(-2)}@email.com`;
-    await registerAndLogin(context.app, {}, { email });
+    await patient(email);
 
     await expect(pool.query('update users set cpf = $2 where id = $1', [await idOf(email), cpf])).rejects.toMatchObject({
       constraint: 'users_cpf_check',
@@ -49,7 +51,7 @@ describe('patient identity on PostgreSQL', () => {
 
   it('refuses an unknown sex and a birth date before 1900, and requires them in pending sign-ups', async () => {
     const email = 'sexo@email.com';
-    await registerAndLogin(context.app, {}, { email });
+    await patient(email);
     const id = await idOf(email);
 
     await expect(pool.query("update users set sex = 'other' where id = $1", [id])).rejects.toMatchObject({
@@ -69,8 +71,8 @@ describe('patient identity on PostgreSQL', () => {
   it('keeps each CPF with one account', async () => {
     const first = 'dono@email.com';
     const second = 'outro.dono@email.com';
-    await registerAndLogin(context.app, {}, { email: first });
-    await registerAndLogin(context.app, {}, { email: second });
+    await patient(first);
+    await patient(second);
 
     await expect(
       pool.query('update users set cpf = $2 where id = $1', [await idOf(second), cpfFor(first)]),
@@ -79,7 +81,7 @@ describe('patient identity on PostgreSQL', () => {
 
   it('never keeps a CPF or a sex on an anonymized row', async () => {
     const email = 'anonima@email.com';
-    const token = await registerAndLogin(context.app, {}, { email });
+    const token = await patient(email);
     await request(context.app)
       .post('/api/me/deletion')
       .set(as(token))
@@ -120,7 +122,7 @@ describe('patient identity on PostgreSQL', () => {
     const cpf = '11144477735';
     const tokens = await Promise.all(
       ['c.corrida@email.com', 'd.corrida@email.com'].map(async (email) => {
-        const token = await registerAndLogin(context.app, {}, { email });
+        const token = await patient(email);
         await pool.query('update users set cpf = null where email = $1', [email]);
         return token;
       }),
