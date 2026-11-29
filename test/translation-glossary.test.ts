@@ -245,6 +245,7 @@ describe('glossary in machine translations', () => {
       .set('Accept-Language', 'en')
       .expect(200);
     await context.modules.freeText.settled();
+    await context.modules.prefill.settled();
     return (response.body as { items: { title: string }[] }).items.map((item) => item.title);
   };
 
@@ -260,6 +261,7 @@ describe('glossary in machine translations', () => {
     await announce('Atendimento para dor de cabeça e zumbido');
     await announce('Vacinação contra a gripe na unidade');
     await announce('Mutirão de exames', { en: { title: 'Exam drive', body: 'Care at the central clinic during the week.' } });
+    await context.modules.prefill.settled();
   });
 
   const titles = async () => [...(await visible())].sort();
@@ -267,7 +269,7 @@ describe('glossary in machine translations', () => {
   it('uses custom, overridden and disabled entries and re-translates only the affected texts', async () => {
     expect(await titles()).toContain('[en] Atendimento para headache e zumbido');
     expect(await titles()).toContain('[en] Atendimento para headache e zumbido');
-    expect(engine.calls.filter((text) => text.includes('Vacinação'))).toHaveLength(1);
+    expect(engine.calls.filter((text) => text.includes('Vacinação'))).toHaveLength(0);
     engine.calls = [];
 
     const custom = await create({ terms: tinnitus });

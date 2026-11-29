@@ -40,7 +40,7 @@ type Context = Awaited<ReturnType<typeof setup>>;
 let context: Context;
 
 beforeAll(async () => {
-  context = await setup(bracketTranslator);
+  context = await setup();
 }, 60_000);
 
 const send = (
@@ -76,9 +76,9 @@ const createUnit = async () =>
     }).expect(201)
   ).body as Translated;
 
-const rows = async (id: string) =>
+const rows = async (id: string, db = context.db) =>
   (
-    await context.db.execute<{ field: string; locale: string; origin: string; text: string }>(
+    await db.execute<{ field: string; locale: string; origin: string; text: string }>(
       sql`select field, locale, origin, text from content_translations where entity_id = ${id} order by field, locale`,
     )
   ).rows;
@@ -383,22 +383,32 @@ describe('translation storage', () => {
 });
 
 describe('translation suggestions', () => {
-  const suggest = (body: object, token = context.admin) =>
-    request(context.app).post('/api/admin/translations/suggest').set(as(token)).send(body);
+  let translated: Context;
+
+  beforeAll(async () => {
+    translated = await setup(bracketTranslator);
+  }, 60_000);
+
+  const suggest = (body: object, token = translated.admin) =>
+    request(translated.app).post('/api/admin/translations/suggest').set(as(token)).send(body);
 
   it('suggests a machine translation for the administrator to review', async () => {
     const response = await suggest({ text: 'Jejum de oito horas antes do exame.', from: 'pt', to: 'en' }).expect(200);
 
     expect(response.body).toEqual({ text: expect.stringMatching(/^\[en\] /) as unknown, from: 'pt' });
-    expect(await rows('00000000-0000-7000-8000-000000000000')).toEqual([]);
+    expect(await rows('00000000-0000-7000-8000-000000000000', translated.db)).toEqual([]);
+  });
+
+  it('suggests a translation for shouted text, shouted back', async () => {
+    const response = await suggest({ text: 'EU QUERO REMARCAR O EXAME', from: 'pt', to: 'en' }).expect(200);
+
+    expect(response.body).toEqual({ text: '[EN] EU QUERO REMARCAR O EXAME', from: 'pt' });
   });
 
   it('answers null when automatic translation is off', async () => {
-    const off = await setup();
-
-    const response = await request(off.app)
+    const response = await request(context.app)
       .post('/api/admin/translations/suggest')
-      .set(as(off.admin))
+      .set(as(context.admin))
       .send({ text: 'Jejum de oito horas antes do exame.', to: 'en' })
       .expect(200);
 
@@ -406,14 +416,14 @@ describe('translation suggestions', () => {
   });
 
   it('is for administrators only and validates the languages', async () => {
-    const anonymous = await request(context.app)
+    const anonymous = await request(translated.app)
       .post('/api/admin/translations/suggest')
       .send({ text: 'Olá', to: 'en' })
       .expect(401);
     const admin = await suggest({ text: 'Olá', to: 'en' }).expect(200);
     expect(String(admin.headers.ratelimit)).toContain('"30-in-1min"');
     expect(String(anonymous.headers.ratelimit)).not.toContain('"30-in-1min"');
-    await suggest({ text: 'Olá', to: 'en' }, context.patient).expect(403);
+    await suggest({ text: 'Olá', to: 'en' }, translated.patient).expect(403);
     await suggest({ text: 'Olá', from: 'en', to: 'en' }).expect(400);
     await suggest({ text: '', to: 'en' }).expect(400);
     await suggest({ text: 'Olá', to: 'es' }).expect(400);

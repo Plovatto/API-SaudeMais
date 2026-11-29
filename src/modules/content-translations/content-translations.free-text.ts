@@ -2,10 +2,9 @@ import { logger } from '../../config/logger.js';
 import type { Database } from '../../database/pg-client.js';
 import type { Clock } from '../../lib/clock.js';
 import { currentLocale } from '../../lib/locale-context.js';
-import { isLocale, locales, type Locale } from '../../lib/locale.js';
+import { DEFAULT_LOCALE, isLocale, locales, type Locale } from '../../lib/locale.js';
 import { TtlCache } from '../../lib/ttl-cache.js';
 import {
-  builtInGlossary,
   builtInGlossarySource,
   detectLanguage,
   isTranslatable,
@@ -14,7 +13,14 @@ import {
   type TranslationOutcome,
   type TranslationService,
 } from '../../translation/index.js';
-import { saveMachineTranslation, storedTexts, type FreeTextEntity, type StoredText } from './content-translations.machine.js';
+import {
+  isCurrent,
+  sameSource,
+  saveMachineTranslation,
+  storedKey,
+  storedTexts,
+  type FreeTextEntity,
+} from './content-translations.machine.js';
 import { contentHash } from './content-translations.texts.js';
 
 export interface FreeText {
@@ -23,6 +29,7 @@ export interface FreeText {
   field: string;
   text: string | null;
   sourceLocale: Locale | null;
+  authorLocale?: Locale | null | undefined;
   protectedTerms?: readonly (string | null | undefined)[] | undefined;
 }
 
@@ -52,8 +59,6 @@ export async function detectSourceLocale(
   return detected && isLocale(detected.language) ? detected.language : authorLocale;
 }
 
-const storedKey = (entity: string, id: string, field: string) => `${entity}\u0000${id}\u0000${field}`;
-
 function requestKey({ text, sourceLocale, terms }: Pending, locale: Locale, glossary: Glossary): string {
   return [contentHash(text), sourceLocale ?? '', locale, glossary.version, ...[...terms].sort()].join('\u0000');
 }
@@ -67,18 +72,11 @@ function pendingOf(item: FreeText, locale: Locale): Pending | null {
 
 async function withSource(item: Pending | null, locale: Locale): Promise<Pending | null> {
   if (!item || item.sourceLocale) return item;
-  const detected = await detectLanguage(item.text, { protectedTerms: item.terms });
-  if (detected?.language === locale) return null;
-  return isLocale(detected?.language) ? { ...item, sourceLocale: detected.language } : item;
-}
-
-function sameSource(row: StoredText | undefined, text: string): row is StoredText {
-  return row !== undefined && (row.origin === 'human' || row.sourceHash === contentHash(text));
-}
-
-function isCurrent(row: StoredText | undefined, text: string, glossary: Glossary): row is StoredText {
-  if (!sameSource(row, text)) return false;
-  return row.origin === 'human' || (row.glossaryHash ?? builtInGlossary.digestFor(text)) === glossary.digestFor(text);
+  const author = item.authorLocale ?? DEFAULT_LOCALE;
+  const detected = await detectLanguage(item.text, { protectedTerms: item.terms, tieBreaker: author });
+  const language = detected ? detected.language : author;
+  if (language === locale) return null;
+  return isLocale(language) ? { ...item, sourceLocale: language } : item;
 }
 
 export class FreeTextTranslator {
