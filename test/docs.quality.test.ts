@@ -2,6 +2,8 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { buildTestApp } from './support/build-test-app.js';
 
+const ACCEPT_LANGUAGE = '#/components/parameters/AcceptLanguage';
+
 interface Operation {
   operationId?: string;
   summary?: string;
@@ -9,7 +11,7 @@ interface Operation {
   tags?: string[];
   security?: unknown[];
   requestBody?: unknown;
-  parameters?: unknown[];
+  parameters?: { $ref?: string }[];
   responses: Record<string, unknown>;
 }
 
@@ -19,6 +21,7 @@ interface Document {
   tags?: { name: string; description?: string }[];
   externalDocs?: { url: string };
   security?: Record<string, string[]>[];
+  components?: { parameters?: Record<string, unknown> };
   paths: Record<string, Record<string, Operation>>;
 }
 
@@ -77,6 +80,15 @@ describe('API documentation quality', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('documents on every operation that the response follows Accept-Language', async () => {
+    const { document, operations } = await loadDocument();
+
+    expect(document.components?.parameters?.AcceptLanguage).toMatchObject({ name: 'Accept-Language', in: 'header' });
+    for (const { name, operation } of operations) {
+      expect(operation.parameters, name).toContainEqual({ $ref: ACCEPT_LANGUAGE });
+    }
+  });
+
   it('documents the error responses each operation can return', async () => {
     const { document, operations } = await loadDocument();
 
@@ -84,7 +96,8 @@ describe('API documentation quality', () => {
       const statuses = Object.keys(operation.responses);
       const security = operation.security ?? document.security ?? [];
       expect(statuses, name).toContain('500');
-      if (operation.requestBody || operation.parameters?.length) expect(statuses, name).toContain('400');
+      const validated = operation.parameters?.filter((parameter) => parameter.$ref !== ACCEPT_LANGUAGE);
+      if (operation.requestBody || validated?.length) expect(statuses, name).toContain('400');
       if (security.some((requirement) => Object.keys(requirement as object).length > 0)) {
         expect(statuses, name).toContain('401');
       }

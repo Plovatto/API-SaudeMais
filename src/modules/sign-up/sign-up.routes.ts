@@ -7,6 +7,7 @@ import { runInBackground } from '../../lib/background.js';
 import { clientInfo, clientNetwork } from '../../lib/client-ip.js';
 import { MINUTE } from '../../lib/time.js';
 import { noStore } from '../../middleware/auth.js';
+import { localeOf } from '../../middleware/locale.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { loginResponseSchema, registerSchema } from '../users/user.model.js';
 import { invalidVerificationToken } from './sign-up.messages.js';
@@ -53,8 +54,9 @@ export function createSignUpRouter(service: SignUpService): Router {
   const register: RequestHandler = (req, res) => {
     const input = registerSchema.parse(req.body);
     const network = clientNetwork(req);
+    const locale = localeOf(req);
     res.status(202).end();
-    runInBackground(() => service.register(input, network), 'Sign-up failed');
+    runInBackground(() => service.register(input, network, locale), 'Sign-up failed');
   };
   const verify: RequestHandler = async (req, res) => {
     res.status(200).json(await service.verify(verifyEmailSchema.parse(req.body), clientInfo(req)));

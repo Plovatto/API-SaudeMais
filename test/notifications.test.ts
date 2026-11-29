@@ -155,7 +155,7 @@ describe('access', () => {
     await context.modules.users.service.ensureAccount(EXAMPLE_PATIENT);
     await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
     context.clock.advance(MINUTE);
-    await context.modules.signUp.service.register(registerSchema.parse(registration()), null);
+    await context.modules.signUp.service.register(registerSchema.parse(registration()), null, 'pt');
 
     const rows = await context.db.execute<{ total: number }>(sql`select count(*)::int as total from notifications`);
     expect(rows.rows[0]?.total).toBe(1);
@@ -163,7 +163,7 @@ describe('access', () => {
 
   it('rolls the confirmation back and keeps the cached count when the notification insert fails', async () => {
     const context = await withAdmin();
-    await context.modules.signUp.service.register(registerSchema.parse(registration()), null);
+    await context.modules.signUp.service.register(registerSchema.parse(registration()), null, 'pt');
     const token = await takeVerificationToken(context, 'ana.silva@email.com');
     expect(await unread(context, context.admin.token, 'admin')).toBe(0);
     const counted = vi.spyOn(NotificationsRepository.prototype, 'unreadCount');

@@ -25,7 +25,7 @@ const register = (app: Context['app'], overrides: Record<string, unknown> = {}) 
 const verify = (app: Context['app'], token: string) => request(app).post('/api/users/verify-email').send({ token });
 
 async function registerDirectly(context: Context, overrides: Record<string, unknown> = {}, network = HOME) {
-  await context.modules.signUp.service.register(registerSchema.parse(registration(overrides)), network);
+  await context.modules.signUp.service.register(registerSchema.parse(registration(overrides)), network, 'pt');
   await context.mail.drain();
   return context.mailer.sent.length;
 }
@@ -60,15 +60,26 @@ describe('POST /api/users/register', () => {
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(await counts(context)).toEqual({ users: 0, pending: 1 });
     const { rows } = await context.db.execute<Record<string, unknown>>(sql`
-      select email, full_name, phone, terms_version, password_hash from pending_sign_ups
+      select email, full_name, phone, terms_version, password_hash, locale from pending_sign_ups
     `);
     expect(rows[0]).toMatchObject({
       email: 'ana.silva@email.com',
       full_name: 'Ana Maria Silva',
       phone: '+5511987654321',
       terms_version: TERMS_VERSION,
+      locale: 'pt',
       password_hash: expect.stringMatching(/^scrypt\$32768\$8\$1\$/) as unknown,
     });
+  });
+
+  it('remembers the language of the request and gives it to the account it creates', async () => {
+    const context = await buildUsersApp();
+
+    await register(context.app).set('Accept-Language', 'en-US,en;q=0.9').expect(202);
+    const token = await takeVerificationToken(context, 'ana.silva@email.com');
+    const confirmed = await verify(context.app, token).expect(200);
+
+    expect(confirmed.body).toMatchObject({ user: { email: 'ana.silva@email.com', locale: 'en' } });
   });
 
   it('writes a confirmation e-mail that warns strangers not to click and repeats nothing typed in the form', async () => {

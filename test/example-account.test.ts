@@ -52,7 +52,7 @@ describe('example account', () => {
     const { db } = context;
     await db.execute(sql`
       update users set full_name = 'Visitante', email = 'outra@pessoa.com', phone = '+5511999999999',
-        birth_date = '1990-01-01', password_hash = 'x', deactivated_at = now() where id = ${EXAMPLE_MULTI_ID}
+        birth_date = '1990-01-01', locale = 'en', password_hash = 'x', deactivated_at = now() where id = ${EXAMPLE_MULTI_ID}
     `);
     await db.execute(sql`delete from user_roles where user_id = ${EXAMPLE_MULTI_ID} and role = 'admin'`);
     await db.execute(sql`update doctor_profiles set appointment_duration_min = 45 where user_id = ${EXAMPLE_MULTI_ID}`);
@@ -68,13 +68,15 @@ describe('example account', () => {
       email: string;
       phone: string | null;
       birth_date: string | null;
+      locale: string | null;
       deactivated_at: string | null;
-    }>(sql`select full_name, email, phone, birth_date, deactivated_at from users where id = ${EXAMPLE_MULTI_ID}`);
+    }>(sql`select full_name, email, phone, birth_date, locale, deactivated_at from users where id = ${EXAMPLE_MULTI_ID}`);
     expect(row.rows[0]).toEqual({
       full_name: EXAMPLE_MULTI.fullName,
       email: EXAMPLE_MULTI.email,
       phone: null,
       birth_date: null,
+      locale: null,
       deactivated_at: null,
     });
     const response = await login(context.app, credentials);

@@ -24,7 +24,7 @@ describe('users on PostgreSQL', () => {
   });
 
   it('keeps one request and sends one e-mail when the same address signs up twice at once', async () => {
-    const signUp = (email: string) => context.modules.signUp.service.register(registerSchema.parse(registration({ email })), null);
+    const signUp = (email: string) => context.modules.signUp.service.register(registerSchema.parse(registration({ email })), null, 'pt');
 
     await Promise.all([signUp('carla@email.com'), signUp('CARLA@email.com')]);
     await context.mail.drain();
@@ -34,6 +34,34 @@ describe('users on PostgreSQL', () => {
     );
     expect(rows[0]?.total).toBe(1);
     expect(context.mailer.sent.filter(({ to }) => to === 'carla@email.com')).toHaveLength(1);
+  });
+
+  it('gives the account the language of the link that won when two are confirmed at once', async () => {
+    const links = [
+      { ...createSessionToken(), locale: 'pt' },
+      { ...createSessionToken(), locale: 'en' },
+    ];
+    for (const { tokenHash, locale } of links) {
+      await pool.query(
+        `insert into pending_sign_ups (email, full_name, password_hash, terms_version, token_hash, locale, expires_at)
+         values ('diana@email.com', 'Diana Prado', 'x', '2026-11-13', $1, $2, now() + interval '1 day')`,
+        [tokenHash, locale],
+      );
+    }
+
+    const responses = await Promise.all(
+      links.map(({ token }) => request(context.app).post('/api/users/verify-email').send({ token })),
+    );
+
+    const winner = links[responses.findIndex(({ status }) => status === 200)];
+    const { rows } = await pool.query<{ locale: string }>("select locale from users where email = 'diana@email.com'");
+    expect(rows).toEqual([{ locale: winner?.locale }]);
+  });
+
+  it('refuses a language the system does not offer', async () => {
+    await expect(pool.query("update users set locale = 'es' where email = 'diana@email.com'")).rejects.toThrow(
+      /users_locale_check/,
+    );
   });
 
   it('creates one account when two links of the same e-mail are confirmed at once', async () => {

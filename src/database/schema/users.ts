@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, date, foreignKey, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { citext, isE164, isOneOf, timestamptz, uuidv7Id } from './columns.js';
+import { locales } from './locales.js';
 
 export const roles = ['patient', 'doctor', 'admin'] as const;
 export type Role = (typeof roles)[number];
@@ -15,6 +16,7 @@ export const users = pgTable(
     email: citext('email').notNull(),
     phone: text('phone'),
     birthDate: date('birth_date', { mode: 'string' }),
+    locale: text('locale', { enum: locales }),
     passwordHash: text('password_hash').notNull(),
     passwordChangedAt: timestamptz('password_changed_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
@@ -28,6 +30,7 @@ export const users = pgTable(
     check('users_phone_check', isE164('phone')),
     check('users_birth_date_check', sql.raw(`birth_date >= '${EARLIEST_BIRTH_DATE}'`)),
     check('users_password_hash_check', sql`char_length(password_hash) between 1 and 512`),
+    check('users_locale_check', isOneOf('locale', locales)),
   ],
 );
 

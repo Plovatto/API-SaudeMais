@@ -197,6 +197,13 @@
       "when": 1795907730843,
       "tag": "0027_sign_up_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795926516288,
+      "tag": "0028_user_locale",
+      "breakpoints": true
     }
   ]
 }

@@ -170,14 +170,14 @@ export class UserService {
     return user;
   }
 
-  async updateProfile(userId: string, { fullName, phone, birthDate }: UpdateProfileInput): Promise<Profile> {
+  async updateProfile(userId: string, { fullName, phone, birthDate, locale }: UpdateProfileInput): Promise<Profile> {
     const today = civilDateIn(CLINIC_TIME_ZONE, this.clock.now());
     if (birthDate && birthDate > today) throw invalidData(birthDateInFuture);
     if (birthDate && birthDate < civilYearsBefore(today, MAX_AGE_YEARS)) {
       const stored = await this.repository.findProfile(userId);
       if (stored?.birthDate !== birthDate) throw invalidData(birthDateTooOld);
     }
-    await this.repository.updateProfile(userId, definedFields({ fullName, phone, birthDate }));
+    await this.repository.updateProfile(userId, definedFields({ fullName, phone, birthDate, locale }));
     this.sessions.invalidateUser(userId);
     return this.profile(userId);
   }

@@ -98,6 +98,7 @@ export class SeedRepository {
         email: users.email,
         phone: users.phone,
         birthDate: users.birthDate,
+        locale: users.locale,
         passwordHash: users.passwordHash,
         deactivatedAt: users.deactivatedAt,
       })
@@ -131,6 +132,7 @@ export class SeedRepository {
         email: spec.email,
         phone: null,
         birthDate: null,
+        locale: null,
         passwordHash: spec.passwordHash,
         passwordChangedAt: null,
         deactivatedAt: null,

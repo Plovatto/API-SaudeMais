@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, pgTable, text, unique } from 'drizzle-orm/pg-core';
 import { citext, isE164, isOneOf, timestamptz, uuidv7Id } from './columns.js';
+import { DEFAULT_LOCALE, locales } from './locales.js';
 
 export const signUpMailKinds = ['confirmation', 'notice'] as const;
 export type SignUpMailKind = (typeof signUpMailKinds)[number];
@@ -14,6 +15,7 @@ export const pendingSignUps = pgTable(
     phone: text('phone'),
     passwordHash: text('password_hash').notNull(),
     termsVersion: text('terms_version').notNull(),
+    locale: text('locale', { enum: locales }).notNull().default(DEFAULT_LOCALE),
     tokenHash: text('token_hash').notNull(),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     expiresAt: timestamptz('expires_at').notNull(),
@@ -29,6 +31,7 @@ export const pendingSignUps = pgTable(
     check('pending_sign_ups_terms_version_check', sql`char_length(terms_version) between 1 and 20`),
     check('pending_sign_ups_token_hash_check', sql`token_hash ~ '^[0-9a-f]{64}$'`),
     check('pending_sign_ups_period_check', sql`expires_at > created_at`),
+    check('pending_sign_ups_locale_check', isOneOf('locale', locales)),
   ],
 );
 

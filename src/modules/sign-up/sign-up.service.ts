@@ -1,4 +1,5 @@
 import { AppError } from '../../lib/app-error.js';
+import type { Locale } from '../../lib/locale.js';
 import type { ClientInfo } from '../../lib/client-ip.js';
 import type { Clock } from '../../lib/clock.js';
 import { HOUR } from '../../lib/time.js';
@@ -25,7 +26,11 @@ export class SignUpService {
     private readonly appUrl: string,
   ) {}
 
-  async register({ fullName, email, phone, password }: RegisterInput, network: string | null): Promise<void> {
+  async register(
+    { fullName, email, phone, password }: RegisterInput,
+    network: string | null,
+    locale: Locale,
+  ): Promise<void> {
     const passwordHash = await hashPassword(password);
     const { token, tokenHash } = createSessionToken();
     const now = this.clock.now();
@@ -35,6 +40,7 @@ export class SignUpService {
       phone,
       passwordHash,
       termsVersion: TERMS_VERSION,
+      locale,
       tokenHash,
       network,
       now,

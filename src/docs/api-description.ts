@@ -3,6 +3,10 @@ API do **Saúde+**, sistema de agendamento de consultas e exames com três perfi
 
 As rotas de negócio ficam sob \`/api\`. Nesta versão existem o cadastro, o login, o logout, a redefinição de senha, o perfil da própria conta, o catálogo com a administração dele, a administração de usuários, a agenda semanal do médico, a lista de médicos com as vagas livres de cada um, o pedido de consulta com o detalhe, a confirmação, o cancelamento, a conclusão e o registro de falta dela, o início e os agendamentos do paciente, o início e a agenda do médico, as notificações e a integração com o laboratório, além de \`/health\` e desta documentação. Cada rota lista o que realmente pode devolver.
 
+## Idioma
+
+A API fala português (\`pt\`) e inglês (\`en\`). O idioma de cada requisição vem do cabeçalho \`Accept-Language\`: vale o primeiro idioma suportado pela ordem de preferência e, sem nenhum, o português. Toda resposta traz \`Content-Language\` com o idioma usado e \`Vary: Accept-Language\`. O cadastro guarda o idioma da requisição para a conta criada, e cada pessoa pode escolher o seu em \`PATCH /api/me\` (campo \`locale\`); esse é o idioma dos e-mails e das tarefas feitas fora de uma requisição.
+
 ## Erros
 
 Toda resposta de erro tem o mesmo formato:
