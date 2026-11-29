@@ -12,6 +12,7 @@ import {
   type BookingStatus,
   type CancellerRole,
 } from '../../database/schema/bookings.js';
+import { attendanceTokens } from '../../database/schema/attendance-tokens.js';
 import { settings, specialties, units } from '../../database/schema/catalog.js';
 import { examResults } from '../../database/schema/exam-results.js';
 import { users } from '../../database/schema/users.js';
@@ -92,6 +93,7 @@ export const bookingColumns = (now: Date, locale: Locale) => ({
   endsAt: bookings.endsAt,
   notes: bookings.notes,
   notesLocale: bookings.notesSourceLocale,
+  attendanceConfirmedAt: bookings.attendanceConfirmedAt,
   ...placeColumns(locale),
   cancellation: cancellationColumns,
 });
@@ -109,15 +111,22 @@ export function cancellationOf({ byRole, reason, late, cancelledAt }: Cancellati
 }
 
 export function viewOf<
-  T extends { startsAt: Date; endsAt: Date; notesLocale: Locale | null; cancellation: CancellationRow },
+  T extends {
+    startsAt: Date;
+    endsAt: Date;
+    notesLocale: Locale | null;
+    attendanceConfirmedAt: Date | null;
+    cancellation: CancellationRow;
+  },
 >(row: T) {
-  const { startsAt, endsAt, notesLocale, cancellation, ...rest } = row;
+  const { startsAt, endsAt, notesLocale, attendanceConfirmedAt, cancellation, ...rest } = row;
   const locales: TextLocales = { notes: notesLocale, cancelReason: cancellation.reasonLocale };
   return {
     booking: {
       ...rest,
       startsAt: startsAt.toISOString(),
       endsAt: endsAt.toISOString(),
+      attendanceConfirmedAt: isoOrNull(attendanceConfirmedAt),
       cancellation: cancellationOf(cancellation),
     },
     locales,
@@ -326,6 +335,7 @@ export function cancelActiveFuture(
       cancelReason: reason?.text ?? null,
       cancelReasonSourceLocale: reason?.locale ?? null,
       lateCancellation: role === 'patient' ? isLateCancellation(now) : false,
+      attendanceConfirmedAt: null,
     },
     where: and(isActiveFuture(now), scope),
     event: { eventType: 'cancelled', actorType: role, actorUserId: userId, createdAt: now },
@@ -337,6 +347,19 @@ export function confirmPending(tx: Transaction, scope: SQL, doctorId: string, no
     set: { status: 'confirmed' },
     where: and(eq(bookings.status, 'pending'), gt(bookings.startsAt, now), scope),
     event: { eventType: 'confirmed', actorType: 'doctor', actorUserId: doctorId, createdAt: now },
+  });
+}
+
+export function confirmAttendance(
+  tx: Transaction,
+  scope: SQL,
+  patientId: string,
+  now: Date,
+): Promise<ChangedBooking[]> {
+  return change(tx, {
+    set: { attendanceConfirmedAt: now },
+    where: and(futureWith('confirmed', now), isNull(bookings.attendanceConfirmedAt), scope),
+    event: { eventType: 'attendance_confirmed', actorType: 'patient', actorUserId: patientId, createdAt: now },
   });
 }
 
@@ -400,6 +423,7 @@ export async function lockSeen(tx: Transaction, patientId: string, seen: SeenBoo
       status: bookings.status,
       startsAt: bookings.startsAt,
       rescheduleCount: bookings.rescheduleCount,
+      attendanceConfirmedAt: bookings.attendanceConfirmedAt,
       lane: bookings.lane,
     })
     .from(bookings)
@@ -417,8 +441,12 @@ export async function moveBooking(
   patientId: string,
   now: Date,
 ): Promise<ChangedBooking | undefined> {
+  await tx
+    .update(attendanceTokens)
+    .set({ usedAt: now })
+    .where(and(eq(attendanceTokens.bookingId, booking.id), isNull(attendanceTokens.usedAt)));
   const [moved] = await change(tx, {
-    set: { ...move, remindedAt: null, rescheduleCount: sql`${bookings.rescheduleCount} + 1` },
+    set: { ...move, remindedAt: null, attendanceConfirmedAt: null, rescheduleCount: sql`${bookings.rescheduleCount} + 1` },
     where: eq(bookings.id, booking.id),
     event: {
       eventType: 'rescheduled',

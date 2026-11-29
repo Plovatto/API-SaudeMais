@@ -11,6 +11,7 @@ import { createAdminReportsModule } from './admin-reports/index.js';
 import { createAdminUsersModule } from './admin-users/index.js';
 import { createAnnouncementsModule } from './announcements/index.js';
 import { createAppointmentsModule } from './appointments/index.js';
+import { createAttendanceModule } from './attendance/index.js';
 import { createBookingsModule } from './bookings/index.js';
 import { createCatalogModule } from './catalog/index.js';
 import { createContentTranslationsModule } from './content-translations/index.js';
@@ -140,6 +141,12 @@ export function createModules(deps: ModulesDeps) {
     freeText,
   });
   const doctorInsights = createDoctorInsightsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const attendance = createAttendanceModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    bookings: bookings.service,
+  });
   const adminHome = createAdminHomeModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const announcements = createAnnouncementsModule({
     db: deps.db,
@@ -207,6 +214,7 @@ export function createModules(deps: ModulesDeps) {
       doctorInsights.router,
       notifications.routerFor(users.requireAuth),
       email.routerFor(users.requireAuth),
+      attendance.router,
     ],
   };
 }

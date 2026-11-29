@@ -26,6 +26,7 @@ const NOTHING_PURGED = {
   auditLogs: 0,
   pendingSignUps: 0,
   signUpMails: 0,
+  attendanceTokens: 0,
 };
 
 let context: Clinic;

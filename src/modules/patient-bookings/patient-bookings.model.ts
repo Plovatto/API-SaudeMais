@@ -7,6 +7,7 @@ import { registry } from '../../docs/registry.js';
 import { localized } from '../../lib/messages.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import {
+  attendanceConfirmedAt,
   bookingActionsSchema,
   cancellationSchema,
   metricFields,
@@ -69,6 +70,7 @@ const patientBookingSchema = registry.register(
         'Se o exame já tem resultado, aberto em `GET /api/patient/exam-results/{bookingId}`; sempre falso em consultas.',
     }),
     unit: doctorSchema.shape.unit,
+    attendanceConfirmedAt,
     cancellation: cancellationSchema,
     actions: bookingActionsSchema,
   }),

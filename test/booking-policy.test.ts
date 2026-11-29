@@ -13,10 +13,17 @@ const subject = (
   status: BookingStatus,
   hoursAhead: number,
   rescheduleCount = 0,
-): PolicySubject => ({ kind, status, startsAt: new Date(START.getTime() + hoursAhead * HOUR), rescheduleCount });
+): PolicySubject => ({
+  kind,
+  status,
+  startsAt: new Date(START.getTime() + hoursAhead * HOUR),
+  rescheduleCount,
+  attendanceConfirmedAt: null,
+});
 
-const open = { canCancel: true, lateCancellation: false, cancelBlockedReason: null };
-const late = { canCancel: true, lateCancellation: true, cancelBlockedReason: null };
+const open = { canCancel: true, lateCancellation: false, cancelBlockedReason: null, canConfirmAttendance: false };
+const confirmable = { ...open, canConfirmAttendance: true };
+const late = { canCancel: true, lateCancellation: true, cancelBlockedReason: null, canConfirmAttendance: true };
 const reschedulable = (left: number) => ({ canReschedule: true, rescheduleBlockedReason: null, reschedulesLeft: left });
 const blocked = (reason: string, left = 2) => ({
   canReschedule: false,
@@ -27,6 +34,7 @@ const closed = (reason: string, left = 2) => ({
   canCancel: false,
   lateCancellation: false,
   cancelBlockedReason: reason,
+  canConfirmAttendance: false,
   ...blocked(reason, left),
 });
 
@@ -36,19 +44,19 @@ const table: [string, PolicySubject, Record<string, unknown>][] = [
   [
     'confirmed appointment outside the window',
     subject('appointment', 'confirmed', 25),
-    { ...open, ...reschedulable(2) },
+    { ...confirmable, ...reschedulable(2) },
   ],
   [
     'confirmed appointment exactly at the window boundary',
     subject('appointment', 'confirmed', 24),
-    { ...open, ...reschedulable(2) },
+    { ...confirmable, ...reschedulable(2) },
   ],
   [
     'confirmed appointment inside the window',
     subject('appointment', 'confirmed', 23),
     { ...late, ...blocked('window_closed') },
   ],
-  ['confirmed exam outside the exam window', subject('exam', 'confirmed', 3), { ...open, ...reschedulable(2) }],
+  ['confirmed exam outside the exam window', subject('exam', 'confirmed', 3), { ...confirmable, ...reschedulable(2) }],
   ['confirmed exam inside the exam window', subject('exam', 'confirmed', 1), { ...late, ...blocked('window_closed') }],
   ['appointment with one reschedule left', subject('appointment', 'pending', 48, 1), { ...open, ...reschedulable(1) }],
   [
@@ -56,7 +64,7 @@ const table: [string, PolicySubject, Record<string, unknown>][] = [
     subject('appointment', 'pending', 48, 2),
     { ...open, ...blocked('limit', 0) },
   ],
-  ['exam at the reschedule limit', subject('exam', 'confirmed', 48, 2), { ...open, ...blocked('limit', 0) }],
+  ['exam at the reschedule limit', subject('exam', 'confirmed', 48, 2), { ...confirmable, ...blocked('limit', 0) }],
   [
     'confirmed appointment inside the window at the limit',
     subject('appointment', 'confirmed', 1, 2),
@@ -75,6 +83,14 @@ const table: [string, PolicySubject, Record<string, unknown>][] = [
 describe('booking policy', () => {
   it.each(table)('%s', (_name, booking, expected) => {
     expect(bookingActions(booking, settings, START)).toEqual(expected);
+  });
+
+  it('lets the patient confirm attendance once, only for a confirmed booking that has not started', () => {
+    const confirmed = { ...subject('appointment', 'confirmed', 5), attendanceConfirmedAt: START };
+
+    expect(bookingActions(confirmed, settings, START).canConfirmAttendance).toBe(false);
+    expect(bookingActions(subject('exam', 'confirmed', 1), settings, START).canConfirmAttendance).toBe(true);
+    expect(bookingActions(subject('appointment', 'pending', 5), settings, START).canConfirmAttendance).toBe(false);
   });
 
   it('follows the windows and the limit from the settings', () => {
