@@ -31,6 +31,20 @@ describe('GET and PATCH /api/me', () => {
     expect(response.body).toMatchObject({ email: 'ana.silva@email.com', phone: '+5511987654321', roles: ['patient'] });
   });
 
+  it('saves the chosen language and refuses one the system does not offer', async () => {
+    const { app } = await buildUsersApp();
+    const token = await registerAndLogin(app);
+
+    const saved = await request(app).patch('/api/me').set(as(token)).send({ locale: 'en' });
+    const refused = await request(app).patch('/api/me').set(as(token)).send({ locale: 'es' });
+    const me = await request(app).get('/api/me').set(as(token));
+
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({ locale: 'en' });
+    expect(refused.status).toBe(400);
+    expect(me.body).toMatchObject({ locale: 'en' });
+  });
+
   it('changes only the fields sent and can remove the phone', async () => {
     const { app } = await buildUsersApp();
     const token = await registerAndLogin(app);

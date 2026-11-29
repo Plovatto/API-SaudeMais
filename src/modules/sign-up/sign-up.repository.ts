@@ -1,5 +1,6 @@
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { runAfterCommit, type AfterCommit, type Database, type Transaction } from '../../database/pg-client.js';
+import type { Locale } from '../../database/schema/locales.js';
 import { pendingSignUps, signUpMails, type SignUpMailKind } from '../../database/schema/sign-ups.js';
 import { users } from '../../database/schema/users.js';
 import { EXAMPLE_ACCOUNT_ID } from '../../lib/example-account.js';
@@ -16,6 +17,7 @@ export interface SignUpRequest {
   phone: string | undefined;
   passwordHash: string;
   termsVersion: string;
+  locale: Locale;
   tokenHash: string;
   network: string | null;
   now: Date;
@@ -44,7 +46,7 @@ export class SignUpRepository {
     private readonly limits: typeof SIGN_UP_MAIL_LIMITS,
   ) {}
 
-  request({ email, fullName, phone, passwordHash, termsVersion, tokenHash, network, now, expiresAt }: SignUpRequest) {
+  request({ email, fullName, phone, passwordHash, termsVersion, locale, tokenHash, network, now, expiresAt }: SignUpRequest) {
     return this.db.transaction(async (tx): Promise<SignUpOutcome> => {
       await lockEmail(tx, email);
       const owner = await ownerOf(tx, email);
@@ -54,7 +56,7 @@ export class SignUpRepository {
       if (!(await this.reserveMail(tx, { email, kind: 'confirmation', network }, now))) return 'none';
       await tx
         .insert(pendingSignUps)
-        .values({ email, fullName, phone, passwordHash, termsVersion, tokenHash, createdAt: now, expiresAt });
+        .values({ email, fullName, phone, passwordHash, termsVersion, locale, tokenHash, createdAt: now, expiresAt });
       return 'confirmation';
     });
   }
@@ -81,6 +83,7 @@ export class SignUpRepository {
         passwordHash: pending.passwordHash,
         roles: ['patient'],
         termsVersion: pending.termsVersion,
+        locale: pending.locale,
         now,
       });
       return [created, await onCreated(tx, created)] as const;

@@ -2,11 +2,18 @@ import { and, eq, gt, gte, isNull, lte, ne, or, sql, type SQL } from 'drizzle-or
 import { runAfterCommit, type AfterCommit, type Database, type Transaction } from '../../database/pg-client.js';
 import { sessions } from '../../database/schema/sessions.js';
 import { pendingSignUps } from '../../database/schema/sign-ups.js';
+import type { Locale } from '../../database/schema/locales.js';
 import { termsAcceptances, userRoles, users, type Role } from '../../database/schema/users.js';
 import { isoOrNull } from '../../lib/time.js';
 import type { Profile, PublicUser } from './user.model.js';
 
-const userColumns = { id: users.id, fullName: users.fullName, email: users.email, phone: users.phone };
+const userColumns = {
+  id: users.id,
+  fullName: users.fullName,
+  email: users.email,
+  phone: users.phone,
+  locale: users.locale,
+};
 
 export const publicUserColumns = {
   ...userColumns,
@@ -57,16 +64,17 @@ export interface NewUser {
   passwordHash: string;
   roles: Role[];
   termsVersion: string | null;
+  locale?: Locale | undefined;
   grantedBy?: string | undefined;
   now: Date;
 }
 
 export async function insertAccount(
   tx: Transaction,
-  { fullName, email, phone, passwordHash, roles, termsVersion, grantedBy, now }: NewUser,
+  { fullName, email, phone, passwordHash, roles, termsVersion, locale, grantedBy, now }: NewUser,
 ): Promise<PublicUser> {
   await tx.delete(pendingSignUps).where(eq(pendingSignUps.email, email));
-  const [row] = await tx.insert(users).values({ fullName, email, phone, passwordHash }).returning(userColumns);
+  const [row] = await tx.insert(users).values({ fullName, email, phone, passwordHash, locale }).returning(userColumns);
   if (!row) throw new Error('User insert returned no row');
   await tx.insert(userRoles).values(roles.map((role) => ({ userId: row.id, role, grantedBy, grantedAt: now })));
   if (termsVersion) await tx.insert(termsAcceptances).values({ userId: row.id, termsVersion, acceptedAt: now });
@@ -158,7 +166,7 @@ export class UserRepository {
 
   async updateProfile(
     id: string,
-    changes: { fullName?: string; phone?: string | null; birthDate?: string | null },
+    changes: { fullName?: string; phone?: string | null; birthDate?: string | null; locale?: Locale },
   ): Promise<void> {
     await this.db.update(users).set(changes).where(eq(users.id, id));
   }

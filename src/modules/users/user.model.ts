@@ -1,5 +1,6 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
+import { locales } from '../../database/schema/locales.js';
 import { EARLIEST_BIRTH_DATE, roles } from '../../database/schema/users.js';
 import { registry } from '../../docs/registry.js';
 import { boundedText } from '../../lib/text.js';
@@ -98,11 +99,19 @@ export const updateProfileSchema = registry.register(
           description: `Data de nascimento (AAAA-MM-DD), de no máximo ${MAX_AGE_YEARS} anos atrás até hoje no fuso de São Paulo. Uma data já salva continua aceita. Envie \`null\` para remover.`,
           example: '1986-03-12',
         }),
+      locale: z.enum(locales).optional().openapi({
+        description: 'Idioma escolhido para a interface, os e-mails e as exportações: `pt` (português) ou `en` (inglês).',
+        example: 'en',
+      }),
     })
-    .refine((data) => data.fullName !== undefined || data.phone !== undefined || data.birthDate !== undefined, {
-      path: ['_root'],
-      message: 'Envie o nome, o telefone ou a data de nascimento.',
-    }),
+    .refine(
+      (data) =>
+        data.fullName !== undefined || data.phone !== undefined || data.birthDate !== undefined || data.locale !== undefined,
+      {
+        path: ['_root'],
+        message: 'Envie o nome, o telefone, a data de nascimento ou o idioma.',
+      },
+    ),
 );
 
 
@@ -147,6 +156,11 @@ export const publicUserSchema = registry.register(
     fullName: z.string().openapi({ example: 'Ana Maria Silva' }),
     email: z.string().openapi({ example: 'ana.silva@email.com' }),
     phone: z.string().nullable().openapi({ example: '+5511987654321' }),
+    locale: z.enum(locales).nullable().openapi({
+      description:
+        'Idioma escolhido pela pessoa: `pt` (português) ou `en` (inglês). Nulo enquanto ela não escolheu; nesse caso e-mails e exportações saem em português.',
+      example: 'pt',
+    }),
     roles: z.array(z.enum(roles)).openapi({
       description: 'Perfis que a conta possui.',
       example: ['patient'],

@@ -8,6 +8,7 @@ import { env, type Env } from './config/env.js';
 import { serializeError } from './config/create-logger.js';
 import { logger as defaultLogger } from './config/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { resolveLocale } from './middleware/locale.js';
 import { limitRequests } from './middleware/rate-limit.js';
 import { createDocsRouter } from './routes/docs.js';
 import { createHealthRouter } from './routes/health.js';
@@ -64,6 +65,7 @@ export function createApp({ config = env, logger = defaultLogger, routers = [] }
   );
   app.use(cors({ origin: config.CORS_ORIGIN, maxAge: 600 }));
   app.use(express.json({ limit: '100kb' }));
+  app.use(resolveLocale);
 
   app.use(createHealthRouter());
   app.use(

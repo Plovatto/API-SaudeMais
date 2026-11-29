@@ -10,7 +10,7 @@ import {
   validationErrorResponse,
   type FileDownload,
 } from './common-schemas.js';
-import { registry, sessionSecurity, type OperationSecurity } from './registry.js';
+import { acceptLanguageHeader, registry, sessionSecurity, type OperationSecurity } from './registry.js';
 
 interface Success {
   status: 200 | 201 | 202 | 204;
@@ -65,7 +65,12 @@ export function documentOperation({
     ...operation,
     tags: [tag],
     ...auth,
-    request: { ...(body && { body: jsonBody(body) }), ...(query && { query }), ...(params && { params }) },
+    request: {
+      headers: [acceptLanguageHeader],
+      ...(body && { body: jsonBody(body) }),
+      ...(query && { query }),
+      ...(params && { params }),
+    },
     responses,
   });
 }
