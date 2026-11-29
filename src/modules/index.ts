@@ -14,6 +14,7 @@ import { createAppointmentsModule } from './appointments/index.js';
 import { createAttendanceModule } from './attendance/index.js';
 import { createBookingsModule } from './bookings/index.js';
 import { createCatalogModule } from './catalog/index.js';
+import { createClinicalDocumentsModule } from './clinical-documents/index.js';
 import { createContentTranslationsModule } from './content-translations/index.js';
 import { createDoctorAgendaModule } from './doctor-agenda/index.js';
 import { createDoctorInsightsModule } from './doctor-insights/index.js';
@@ -148,6 +149,13 @@ export function createModules(deps: ModulesDeps) {
     requireAuth: users.requireAuth,
     bookings: bookings.service,
   });
+  const clinicalDocuments = createClinicalDocumentsModule({
+    db: deps.db,
+    clock: deps.clock,
+    appUrl: deps.appUrl,
+    requireAuth: users.requireAuth,
+    notifications: notifications.service,
+  });
   const adminHome = createAdminHomeModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const announcements = createAnnouncementsModule({
     db: deps.db,
@@ -223,6 +231,7 @@ export function createModules(deps: ModulesDeps) {
       examResults.router,
       patientChart.router,
       doctorInsights.router,
+      clinicalDocuments.router,
       notifications.routerFor(users.requireAuth),
       email.routerFor(users.requireAuth),
       attendance.router,

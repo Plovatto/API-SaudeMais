@@ -1,0 +1,383 @@
+import { sql } from 'drizzle-orm';
+import request from 'supertest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { documentLayout } from '@/modules/clinical-documents/clinical-documents.pdf.js';
+import type { ClinicalDocument } from '@/modules/clinical-documents/clinical-documents.model.js';
+import { agendaHelpers, UNKNOWN_ID, type Attending, type Item } from './support/agenda.js';
+import { binary } from './support/binary.js';
+import { slot } from './support/bookings.js';
+import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
+import { as, signUp, START } from './support/users.js';
+
+let context: Clinic;
+let party: Attending;
+let otherDoctor: string;
+let otherPatient: string;
+
+const PATIENT_EMAIL = 'documentos@email.com';
+const CODE = /^DOC-[0-9A-HJKMNP-TV-Z]{6}$/;
+
+beforeAll(async () => {
+  context = await setupClinic();
+  const created = await createDoctor(context, 'documentos.medico@email.com', 'Dra. Documentos Teste', '700030');
+  const other = await createDoctor(context, 'outro.medico@email.com', 'Dr. Outro Teste', '700031');
+  party = { patient: await signUp(context.app, PATIENT_EMAIL, 'Paula Documentos'), doctor: created.token, owner: created.doctor };
+  otherDoctor = other.token;
+  otherPatient = await signUp(context.app, 'outra.paciente@email.com');
+}, 60_000);
+
+const { book, confirm, started } = agendaHelpers(() => context);
+
+const DAYS = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22'];
+let taken = 0;
+const nextStart = () => {
+  const index = taken++;
+  const minutes = 11 * 60 + (index % 8) * 30;
+  const time = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  return slot(DAYS[Math.floor(index / 8)] ?? '2026-12-23', time);
+};
+let past = 0;
+const startedToday = () => started(party, nextStart(), new Date(START.getTime() - ++past * 30 * 60_000).toISOString());
+
+const issue = (token: string, id: string, body: Record<string, unknown>) =>
+  request(context.app).post(`/api/doctor/appointments/${id}/documents`).set(as(token)).send(body);
+const listOf = (token: string, id: string, query: Record<string, string | number> = {}) =>
+  request(context.app).get(`/api/doctor/appointments/${id}/documents`).query(query).set(as(token));
+const revoke = (token: string, id: string, reason: string) =>
+  request(context.app).post(`/api/doctor/documents/${id}/revoke`).set(as(token)).send({ reason });
+const pdf = (token: string, path: string, language = 'pt-BR') =>
+  request(context.app).get(path).set(as(token)).set('Accept-Language', language).buffer(true).parse(binary);
+const verify = (code: string) => request(context.app).get(`/api/documents/verify/${code}`);
+
+const prescription = {
+  kind: 'prescription',
+  content: {
+    items: [
+      { medication: 'Amoxicilina 500 mg', dosage: '1 cápsula de 8 em 8 horas', quantity: '21 cápsulas' },
+      { medication: 'Dipirona 1 g', dosage: 'Se dor', instructions: 'No máximo 4 vezes ao dia.' },
+    ],
+  },
+};
+
+const certificate = (content: Record<string, unknown>) => ({
+  kind: 'certificate',
+  content: { startDate: '2026-11-20', days: 3, includeCid: false, ...content },
+});
+
+async function issued(body: Record<string, unknown> = prescription, appointment?: Item): Promise<ClinicalDocument> {
+  const target = appointment ?? (await startedToday());
+  return (await issue(party.doctor, target.id, body).expect(201)).body as ClinicalDocument;
+}
+
+describe('POST /api/doctor/appointments/:id/documents', () => {
+  it('issues a prescription, keeps the text as written and tells the patient', async () => {
+    const appointment = await startedToday();
+
+    const response = await issue(party.doctor, appointment.id, prescription).set('Accept-Language', 'en');
+
+    expect(response.status).toBe(201);
+    const document = response.body as ClinicalDocument;
+    expect(document).toMatchObject({
+      bookingId: appointment.id,
+      kind: 'prescription',
+      locale: 'en',
+      issuedAt: START.toISOString(),
+      revokedAt: null,
+      revokeReason: null,
+      doctor: { fullName: 'Dra. Documentos Teste', registryNumber: '700030', registryUf: 'SP' },
+      content: {
+        items: [
+          { medication: 'Amoxicilina 500 mg', dosage: '1 cápsula de 8 em 8 horas', quantity: '21 cápsulas', instructions: null },
+          { medication: 'Dipirona 1 g', dosage: 'Se dor', instructions: 'No máximo 4 vezes ao dia.', quantity: null },
+        ],
+      },
+    });
+    expect(document.verificationCode).toMatch(CODE);
+    const notices = await context.db.execute<{ type: string; params: Record<string, unknown> }>(
+      sql`select type, params from notifications where booking_id = ${appointment.id} and audience_role = 'patient' and type = 'document_issued'`,
+    );
+    expect(notices.rows).toEqual([{ type: 'document_issued', params: { kind: 'prescription', startsAt: appointment.startsAt } }]);
+    const audit = await context.db.execute<{ metadata: Record<string, unknown> }>(
+      sql`select metadata from audit_logs where action = 'clinical_document.issued' and entity_id = ${document.id}`,
+    );
+    expect(audit.rows).toEqual([{ metadata: { bookingId: appointment.id, kind: 'prescription' } }]);
+    await vi.waitFor(() =>
+      expect(context.mailer.sent.filter((message) => message.to === PATIENT_EMAIL).map((message) => message.subject)).toContain(
+        'Novo documento da sua consulta · Saúde+',
+      ),
+    );
+  });
+
+  it('issues for a completed appointment', async () => {
+    const appointment = await startedToday();
+    await request(context.app)
+      .post(`/api/appointments/${appointment.id}/complete`)
+      .set(as(party.doctor))
+      .send({ startsAt: appointment.startsAt })
+      .expect(200);
+
+    expect((await issue(party.doctor, appointment.id, prescription)).status).toBe(201);
+  });
+
+  it('refuses appointments that are pending or have not started yet', async () => {
+    const pending = await book(party.patient, party.owner, nextStart());
+    const upcoming = await book(party.patient, party.owner, nextStart());
+    await confirm(party.doctor, upcoming.id, { startsAt: upcoming.startsAt }).expect(200);
+
+    for (const { id } of [pending, upcoming]) {
+      const response = await issue(party.doctor, id, prescription);
+      expect(response.status).toBe(409);
+      expect(response.body).toMatchObject({ code: 'INVALID_STATE' });
+    }
+  });
+
+  it('answers as missing to other doctors and refuses patients', async () => {
+    const appointment = await startedToday();
+
+    expect((await issue(otherDoctor, appointment.id, prescription)).status).toBe(404);
+    expect((await issue(otherDoctor, UNKNOWN_ID, prescription)).status).toBe(404);
+    expect((await issue(party.patient, appointment.id, prescription)).status).toBe(403);
+    expect((await listOf(otherDoctor, appointment.id)).status).toBe(404);
+  });
+
+  it.each([
+    ['no medication', { kind: 'prescription', content: { items: [] } }],
+    ['too many medications', { kind: 'prescription', content: { items: Array.from({ length: 21 }, () => prescription.content.items[0]) } }],
+    ['a long medication', { kind: 'prescription', content: { items: [{ medication: 'x'.repeat(121), dosage: '1' }] } }],
+    ['an unknown kind', { kind: 'referral', content: {} }],
+    ['a CID without consent', certificate({ cid: 'J11' })],
+    ['consent without a CID', certificate({ includeCid: true })],
+    ['a malformed CID', certificate({ includeCid: true, cid: 'gripe' })],
+    ['zero days', certificate({ days: 0 })],
+    ['91 days', certificate({ days: 91 })],
+    ['a declaration with only the start', { kind: 'attendance_declaration', content: { startsAt: '2026-11-20T11:00:00.000Z' } }],
+    [
+      'a declaration ending before it starts',
+      { kind: 'attendance_declaration', content: { startsAt: '2026-11-20T12:00:00.000Z', endsAt: '2026-11-20T11:00:00.000Z' } },
+    ],
+  ])('rejects %s', async (_case, body) => {
+    const response = await issue(party.doctor, UNKNOWN_ID, body);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('stores the CID only with the patient consent', async () => {
+    const appointment = await startedToday();
+
+    const without = await issued(certificate({ note: 'Repouso.' }), appointment);
+    const withCid = await issued(certificate({ includeCid: true, cid: 'j11.1' }), appointment);
+
+    expect(without).toMatchObject({ content: { includeCid: false, cid: null, note: 'Repouso.', days: 3 } });
+    expect(withCid).toMatchObject({ content: { includeCid: true, cid: 'J11.1', note: null } });
+  });
+
+  it('starts the leave on the appointment day or up to 30 days later', async () => {
+    const appointment = await startedToday();
+
+    const before = await issue(party.doctor, appointment.id, certificate({ startDate: '2026-11-19' }));
+    const late = await issue(party.doctor, appointment.id, certificate({ startDate: '2026-12-21' }));
+
+    expect(before.status).toBe(400);
+    expect(before.body).toMatchObject({ fields: { 'content.startDate': expect.any(String) as unknown } });
+    expect(late.status).toBe(400);
+    expect((await issue(party.doctor, appointment.id, certificate({ startDate: '2026-12-20' }))).status).toBe(201);
+  });
+
+  it('fills the declaration with the appointment period and keeps it on that day', async () => {
+    const appointment = await startedToday();
+
+    const defaulted = (
+      await issue(party.doctor, appointment.id, { kind: 'attendance_declaration', content: {} }).expect(201)
+    ).body as ClinicalDocument;
+    const otherDay = await issue(party.doctor, appointment.id, {
+      kind: 'attendance_declaration',
+      content: { startsAt: '2026-11-21T11:00:00.000Z', endsAt: '2026-11-21T12:00:00.000Z' },
+    });
+
+    expect(defaulted.content).toMatchObject({ startsAt: appointment.startsAt, note: null });
+    expect(otherDay.status).toBe(400);
+    expect(otherDay.body).toMatchObject({ fields: { 'content.startsAt': expect.any(String) as unknown } });
+  });
+
+  it('caps the documents of one appointment', async () => {
+    const appointment = await startedToday();
+    await context.db.execute(sql`
+      insert into clinical_documents (booking_id, doctor_id, patient_id, kind, payload, verification_code, locale, issued_at)
+      select b.id, b.doctor_id, b.patient_id, 'attendance_declaration',
+        jsonb_build_object('startsAt', b.starts_at, 'endsAt', b.ends_at, 'note', null),
+        'DOC-' || upper(lpad(to_hex(n), 6, '0')), 'pt', now()
+      from bookings b, generate_series(1, 20) n
+      where b.id = ${appointment.id}
+    `);
+
+    const response = await issue(party.doctor, appointment.id, prescription);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({ code: 'DOCUMENT_LIMIT' });
+  });
+});
+
+describe('listing and revoking', () => {
+  it('lists the documents of the appointment, newest first, with pages', async () => {
+    const appointment = await startedToday();
+    const first = await issued(prescription, appointment);
+    context.clock.advance(60_000);
+    const second = await issued(certificate({}), appointment);
+
+    const page = (await listOf(party.doctor, appointment.id, { pageSize: 1 }).expect(200)).body as {
+      items: ClinicalDocument[];
+      total: number;
+    };
+    const all = (await listOf(party.doctor, appointment.id).expect(200)).body as { items: ClinicalDocument[] };
+
+    expect(page.total).toBe(2);
+    expect(page.items.map(({ id }) => id)).toEqual([second.id]);
+    expect(all.items.map(({ id }) => id)).toEqual([second.id, first.id]);
+  });
+
+  it('revokes once with the reason and shows it to the patient and on the verification', async () => {
+    const document = await issued();
+
+    const response = await revoke(party.doctor, document.id, 'Dose digitada errada.');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ revokedAt: expect.any(String) as unknown, revokeReason: 'Dose digitada errada.' });
+    expect((await revoke(party.doctor, document.id, 'De novo.')).body).toMatchObject({ code: 'ALREADY_REVOKED' });
+    expect((await revoke(otherDoctor, document.id, 'Não é meu.')).status).toBe(404);
+    expect((await revoke(party.doctor, document.id, '')).status).toBe(400);
+    expect((await verify(document.verificationCode).expect(200)).body).toMatchObject({ status: 'revoked' });
+    const mine = (
+      await request(context.app).get('/api/patient/documents').query({ bookingId: document.bookingId }).set(as(party.patient))
+    ).body as { items: ClinicalDocument[] };
+    expect(mine.items[0]).toMatchObject({ id: document.id, revokeReason: 'Dose digitada errada.' });
+  });
+
+  it('keeps documents immutable in the database', async () => {
+    const document = await issued();
+
+    await expect(
+      context.db.execute(sql`update clinical_documents set payload = '{"items": []}' where id = ${document.id}`),
+    ).rejects.toThrow();
+    await expect(context.db.execute(sql`delete from clinical_documents where id = ${document.id}`)).rejects.toThrow();
+  });
+});
+
+describe('patient documents', () => {
+  it('lists only the documents of the patient, filtered by appointment', async () => {
+    const appointment = await startedToday();
+    const document = await issued(prescription, appointment);
+
+    const filtered = (
+      await request(context.app).get('/api/patient/documents').query({ bookingId: appointment.id }).set(as(party.patient)).expect(200)
+    ).body as { items: ClinicalDocument[]; total: number };
+    const stranger = (await request(context.app).get('/api/patient/documents').set(as(otherPatient)).expect(200)).body as {
+      total: number;
+    };
+
+    expect(filtered).toMatchObject({ total: 1, items: [{ id: document.id }] });
+    expect(stranger.total).toBe(0);
+    expect((await request(context.app).get('/api/patient/documents')).status).toBe(401);
+  });
+});
+
+describe('PDF', () => {
+  it('downloads the document as a named pdf for the doctor and the patient and audits it', async () => {
+    const document = await issued(certificate({}));
+
+    const doctor = await pdf(party.doctor, `/api/doctor/documents/${document.id}/pdf`);
+    const patient = await pdf(party.patient, `/api/patient/documents/${document.id}/pdf`, 'en');
+
+    expect(doctor.status).toBe(200);
+    expect(doctor.headers['content-type']).toBe('application/pdf');
+    expect(doctor.headers['content-disposition']).toBe(`attachment; filename=atestado-${document.verificationCode}.pdf`);
+    expect((doctor.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    expect(patient.headers['content-disposition']).toBe(`attachment; filename=certificate-${document.verificationCode}.pdf`);
+    const reads = await context.db.execute<{ total: number }>(
+      sql`select count(*)::int as total from audit_logs where action = 'clinical_document.read' and entity_id = ${document.id}`,
+    );
+    expect(reads.rows[0]?.total).toBe(2);
+  });
+
+  it('answers as missing for documents of someone else', async () => {
+    const document = await issued();
+
+    expect((await pdf(otherPatient, `/api/patient/documents/${document.id}/pdf`)).status).toBe(404);
+    expect((await pdf(otherDoctor, `/api/doctor/documents/${document.id}/pdf`)).status).toBe(404);
+  });
+});
+
+describe('GET /api/documents/verify/:code', () => {
+  it('confirms a valid document without any patient data, accepting lower case', async () => {
+    const document = await issued(certificate({ includeCid: true, cid: 'J11' }));
+
+    const response = await verify(document.verificationCode.toLowerCase());
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      status: 'valid',
+      kind: 'certificate',
+      issuedOn: '2026-11-20',
+      doctor: { fullName: 'Dra. Documentos Teste', council: expect.any(String) as unknown, registryNumber: '700030', registryUf: 'SP' },
+    });
+    expect(JSON.stringify(response.body)).not.toMatch(/Paula|J11/);
+  });
+
+  it('answers 404 for an unknown code and 400 for a malformed one', async () => {
+    expect((await verify('DOC-000000')).status).toBe(404);
+    expect((await verify('EX-7F3K2Q')).status).toBe(400);
+  });
+});
+
+describe('documentLayout', () => {
+  const doctor = { fullName: 'Dra. Helena', council: 'CRM', registryNumber: '123', registryUf: 'SP' };
+  const base = {
+    id: UNKNOWN_ID,
+    bookingId: UNKNOWN_ID,
+    verificationCode: 'DOC-7F3K2Q',
+    locale: 'pt' as const,
+    issuedAt: START.toISOString(),
+    revokedAt: null,
+    revokeReason: null,
+    appointmentStartsAt: START.toISOString(),
+    doctor,
+  };
+  const printable = (document: ClinicalDocument) => ({
+    document,
+    patientName: 'Paula',
+    specialty: 'Clínica médica',
+    unit: { name: 'Unidade Centro', address: 'Rua A, 1' },
+  });
+  const certificateOf = (includeCid: boolean): ClinicalDocument => ({
+    ...base,
+    kind: 'certificate',
+    content: { startDate: '2026-11-20', days: 2, includeCid, cid: includeCid ? 'J11' : null, note: 'Repouso absoluto.' },
+  });
+
+  it('prints the CID only with consent and keeps the doctor text as written in any language', () => {
+    const withCid = documentLayout(printable(certificateOf(true)), 'en', 'https://app.test');
+    const without = documentLayout(printable(certificateOf(false)), 'pt', 'https://app.test');
+
+    expect(withCid.details).toEqual([
+      ['ICD', 'J11'],
+      ['Notes', 'Repouso absoluto.'],
+    ]);
+    expect(without.details).toEqual([['Observações', 'Repouso absoluto.']]);
+    expect(without.paragraphs[0]).toContain('2 dias');
+    expect(without.paragraphs[0]).toContain('Paula');
+    expect(withCid.verification).toContain('https://app.test/en/verify?codigo=DOC-7F3K2Q');
+    expect(without.verification).toContain('https://app.test/verificar?codigo=DOC-7F3K2Q');
+    expect(without.note).toContain('ICP-Brasil');
+  });
+
+  it('marks revoked documents with the reason', () => {
+    const layout = documentLayout(
+      printable({ ...certificateOf(false), revokedAt: START.toISOString(), revokeReason: 'Erro.' }),
+      'pt',
+      'https://app.test',
+    );
+
+    expect(layout.revoked?.[0]).toContain('DOCUMENTO REVOGADO');
+    expect(layout.revoked?.[1]).toBe('Motivo da revogação: Erro.');
+  });
+});

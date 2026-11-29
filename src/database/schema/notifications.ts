@@ -13,6 +13,7 @@ export const notificationTypes = [
   'appointment_expired',
   'exam_result_available',
   'user_registered',
+  'document_issued',
 ] as const;
 export type NotificationType = (typeof notificationTypes)[number];
 
