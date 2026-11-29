@@ -4,7 +4,16 @@ import type { Clock } from '../../lib/clock.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import { isLocale, locales, type Locale } from '../../lib/locale.js';
 import { TtlCache } from '../../lib/ttl-cache.js';
-import { detectLanguage, isTranslatable, type TranslationOutcome, type TranslationService } from '../../translation/index.js';
+import {
+  builtInGlossary,
+  builtInGlossarySource,
+  detectLanguage,
+  isTranslatable,
+  type Glossary,
+  type GlossarySource,
+  type TranslationOutcome,
+  type TranslationService,
+} from '../../translation/index.js';
 import { saveMachineTranslation, storedTexts, type FreeTextEntity, type StoredText } from './content-translations.machine.js';
 import { contentHash } from './content-translations.texts.js';
 
@@ -20,6 +29,7 @@ export interface FreeText {
 export interface FreeTextOptions {
   deadlineMs?: number;
   maxPerRequest?: number;
+  glossary?: GlossarySource;
 }
 
 interface Pending extends FreeText {
@@ -44,8 +54,8 @@ export async function detectSourceLocale(
 
 const storedKey = (entity: string, id: string, field: string) => `${entity}\u0000${id}\u0000${field}`;
 
-function requestKey({ text, sourceLocale, terms }: Pending, locale: Locale): string {
-  return [contentHash(text), sourceLocale ?? '', locale, ...[...terms].sort()].join('\u0000');
+function requestKey({ text, sourceLocale, terms }: Pending, locale: Locale, glossary: Glossary): string {
+  return [contentHash(text), sourceLocale ?? '', locale, glossary.version, ...[...terms].sort()].join('\u0000');
 }
 
 function pendingOf(item: FreeText, locale: Locale): Pending | null {
@@ -62,8 +72,13 @@ async function withSource(item: Pending | null, locale: Locale): Promise<Pending
   return isLocale(detected?.language) ? { ...item, sourceLocale: detected.language } : item;
 }
 
-function isCurrent(row: StoredText | undefined, text: string): row is StoredText {
+function sameSource(row: StoredText | undefined, text: string): row is StoredText {
   return row !== undefined && (row.origin === 'human' || row.sourceHash === contentHash(text));
+}
+
+function isCurrent(row: StoredText | undefined, text: string, glossary: Glossary): row is StoredText {
+  if (!sameSource(row, text)) return false;
+  return row.origin === 'human' || (row.glossaryHash ?? builtInGlossary.digestFor(text)) === glossary.digestFor(text);
 }
 
 export class FreeTextTranslator {
@@ -73,6 +88,7 @@ export class FreeTextTranslator {
   private readonly writes = new Set<Promise<void>>();
   private readonly deadlineMs: number;
   private readonly maxPerRequest: number;
+  private readonly glossary: GlossarySource;
 
   constructor(
     private readonly db: Database,
@@ -84,6 +100,7 @@ export class FreeTextTranslator {
     this.unavailable = new TtlCache(clock, UNAVAILABLE_TTL, NEGATIVE_ENTRIES);
     this.deadlineMs = options.deadlineMs ?? DEADLINE_MS;
     this.maxPerRequest = options.maxPerRequest ?? MAX_PER_REQUEST;
+    this.glossary = options.glossary ?? builtInGlossarySource;
   }
 
   async translate(texts: readonly FreeText[], locale: Locale = currentLocale()): Promise<(string | null)[]> {
@@ -91,7 +108,7 @@ export class FreeTextTranslator {
     const wanted = pending.filter((item): item is Pending => item !== null);
     if (wanted.length === 0) return texts.map((item) => item.text);
     try {
-      const found = await this.lookup(wanted, locale);
+      const found = await this.lookup(wanted, locale, await this.glossary.current());
       return pending.map((item, index) => (item ? (found.get(item) ?? item.text) : (texts[index]?.text ?? null)));
     } catch (err) {
       logger.warn({ err }, 'Free text translation failed');
@@ -103,18 +120,16 @@ export class FreeTextTranslator {
     while (this.writes.size > 0) await Promise.allSettled([...this.writes]);
   }
 
-  private async lookup(items: Pending[], locale: Locale): Promise<Map<Pending, string>> {
+  private async lookup(items: Pending[], locale: Locale, glossary: Glossary): Promise<Map<Pending, string>> {
     const rows = await storedTexts(this.db, items, locale);
     const stored = new Map(rows.map((row) => [storedKey(row.entityType, row.entityId, row.field), row]));
     const found = new Map<Pending, string>();
     const groups = new Map<string, Pending[]>();
     for (const item of items) {
       const row = stored.get(storedKey(item.entity, item.id, item.field));
-      if (isCurrent(row, item.text)) {
-        found.set(item, row.text);
-        continue;
-      }
-      const key = requestKey(item, locale);
+      if (sameSource(row, item.text)) found.set(item, row.text);
+      if (isCurrent(row, item.text, glossary)) continue;
+      const key = requestKey(item, locale, glossary);
       if (this.sameLanguage.has(key) || this.unavailable.has(key)) continue;
       groups.set(key, [...(groups.get(key) ?? []), item]);
     }
@@ -128,7 +143,7 @@ export class FreeTextTranslator {
     });
     try {
       const results = await Promise.all(
-        started.map(([key, group]) => Promise.race([this.translateGroup(key, group, locale), deadline])),
+        started.map(([key, group]) => Promise.race([this.translateGroup(key, group, locale, glossary), deadline])),
       );
       started.forEach(([key, group], index) => {
         const text = results[index];
@@ -141,17 +156,17 @@ export class FreeTextTranslator {
     return found;
   }
 
-  private async translateGroup(key: string, group: Pending[], locale: Locale): Promise<string | null> {
+  private async translateGroup(key: string, group: Pending[], locale: Locale, glossary: Glossary): Promise<string | null> {
     const [first] = group;
     if (!first) return null;
     try {
-      const outcome = await this.shared(key, first, locale);
+      const outcome = await this.shared(key, first, locale, glossary);
       if (!outcome.translated) {
         const settled = outcome.source === null || outcome.source === locale;
         (settled ? this.sameLanguage : this.unavailable).set(key, true);
         return null;
       }
-      this.track(this.store(group, outcome, locale));
+      this.track(this.store(group, outcome, locale, glossary));
       return outcome.text;
     } catch (err) {
       logger.warn({ err }, 'Free text translation failed');
@@ -160,17 +175,22 @@ export class FreeTextTranslator {
     }
   }
 
-  private shared(key: string, item: Pending, locale: Locale): Promise<TranslationOutcome> {
+  private shared(key: string, item: Pending, locale: Locale, glossary: Glossary): Promise<TranslationOutcome> {
     const running = this.inFlight.get(key);
     if (running) return running;
     const work = this.translation
-      .translate(item.text, { target: locale, authorLocale: item.sourceLocale ?? undefined, protectedTerms: item.terms })
+      .translate(item.text, {
+        target: locale,
+        authorLocale: item.sourceLocale ?? undefined,
+        protectedTerms: item.terms,
+        glossary,
+      })
       .finally(() => this.inFlight.delete(key));
     this.inFlight.set(key, work);
     return work;
   }
 
-  private async store(group: Pending[], outcome: TranslationOutcome, locale: Locale): Promise<void> {
+  private async store(group: Pending[], outcome: TranslationOutcome, locale: Locale, glossary: Glossary): Promise<void> {
     for (const item of group) {
       const sourceLocale = item.sourceLocale ?? (isLocale(outcome.source) ? outcome.source : null);
       if (!sourceLocale || sourceLocale === locale) continue;
@@ -182,6 +202,7 @@ export class FreeTextTranslator {
         source: item.text,
         sourceLocale,
         text: outcome.text,
+        glossaryHash: glossary.digestFor(item.text),
       });
     }
   }

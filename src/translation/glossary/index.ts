@@ -3,12 +3,14 @@ import { capitalizeLike, escapeRegExp, fold, WORD_END, WORD_START } from '../tex
 import { appointmentTerms } from './appointments.js';
 import { cancellationTerms } from './cancellation.js';
 import type { GlossaryEntry } from './glossary-entry.js';
+import { Glossary, isAcronym, type GlossaryMatch } from './glossary.js';
 import { labTerms } from './lab.js';
 import { medicationTerms } from './medications.js';
 import { preparationTerms } from './preparation.js';
 import { symptomTerms } from './symptoms.js';
 
-export type { GlossaryEntry };
+export type { GlossaryEntry, GlossaryMatch };
+export { Glossary };
 
 export const glossary: readonly GlossaryEntry[] = [
   ...appointmentTerms,
@@ -19,70 +21,35 @@ export const glossary: readonly GlossaryEntry[] = [
   ...medicationTerms,
 ];
 
-export interface GlossaryMatch {
-  start: number;
-  end: number;
-  entry: GlossaryEntry;
+export const builtInGlossary = new Glossary(glossary);
+
+export interface GlossarySource {
+  current(): Promise<Glossary>;
 }
 
-interface Matcher {
-  folded: RegExp | null;
-  acronyms: RegExp | null;
-  byFolded: Map<string, GlossaryEntry>;
-  byAcronym: Map<string, GlossaryEntry>;
+export const builtInGlossarySource: GlossarySource = { current: () => Promise.resolve(builtInGlossary) };
+
+export function builtInKey(entry: GlossaryEntry): string {
+  return fold(entry.pt[0])
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/gu, '');
 }
 
-const matchers = new Map<TranslationLanguage, Matcher>();
+export const builtInEntries: ReadonlyMap<string, GlossaryEntry> = new Map(glossary.map((entry) => [builtInKey(entry), entry]));
 
-function isAcronym(variant: string): boolean {
-  return /^[\p{Lu}\p{N}-]+$/u.test(variant) && /\p{Lu}/u.test(variant);
+export interface GlossaryOverride {
+  builtInKey: string | null;
+  active: boolean;
+  terms: GlossaryEntry | null;
 }
 
-function alternation(variants: Iterable<string>, flags: string): RegExp | null {
-  const sorted = [...variants].sort((a, b) => b.length - a.length).map(escapeRegExp);
-  return sorted.length === 0 ? null : new RegExp(`${WORD_START}(?:${sorted.join('|')})${WORD_END}`, flags);
-}
-
-function buildMatcher(language: TranslationLanguage): Matcher {
-  const byFolded = new Map<string, GlossaryEntry>();
-  const byAcronym = new Map<string, GlossaryEntry>();
-  for (const entry of glossary) {
-    for (const variant of entry[language]) {
-      if (isAcronym(variant)) {
-        if (!byAcronym.has(variant)) byAcronym.set(variant, entry);
-      } else if (!byFolded.has(fold(variant))) byFolded.set(fold(variant), entry);
-    }
-  }
-  return {
-    folded: alternation(byFolded.keys(), 'gu'),
-    acronyms: alternation(byAcronym.keys(), 'gu'),
-    byFolded,
-    byAcronym,
-  };
-}
-
-function matcherFor(language: TranslationLanguage): Matcher {
-  const cached = matchers.get(language);
-  if (cached) return cached;
-  const built = buildMatcher(language);
-  matchers.set(language, built);
-  return built;
-}
-
-function collect(source: string, pattern: RegExp | null, lookup: Map<string, GlossaryEntry>): GlossaryMatch[] {
-  if (!pattern) return [];
-  return [...source.matchAll(pattern)].flatMap((match) => {
-    const entry = lookup.get(match[0]);
-    return entry ? [{ start: match.index, end: match.index + match[0].length, entry }] : [];
-  });
-}
-
-export function glossaryMatches(text: string, language: TranslationLanguage): GlossaryMatch[] {
-  const matcher = matcherFor(language);
-  return [
-    ...collect(fold(text), matcher.folded, matcher.byFolded),
-    ...collect(text, matcher.acronyms, matcher.byAcronym),
-  ];
+export function mergeGlossary(overrides: readonly GlossaryOverride[]): Glossary {
+  const replaced = new Set(overrides.flatMap(({ builtInKey: key }) => (key === null ? [] : [key])));
+  const admin = overrides.flatMap(({ builtInKey: key, active, terms }) =>
+    active && terms && (key === null || builtInEntries.has(key)) ? [terms] : [],
+  );
+  const builtIns = [...builtInEntries].flatMap(([key, entry]) => (replaced.has(key) ? [] : [entry]));
+  return new Glossary([...admin, ...builtIns]).warm();
 }
 
 export function forcedTranslation(entry: GlossaryEntry, original: string, target: TranslationLanguage): string {

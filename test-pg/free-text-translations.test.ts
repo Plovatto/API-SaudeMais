@@ -5,7 +5,7 @@ import { createDb, type Database } from '@/database/pg-client.js';
 import { FreeTextTranslator } from '@/modules/content-translations/content-translations.free-text.js';
 import { saveMachineTranslation } from '@/modules/content-translations/content-translations.machine.js';
 import { contentHash } from '@/modules/content-translations/content-translations.texts.js';
-import { TranslationService, type Translator } from '@/translation/index.js';
+import { builtInGlossary, TranslationService, type Translator } from '@/translation/index.js';
 import { fixedClock } from '../test/support/fixed-clock.js';
 import { createCleanPool } from './support/pg-test-pool.js';
 
@@ -58,6 +58,7 @@ describe('machine translations on PostgreSQL', () => {
       source,
       sourceLocale: 'pt',
       text: `[en] ${source}`,
+      glossaryHash: builtInGlossary.digestFor(source),
     });
 
   it('keeps one machine row when several servers translate the same text for the first time', async () => {

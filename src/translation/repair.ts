@@ -1,5 +1,11 @@
 import { agreeBefore } from './agreement.js';
-import { containsVariant, forcedTranslation, glossaryMatches, type GlossaryMatch } from './glossary/index.js';
+import {
+  builtInGlossary,
+  containsVariant,
+  forcedTranslation,
+  type Glossary,
+  type GlossaryMatch,
+} from './glossary/index.js';
 import type { TranslationLanguage } from './languages.js';
 import { PLACEHOLDER, type MaskedText, type Replacement } from './masking.js';
 import { selectSpans } from './protection.js';
@@ -21,8 +27,12 @@ function insideProperName(text: string, start: number, end: number): boolean {
   return earlier.length > 0 && !SENTENCE_END.test(earlier);
 }
 
-export function glossaryHits(source: string, from: TranslationLanguage): GlossaryMatch[] {
-  return selectSpans(glossaryMatches(source, from)).filter(({ start, end }) => !insideProperName(source, start, end));
+export function glossaryHits(
+  source: string,
+  from: TranslationLanguage,
+  glossary: Glossary = builtInGlossary,
+): GlossaryMatch[] {
+  return selectSpans(glossary.matches(source, from)).filter(({ start, end }) => !insideProperName(source, start, end));
 }
 
 const MIN_STEM = 5;
@@ -53,8 +63,9 @@ export function missingTerms(
   output: string,
   from: TranslationLanguage,
   to: TranslationLanguage,
+  glossary: Glossary = builtInGlossary,
 ): GlossaryMatch[] {
-  return glossaryHits(source, from).filter((hit) => !acceptsTarget(output, hit.entry[to], hit.entry[from]));
+  return glossaryHits(source, from, glossary).filter((hit) => !acceptsTarget(output, hit.entry[to], hit.entry[from]));
 }
 
 export interface SubstitutionResult {

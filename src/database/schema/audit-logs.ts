@@ -38,6 +38,9 @@ export const auditActions = [
   'announcement.created',
   'announcement.updated',
   'announcement.deleted',
+  'translation_glossary.created',
+  'translation_glossary.updated',
+  'translation_glossary.deleted',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 

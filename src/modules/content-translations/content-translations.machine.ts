@@ -29,6 +29,7 @@ export interface StoredText {
   text: string;
   origin: TranslationOrigin;
   sourceHash: string;
+  glossaryHash: string | null;
 }
 
 export interface MachineTranslation {
@@ -39,6 +40,7 @@ export interface MachineTranslation {
   source: string;
   sourceLocale: Locale;
   text: string;
+  glossaryHash: string;
 }
 
 const ct = contentTranslations;
@@ -86,6 +88,7 @@ export async function storedTexts(
       text: ct.text,
       origin: ct.origin,
       sourceHash: ct.sourceHash,
+      glossaryHash: ct.glossaryHash,
     })
     .from(ct)
     .where(
@@ -97,17 +100,19 @@ export async function storedTexts(
 }
 
 export async function saveMachineTranslation(db: Pick<Database, 'execute'>, translation: MachineTranslation) {
-  const { entity, id, field, locale, source, sourceLocale, text } = translation;
+  const { entity, id, field, locale, source, sourceLocale, text, glossaryHash } = translation;
   const origin = machineSources[entity];
   const bound = origin.bound(field, source);
   if (!bound || text.length > MAX_MACHINE_TEXT) return;
   await db.execute(sql`
-    insert into ${ct} (entity_type, entity_id, field, locale, text, origin, source_locale, source_hash)
-    select ${entity}, ${origin.id}, ${field}, ${locale}, ${text}, 'machine', ${sourceLocale}, ${contentHash(source)}
+    insert into ${ct} (entity_type, entity_id, field, locale, text, origin, source_locale, source_hash, glossary_hash)
+    select ${entity}, ${origin.id}, ${field}, ${locale}, ${text}, 'machine', ${sourceLocale}, ${contentHash(source)}, ${glossaryHash}
       from ${origin.table}
      where ${origin.id} = ${id} and ${bound}
        for share of ${origin.table}
     on conflict (entity_type, entity_id, field, locale) do update
-       set text = excluded.text, source_locale = excluded.source_locale, source_hash = excluded.source_hash
-     where ${ct}.origin = 'machine' and ${ct}.source_hash is distinct from excluded.source_hash`);
+       set text = excluded.text, source_locale = excluded.source_locale, source_hash = excluded.source_hash,
+           glossary_hash = excluded.glossary_hash
+     where ${ct}.origin = 'machine'
+       and (${ct}.source_hash is distinct from excluded.source_hash or ${ct}.glossary_hash is distinct from excluded.glossary_hash)`);
 }

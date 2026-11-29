@@ -26,6 +26,7 @@ import { createPasswordResetModule } from './password-reset/index.js';
 import { createPatientBookingsModule } from './patient-bookings/index.js';
 import { createSeedModule } from './seed/index.js';
 import { createSignUpModule } from './sign-up/index.js';
+import { createTranslationGlossaryModule } from './translation-glossary/index.js';
 import { createUsersModule, type SessionPolicy } from './users/index.js';
 import { SessionCache } from './users/user.session-cache.js';
 
@@ -54,10 +55,12 @@ export function createModules(deps: ModulesDeps) {
     users: users.service,
     notifications: notifications.service,
   });
+  const glossary = createTranslationGlossaryModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const contentTranslations = createContentTranslationsModule({
     db: deps.db,
     clock: deps.clock,
     translation,
+    glossary: glossary.store,
     requireAuth: users.requireAuth,
   });
   const { freeText } = contentTranslations;
@@ -169,6 +172,7 @@ export function createModules(deps: ModulesDeps) {
     email,
     maintenance,
     translation,
+    glossary,
     freeText,
     routers: [
       users.router,
@@ -181,6 +185,7 @@ export function createModules(deps: ModulesDeps) {
       adminAudit.router,
       announcements.router,
       contentTranslations.router,
+      glossary.router,
       doctorSchedule.router,
       doctors.router,
       appointments.router,

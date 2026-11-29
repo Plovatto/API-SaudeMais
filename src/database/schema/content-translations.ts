@@ -44,6 +44,7 @@ export const contentTranslations = pgTable(
     origin: text('origin', { enum: translationOrigins }).notNull(),
     sourceLocale: text('source_locale', { enum: locales }).notNull(),
     sourceHash: text('source_hash').notNull(),
+    glossaryHash: text('glossary_hash'),
     ...timestamps(),
   },
   (table) => [
@@ -76,5 +77,7 @@ export const contentTranslations = pgTable(
     ),
     check('content_translations_text_check', sql.raw(`text ~ '\\S'`)),
     check('content_translations_source_hash_check', sql`source_hash ~ '^[0-9a-f]{64}$'`),
+    check('content_translations_glossary_hash_check', sql`glossary_hash ~ '^[0-9a-f]{64}$'`),
+    check('content_translations_glossary_hash_origin_check', sql`origin = 'machine' or glossary_hash is null`),
   ],
 );

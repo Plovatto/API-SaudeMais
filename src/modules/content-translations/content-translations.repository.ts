@@ -134,7 +134,7 @@ export async function saveTranslations<E extends TranslatableEntity>(
         await tx.delete(ct).where(key);
         continue;
       }
-      const set = { text, origin: 'human' as const, sourceLocale, sourceHash: contentHash(original) };
+      const set = { text, origin: 'human' as const, sourceLocale, sourceHash: contentHash(original), glossaryHash: null };
       await tx
         .insert(ct)
         .values({ entityType: entity, entityId: id, field: dbField(entity, field), locale, ...set })
