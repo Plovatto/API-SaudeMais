@@ -8,6 +8,7 @@ import { contentTranslations } from '../../database/schema/content-translations.
 import { users } from '../../database/schema/users.js';
 import { clinicalNotes, examRequests, followUpRecommendations } from '../../database/schema/visit-records.js';
 import type { Locale } from '../../lib/locale.js';
+import type { FreeText } from '../content-translations/content-translations.free-text.js';
 import { pageOf, type Pagination } from '../../lib/pagination.js';
 import { DAY, HOUR } from '../../lib/time.js';
 import { attendedWithin } from '../bookings/bookings.repository.js';
@@ -16,8 +17,8 @@ import { EDIT_WINDOW_HOURS, type ClinicalNoteInput, type RequestStatus, type Vis
 
 export const CARE_WINDOW = 30 * DAY;
 
-const EXAM_REOPENED_BY: readonly BookingStatus[] = ['cancelled'];
-const FOLLOW_UP_REOPENED_BY: readonly BookingStatus[] = ['cancelled', 'expired', 'no_show'];
+export const EXAM_REOPENED_BY: readonly BookingStatus[] = ['cancelled'];
+export const FOLLOW_UP_REOPENED_BY: readonly BookingStatus[] = ['cancelled', 'expired', 'no_show'];
 
 export interface NoteTexts {
   chiefComplaint: string | null;
@@ -25,6 +26,38 @@ export interface NoteTexts {
   plan: string | null;
   patientInstructions: string | null;
 }
+
+export const NOTE_FIELDS = {
+  chiefComplaint: 'chief_complaint',
+  findings: 'findings',
+  plan: 'plan',
+  patientInstructions: 'patient_instructions',
+} as const satisfies Record<keyof NoteTexts, string>;
+
+const noteKeys = Object.keys(NOTE_FIELDS) as (keyof NoteTexts)[];
+
+export const noteFreeTexts = (bookingId: string, note: NoteTexts, sourceLocale: Locale): FreeText[] =>
+  noteKeys.map((key) => ({
+    entity: 'clinical_note',
+    id: bookingId,
+    field: NOTE_FIELDS[key],
+    text: note[key],
+    sourceLocale,
+  }));
+
+export const requestNoteText = (
+  entity: 'exam_request' | 'follow_up',
+  id: string,
+  text: string | null,
+  sourceLocale: FreeText['sourceLocale'],
+): FreeText => ({ entity, id, field: 'note', text, sourceLocale });
+
+export const notesFrom = (texts: readonly (string | null)[]): NoteTexts => ({
+  chiefComplaint: texts[0] ?? null,
+  findings: texts[1] ?? null,
+  plan: texts[2] ?? null,
+  patientInstructions: texts[3] ?? null,
+});
 
 export interface TextLocale {
   text: string;
@@ -65,7 +98,7 @@ const statusList = (statuses: readonly BookingStatus[]) =>
 const isOpen = (fulfilled: AnyPgColumn, reopenedBy: readonly BookingStatus[], now: Date): SQL =>
   sql`(${fulfilled} is null or exists (select 1 from ${bookings} as linked where linked.id = ${fulfilled} and (linked.status in (${statusList(reopenedBy)}) or (linked.status = 'pending' and linked.starts_at <= ${now}))))`;
 
-const statusOf = (fulfilled: AnyPgColumn, reopenedBy: readonly BookingStatus[], now: Date) =>
+export const statusOf = (fulfilled: AnyPgColumn, reopenedBy: readonly BookingStatus[], now: Date) =>
   sql<RequestStatus>`case when ${isOpen(fulfilled, reopenedBy, now)} then 'requested' when exists (select 1 from ${bookings} as linked where linked.id = ${fulfilled} and linked.status = 'completed') then 'done' else 'scheduled' end`;
 
 const blankToNull = (value: string | undefined): string | null => value || null;

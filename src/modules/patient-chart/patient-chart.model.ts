@@ -11,6 +11,7 @@ import {
   person,
 } from '../appointments/appointments.model.js';
 import { readerExamType, readerName } from '../catalog/catalog.model.js';
+import { freeNote, requestStatus } from '../visit-records/visit-records.model.js';
 import { bloodPressureSchema, weightSchema } from '../patient-bookings/patient-bookings.model.js';
 
 export const CARE_LINK_DAYS = 30;
@@ -18,7 +19,7 @@ export const TIMELINE_PAGE = 10;
 export const METRIC_SERIES = 12;
 export const MAX_CURSOR_LENGTH = 200;
 
-export const timelineTypes = ['appointment', 'exam', 'result', 'metric'] as const;
+export const timelineTypes = ['appointment', 'exam', 'result', 'metric', 'clinical_note', 'exam_request', 'follow_up'] as const;
 
 export const timelineQuery = z.strictObject({
   cursor: z
@@ -124,9 +125,60 @@ const metricEntry = entryBase('metric', 'Medidas registradas ao concluir uma con
   weightKg: metricFields.weightKg.nullable(),
 });
 
+const visitAuthor = {
+  appointmentId: z.uuid().openapi({ description: 'A consulta em que o registro foi feito.' }),
+  doctor: person.openapi({
+    description: 'Médico que atendeu e fez o registro.',
+    example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', fullName: 'Dr. Carlos Mendes' },
+  }),
+  own: z.boolean().openapi({ description: 'Se o registro é do médico logado.', example: false }),
+};
+
+const clinicalNoteEntry = entryBase(
+  'clinical_note',
+  'Evolução clínica registrada na consulta, com os campos privados que só médicos com vínculo veem.',
+).extend({
+  ...visitAuthor,
+  specialty: z.object({ id: z.uuid(), name: readerName('Cardiologia') }),
+  chiefComplaint: freeNote('Queixa principal.'),
+  findings: freeNote('Achados.'),
+  plan: freeNote('Conduta.'),
+  patientInstructions: freeNote('Orientações ao paciente.'),
+  updatedAt: z.iso.datetime().openapi({ description: 'Última edição da evolução.' }),
+});
+
+const examRequestEntry = entryBase('exam_request', 'Exame pedido ao paciente numa consulta.').extend({
+  ...visitAuthor,
+  examType: readerExamType,
+  note: freeNote('Observação do médico.'),
+  status: requestStatus,
+  fulfilledExamId: z.uuid().nullable().openapi({
+    description: 'O exame agendado que atende o pedido; nulo enquanto está em aberto.',
+  }),
+});
+
+const followUpEntry = entryBase('follow_up', 'Retorno sugerido ao paciente numa consulta.').extend({
+  ...visitAuthor,
+  specialty: z.object({ id: z.uuid(), name: readerName('Cardiologia') }),
+  dueOn: z.iso.date().openapi({ description: 'Data limite sugerida para o retorno.', example: '2026-12-20' }),
+  note: freeNote('Observação do médico.'),
+  status: requestStatus,
+  fulfilledAppointmentId: z.uuid().nullable().openapi({
+    description: 'A consulta de retorno agendada; nula enquanto está em aberto.',
+  }),
+});
+
 export const timelineEntrySchema = registry.register(
   'PatientTimelineEntry',
-  z.discriminatedUnion('type', [appointmentEntry, examEntry, resultEntry, metricEntry]),
+  z.discriminatedUnion('type', [
+    appointmentEntry,
+    examEntry,
+    resultEntry,
+    metricEntry,
+    clinicalNoteEntry,
+    examRequestEntry,
+    followUpEntry,
+  ]),
 );
 
 export const timelinePageSchema = registry.register(

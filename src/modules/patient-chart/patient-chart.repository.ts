@@ -9,8 +9,10 @@ import { DAY } from '../../lib/time.js';
 import { metricColumns } from '../appointments/appointments.repository.js';
 import { countWhere } from '../bookings/bookings.repository.js';
 import { patientMetrics } from '../patient-bookings/patient-bookings.repository.js';
+import { doctorMayRead } from '../visit-records/visit-records.repository.js';
 import { CARE_LINK_DAYS, METRIC_SERIES } from './patient-chart.model.js';
-import { readTimeline, type TimelineCursor } from './patient-chart.timeline.js';
+import type { TimelineCursor } from './patient-chart.keyset.js';
+import { readTimeline } from './patient-chart.timeline.js';
 import { shownName } from '../users/user.repository.js';
 
 type ChartSection = 'summary' | 'timeline';
@@ -100,7 +102,13 @@ export class PatientChartRepository {
   timeline(patientId: string, actor: Actor, now: Date, locale: Locale, after: TimelineCursor | undefined, limit: number) {
     return this.db.transaction(async (tx) => {
       if (!(await openChart(tx, patientId, actor, now, 'timeline'))) return undefined;
-      return readTimeline({ tx, patientId, doctorId: actor.actorId, now, locale, after }, limit);
+      const mayReadRecords = await doctorMayRead(tx, actor.actorId, patientId, now);
+      const page = await readTimeline({ tx, patientId, doctorId: actor.actorId, now, locale, after, mayReadRecords }, limit);
+      for (const { entry } of page.rows) {
+        if (entry.type !== 'clinical_note') continue;
+        await recordAudit(tx, { ...actor, action: 'clinical_note.read', entityType: 'clinical_note', entityId: entry.id });
+      }
+      return page;
     }, auditedSnapshot);
   }
 }
