@@ -253,7 +253,7 @@ describe('GET /api/admin/reports/export', () => {
       },
     };
 
-    await new AdminReportsService(repository, drifting).export({ format: 'xlsx' });
+    await new AdminReportsService(repository, drifting).export({ format: 'xlsx' }, 'pt');
 
     expect(report.mock.calls[0]?.[0]).toEqual(insights.mock.calls[0]?.[0]);
     expect(report.mock.calls[0]?.[2]).toEqual(insights.mock.calls[0]?.[2]);
@@ -330,6 +330,29 @@ describe('GET /api/admin/reports/export', () => {
     expect(workbook.section('Especialidades mais procuradas').rows).toEqual(report.topSpecialties.map(({ name, total }) => [name, total]));
     expect(workbook.section('Exames mais procurados').rows).toEqual(report.topExamTypes.map(({ name, total }) => [name, total]));
     expect(workbook.text).not.toContain(PATIENT);
+  });
+
+  it('writes the files in the language of the request, with its date and number formats', async () => {
+    const xlsx = await exportOf({ ...period, format: 'xlsx' }).set('Accept-Language', 'en-US,en;q=0.9').expect(200);
+    const pdf = await exportOf({ ...period, format: 'pdf' }).set('Accept-Language', 'en').expect(200);
+    const workbook = workbookOf(xlsx.body as Buffer);
+    const sheet = workbook.sheet(1);
+
+    expect(xlsx.headers['content-disposition']).toBe('attachment; filename=report_2026-11-10_to_2026-11-20.xlsx');
+    expect(pdf.headers['content-disposition']).toBe('attachment; filename=report_2026-11-10_to_2026-11-20.pdf');
+    expect(xlsx.headers['content-language']).toBe('en');
+    expect(workbook.names).toEqual(['Report']);
+    expect(sheet[0]?.[0]).toBe('Bookings report');
+    expect(sheet[1]?.slice(0, 2)).toEqual(['Period', '11/10/2026 to 11/20/2026']);
+    expect(sheet[2]?.[0]).toBe('Generated on');
+    expect(sheet[2]?.[1]).toMatch(/^\d{2}\/\d{2}\/\d{4}, \d{1,2}:\d{2} [AP]M$/);
+    expect(workbook.section('Summary').header).toEqual(['Indicator', 'Appointments', 'Exams']);
+    expect(workbook.section('Summary').rows.map(([label]) => label)).toContain('No-show rate');
+    expect(workbook.section('Bookings per day').header.slice(0, 3)).toEqual(['Day', 'Total', 'Completed']);
+    expect(workbook.section('Most requested specialties').header).toEqual(['Specialty', 'Bookings']);
+    expect(workbook.section('Bookings by unit').total?.[0]).toBe('Total');
+    expect(workbook.text).toContain('mm/dd/yyyy');
+    expect(workbook.text).not.toContain('Relatório');
   });
 
   it('refuses the same periods as the report and a missing or unknown format', async () => {

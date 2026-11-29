@@ -4,6 +4,7 @@ import type { Database } from '../../database/pg-client.js';
 import { bookings } from '../../database/schema/bookings.js';
 import { settings, units } from '../../database/schema/catalog.js';
 import { emailPreferences, type EmailTopic } from '../../database/schema/email-preferences.js';
+import type { Locale } from '../../database/schema/locales.js';
 import { users } from '../../database/schema/users.js';
 import { EXAMPLE_ACCOUNT_ID } from '../../lib/example-account.js';
 import { readSettings } from '../../lib/settings.js';
@@ -16,9 +17,9 @@ const wantsEmail = (topic: EmailTopic) => and(
   sql`not exists (select 1 from ${emailPreferences} where ${emailPreferences.userId} = ${users.id} and ${emailPreferences.topic} = ${topic} and not ${emailPreferences.enabled})`,
 );
 
-const recipientColumns = { userId: users.id, email: users.email, fullName: users.fullName };
+const recipientColumns = { userId: users.id, email: users.email, fullName: users.fullName, locale: users.locale };
 
-export type Recipient = { userId: string; email: string; fullName: string };
+export type Recipient = { userId: string; email: string; fullName: string; locale: Locale | null };
 
 export interface Reminder extends Recipient {
   bookingId: string;

@@ -1,22 +1,24 @@
 import writeXlsxFile, { type Cell, type Row, type Sheet } from 'write-excel-file/node';
 import { BRAND_COLOR } from '../../lib/brand.js';
+import type { Locale } from '../../lib/locale.js';
+import { translator, type Message } from '../../lib/messages.js';
 import { clinicDateTime } from '../../lib/time.js';
 import {
   BREAKDOWNS,
   type ExportInsights,
   periodLabel,
   RANKINGS,
-  REPORT_TITLE,
   SERIES_COLUMNS,
   seriesStartLabel,
   seriesTitle,
   SUMMARY_KINDS,
   SUMMARY_LINES,
 } from './admin-reports.export.js';
+import { reportText } from './admin-reports.messages.js';
 import type { AdminReport } from './admin-reports.model.js';
 
 const PERCENT = '0.0%';
-const DATE = 'dd/mm/yyyy';
+const DATE: Message = { pt: 'dd/mm/yyyy', en: 'mm/dd/yyyy' };
 
 const LINE = '#e3e9e9';
 const MUTE = '#637372';
@@ -48,8 +50,8 @@ const styleRow = (row: Row, total: boolean): Row =>
       : { bottomBorderColor: LINE, bottomBorderStyle: 'thin' }),
   }) as Cell);
 
-const totalRow = (rows: Row[]): Row => [
-  'Total',
+const totalRow = (rows: Row[], label: string): Row => [
+  label,
   ...rows
     .reduce<number[]>(
       (sums, row) =>
@@ -69,60 +71,71 @@ interface Section {
   total: boolean;
 }
 
-const sectionRows = ({ title, labels, rows, total }: Section): Row[] => [
-  [{ value: title, fontWeight: 'bold', fontSize: 12, height: 28, alignVertical: 'bottom' }],
-  headerRow(labels),
-  ...rows.map((row) => styleRow(row, false)),
-  ...(total && rows.length > 0 ? [styleRow(totalRow(rows), true)] : []),
-  [],
-];
+const sectionRows =
+  (totalLabel: string) =>
+  ({ title, labels, rows, total }: Section): Row[] => [
+    [{ value: title, fontWeight: 'bold', fontSize: 12, height: 28, alignVertical: 'bottom' }],
+    headerRow(labels),
+    ...rows.map((row) => styleRow(row, false)),
+    ...(total && rows.length > 0 ? [styleRow(totalRow(rows, totalLabel), true)] : []),
+    [],
+  ];
 
 const sheetDate = (date: string) => new Date(`${date}T00:00:00Z`);
 
 const summaryCell = (amount: number | null, percent = false): Cell =>
   amount === null ? null : { value: amount, type: Number, ...(percent && { format: PERCENT }) };
 
-export function renderReportXlsx(report: AdminReport, insights: ExportInsights, generatedAt: Date): Promise<Buffer> {
+export function renderReportXlsx(
+  report: AdminReport,
+  insights: ExportInsights,
+  generatedAt: Date,
+  locale: Locale,
+): Promise<Buffer> {
+  const t = translator(locale);
   const sections: Section[] = [
     {
-      title: 'Resumo',
-      labels: ['Indicador', ...SUMMARY_KINDS.map(({ label }) => label)],
+      title: t(reportText.summary),
+      labels: [t(reportText.indicator), ...SUMMARY_KINDS.map(({ label }) => t(label))],
       rows: SUMMARY_LINES.map(({ label, value, percent }) => [
-        label,
+        t(label),
         ...SUMMARY_KINDS.map((kind) => summaryCell(value(kind.of(report)), percent)),
       ]),
       total: false,
     },
     {
-      title: seriesTitle(report),
-      labels: [seriesStartLabel(report), ...SERIES_COLUMNS.map(({ label }) => label)],
+      title: t(seriesTitle(report)),
+      labels: [t(seriesStartLabel(report)), ...SERIES_COLUMNS.map(({ label }) => t(label))],
       rows: report.series.map((bucket) => [
-        { value: sheetDate(bucket.start), type: Date, format: DATE },
+        { value: sheetDate(bucket.start), type: Date, format: t(DATE) },
         ...SERIES_COLUMNS.map(({ key }) => ({ value: bucket[key], type: Number })),
       ]),
       total: true,
     },
     ...RANKINGS.map(({ heading, label, of }) => ({
-      title: heading,
-      labels: [label, 'Agendamentos'],
+      title: t(heading),
+      labels: [t(label), t(reportText.bookings)],
       rows: of(report).map(({ name, total }): Row => [name, { value: total, type: Number }]),
       total: false,
     })),
     ...BREAKDOWNS.map(({ heading, label, labels, of, complete }) => ({
-      title: heading,
-      labels: [label, ...labels],
+      title: t(heading),
+      labels: [t(label), ...labels.map(t)],
       rows: of(insights).map(({ name, values }): Row => [name, ...values.map((value) => ({ value, type: Number }))]),
       total: complete,
     })),
   ];
   const width = Math.max(...sections.map(({ labels }) => labels.length));
   const sheet: Sheet<Buffer> = {
-    sheet: 'Relatório',
+    sheet: t(reportText.sheet),
     data: [
-      [{ value: REPORT_TITLE, fontWeight: 'bold', fontSize: 14, textColor: BRAND_COLOR, height: 28, alignVertical: 'center' }],
-      [{ value: 'Período', textColor: MUTE }, { value: periodLabel(report), fontWeight: 'bold' }],
-      [{ value: 'Gerado em', textColor: MUTE }, { value: clinicDateTime.format(generatedAt), fontWeight: 'bold' }],
-      ...sections.flatMap(sectionRows),
+      [{ value: t(reportText.title), fontWeight: 'bold', fontSize: 14, textColor: BRAND_COLOR, height: 28, alignVertical: 'center' }],
+      [{ value: t(reportText.period), textColor: MUTE }, { value: periodLabel(report, locale), fontWeight: 'bold' }],
+      [
+        { value: t(reportText.generatedAt), textColor: MUTE },
+        { value: clinicDateTime(locale).format(generatedAt), fontWeight: 'bold' },
+      ],
+      ...sections.flatMap(sectionRows(t(reportText.total))),
     ],
     columns: [{ width: 34 }, ...Array.from({ length: width - 1 }, () => ({ width: 15 }))],
   };

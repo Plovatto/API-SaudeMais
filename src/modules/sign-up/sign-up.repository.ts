@@ -24,7 +24,7 @@ export interface SignUpRequest {
   expiresAt: Date;
 }
 
-export type SignUpOutcome = SignUpMailKind | 'none';
+export type SignUpOutcome = { kind: 'confirmation' | 'none' } | { kind: 'notice'; locale: Locale | null };
 
 interface SignUpMail {
   email: string;
@@ -35,9 +35,9 @@ interface SignUpMail {
 const usable = (tokenHash: string, now: Date) =>
   and(eq(pendingSignUps.tokenHash, tokenHash), gt(pendingSignUps.expiresAt, now));
 
-async function ownerOf(tx: Transaction, email: string): Promise<string | undefined> {
-  const [owner] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
-  return owner?.id;
+async function ownerOf(tx: Transaction, email: string): Promise<{ id: string; locale: Locale | null } | undefined> {
+  const [owner] = await tx.select({ id: users.id, locale: users.locale }).from(users).where(eq(users.email, email));
+  return owner;
 }
 
 export class SignUpRepository {
@@ -51,13 +51,15 @@ export class SignUpRepository {
       await lockEmail(tx, email);
       const owner = await ownerOf(tx, email);
       if (owner) {
-        return owner !== EXAMPLE_ACCOUNT_ID && (await this.reserveMail(tx, { email, kind: 'notice', network }, now)) ? 'notice' : 'none';
+        return owner.id !== EXAMPLE_ACCOUNT_ID && (await this.reserveMail(tx, { email, kind: 'notice', network }, now))
+          ? { kind: 'notice', locale: owner.locale }
+          : { kind: 'none' };
       }
-      if (!(await this.reserveMail(tx, { email, kind: 'confirmation', network }, now))) return 'none';
+      if (!(await this.reserveMail(tx, { email, kind: 'confirmation', network }, now))) return { kind: 'none' };
       await tx
         .insert(pendingSignUps)
         .values({ email, fullName, phone, passwordHash, termsVersion, locale, tokenHash, createdAt: now, expiresAt });
-      return 'confirmation';
+      return { kind: 'confirmation' };
     });
   }
 
