@@ -68,6 +68,14 @@ export function ratingStateOf({ status, completedAt: completed, rating }: RatedR
   };
 }
 
+export function splitRating<T extends RatedRow & { id: string }>(row: T, now: Date) {
+  const { completedAt: _completedAt, rating: _rating, ...rest } = row;
+  const { state, comment } = ratingStateOf(row, now);
+  return { rest, state, comment: { id: row.id, ...comment } };
+}
+
+export const notRated = { rating: null, canRate: false, rateUntil: null };
+
 export type RateFailure = 'not_found' | keyof typeof ratingConflicts;
 
 export class VisitRatingsRepository {

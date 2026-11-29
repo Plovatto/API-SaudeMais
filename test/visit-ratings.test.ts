@@ -1,10 +1,11 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { EXAMPLE_DOCTOR } from '@/modules/seed/seed.data.js';
 import { UNKNOWN_ID } from './support/agenda.js';
 import { setupClinic, type Clinic } from './support/doctors.js';
 import { insertAppointment, insertExam } from './support/report-bookings.js';
-import { as, signUp } from './support/users.js';
+import { as, login, signUp } from './support/users.js';
 
 interface Rated {
   id: string;
@@ -157,6 +158,32 @@ describe('POST /api/patient/bookings/:id/rating', () => {
     }
     const blank = await rate(patient.token, id, { score: 4, comment: '   ' }).expect(201);
     expect(blank.body).toMatchObject({ comment: null, tags: [] });
+  });
+
+  it('carries the rating state in the appointment and exam details for the patient only', async () => {
+    const patient = await patientNamed('detalhe@email.com');
+    await insertAppointment(context.db, '2026-11-13T13:00:00Z', 'completed', {
+      email: patient.email,
+      doctor: EXAMPLE_DOCTOR.fullName,
+    });
+    const id = await idAt(patient.email, '2026-11-13T13:00:00Z');
+    await insertExam(context.db, 'hemograma', 'EX-RATE03', '2026-11-11T12:00:00Z', 'completed', {
+      email: patient.email,
+    });
+    const exam = await idAt(patient.email, '2026-11-11T12:00:00Z');
+    await rate(patient.token, id, { score: 3, tags: ['facility'] }).expect(201);
+    const doctor = await login(context.app, { email: EXAMPLE_DOCTOR.email, password: EXAMPLE_DOCTOR.password }).expect(200);
+
+    const own = await request(context.app).get(`/api/appointments/${id}`).set(as(patient.token)).expect(200);
+    const examDetail = await request(context.app).get(`/api/exam-bookings/${exam}`).set(as(patient.token)).expect(200);
+
+    expect(own.body).toMatchObject({ canRate: false, rateUntil: null, rating: { score: 3, tags: ['facility'], comment: null } });
+    expect(examDetail.body).toMatchObject({ canRate: true, rateUntil: '2026-12-11T12:20:00.000Z', rating: null });
+    const seen = await request(context.app)
+      .get(`/api/appointments/${id}`)
+      .set(as((doctor.body as { token: string }).token))
+      .expect(200);
+    expect(seen.body).toMatchObject({ rating: null, canRate: false, rateUntil: null });
   });
 
   it('answers in English when asked', async () => {

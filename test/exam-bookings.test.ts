@@ -274,6 +274,9 @@ describe('POST /api/exam-bookings', () => {
         reschedulesLeft: 2,
         canConfirmAttendance: true,
       },
+      rating: null,
+      canRate: false,
+      rateUntil: null,
       events: [
         {
           type: 'created',

@@ -1,9 +1,8 @@
 import type { Clock } from '../../lib/clock.js';
 import { currentLocale } from '../../lib/locale-context.js';
-import { translateBookingTexts } from '../bookings/bookings.texts.js';
 import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
-import { translateRatingComments } from '../visit-ratings/visit-ratings.texts.js';
+import { translateRatedBookings } from '../visit-ratings/visit-ratings.texts.js';
 import type { PatientBookingPage, PatientBookingsQuery, PatientHome } from './patient-bookings.model.js';
 import type { PatientBookingsRepository, RatedBooking } from './patient-bookings.repository.js';
 
@@ -22,14 +21,8 @@ export class PatientBookingsService {
     return { ...page, items: await this.translate(page.items) };
   }
 
-  private async translate(rows: RatedBooking[]) {
-    const [items, comments] = await Promise.all([
-      translateBookingTexts(this.freeText, rows),
-      translateRatingComments(this.freeText, rows.map(({ comment, names }) => ({ ...comment, names }))),
-    ]);
-    return items.map((item, index) =>
-      item.rating ? { ...item, rating: { ...item.rating, comment: comments[index] ?? null } } : item,
-    );
+  private translate(rows: RatedBooking[]) {
+    return translateRatedBookings(this.freeText, rows);
   }
 
   async home(patientId: string): Promise<PatientHome> {

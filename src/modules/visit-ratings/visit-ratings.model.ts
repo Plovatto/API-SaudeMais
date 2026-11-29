@@ -70,10 +70,10 @@ export const visitRatingSchema = registry.register(
 
 export const ratingStateShape = {
   rating: nullableRef(visitRatingSchema).openapi({
-    description: 'Avaliação que o paciente deu a este agendamento; nula enquanto não avaliou.',
+    description: 'Avaliação que o paciente deu a este agendamento; nula enquanto não avaliou e sempre nula para quem não é o paciente.',
   }),
   canRate: z.boolean().openapi({
-    description: `Se o paciente ainda pode avaliar: agendamento concluído, sem avaliação e há até ${RATING_WINDOW_DAYS} dias da conclusão.`,
+    description: `Se o paciente ainda pode avaliar: agendamento concluído, sem avaliação e há até ${RATING_WINDOW_DAYS} dias da conclusão. Sempre falso para quem não é o paciente.`,
     example: false,
   }),
   rateUntil: z.iso.datetime().nullable().openapi({

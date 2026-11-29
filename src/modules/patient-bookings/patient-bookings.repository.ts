@@ -15,7 +15,6 @@ import { visitRatings } from '../../database/schema/visit-ratings.js';
 import type { Locale } from '../../lib/locale.js';
 import { pageOf } from '../../lib/pagination.js';
 import { latestMetrics } from '../appointments/appointments.repository.js';
-import type { Untranslated } from '../bookings/bookings.texts.js';
 import {
   actionsAt,
   bookingColumns,
@@ -29,9 +28,9 @@ import { MAX_PENDING_RATINGS } from '../visit-ratings/visit-ratings.model.js';
 import {
   isRatable,
   ratedColumns,
-  ratingStateOf,
-  type RatingComment,
+  splitRating,
 } from '../visit-ratings/visit-ratings.repository.js';
+import type { Rated } from '../visit-ratings/visit-ratings.texts.js';
 import type {
   BookingScope,
   PatientBookingPage,
@@ -41,7 +40,7 @@ import type {
 
 const doctorUsers = alias(users, 'doctor_users');
 
-export type RatedBooking = Untranslated<PatientBookingPage['items'][number]> & { comment: RatingComment };
+export type RatedBooking = Rated<PatientBookingPage['items'][number]>;
 
 export type RatedPage<P extends { items: unknown[] }> = Omit<P, 'items'> & { items: RatedBooking[] };
 
@@ -87,16 +86,10 @@ type BookingRow = Awaited<ReturnType<typeof selectBookings>>[number];
 async function viewsOf(tx: Transaction, rows: BookingRow[], now: Date): Promise<RatedBooking[]> {
   const actionsOf = await actionsAt(tx, now);
   return rows.map((row) => {
-    const { view, actions } = splitActions(row, row.kind, actionsOf);
-    const { completedAt: _completedAt, rating: _rating, ...shown } = view;
-    const { booking, locales } = viewOf(shown);
-    const { state, comment } = ratingStateOf(row, now);
-    return {
-      booking: { ...booking, actions, ...state },
-      locales,
-      names: [row.doctor?.fullName],
-      comment: { id: row.id, ...comment },
-    };
+    const { rest, state, comment } = splitRating(row, now);
+    const { view, actions } = splitActions(rest, row.kind, actionsOf);
+    const { booking, locales } = viewOf(view);
+    return { booking: { ...booking, actions, ...state }, locales, names: [row.doctor?.fullName], comment };
   });
 }
 
