@@ -15,6 +15,7 @@ export interface PolicySubject {
   status: BookingStatus;
   startsAt: Date;
   rescheduleCount: number;
+  attendanceConfirmedAt: Date | null;
 }
 
 export interface BookingActions {
@@ -24,6 +25,7 @@ export interface BookingActions {
   canReschedule: boolean;
   rescheduleBlockedReason: (typeof rescheduleBlockedReasons)[number] | null;
   reschedulesLeft: number;
+  canConfirmAttendance: boolean;
 }
 
 export interface DoctorActions {
@@ -50,7 +52,7 @@ export function doctorActions(booking: Timing, now: Date): DoctorActions {
 }
 
 export function bookingActions(booking: PolicySubject, settings: PolicySettings, now: Date): BookingActions {
-  const { kind, status, startsAt, rescheduleCount } = booking;
+  const { kind, status, startsAt, rescheduleCount, attendanceConfirmedAt } = booking;
   const active = isActive(booking, now);
   const windowHours = kind === 'exam' ? settings.examLateWindowHours : settings.appointmentLateWindowHours;
   const late = active && status === 'confirmed' && startsAt.getTime() - windowHours * HOUR < now.getTime();
@@ -65,5 +67,6 @@ export function bookingActions(booking: PolicySubject, settings: PolicySettings,
     canReschedule: rescheduleBlockedReason === null,
     rescheduleBlockedReason,
     reschedulesLeft,
+    canConfirmAttendance: active && status === 'confirmed' && attendanceConfirmedAt === null,
   };
 }

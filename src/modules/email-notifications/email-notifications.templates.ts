@@ -7,7 +7,9 @@ import { clinicDateTime, CLINIC_TIME_ZONE, HOUR_STYLE } from '../../lib/time.js'
 import { composeMail } from '../../mail/compose.js';
 import type { MailMessage } from '../../mail/index.js';
 import {
-  bookingsLabel,
+  attendanceRequest,
+  cannotAttendLabel,
+  confirmAttendanceLabel,
   dated,
   greeting,
   NOTICE_COPY,
@@ -85,6 +87,7 @@ export function noticeEmail(
 export function reminderEmail(reminder: Reminder, appUrl: string): MailMessage {
   const locale = recipientLocale(reminder.locale);
   const title = translate(reminderTitle(reminder), locale);
+  const attendanceLink = `${appUrl}/presenca#token=${reminder.attendanceToken}`;
   return composeMail({
     to: reminder.email,
     locale,
@@ -94,8 +97,10 @@ export function reminderEmail(reminder: Reminder, appUrl: string): MailMessage {
       translate(greeting(firstName(reminder.fullName)), locale),
       translate(reminderBody(reminder, longDate(locale).format(reminder.startsAt)), locale),
       translate(reminderAdvice, locale),
+      translate(attendanceRequest, locale),
     ],
-    link: { href: `${appUrl}${bookingsPage()}`, label: translate(bookingsLabel, locale) },
+    link: { href: attendanceLink, label: translate(confirmAttendanceLabel, locale) },
+    secondaryLink: { href: `${attendanceLink}&action=cancel`, label: translate(cannotAttendLabel, locale) },
     footer: footerFor(appUrl, 'patient', locale),
   });
 }

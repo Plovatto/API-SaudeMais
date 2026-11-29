@@ -41,7 +41,7 @@ const DOCUMENT_KINDS: Record<string, Message> = {
 const ANY_DOCUMENT: Message = { pt: 'um documento', en: 'a document' };
 
 const agendaLabel: Message = { pt: 'Abrir a agenda', en: 'Open the schedule' };
-export const bookingsLabel: Message = { pt: 'Ver meus agendamentos', en: 'See my bookings' };
+const bookingsLabel: Message = { pt: 'Ver meus agendamentos', en: 'See my bookings' };
 
 export const NOTICE_COPY: Record<NotificationType, NoticeCopy> = {
   appointment_requested: {
@@ -152,3 +152,12 @@ export const reminderAdvice: Message = {
   pt: 'Chegue 15 minutos antes e leve um documento com foto.',
   en: 'Arrive 15 minutes early and bring a photo ID.',
 };
+
+export const attendanceRequest: Message = {
+  pt: 'Você vai comparecer? Confirme sua presença ou avise se não puder ir, para liberarmos o horário para outra pessoa.',
+  en: 'Will you be there? Confirm your attendance or let us know if you cannot go, so we can offer the time to someone else.',
+};
+
+export const confirmAttendanceLabel: Message = { pt: 'Confirmar presença', en: 'Confirm attendance' };
+
+export const cannotAttendLabel: Message = { pt: 'Não vou poder ir', en: 'I can’t go' };

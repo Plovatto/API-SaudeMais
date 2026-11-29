@@ -1,5 +1,5 @@
 {
-  "id": "00a80b12-e21e-4906-84a8-e305bbc5c66f",
+  "id": "254df88a-cdd2-46f8-beb0-ae94ab47dd9d",
   "prevId": "87c5b088-f4d4-4e01-ad7b-06eff56b467d",
   "version": "7",
   "dialect": "postgresql",
@@ -165,6 +165,129 @@
         "announcements_audience_roles_check": {
           "name": "announcements_audience_roles_check",
           "value": "cardinality(audience_roles) >= 1 and audience_roles <@ array['patient', 'doctor', 'admin']::text[]"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.attendance_tokens": {
+      "name": "attendance_tokens",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "attendance_tokens_booking_id_created_at_idx": {
+          "name": "attendance_tokens_booking_id_created_at_idx",
+          "columns": [
+            {
+              "expression": "booking_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "attendance_tokens_expires_at_idx": {
+          "name": "attendance_tokens_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "attendance_tokens_booking_id_fkey": {
+          "name": "attendance_tokens_booking_id_fkey",
+          "tableFrom": "attendance_tokens",
+          "tableTo": "bookings",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "attendance_tokens_token_hash_key": {
+          "name": "attendance_tokens_token_hash_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "attendance_tokens_token_hash_check": {
+          "name": "attendance_tokens_token_hash_check",
+          "value": "token_hash ~ '^[0-9a-f]{64}$'"
+        },
+        "attendance_tokens_period_check": {
+          "name": "attendance_tokens_period_check",
+          "value": "expires_at > created_at"
+        },
+        "attendance_tokens_used_check": {
+          "name": "attendance_tokens_used_check",
+          "value": "used_at is null or used_at >= created_at"
         }
       },
       "isRLSEnabled": false
@@ -474,7 +597,7 @@
       "checkConstraints": {
         "booking_events_event_type_check": {
           "name": "booking_events_event_type_check",
-          "value": "event_type in ('created', 'rescheduled', 'confirmed', 'cancelled', 'completed', 'no_show', 'expired', 'result_received')"
+          "value": "event_type in ('created', 'rescheduled', 'confirmed', 'cancelled', 'completed', 'no_show', 'expired', 'result_received', 'attendance_confirmed')"
         },
         "booking_events_actor_type_check": {
           "name": "booking_events_actor_type_check",
@@ -604,6 +727,12 @@
         },
         "reminded_at": {
           "name": "reminded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attendance_confirmed_at": {
+          "name": "attendance_confirmed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -884,6 +1013,10 @@
         "bookings_not_self_check": {
           "name": "bookings_not_self_check",
           "value": "doctor_id <> patient_id"
+        },
+        "bookings_attendance_check": {
+          "name": "bookings_attendance_check",
+          "value": "attendance_confirmed_at is null or (status in ('confirmed', 'completed', 'no_show') and attendance_confirmed_at < starts_at)"
         }
       },
       "isRLSEnabled": false
@@ -1557,231 +1690,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.clinical_documents": {
-      "name": "clinical_documents",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "booking_id": {
-          "name": "booking_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "booking_kind": {
-          "name": "booking_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'appointment'"
-        },
-        "doctor_id": {
-          "name": "doctor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payload": {
-          "name": "payload",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verification_code": {
-          "name": "verification_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "locale": {
-          "name": "locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issued_at": {
-          "name": "issued_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoke_reason": {
-          "name": "revoke_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "clinical_documents_booking_id_issued_at_idx": {
-          "name": "clinical_documents_booking_id_issued_at_idx",
-          "columns": [
-            {
-              "expression": "booking_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "issued_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "clinical_documents_patient_id_issued_at_idx": {
-          "name": "clinical_documents_patient_id_issued_at_idx",
-          "columns": [
-            {
-              "expression": "patient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "issued_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "clinical_documents_booking_kind_fkey": {
-          "name": "clinical_documents_booking_kind_fkey",
-          "tableFrom": "clinical_documents",
-          "tableTo": "bookings",
-          "columnsFrom": [
-            "booking_id",
-            "booking_kind"
-          ],
-          "columnsTo": [
-            "id",
-            "kind"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "clinical_documents_doctor_id_fkey": {
-          "name": "clinical_documents_doctor_id_fkey",
-          "tableFrom": "clinical_documents",
-          "tableTo": "doctor_profiles",
-          "columnsFrom": [
-            "doctor_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "clinical_documents_patient_id_fkey": {
-          "name": "clinical_documents_patient_id_fkey",
-          "tableFrom": "clinical_documents",
-          "tableTo": "users",
-          "columnsFrom": [
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "clinical_documents_verification_code_key": {
-          "name": "clinical_documents_verification_code_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "verification_code"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "clinical_documents_booking_kind_check": {
-          "name": "clinical_documents_booking_kind_check",
-          "value": "booking_kind = 'appointment'"
-        },
-        "clinical_documents_kind_check": {
-          "name": "clinical_documents_kind_check",
-          "value": "kind in ('prescription', 'certificate', 'attendance_declaration')"
-        },
-        "clinical_documents_locale_check": {
-          "name": "clinical_documents_locale_check",
-          "value": "locale in ('pt', 'en')"
-        },
-        "clinical_documents_verification_code_check": {
-          "name": "clinical_documents_verification_code_check",
-          "value": "verification_code ~ '^DOC-[0-9A-HJKMNP-TV-Z]{6}$'"
-        },
-        "clinical_documents_payload_check": {
-          "name": "clinical_documents_payload_check",
-          "value": "jsonb_typeof(payload) = 'object' and octet_length(payload::text) <= 16384 and coalesce(((kind = 'prescription' and case when jsonb_typeof(payload->'items') = 'array' then jsonb_array_length(payload->'items') between 1 and 20 else false end) or (kind = 'certificate' and payload->>'startDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and case when jsonb_typeof(payload->'days') = 'number' then (payload->>'days')::numeric between 1 and 90 and (payload->>'days')::numeric % 1 = 0 else false end and payload->'includeCid' in ('true', 'false') and jsonb_typeof(payload->'cid') = case when payload->'includeCid' = 'true' then 'string' else 'null' end) or (kind = 'attendance_declaration' and jsonb_typeof(payload->'startsAt') = 'string' and jsonb_typeof(payload->'endsAt') = 'string')), false)"
-        },
-        "clinical_documents_revocation_check": {
-          "name": "clinical_documents_revocation_check",
-          "value": "(revoked_at is null) = (revoke_reason is null) and (revoked_at is null or revoked_at >= issued_at)"
-        },
-        "clinical_documents_revoke_reason_check": {
-          "name": "clinical_documents_revoke_reason_check",
-          "value": "char_length(revoke_reason) between 1 and 300"
-        },
-        "clinical_documents_not_self_check": {
-          "name": "clinical_documents_not_self_check",
-          "value": "doctor_id <> patient_id"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.content_translations": {
       "name": "content_translations",
       "schema": "",
@@ -2360,7 +2268,7 @@
       "checkConstraints": {
         "email_preferences_topic_check": {
           "name": "email_preferences_topic_check",
-          "value": "topic in ('booking_reminder', 'booking_decision', 'exam_result', 'appointment_request', 'appointment_cancellation', 'user_registration', 'clinical_document')"
+          "value": "topic in ('booking_reminder', 'booking_decision', 'exam_result', 'appointment_request', 'appointment_cancellation', 'user_registration')"
         }
       },
       "isRLSEnabled": false
@@ -2913,7 +2821,7 @@
         },
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "type in ('appointment_requested', 'appointment_rescheduled', 'appointment_cancelled_by_patient', 'appointment_confirmed', 'appointment_cancelled', 'appointment_expired', 'exam_result_available', 'user_registered', 'document_issued')"
+          "value": "type in ('appointment_requested', 'appointment_rescheduled', 'appointment_cancelled_by_patient', 'appointment_confirmed', 'appointment_cancelled', 'appointment_expired', 'exam_result_available', 'user_registered')"
         },
         "notifications_params_check": {
           "name": "notifications_params_check",
