@@ -15,6 +15,7 @@ import {
 } from '../appointments/appointments.model.js';
 import { examTypeSchema, inReaderLanguage, readerExamType } from '../catalog/catalog.model.js';
 import { doctorSchema, periodShape, reschedulingShape, slotSchema, withPeriodRules } from '../doctors/doctors.model.js';
+import { ratingStateShape } from '../visit-ratings/visit-ratings.model.js';
 import { examRequestIdField } from '../visit-records/visit-records.model.js';
 
 const examStatuses = ['confirmed', 'cancelled', 'completed'] as const satisfies readonly BookingStatus[];
@@ -98,6 +99,7 @@ export const examBookingSchema = registry.register(
     cancellation: cancellationSchema,
     createdAt: z.iso.datetime(),
     actions: bookingActionsSchema,
+    ...ratingStateShape,
     events: z
       .array(bookingEventSchema)
       .openapi({ description: 'Histórico do exame, do mais antigo para o mais novo.' }),

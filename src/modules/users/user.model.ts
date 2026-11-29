@@ -139,14 +139,17 @@ export const updateProfileSchema = registry.register(
 );
 
 
+export const currentPassword = z
+  .string()
+  .min(1, localized({ pt: 'Informe a senha atual.', en: 'Enter the current password.' }))
+  .max(128)
+  .openapi({ example: 'senha-segura-123' });
+
 export const changePasswordSchema = registry.register(
   'ChangePasswordRequest',
   z
     .strictObject({
-      currentPassword: z.string().min(1, localized({
-        pt: 'Informe a senha atual.',
-        en: 'Enter the current password.',
-      })).max(128).openapi({ example: 'senha-segura-123' }),
+      currentPassword,
       password,
       passwordConfirmation: z.string().openapi({ example: 'nova-senha-segura-456' }),
     })

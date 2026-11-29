@@ -19,16 +19,22 @@ const ADMIN_SET_LOCK = 727_003;
 const adminUserColumns = {
   ...publicUserColumns,
   deactivatedAt: users.deactivatedAt,
+  anonymizedAt: users.anonymizedAt,
   createdAt: users.createdAt,
 };
 
-type AdminUserRow = Omit<AdminUser, 'deactivatedAt' | 'createdAt'> & { deactivatedAt: Date | null; createdAt: Date };
+type AdminUserRow = Omit<AdminUser, 'deactivatedAt' | 'anonymizedAt' | 'createdAt'> & {
+  deactivatedAt: Date | null;
+  anonymizedAt: Date | null;
+  createdAt: Date;
+};
 
 export interface LockedUser {
   id: string;
   email: string;
   roles: Role[];
   deactivatedAt: Date | null;
+  anonymizedAt: Date | null;
 }
 
 interface ProfileRow {
@@ -39,8 +45,13 @@ interface ProfileRow {
   registryUf: string;
 }
 
-function toAdminUser({ deactivatedAt, createdAt, ...row }: AdminUserRow): AdminUser {
-  return { ...row, deactivatedAt: isoOrNull(deactivatedAt), createdAt: createdAt.toISOString() };
+function toAdminUser({ deactivatedAt, anonymizedAt, createdAt, ...row }: AdminUserRow): AdminUser {
+  return {
+    ...row,
+    deactivatedAt: isoOrNull(deactivatedAt),
+    anonymizedAt: isoOrNull(anonymizedAt),
+    createdAt: createdAt.toISOString(),
+  };
 }
 
 export class AdminUserRepository {
@@ -52,7 +63,12 @@ export class AdminUserRepository {
 
   async page({ search, role, status, page, pageSize }: UsersQuery): Promise<Page<AdminUser>> {
     const filters: (SQL | undefined)[] = [
-      search ? or(unaccentMatch(users.fullName, search), ilike(users.email, likePattern(search))) : undefined,
+      search
+        ? or(
+            unaccentMatch(users.fullName, search),
+            and(isNull(users.anonymizedAt), ilike(users.email, likePattern(search))),
+          )
+        : undefined,
       role === 'patient' ? hasOnlyRole(role) : role ? hasRole(role) : undefined,
       status === 'active'
         ? isNull(users.deactivatedAt)
@@ -87,6 +103,7 @@ export class AdminUserRepository {
           email: users.email,
           roles: publicUserColumns.roles,
           deactivatedAt: users.deactivatedAt,
+          anonymizedAt: users.anonymizedAt,
         })
         .from(users)
         .where(eq(users.id, id))

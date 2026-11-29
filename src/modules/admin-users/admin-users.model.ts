@@ -166,6 +166,13 @@ const adminUserSchema = registry.register(
   'AdminUser',
   publicUserSchema.extend({
     deactivatedAt: z.iso.datetime().nullable(),
+    anonymizedAt: z.iso
+      .datetime()
+      .nullable()
+      .openapi({
+        description:
+          'Quando a pessoa excluiu a própria conta. Conta excluída fica desativada para sempre, com nome e e-mail substituídos, e não pode ser reativada nem alterada.',
+      }),
     createdAt: z.iso.datetime(),
   }),
 );

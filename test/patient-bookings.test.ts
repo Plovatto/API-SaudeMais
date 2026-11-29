@@ -154,6 +154,9 @@ describe('GET /api/patient/bookings', () => {
         reschedulesLeft: 2,
         canConfirmAttendance: false,
       },
+      rating: null,
+      canRate: false,
+      rateUntil: null,
     });
     expect(page.items[1]).toMatchObject({ status: 'confirmed', actions: { canCancel: true, lateCancellation: false } });
   });

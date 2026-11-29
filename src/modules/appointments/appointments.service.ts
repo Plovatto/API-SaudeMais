@@ -10,7 +10,7 @@ import { forbidden } from '../../middleware/auth.js';
 import { patientConflict } from '../bookings/bookings.messages.js';
 import type { BookingSide, Outcome, SeenBooking } from '../bookings/bookings.repository.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
-import { cancelReasonOf, translateBookingTexts } from '../bookings/bookings.texts.js';
+import { cancelReasonOf } from '../bookings/bookings.texts.js';
 import { detectSourceLocale, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { SlotContext } from '../doctors/doctors.repository.js';
 import { doctorNotFound } from '../doctors/doctors.messages.js';
@@ -28,6 +28,7 @@ import type {
   SeenAppointmentInput,
 } from './appointments.model.js';
 import { insertMetrics, type AppointmentsRepository, type Viewer } from './appointments.repository.js';
+import { translateRatedBookings } from '../visit-ratings/visit-ratings.texts.js';
 
 const exclusionConflicts = {
   bookings_doctor_no_overlap_excl: appointmentConflicts.slotTaken,
@@ -167,7 +168,7 @@ export class AppointmentsService {
   private async find(id: string, viewer: Viewer): Promise<Appointment> {
     const appointment = await this.repository.find(id, viewer, this.clock.now(), currentLocale());
     if (!appointment) throw notFound(appointmentNotFound);
-    const [translated] = await translateBookingTexts(this.freeText, [appointment]);
+    const [translated] = await translateRatedBookings(this.freeText, [appointment]);
     if (!translated) throw notFound(appointmentNotFound);
     const names = [translated.patient.fullName, translated.doctor.fullName];
     return { ...translated, patientInstructions: await this.visitRecords.patientInstructions(id, names) };

@@ -14,6 +14,7 @@ import {
 import { doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { examResults, examResultVersions } from '../../database/schema/exam-results.js';
 import { unitClosures } from '../../database/schema/unit-closures.js';
+import { visitRatings } from '../../database/schema/visit-ratings.js';
 import {
   clinicalNotes,
   examRequests,
@@ -140,6 +141,7 @@ const machineSources: Record<FreeTextEntity, MachineSource> = {
         ? sql`exists (select 1 from ${examResultVersions} cross join lateral jsonb_array_elements(coalesce(${examResultVersions.payload} -> 'items', '[]'::jsonb)) as item where ${examResultVersions.resultId} = ${examResults.id} and item ->> 'name' = ${text})`
         : undefined,
   },
+  visit_rating: columnSource(visitRatings, visitRatings.bookingId, { comment: visitRatings.comment }),
 };
 
 export function sameSource(row: StoredText | undefined, text: string): row is StoredText {

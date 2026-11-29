@@ -1,8 +1,15 @@
+import { MAX_RATING_SCORE } from '../../database/schema/visit-ratings.js';
 import { perLocale, type Locale } from '../../lib/locale.js';
 import { translate, type Message } from '../../lib/messages.js';
 import { formatCivilDay } from '../../lib/time.js';
-import { periodRange, reportFileStem, reportText as text } from './admin-reports.messages.js';
-import type { AdminInsights, AdminReport, ReportFormat } from './admin-reports.model.js';
+import {
+  periodRange,
+  ratingTagText,
+  reportFileStem,
+  reportText as text,
+  starsLabel,
+} from './admin-reports.messages.js';
+import type { AdminInsights, AdminOperations, AdminReport, ReportFormat } from './admin-reports.model.js';
 
 type KindTotals = AdminReport['appointments'] | AdminReport['exams'];
 type StatusKey = Exclude<keyof AdminReport['series'][number], 'start'>;
@@ -59,11 +66,16 @@ export const RANKINGS = [
   },
 ] as const;
 
-export type ExportInsights = Pick<AdminInsights, 'doctors' | 'units'>;
+export type ExportInsights = Pick<AdminInsights, 'doctors' | 'units'> & { operations: AdminOperations };
+
+export type CellFormat = 'count' | 'percent' | 'decimal' | 'text';
+
+export type CellValue = number | string | null;
 
 interface BreakdownColumn<Row> {
   label: Message;
-  of: (row: Row) => number;
+  of: (row: Row, locale: Locale) => CellValue;
+  format?: CellFormat;
 }
 
 interface Outcomes {
@@ -73,6 +85,8 @@ interface Outcomes {
   cancelled: number;
 }
 
+type OperationRow = AdminOperations['doctors'][number];
+
 const outcomeColumns = <Row extends Outcomes>(...kinds: BreakdownColumn<Row>[]): BreakdownColumn<Row>[] => [
   { label: text.total, of: ({ total }) => total },
   ...kinds,
@@ -81,52 +95,159 @@ const outcomeColumns = <Row extends Outcomes>(...kinds: BreakdownColumn<Row>[]):
   { label: text.cancelled, of: ({ cancelled }) => cancelled },
 ];
 
-function breakdown<Row extends Outcomes & { name: string }>(
-  complete: boolean,
-  heading: Message,
-  label: Message,
-  rowsOf: (insights: ExportInsights) => Row[],
-  columns: BreakdownColumn<Row>[],
-) {
+const operationColumns: BreakdownColumn<OperationRow>[] = [
+  { label: text.offered, of: ({ offered }) => offered },
+  { label: text.booked, of: ({ booked }) => booked },
+  { label: text.occupancy, of: ({ occupancy }) => occupancy, format: 'percent' },
+  { label: text.completed, of: ({ completed }) => completed },
+  { label: text.noShow, of: ({ noShow }) => noShow },
+  { label: text.noShowRate, of: ({ noShowRate }) => noShowRate, format: 'percent' },
+  { label: text.lateCancellations, of: ({ lateCancellations }) => lateCancellations },
+];
+
+const satisfactionColumns: BreakdownColumn<OperationRow>[] = [
+  { label: text.ratings, of: ({ ratings }) => ratings },
+  { label: text.average, of: ({ average }) => average, format: 'decimal' },
+  ...Array.from({ length: MAX_RATING_SCORE }, (_, index): BreakdownColumn<OperationRow> => ({
+    label: starsLabel(index + 1),
+    of: ({ distribution }) => distribution[index] ?? 0,
+  })),
+  {
+    label: text.topTags,
+    of: ({ topTags }, locale) => topTags.map(({ tag }) => translate(ratingTagText[tag], locale)).join(', ') || null,
+    format: 'text',
+  },
+];
+
+interface Breakdown<Row> {
+  complete: boolean;
+  heading: Message;
+  label: Message;
+  rowsOf: (insights: ExportInsights) => Row[];
+  nameOf: (row: Row, locale: Locale) => string;
+  columns: BreakdownColumn<Row>[];
+  only?: (row: Row) => boolean;
+}
+
+const named = ({ name }: { name: string }) => name;
+
+function breakdown<Row>({ complete, heading, label, rowsOf, nameOf, columns, only = () => true }: Breakdown<Row>) {
   return {
     complete,
     heading,
-    labels: columns.map((column) => column.label),
     label,
-    of: (insights: ExportInsights) =>
-      rowsOf(insights).map((row) => ({ name: row.name, values: columns.map((column) => column.of(row)) })),
+    labels: columns.map((column) => column.label),
+    formats: columns.map((column): CellFormat => column.format ?? 'count'),
+    of: (insights: ExportInsights, locale: Locale) =>
+      rowsOf(insights)
+        .filter(only)
+        .map((row) => ({ name: nameOf(row, locale), values: columns.map((column) => column.of(row, locale)) })),
   };
 }
 
+const rated = ({ ratings }: OperationRow) => ratings > 0;
+
 export const BREAKDOWNS = [
-  breakdown<ExportInsights['doctors'][number]>(
-    false,
-    text.topDoctors,
-    text.doctor,
-    ({ doctors }) => doctors,
-    outcomeColumns(),
-  ),
-  breakdown<ExportInsights['units'][number]>(
-    true,
-    text.byUnit,
-    text.unit,
-    ({ units }) => units,
-    outcomeColumns(
+  breakdown<ExportInsights['doctors'][number]>({
+    complete: false,
+    heading: text.topDoctors,
+    label: text.doctor,
+    rowsOf: ({ doctors }) => doctors,
+    nameOf: named,
+    columns: outcomeColumns(),
+  }),
+  breakdown<ExportInsights['units'][number]>({
+    complete: true,
+    heading: text.byUnit,
+    label: text.unit,
+    rowsOf: ({ units }) => units,
+    nameOf: named,
+    columns: outcomeColumns(
       { label: text.appointments, of: ({ appointments }) => appointments },
       { label: text.exams, of: ({ exams }) => exams },
     ),
-  ),
+  }),
+  breakdown<OperationRow>({
+    complete: false,
+    heading: text.operationsByDoctor,
+    label: text.doctor,
+    rowsOf: ({ operations }) => operations.doctors,
+    nameOf: named,
+    columns: operationColumns,
+  }),
+  breakdown<OperationRow>({
+    complete: false,
+    heading: text.operationsByUnit,
+    label: text.unit,
+    rowsOf: ({ operations }) => operations.units,
+    nameOf: named,
+    columns: operationColumns,
+  }),
+  breakdown<AdminOperations['leadTime'][number]>({
+    complete: false,
+    heading: text.leadTimeByKind,
+    label: text.kind,
+    rowsOf: ({ operations }) => operations.leadTime,
+    nameOf: ({ kind }, locale) => translate(kind === 'exam' ? text.exams : text.appointments, locale),
+    columns: [
+      { label: text.bookings, of: ({ bookings }) => bookings },
+      { label: text.averageHours, of: ({ averageHours }) => averageHours, format: 'decimal' },
+    ],
+  }),
+  breakdown<OperationRow>({
+    complete: false,
+    heading: text.satisfactionByDoctor,
+    label: text.doctor,
+    rowsOf: ({ operations }) => operations.doctors,
+    nameOf: named,
+    columns: satisfactionColumns,
+    only: rated,
+  }),
+  breakdown<OperationRow>({
+    complete: false,
+    heading: text.satisfactionByUnit,
+    label: text.unit,
+    rowsOf: ({ operations }) => operations.units,
+    nameOf: named,
+    columns: satisfactionColumns,
+    only: rated,
+  }),
+  breakdown<AdminOperations['comments'][number]>({
+    complete: false,
+    heading: text.latestComments,
+    label: text.visitMonth,
+    rowsOf: ({ operations }) => operations.comments,
+    nameOf: ({ visitedIn }) => visitedIn.split('-').reverse().join('/'),
+    columns: [
+      { label: text.doctor, of: ({ doctor }) => doctor, format: 'text' },
+      { label: text.unit, of: ({ unit }) => unit, format: 'text' },
+      { label: text.score, of: ({ score }) => score },
+      { label: text.comment, of: ({ comment }) => comment, format: 'text' },
+    ],
+  }),
 ];
 
 export const seriesTotal = ({ series }: AdminReport, key: StatusKey) =>
   series.reduce((sum, bucket) => sum + bucket[key], 0);
 
-export const columnTotals = (rows: readonly { values: readonly number[] }[]) =>
-  rows.reduce<number[]>((sums, { values }) => values.map((value, index) => (sums[index] ?? 0) + value), []);
+export const columnTotals = (rows: readonly { values: readonly CellValue[] }[]) =>
+  rows.reduce<number[]>(
+    (sums, { values }) => values.map((value, index) => (sums[index] ?? 0) + (typeof value === 'number' ? value : 0)),
+    [],
+  );
 
-export const percentFormat = perLocale(
+const percentFormat = perLocale(
   (tag) => new Intl.NumberFormat(tag, { style: 'percent', maximumFractionDigits: 1 }),
 );
+
+const decimalFormat = perLocale((tag) => new Intl.NumberFormat(tag, { maximumFractionDigits: 1 }));
+
+export function formatCell(value: CellValue, format: CellFormat, locale: Locale): string {
+  if (value === null) return '—';
+  if (typeof value === 'string') return value;
+  if (format === 'percent') return percentFormat(locale).format(value);
+  return format === 'decimal' ? decimalFormat(locale).format(value) : String(value);
+}
 
 export const periodLabel = ({ period }: AdminReport, locale: Locale) =>
   translate(periodRange(formatCivilDay(period.from, locale), formatCivilDay(period.to, locale)), locale);

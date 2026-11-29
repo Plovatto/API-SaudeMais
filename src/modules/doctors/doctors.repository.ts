@@ -42,7 +42,7 @@ function joinProfile<Q extends PgSelect>(query: Q) {
     .innerJoin(units, eq(units.id, doctorProfiles.unitId));
 }
 
-const bookable = and(
+export const bookable = and(
   hasRole('doctor'),
   isNull(users.deactivatedAt),
   eq(specialties.isActive, true),

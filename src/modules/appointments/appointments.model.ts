@@ -15,6 +15,7 @@ import { uuidParam } from '../../lib/params.js';
 import { boundedText } from '../../lib/text.js';
 import { cancelBlockedReasons, rescheduleBlockedReasons } from '../bookings/booking-policy.js';
 import { doctorSchema } from '../doctors/doctors.model.js';
+import { ratingStateShape } from '../visit-ratings/visit-ratings.model.js';
 import { followUpIdField, visitRecordInput } from '../visit-records/visit-records.model.js';
 
 export const visitType = z.enum(visitTypes, localized({
@@ -311,6 +312,7 @@ export const appointmentSchema = registry.register(
     metrics: nullableRef(healthMetricsSchema).openapi({
       description: 'Medidas registradas ao concluir a consulta; nulo quando não houve registro.',
     }),
+    ...ratingStateShape,
     events: z
       .array(bookingEventSchema)
       .openapi({ description: 'Histórico da consulta, do mais antigo para o mais novo.' }),

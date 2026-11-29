@@ -5,9 +5,10 @@ import { openPdf, PDF_COLORS, PDF_MARGIN, printable, type PdfColumn } from '../.
 import { clinicDateTime, formatCivilDay } from '../../lib/time.js';
 import {
   BREAKDOWNS,
+  type CellFormat,
   type ExportInsights,
+  formatCell,
   isEmptyReport,
-  percentFormat,
   periodLabel,
   RANKINGS,
   columnTotals,
@@ -22,6 +23,13 @@ import { pageFooter, reportText } from './admin-reports.messages.js';
 import type { AdminReport } from './admin-reports.model.js';
 
 const COLUMN_PADDING = 10;
+
+const SAMPLES: Record<CellFormat, string> = {
+  count: '000000',
+  percent: '000,0%',
+  decimal: '000,0',
+  text: 'Dra. Beatriz Lima Ferreira Souza',
+};
 
 export function renderReportPdf(
   report: AdminReport,
@@ -83,10 +91,7 @@ export function renderReportPdf(
     ),
     SUMMARY_LINES.map(({ label, value, percent }) => [
       t(label),
-      ...SUMMARY_KINDS.map((kind) => {
-        const amount = value(kind.of(report));
-        return amount === null ? '—' : percent ? percentFormat(locale).format(amount) : String(amount);
-      }),
+      ...SUMMARY_KINDS.map((kind) => formatCell(value(kind.of(report)), percent ? 'percent' : 'count', locale)),
     ]),
   );
   doc.moveDown(0.6);
@@ -118,15 +123,17 @@ export function renderReportPdf(
     );
   }
 
-  for (const { heading: section, label, labels, of, complete } of BREAKDOWNS) {
-    const rows = of(insights);
+  for (const { heading: section, label, labels, formats, of, complete } of BREAKDOWNS) {
+    const rows = of(insights, locale);
     if (rows.length === 0) continue;
     doc.moveDown(0.6);
     heading(t(section));
-    const names = labels.map(t);
     table(
-      fittedColumns([t(label), ...names], ['Dra. Beatriz Lima Ferreira', ...names.map(() => '000000')]),
-      rows.map(({ name, values }) => [name, ...values.map(String)]),
+      fittedColumns(
+        [t(label), ...labels.map(t)],
+        ['Dra. Beatriz Lima Ferreira', ...formats.map((format) => SAMPLES[format])],
+      ),
+      rows.map(({ name, values }) => [name, ...values.map((value, index) => formatCell(value, formats[index] ?? 'count', locale))]),
       complete ? [total, ...columnTotals(rows).map(String)] : undefined,
     );
   }

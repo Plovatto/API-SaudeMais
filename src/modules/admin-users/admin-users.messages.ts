@@ -24,6 +24,14 @@ export const adminConflicts = {
       en: 'The account is deactivated; reactivate it first.',
     },
   },
+  anonymized: {
+    code: 'ACCOUNT_ANONYMIZED',
+    field: '_root',
+    message: {
+      pt: 'A pessoa excluiu esta conta; ela não pode ser reativada nem alterada.',
+      en: 'This account was deleted by its owner; it cannot be reactivated or changed.',
+    },
+  },
   registryTaken: {
     code: 'REGISTRY_TAKEN',
     field: 'registryNumber',

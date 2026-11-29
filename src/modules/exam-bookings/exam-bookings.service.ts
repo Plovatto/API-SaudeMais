@@ -8,7 +8,6 @@ import { slotAt, slotDays } from '../../lib/time-slots.js';
 import { patientConflict } from '../bookings/bookings.messages.js';
 import { exceptOwn } from '../bookings/bookings.repository.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
-import { translateBookingTexts } from '../bookings/bookings.texts.js';
 import { detectSourceLocale, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { ensureOpen } from '../unit-closures/unit-closures.availability.js';
 import {
@@ -33,6 +32,7 @@ import {
   type ExamSlotContext,
   type Offer,
 } from './exam-bookings.repository.js';
+import { translateRatedBookings } from '../visit-ratings/visit-ratings.texts.js';
 
 const exclusionConflicts = {
   bookings_exam_lane_no_overlap_excl: examConflicts.noCapacity,
@@ -87,7 +87,7 @@ export class ExamBookingsService {
   async detail(id: string, patientId: string): Promise<ExamBooking> {
     const exam = await this.repository.find(id, patientId, this.clock.now(), currentLocale());
     if (!exam) throw notFound(examBookingNotFound);
-    const [translated] = await translateBookingTexts(this.freeText, [exam]);
+    const [translated] = await translateRatedBookings(this.freeText, [exam]);
     if (!translated) throw notFound(examBookingNotFound);
     return translated;
   }

@@ -12,28 +12,38 @@ import { createAdminUsersModule } from './admin-users/index.js';
 import { createAnnouncementsModule } from './announcements/index.js';
 import { createAppointmentsModule } from './appointments/index.js';
 import { createAttendanceModule } from './attendance/index.js';
+import { bookingsDataExport, healthMetricsDataExport } from './bookings/bookings.data-export.js';
 import { createBookingsModule } from './bookings/index.js';
 import { createCatalogModule } from './catalog/index.js';
+import { clinicalDocumentsDataExport } from './clinical-documents/clinical-documents.data-export.js';
+import { createClinicalDocumentsModule } from './clinical-documents/index.js';
 import { createContentTranslationsModule } from './content-translations/index.js';
 import { createDoctorAgendaModule } from './doctor-agenda/index.js';
 import { createDoctorInsightsModule } from './doctor-insights/index.js';
 import { createDoctorScheduleModule } from './doctor-schedule/index.js';
 import { createDoctorsModule } from './doctors/index.js';
+import { emailPreferencesDataExport } from './email-notifications/email-notifications.data-export.js';
 import { createEmailNotificationsModule } from './email-notifications/index.js';
 import { createExamBookingsModule } from './exam-bookings/index.js';
+import { examResultsDataExport } from './exam-results/exam-results.data-export.js';
 import { createExamResultsModule } from './exam-results/index.js';
 import { createLabIntegrationModule } from './lab-integration/index.js';
+import { notificationsDataExport } from './notifications/notifications.data-export.js';
 import { createNotificationsModule } from './notifications/index.js';
 import { createPasswordResetModule } from './password-reset/index.js';
 import { createPatientBookingsModule } from './patient-bookings/index.js';
 import { createPatientChartModule } from './patient-chart/index.js';
+import { createPrivacyModule } from './privacy/index.js';
 import { createSeedModule } from './seed/index.js';
 import { createSignUpModule } from './sign-up/index.js';
 import { createTranslationGlossaryModule } from './translation-glossary/index.js';
+import { accountDataExport, sessionsDataExport } from './users/user.data-export.js';
 import { createUnitClosuresModule } from './unit-closures/index.js';
 import { createUsersModule, type SessionPolicy } from './users/index.js';
 import { createVisitRecordsModule } from './visit-records/index.js';
 import { SessionCache } from './users/user.session-cache.js';
+import { createVisitRatingsModule } from './visit-ratings/index.js';
+import { visitRatingsDataExport } from './visit-ratings/visit-ratings.data-export.js';
 
 export interface ModulesDeps {
   db: Database;
@@ -158,6 +168,13 @@ export function createModules(deps: ModulesDeps) {
     requireAuth: users.requireAuth,
     bookings: bookings.service,
   });
+  const clinicalDocuments = createClinicalDocumentsModule({
+    db: deps.db,
+    clock: deps.clock,
+    appUrl: deps.appUrl,
+    requireAuth: users.requireAuth,
+    notifications: notifications.service,
+  });
   const adminHome = createAdminHomeModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const announcements = createAnnouncementsModule({
     db: deps.db,
@@ -174,7 +191,34 @@ export function createModules(deps: ModulesDeps) {
     freeText,
   });
   const adminAudit = createAdminAuditModule({ db: deps.db, requireAuth: users.requireAuth });
-  const adminReports = createAdminReportsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const adminReports = createAdminReportsModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    freeText,
+  });
+  const visitRatings = createVisitRatingsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const privacy = createPrivacyModule({
+    db: deps.db,
+    clock: deps.clock,
+    mail: deps.mail,
+    appUrl: deps.appUrl,
+    requireAuth: users.requireAuth,
+    users: users.service,
+    bookings: bookings.service,
+    sessions,
+    sections: [
+      accountDataExport,
+      sessionsDataExport,
+      emailPreferencesDataExport,
+      bookingsDataExport,
+      healthMetricsDataExport,
+      examResultsDataExport,
+      notificationsDataExport,
+      visitRatingsDataExport,
+      clinicalDocumentsDataExport,
+    ],
+  });
   const maintenance = createMaintenance({
     db: deps.db,
     clock: deps.clock,
@@ -210,6 +254,7 @@ export function createModules(deps: ModulesDeps) {
     glossary,
     freeText,
     prefill,
+    privacy,
     unitClosures,
     routers: [
       users.router,
@@ -233,10 +278,13 @@ export function createModules(deps: ModulesDeps) {
       examResults.router,
       patientChart.router,
       doctorInsights.router,
+      clinicalDocuments.router,
       notifications.routerFor(users.requireAuth),
       email.routerFor(users.requireAuth),
+      privacy.router,
       attendance.router,
       unitClosures.router,
+      visitRatings.router,
       visitRecords.router,
     ],
   };

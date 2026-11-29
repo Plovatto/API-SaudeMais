@@ -13,6 +13,7 @@ export const TOPIC_ROLES: Record<EmailTopic, Role> = {
   appointment_request: 'doctor',
   appointment_cancellation: 'doctor',
   user_registration: 'admin',
+  clinical_document: 'patient',
   care_plan: 'patient',
 };
 
@@ -22,6 +23,7 @@ const NOTIFICATION_TOPICS: Record<Role, Partial<Record<NotificationType, EmailTo
     appointment_cancelled: 'booking_decision',
     appointment_expired: 'booking_decision',
     exam_result_available: 'exam_result',
+    document_issued: 'clinical_document',
     exam_requested: 'care_plan',
     follow_up_suggested: 'care_plan',
   },
@@ -40,7 +42,7 @@ export const topicsFor = (owned: readonly Role[]) => emailTopics.filter((topic) 
 
 const topic = z.enum(emailTopics).openapi({
   description:
-    'Assunto do aviso: `booking_reminder` (lembrete com a antecedência definida na política em `reminderLeadHours`), `booking_decision` (confirmação, cancelamento ou pedido não confirmado), `exam_result` (resultado disponível), `care_plan` (exames pedidos e retorno sugerido pelo médico), `appointment_request` (pedido novo ou reagendado), `appointment_cancellation` (consulta cancelada pelo paciente ou pela administração) e `user_registration` (conta nova).',
+    'Assunto do aviso: `booking_reminder` (lembrete com a antecedência definida na política em `reminderLeadHours`), `booking_decision` (confirmação, cancelamento ou pedido não confirmado), `exam_result` (resultado disponível), `appointment_request` (pedido novo ou reagendado), `appointment_cancellation` (consulta cancelada pelo paciente ou pela administração), `user_registration` (conta nova), `clinical_document` (receita, atestado ou declaração emitidos pelo médico) e `care_plan` (exames pedidos e retorno sugerido pelo médico).',
   example: 'booking_reminder',
 });
 

@@ -25,6 +25,7 @@ import {
 } from '../bookings/bookings.repository.js';
 import type { UntranslatedPage } from '../bookings/bookings.texts.js';
 import type { AgendaTab, DoctorAppointmentPage, DoctorAppointmentsQuery } from './doctor-agenda.model.js';
+import { shownName } from '../users/user.repository.js';
 
 const HOME_ITEMS = 3;
 
@@ -65,7 +66,7 @@ async function list(tx: Transaction, { doctorId, tab, from, to, search, now, loc
     .select({
       ...bookingColumns(now, locale),
       visitType: sql<VisitType>`${bookings.visitType}`,
-      patient: { id: users.id, fullName: users.fullName, phone: reachablePhone(now) },
+      patient: { id: users.id, fullName: shownName(), phone: reachablePhone(now) },
     })
     .from(bookings)
     .innerJoin(users, eq(users.id, bookings.patientId))

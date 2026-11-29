@@ -13,6 +13,7 @@ export const notificationTypes = [
   'appointment_expired',
   'exam_result_available',
   'user_registered',
+  'document_issued',
   'exam_requested',
   'follow_up_suggested',
 ] as const;

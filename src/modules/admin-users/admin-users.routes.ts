@@ -108,6 +108,7 @@ document({
   description: 'Altera só os campos enviados. O e-mail não muda, e o administrador nunca vê nem define senhas.',
   params: idParams,
   body: updateProfileSchema,
+  conflict: conflictResponse(adminConflicts.anonymized),
   success: { status: 200, description: 'Usuário atualizado.', ...detail },
 });
 document({
@@ -127,7 +128,7 @@ document({
   description:
     'Bloqueia o login e encerra todas as sessões; cancela os agendamentos ativos futuros da pessoa, como paciente e como médico, e avisa a outra parte (`appointment_cancelled`). Não é possível desativar a própria conta nem o último administrador. Repetir não tem efeito.',
   params: idParams,
-  conflict: conflictResponse(adminConflicts.selfOrLastAdmin),
+  conflict: conflictResponse(adminConflicts.selfOrLastAdmin, adminConflicts.anonymized),
   restricted: true,
   success: { status: 200, description: 'Conta desativada.', ...detail },
 });
@@ -136,8 +137,9 @@ document({
   path: '/api/admin/users/{id}/reactivate',
   operationId: 'adminReactivateUser',
   summary: 'Reativar conta',
-  description: 'Libera o login de novo. Repetir não tem efeito.',
+  description: 'Libera o login de novo. Repetir não tem efeito. Conta que a própria pessoa excluiu não volta.',
   params: idParams,
+  conflict: conflictResponse(adminConflicts.anonymized),
   restricted: true,
   success: { status: 200, description: 'Conta reativada.', ...detail },
 });
@@ -149,7 +151,7 @@ document({
   description:
     'Envia ao e-mail da conta um link para a própria pessoa criar a senha, com os mesmos limites do pedido feito por ela.',
   params: idParams,
-  conflict: conflictResponse(adminConflicts.resetNotSent, adminConflicts.inactive),
+  conflict: conflictResponse(adminConflicts.resetNotSent, adminConflicts.inactive, adminConflicts.anonymized),
   success: { status: 202, description: 'Link enviado.' },
 });
 document({
@@ -159,7 +161,7 @@ document({
   summary: 'Tornar administrador',
   description: 'Concede o perfil de administrador. Para médicos, use o perfil médico. Repetir não tem efeito.',
   params: roleParams,
-  conflict: conflictResponse(adminConflicts.inactive),
+  conflict: conflictResponse(adminConflicts.inactive, adminConflicts.anonymized),
   restricted: true,
   success: { status: 200, description: 'Perfil concedido.', ...detail },
 });
@@ -170,7 +172,7 @@ document({
   summary: 'Tirar o perfil de administrador',
   description: 'Não é possível tirar o perfil da própria conta nem do último administrador ativo.',
   params: roleParams,
-  conflict: conflictResponse(adminConflicts.selfOrLastAdmin),
+  conflict: conflictResponse(adminConflicts.selfOrLastAdmin, adminConflicts.anonymized),
   restricted: true,
   success: { status: 200, description: 'Perfil removido.', ...detail },
 });
@@ -183,7 +185,12 @@ document({
     'Cria o perfil médico com especialidade, unidade e registro profissional, e concede o perfil de médico. O conselho vem da especialidade.',
   params: idParams,
   body: doctorProfileInputSchema,
-  conflict: conflictResponse(adminConflicts.registryTaken, adminConflicts.profileExists, adminConflicts.inactive),
+  conflict: conflictResponse(
+    adminConflicts.registryTaken,
+    adminConflicts.profileExists,
+    adminConflicts.inactive,
+    adminConflicts.anonymized,
+  ),
   unprocessable: unavailable.specialty,
   restricted: true,
   success: { status: 201, description: 'Perfil médico criado.', ...detail },
@@ -198,7 +205,11 @@ document({
   params: idParams,
   body: updateDoctorProfileSchema,
   notFound: doctorProfileNotFound,
-  conflict: conflictResponse(adminConflicts.registryTaken, adminConflicts.futureAppointments),
+  conflict: conflictResponse(
+    adminConflicts.registryTaken,
+    adminConflicts.futureAppointments,
+    adminConflicts.anonymized,
+  ),
   unprocessable: unavailable.specialty,
   restricted: true,
   success: { status: 200, description: 'Perfil médico atualizado.', ...detail },
@@ -212,6 +223,7 @@ document({
     'Tira o perfil de médico da conta; os dados do registro ficam guardados para o histórico e podem voltar a valer com um novo POST. As consultas ativas futuras que ele atende são canceladas e os pacientes recebem o aviso `appointment_cancelled`.',
   params: idParams,
   notFound: doctorProfileNotFound,
+  conflict: conflictResponse(adminConflicts.anonymized),
   restricted: true,
   success: { status: 200, description: 'Perfil médico removido.', ...detail },
 });

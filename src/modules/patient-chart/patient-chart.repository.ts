@@ -11,6 +11,7 @@ import { countWhere } from '../bookings/bookings.repository.js';
 import { patientMetrics } from '../patient-bookings/patient-bookings.repository.js';
 import { CARE_LINK_DAYS, METRIC_SERIES } from './patient-chart.model.js';
 import { readTimeline, type TimelineCursor } from './patient-chart.timeline.js';
+import { shownName } from '../users/user.repository.js';
 
 type ChartSection = 'summary' | 'timeline';
 
@@ -62,7 +63,7 @@ export class PatientChartRepository {
       const [patient] = await tx
         .select({
           id: users.id,
-          fullName: users.fullName,
+          fullName: shownName(),
           birthDate: users.birthDate,
           phone: users.phone,
           email: sql<string>`${users.email}`,
