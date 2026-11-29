@@ -1,3 +1,4 @@
+import type { VisitRatingTag } from '../../database/schema/visit-ratings.js';
 import type { Message } from '../../lib/messages.js';
 
 export const reportText = {
@@ -38,7 +39,37 @@ export const reportText = {
   doctor: { pt: 'Médico', en: 'Doctor' },
   byUnit: { pt: 'Agendamentos por unidade', en: 'Bookings by unit' },
   unit: { pt: 'Unidade', en: 'Unit' },
+  kind: { pt: 'Tipo', en: 'Type' },
+  offered: { pt: 'Vagas', en: 'Slots' },
+  booked: { pt: 'Marcadas', en: 'Booked' },
+  occupancy: { pt: 'Ocupação', en: 'Occupancy' },
+  operationsByDoctor: { pt: 'Ocupação e faltas por médico', en: 'Occupancy and no-shows by doctor' },
+  operationsByUnit: { pt: 'Ocupação e faltas por unidade', en: 'Occupancy and no-shows by unit' },
+  leadTimeByKind: { pt: 'Antecedência média por tipo', en: 'Average lead time by type' },
+  averageHours: { pt: 'Média (horas)', en: 'Average (hours)' },
+  satisfactionByDoctor: { pt: 'Satisfação por médico', en: 'Satisfaction by doctor' },
+  satisfactionByUnit: { pt: 'Satisfação por unidade', en: 'Satisfaction by unit' },
+  ratings: { pt: 'Avaliações', en: 'Ratings' },
+  average: { pt: 'Média', en: 'Average' },
+  topTags: { pt: 'Destaques', en: 'Highlights' },
+  latestComments: { pt: 'Comentários mais recentes', en: 'Latest comments' },
+  visitMonth: { pt: 'Mês do atendimento', en: 'Visit month' },
+  score: { pt: 'Nota', en: 'Score' },
+  comment: { pt: 'Comentário', en: 'Comment' },
 } satisfies Record<string, Message>;
+
+export const ratingTagText = {
+  punctuality: { pt: 'Pontualidade', en: 'Punctuality' },
+  attention: { pt: 'Atenção', en: 'Attention' },
+  clarity: { pt: 'Clareza', en: 'Clarity' },
+  facility: { pt: 'Estrutura', en: 'Facility' },
+  booking_ease: { pt: 'Facilidade para agendar', en: 'Easy booking' },
+} satisfies Record<VisitRatingTag, Message>;
+
+export const starsLabel = (stars: number): Message => ({
+  pt: stars === 1 ? '1 estrela' : `${stars} estrelas`,
+  en: stars === 1 ? '1 star' : `${stars} stars`,
+});
 
 export const periodRange = (from: string, to: string): Message => ({ pt: `${from} a ${to}`, en: `${from} to ${to}` });
 

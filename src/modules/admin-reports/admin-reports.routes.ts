@@ -7,9 +7,11 @@ import { localeOf } from '../../middleware/locale.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import {
   adminInsightsSchema,
+  adminOperationsSchema,
   adminReportSchema,
   DEFAULT_REPORT_DAYS,
   exportMediaTypes,
+  LATEST_COMMENTS,
   MAX_REPORT_DAYS,
   TOP_DOCTORS,
   reportExportQuery,
@@ -35,9 +37,21 @@ documentOperation({
   operationId: 'getAdminReportInsights',
   tag: tags.administration.name,
   summary: 'Ver os indicadores de uso',
-  description: `Complementa \`GET /api/admin/reports\` com os mesmos períodos e regras: mapa de calor de horários de maior procura (dia da semana ISO e hora de início no fuso de São Paulo, sem cancelados nem expirados), antecedência dos agendamentos em faixas com a mediana, os ${TOP_DOCTORS} médicos com mais consultas, todas as unidades com agendamentos, contas novas por intervalo e remarcações. Tudo lido no mesmo instante do banco. Só números e nomes de médicos e unidades, sem dados de pacientes. Limite: 30 requisições por minuto por IP.`,
+  description: `Complementa \`GET /api/admin/reports\` com os mesmos períodos e regras: mapa de calor de horários de maior procura (dia da semana ISO e hora de início no fuso de São Paulo, sem cancelados nem expirados), antecedência dos agendamentos em faixas com a mediana, os ${TOP_DOCTORS} médicos com mais consultas, todas as unidades com agendamentos, contas novas por intervalo, remarcações, a ocupação geral da grade e a tendência de satisfação por intervalo. Tudo lido no mesmo instante do banco. Só números e nomes de médicos e unidades, sem dados de pacientes. Limite: 30 requisições por minuto por IP.`,
   query: reportsQuery,
   success: { status: 200, description: 'Indicadores do período.', schema: adminInsightsSchema },
+  errors: { 403: forbiddenResponse },
+});
+
+documentOperation({
+  method: 'get',
+  path: '/api/admin/reports/operations',
+  operationId: 'getAdminReportOperations',
+  tag: tags.administration.name,
+  summary: 'Ver os indicadores operacionais',
+  description: `Complementa \`GET /api/admin/reports\` com os mesmos períodos e regras: por médico e por unidade, a ocupação da grade (consultas marcadas sobre vagas oferecidas pela grade semanal atual, dentro do horário da unidade e sem os dias de folga), faltas e taxa de faltas, cancelamentos tardios e a satisfação das avaliações (média, total, distribuição de 1 a 5 e etiquetas mais marcadas); a antecedência média por tipo; a satisfação geral; e os ${LATEST_COMMENTS} comentários mais recentes com médico, unidade, mês e nota, traduzidos para o idioma da requisição quando preciso. Tudo lido no mesmo instante do banco. Nunca identifica o paciente. Limite: 30 requisições por minuto por IP.`,
+  query: reportsQuery,
+  success: { status: 200, description: 'Indicadores operacionais do período.', schema: adminOperationsSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -47,7 +61,7 @@ documentOperation({
   operationId: 'exportAdminReport',
   tag: tags.administration.name,
   summary: 'Exportar os relatórios',
-  description: `Gera o mesmo relatório de \`GET /api/admin/reports\`, com os mesmos períodos e regras, como arquivo para baixar: \`pdf\` para imprimir (resumo de consultas e exames, série por dia ou semana e especialidades e exames mais procurados, médicos e unidades) ou \`xlsx\` para abrir em planilha (seções Resumo, Série, Especialidades, Exames, Médicos e Unidades, com números, datas e percentuais de verdade). Títulos, rótulos, nome do arquivo e formato de datas e números seguem o idioma da requisição (\`Accept-Language\`); nomes de unidades, especialidades e exames vêm na tradução revisada desse idioma quando existe, e os de médicos saem como cadastrados. Responde como anexo (\`Content-Disposition: attachment; filename=relatorio_<início>_a_<fim>.<formato>\`, ou \`report_<início>_to_<fim>.<formato>\` em inglês). Só números e nomes de médicos e unidades, sem dados de pacientes. Limite: 20 arquivos por minuto por IP.`,
+  description: `Gera o mesmo relatório de \`GET /api/admin/reports\`, com os mesmos períodos e regras, como arquivo para baixar: \`pdf\` para imprimir (resumo de consultas e exames, série por dia ou semana e especialidades e exames mais procurados, médicos e unidades, ocupação e faltas por médico e por unidade, antecedência média por tipo, satisfação por médico e por unidade e comentários mais recentes) ou \`xlsx\` para abrir em planilha (as mesmas seções, com números, datas e percentuais de verdade). Títulos, rótulos, nome do arquivo e formato de datas e números seguem o idioma da requisição (\`Accept-Language\`); nomes de unidades, especialidades e exames vêm na tradução revisada desse idioma quando existe, e os de médicos saem como cadastrados. Responde como anexo (\`Content-Disposition: attachment; filename=relatorio_<início>_a_<fim>.<formato>\`, ou \`report_<início>_to_<fim>.<formato>\` em inglês). Só números, nomes de médicos e unidades e comentários das avaliações, sem identificar pacientes. Limite: 20 arquivos por minuto por IP.`,
   query: reportExportQuery,
   success: {
     status: 200,
@@ -76,6 +90,9 @@ export function createAdminReportsRouter({ service, requireAuth, requireAdmin }:
   const insights: RequestHandler = async (req, res) => {
     res.json(await service.insights(reportsQuery.parse(req.query)));
   };
+  const operations: RequestHandler = async (req, res) => {
+    res.json(await service.operations(reportsQuery.parse(req.query)));
+  };
   const exportLimit = limitRequests(20);
   const exportReport: RequestHandler = async (req, res) => {
     const { fileName, content } = await service.export(reportExportQuery.parse(req.query), localeOf(req));
@@ -84,6 +101,7 @@ export function createAdminReportsRouter({ service, requireAuth, requireAdmin }:
   const router = Router();
   router.get('/api/admin/reports', reportsLimit, noStore, requireAuth, requireAdmin, report);
   router.get('/api/admin/reports/insights', reportsLimit, noStore, requireAuth, requireAdmin, insights);
+  router.get('/api/admin/reports/operations', reportsLimit, noStore, requireAuth, requireAdmin, operations);
   router.get('/api/admin/reports/export', exportLimit, noStore, requireAuth, requireAdmin, exportReport);
   return router;
 }

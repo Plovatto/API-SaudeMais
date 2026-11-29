@@ -44,6 +44,12 @@ export const auditActions = [
   'user.data_exported',
   'user.anonymized',
   'patient_chart.read',
+  'unit_closure.created',
+  'unit_closure.deleted',
+  'unit_closure.bookings_cancelled',
+  'clinical_document.issued',
+  'clinical_document.revoked',
+  'clinical_document.read',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 

@@ -13,13 +13,14 @@ import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js
 import type { SlotRequest } from '../../lib/time-slots.js';
 import { placeColumns } from '../bookings/bookings.repository.js';
 import { blockedDatesFrom, hoursOf } from '../doctor-schedule/doctor-schedule.repository.js';
+import { closedDatesFrom, type DayPeriod } from '../unit-closures/unit-closures.availability.js';
 import { hasRole } from '../users/user.repository.js';
 import type { Doctor, DoctorsQuery } from './doctors.model.js';
 
 export type SlotContext = Pick<
   SlotRequest,
   'ranges' | 'unitHours' | 'durationMin' | 'minLeadMinutes' | 'bookingHorizonDays' | 'blockedDates'
-> & { specialtyId: string };
+> & { specialtyId: string; closedDates: string[] };
 
 interface Period {
   from: Date;
@@ -41,7 +42,7 @@ function joinProfile<Q extends PgSelect>(query: Q) {
     .innerJoin(units, eq(units.id, doctorProfiles.unitId));
 }
 
-const bookable = and(
+export const bookable = and(
   hasRole('doctor'),
   isNull(users.deactivatedAt),
   eq(specialties.isActive, true),
@@ -126,16 +127,22 @@ export async function slotContext(
     .where(and(eq(doctorScheduleRanges.doctorId, doctorId), eq(doctorScheduleDays.isActive, true)));
   const { durationMin, specialtyId, unitId } = doctor;
   const policy = await slotPolicy(db);
-  const from = civilDateIn(CLINIC_TIME_ZONE, now);
-  const to = civilDate(Date.parse(from) + (policy.bookingHorizonDays + 1) * DAY);
+  const window = bookingWindow(policy, now);
+  const closedDates = await closedDatesFrom(db, unitId, window);
   return {
     durationMin,
     specialtyId,
     ranges,
     unitHours: await hoursOf(db, unitId),
-    blockedDates: await blockedDatesFrom(db, doctorId, { from, to }),
+    blockedDates: [...(await blockedDatesFrom(db, doctorId, window)), ...closedDates],
+    closedDates,
     ...policy,
   };
+}
+
+export function bookingWindow({ bookingHorizonDays }: Pick<SlotRequest, 'bookingHorizonDays'>, now: Date): DayPeriod {
+  const from = civilDateIn(CLINIC_TIME_ZONE, now);
+  return { from, to: civilDate(Date.parse(from) + (bookingHorizonDays + 1) * DAY) };
 }
 
 export async function slotPolicy(

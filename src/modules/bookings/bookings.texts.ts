@@ -6,7 +6,7 @@ import {
 } from '../content-translations/content-translations.free-text.js';
 import type { CancelReason } from './bookings.repository.js';
 
-interface TranslatableBooking {
+export interface TranslatableBooking {
   id: string;
   notes: string | null;
   cancellation: { reason: string | null } | null;

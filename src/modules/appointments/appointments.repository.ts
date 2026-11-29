@@ -18,10 +18,12 @@ import {
   viewOf,
   type BookingSide,
 } from '../bookings/bookings.repository.js';
-import type { Untranslated } from '../bookings/bookings.texts.js';
 import { slotContext, type SlotContext } from '../doctors/doctors.repository.js';
 import type { Appointment, HealthMetricsInput } from './appointments.model.js';
 import { shownName } from '../users/user.repository.js';
+import { visitRatings } from '../../database/schema/visit-ratings.js';
+import { notRated, ratedColumns, splitRating } from '../visit-ratings/visit-ratings.repository.js';
+import type { Rated } from '../visit-ratings/visit-ratings.texts.js';
 
 interface NewAppointment {
   patientId: string;
@@ -144,7 +146,7 @@ export class AppointmentsRepository {
     return { ...place, side: patientId === viewer.userId ? 'patient' : 'doctor' };
   }
 
-  find(id: string, viewer: Viewer, now: Date, locale: Locale): Promise<Untranslated<Appointment> | undefined> {
+  find(id: string, viewer: Viewer, now: Date, locale: Locale): Promise<Rated<Appointment> | undefined> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({
@@ -154,20 +156,25 @@ export class AppointmentsRepository {
           doctor: { id: doctorUsers.id, fullName: doctorUsers.fullName },
           createdAt: bookings.createdAt,
           rescheduleCount: bookings.rescheduleCount,
+          ...ratedColumns,
         })
         .from(bookings)
         .innerJoin(users, eq(users.id, bookings.patientId))
         .innerJoin(doctorUsers, eq(doctorUsers.id, bookings.doctorId))
         .innerJoin(specialties, eq(specialties.id, bookings.specialtyId))
         .innerJoin(units, eq(units.id, bookings.unitId))
+        .leftJoin(visitRatings, eq(visitRatings.bookingId, bookings.id))
         .where(and(appointmentWith(id), visibleTo(viewer)));
       if (!row) return undefined;
       const isPatient = row.patient.id === viewer.userId;
-      const { view, actions } = splitActions(row, 'appointment', isPatient ? await actionsAt(tx, now) : () => null);
+      const { rest, state, comment } = splitRating(row, now);
+      const { view, actions } = splitActions(rest, 'appointment', isPatient ? await actionsAt(tx, now) : () => null);
       const { booking, locales } = viewOf(view);
       return {
+        comment: isPatient ? comment : { ...comment, comment: null },
         booking: {
           ...booking,
+          ...(isPatient ? state : notRated),
           createdAt: row.createdAt.toISOString(),
           patientActions: actions,
           doctorActions: isPatient ? null : doctorActions(row, now),

@@ -17,11 +17,14 @@ import {
 } from '../bookings/bookings.repository.js';
 import { catalogName, examPreparation } from '../catalog/catalog.names.js';
 import { authorLocales } from '../content-translations/content-translations.authors.js';
-import type { Untranslated } from '../bookings/bookings.texts.js';
 import { hoursOf } from '../doctor-schedule/doctor-schedule.repository.js';
-import { slotPolicy } from '../doctors/doctors.repository.js';
+import { bookingWindow, slotPolicy } from '../doctors/doctors.repository.js';
+import { closedDatesFrom } from '../unit-closures/unit-closures.availability.js';
 import { newPublicCode } from './exam-bookings.code.js';
 import type { ExamBooking } from './exam-bookings.model.js';
+import { visitRatings } from '../../database/schema/visit-ratings.js';
+import { ratedColumns, splitRating } from '../visit-ratings/visit-ratings.repository.js';
+import type { Rated } from '../visit-ratings/visit-ratings.texts.js';
 
 export interface Offer {
   unitId: string;
@@ -36,14 +39,18 @@ interface LaneUse {
 
 export type ExamSlotContext = Pick<
   SlotRequest,
-  'ranges' | 'unitHours' | 'durationMin' | 'minLeadMinutes' | 'bookingHorizonDays'
-> & { capacity: number };
+  'ranges' | 'unitHours' | 'durationMin' | 'minLeadMinutes' | 'bookingHorizonDays' | 'blockedDates'
+> & { capacity: number; closedDates: string[] };
 
 const CODE_ATTEMPTS = 5;
 
 interface Period {
   from: Date;
   to: Date;
+}
+
+interface Sized extends Sizing {
+  now: Date;
 }
 
 interface NewExam extends Offer {
@@ -61,10 +68,16 @@ interface Sizing {
   durationMin: number;
 }
 
-async function slotFrame(db: Pick<Database, 'select'>, unitId: string, sizing: Sizing): Promise<ExamSlotContext> {
+async function slotFrame(
+  db: Pick<Database, 'select'>,
+  unitId: string,
+  { now, ...sizing }: Sized,
+): Promise<ExamSlotContext> {
   const unitHours = await hoursOf(db, unitId);
   const ranges = unitHours.map(({ weekday, openMin, closeMin }) => ({ weekday, startMin: openMin, endMin: closeMin }));
-  return { ...sizing, ranges, unitHours, ...(await slotPolicy(db)) };
+  const policy = await slotPolicy(db);
+  const closedDates = await closedDatesFrom(db, unitId, bookingWindow(policy, now));
+  return { ...sizing, ranges, unitHours, ...policy, blockedDates: closedDates, closedDates };
 }
 
 const examWith = (id: string, patientId: string) =>
@@ -102,7 +115,7 @@ export class ExamBookingsRepository {
 
   availabilityContext(
     offer: Offer,
-    period: Period,
+    period: Period & { now: Date },
     except: SQL | undefined,
   ): Promise<(ExamSlotContext & { lanes: LaneUse[] }) | undefined> {
     return this.db.transaction(async (tx) => {
@@ -122,13 +135,13 @@ export class ExamBookingsRepository {
         );
       if (!sizing) return undefined;
       return {
-        ...(await slotFrame(tx, offer.unitId, sizing)),
+        ...(await slotFrame(tx, offer.unitId, { ...sizing, now: period.now })),
         lanes: await lanesInUse(tx, offer, period, except),
       };
     }, readSnapshot);
   }
 
-  async lockOffer(tx: Transaction, { unitId, examTypeId }: Offer): Promise<ExamSlotContext | undefined> {
+  async lockOffer(tx: Transaction, { unitId, examTypeId }: Offer, now: Date): Promise<ExamSlotContext | undefined> {
     const [unit] = await tx.select({ isActive: units.isActive }).from(units).where(eq(units.id, unitId)).for('share');
     const [examType] = await tx
       .select({ isActive: examTypes.isActive, durationMin: examTypes.durationMin })
@@ -141,7 +154,7 @@ export class ExamBookingsRepository {
       .where(and(eq(unitExamOffers.unitId, unitId), eq(unitExamOffers.examTypeId, examTypeId)))
       .for('no key update');
     if (!unit?.isActive || !examType?.isActive || !offer?.isActive) return undefined;
-    return slotFrame(tx, unitId, { capacity: offer.capacity, durationMin: examType.durationMin });
+    return slotFrame(tx, unitId, { capacity: offer.capacity, durationMin: examType.durationMin, now });
   }
 
   async create(tx: Transaction, exam: NewExam, attempt = 1): Promise<string> {
@@ -165,7 +178,7 @@ export class ExamBookingsRepository {
     return row;
   }
 
-  find(id: string, patientId: string, now: Date, locale: Locale): Promise<Untranslated<ExamBooking> | undefined> {
+  find(id: string, patientId: string, now: Date, locale: Locale): Promise<Rated<ExamBooking> | undefined> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({
@@ -190,18 +203,28 @@ export class ExamBookingsRepository {
           createdAt: bookings.createdAt,
           rescheduleCount: bookings.rescheduleCount,
           patientName: users.fullName,
+          ...ratedColumns,
         })
         .from(bookings)
         .innerJoin(units, eq(units.id, bookings.unitId))
         .innerJoin(examTypes, eq(examTypes.id, bookings.examTypeId))
         .innerJoin(users, eq(users.id, bookings.patientId))
+        .leftJoin(visitRatings, eq(visitRatings.bookingId, bookings.id))
         .where(examWith(id, patientId));
       if (!row) return undefined;
       const { patientName, ...exam } = row;
-      const { view, actions } = splitActions(exam, 'exam', await actionsAt(tx, now));
+      const { rest, state, comment } = splitRating(exam, now);
+      const { view, actions } = splitActions(rest, 'exam', await actionsAt(tx, now));
       const { booking, locales } = viewOf(view);
       return {
-        booking: { ...booking, createdAt: row.createdAt.toISOString(), actions, events: await eventsOf(tx, id) },
+        comment,
+        booking: {
+          ...booking,
+          createdAt: row.createdAt.toISOString(),
+          actions,
+          ...state,
+          events: await eventsOf(tx, id),
+        },
         locales,
         names: [patientName],
       };

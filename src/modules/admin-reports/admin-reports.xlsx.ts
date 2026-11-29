@@ -5,6 +5,8 @@ import { translator, type Message } from '../../lib/messages.js';
 import { clinicDateTime } from '../../lib/time.js';
 import {
   BREAKDOWNS,
+  type CellFormat,
+  type CellValue,
   type ExportInsights,
   periodLabel,
   RANKINGS,
@@ -18,6 +20,7 @@ import { reportText } from './admin-reports.messages.js';
 import type { AdminReport } from './admin-reports.model.js';
 
 const PERCENT = '0.0%';
+const DECIMAL = '0.0';
 const DATE: Message = { pt: 'dd/mm/yyyy', en: 'mm/dd/yyyy' };
 
 const LINE = '#e3e9e9';
@@ -83,8 +86,14 @@ const sectionRows =
 
 const sheetDate = (date: string) => new Date(`${date}T00:00:00Z`);
 
-const summaryCell = (amount: number | null, percent = false): Cell =>
-  amount === null ? null : { value: amount, type: Number, ...(percent && { format: PERCENT }) };
+const NUMBER_FORMATS: Partial<Record<CellFormat, string>> = { percent: PERCENT, decimal: DECIMAL };
+
+const breakdownCell = (value: CellValue, format: CellFormat): Cell => {
+  if (value === null) return null;
+  if (typeof value === 'string') return { value, wrap: true };
+  const numberFormat = NUMBER_FORMATS[format];
+  return { value, type: Number, ...(numberFormat && { format: numberFormat }) };
+};
 
 export function renderReportXlsx(
   report: AdminReport,
@@ -99,7 +108,7 @@ export function renderReportXlsx(
       labels: [t(reportText.indicator), ...SUMMARY_KINDS.map(({ label }) => t(label))],
       rows: SUMMARY_LINES.map(({ label, value, percent }) => [
         t(label),
-        ...SUMMARY_KINDS.map((kind) => summaryCell(value(kind.of(report)), percent)),
+        ...SUMMARY_KINDS.map((kind) => breakdownCell(value(kind.of(report)), percent ? 'percent' : 'count')),
       ]),
       total: false,
     },
@@ -118,10 +127,12 @@ export function renderReportXlsx(
       rows: of(report).map(({ name, total }): Row => [name, { value: total, type: Number }]),
       total: false,
     })),
-    ...BREAKDOWNS.map(({ heading, label, labels, of, complete }) => ({
+    ...BREAKDOWNS.map(({ heading, label, labels, formats, of, complete }) => ({
       title: t(heading),
       labels: [t(label), ...labels.map(t)],
-      rows: of(insights).map(({ name, values }): Row => [name, ...values.map((value) => ({ value, type: Number }))]),
+      rows: of(insights, locale).map(
+        ({ name, values }): Row => [name, ...values.map((value, index) => breakdownCell(value, formats[index] ?? 'count'))],
+      ),
       total: complete,
     })),
   ];
