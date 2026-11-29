@@ -1,6 +1,7 @@
-import { createHash } from 'node:crypto';
 import { LruCache } from '../lib/lru-cache.js';
 import { detectLanguage } from './detection/detect-language.js';
+import { builtInGlossary, type Glossary } from './glossary/index.js';
+import { sha256 } from './hash.js';
 import type { TranslationLanguage } from './languages.js';
 import { mask, unmask, type MaskOptions } from './masking.js';
 import { normalizeForTranslation } from './normalization.js';
@@ -18,6 +19,13 @@ export interface TranslateOptions {
   target: TranslationLanguage;
   authorLocale?: TranslationLanguage | undefined;
   protectedTerms?: readonly string[] | undefined;
+  glossary?: Glossary | undefined;
+}
+
+interface ChunkOptions {
+  target: TranslationLanguage;
+  protectedTerms: readonly string[];
+  glossary: Glossary;
 }
 
 export interface TranslationOutcome {
@@ -36,10 +44,6 @@ export const MAX_TEXT_LENGTH = 5000;
 export const MAX_CHUNK_LENGTH = 400;
 export const MAX_SENTENCES = 100;
 const DEADLINE_MS = 15_000;
-
-function sha256(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
-}
 
 function splitWhitespace(text: string) {
   const leading = /^\s*/u.exec(text)?.[0] ?? '';
@@ -119,6 +123,11 @@ export class TranslationService {
   ): Promise<string | null> {
     const runs = await this.runs(text, language, options);
     if (!runs) return null;
+    const chunkOptions: ChunkOptions = {
+      target: options.target,
+      protectedTerms: options.protectedTerms ?? [],
+      glossary: options.glossary ?? builtInGlossary,
+    };
     let output = '';
     for (const run of runs) {
       for (const chunk of chunks(run.sentences)) {
@@ -127,7 +136,7 @@ export class TranslationService {
           output += original;
           continue;
         }
-        const result = await this.translateChunk(original, run.language, options, signal);
+        const result = await this.translateChunk(original, run.language, chunkOptions, signal);
         if (result === null) return null;
         output += result;
       }
@@ -157,22 +166,22 @@ export class TranslationService {
     return runs;
   }
 
-  private cacheKey(text: string, from: TranslationLanguage, to: TranslationLanguage, terms: readonly string[]): string {
-    return [sha256(text), from, to, this.translator.version, sha256([...terms].sort().join('\n'))].join(':');
+  private cacheKey(text: string, from: TranslationLanguage, { target, protectedTerms, glossary }: ChunkOptions): string {
+    const terms = sha256([...protectedTerms].sort().join('\n'));
+    return [sha256(text), from, target, this.translator.version, terms, glossary.version].join(':');
   }
 
   private async translateChunk(
     text: string,
     from: TranslationLanguage,
-    options: TranslateOptions,
+    options: ChunkOptions,
     signal: AbortSignal,
   ): Promise<string | null> {
     const { leading, core, trailing } = splitWhitespace(text);
-    const terms = options.protectedTerms ?? [];
-    const key = this.cacheKey(core, from, options.target, terms);
+    const key = this.cacheKey(core, from, options);
     const cached = this.cache.get(key);
     if (cached !== undefined) return leading + cached + trailing;
-    const translated = await this.translateCore(core, from, options.target, terms, signal);
+    const translated = await this.translateCore(core, from, options, signal);
     if (translated === null) return null;
     this.cache.set(key, translated);
     return leading + translated + trailing;
@@ -181,15 +190,14 @@ export class TranslationService {
   private async translateCore(
     text: string,
     from: TranslationLanguage,
-    to: TranslationLanguage,
-    protectedTerms: readonly string[],
+    { target: to, protectedTerms, glossary }: ChunkOptions,
     signal: AbortSignal,
   ): Promise<string | null> {
     const source = normalizeForTranslation(text, from);
     const options: MaskOptions = { protectedTerms, languages: { source: from, target: to } };
     const base = await this.engine(source, from, to, options, false, signal);
     if (base === null) return null;
-    const missing = missingTerms(source, base, from, to);
+    const missing = missingTerms(source, base, from, to, glossary);
     const substituted = substituteUntranslated(source, base, missing, to);
     let output = substituted.text;
     if (substituted.remaining.length > 0) {
