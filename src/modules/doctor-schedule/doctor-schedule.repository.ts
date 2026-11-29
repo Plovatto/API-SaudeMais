@@ -8,6 +8,7 @@ import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { Locale } from '../../lib/locale.js';
 import { civilPeriodIn, CLINIC_TIME_ZONE } from '../../lib/time.js';
 import { WEEKDAYS } from '../../lib/week.js';
+import { authorLocales } from '../content-translations/content-translations.authors.js';
 import type {
   CreatedTimeOff,
   Duration,
@@ -51,6 +52,7 @@ const timeOffColumns = {
 };
 
 export type StoredTimeOff = TimeOff & { id: string; sourceLocale: Locale | null };
+export type AuthoredTimeOff = StoredTimeOff & { authorLocale: Locale | null };
 
 export class DoctorScheduleRepository {
   constructor(private readonly db: Database) {}
@@ -134,7 +136,7 @@ export class DoctorScheduleRepository {
     });
   }
 
-  timeOff(doctorId: string, since: string): Promise<StoredTimeOff[] | undefined> {
+  timeOff(doctorId: string, since: string): Promise<AuthoredTimeOff[] | undefined> {
     return this.db.transaction(async (tx) => {
       const [profile] = await tx
         .select({ userId: doctorProfiles.userId })
@@ -142,7 +144,7 @@ export class DoctorScheduleRepository {
         .where(eq(doctorProfiles.userId, doctorId));
       if (!profile) return undefined;
       return tx
-        .select(timeOffColumns)
+        .select({ ...timeOffColumns, authorLocale: authorLocales.timeOffReasons })
         .from(doctorTimeOff)
         .where(and(eq(doctorTimeOff.doctorId, doctorId), gte(doctorTimeOff.date, since)))
         .orderBy(asc(doctorTimeOff.date));

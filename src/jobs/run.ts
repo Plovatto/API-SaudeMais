@@ -15,6 +15,14 @@ const jobs: Record<string, (db: Database, pool: pg.Pool) => Promise<unknown>> = 
     await mail.drain();
   },
   'source-locales': (db, pool) => createSourceLocaleBackfill(db).runExclusive(pool),
+  'machine-translations': async (db, pool) => {
+    const { prefill, translation } = createModulesFromEnv(env, db, new MailQueue(createMailer(env, logger), logger));
+    try {
+      await prefill.runExclusive(pool);
+    } finally {
+      await translation.close();
+    }
+  },
 };
 
 const [job = ''] = process.argv.slice(2);

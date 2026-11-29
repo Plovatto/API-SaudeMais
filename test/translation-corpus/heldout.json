@@ -119,6 +119,13 @@
   {"id":"mx-05","text":"Olá, soy argentina. Necesito turno para mañana.","language":"mixed","authorLocale":"es","category":"mixed","segments":[{"text":"Olá, soy argentina.","language":"es"},{"text":"Necesito turno para mañana.","language":"es"}]},
   {"id":"mx-06","text":"Estou com dor no peito. Please call me back ASAP.","language":"mixed","authorLocale":"pt","category":"mixed","segments":[{"text":"Estou com dor no peito.","language":"pt"},{"text":"Please call me back ASAP.","language":"en"}]},
 
+  {"id":"pt-57","text":"Não sei, não quero","language":"pt","authorLocale":"pt","category":"short","references":{"en":"I don't know, I don't want to","es":"No sé, no quiero"}},
+  {"id":"pt-58","text":"Obrigado, não quero.","language":"pt","authorLocale":"pt","category":"short","references":{"en":"Thank you, I don't want to."}},
+  {"id":"pt-59","text":"Não sabemos, não queremos.","language":"pt","authorLocale":"pt","category":"cancellation","references":{"en":"We don't know, we don't want to."}},
+  {"id":"pt-60","text":"EU QUERO REMARCAR PARA AMANHÃ","language":"pt","authorLocale":"pt","category":"booking-note","references":{"en":"I WANT TO RESCHEDULE FOR TOMORROW"}},
+  {"id":"pt-61","text":"PRIMEIRA COISA QUE VERÃO SERÁ O MÉDICO","language":"pt","authorLocale":"pt","category":"announcement","references":{"en":"THE FIRST THING YOU WILL SEE WILL BE THE DOCTOR"}},
+  {"id":"pt-62","text":"oi oi oi","language":"pt","authorLocale":"pt","category":"short","references":{"en":"hi hi hi"}},
+
   {"id":"nu-01","text":"500 mg","language":null,"authorLocale":"pt","category":"untranslatable"},
   {"id":"nu-02","text":"TSH","language":null,"authorLocale":"pt","category":"untranslatable"},
   {"id":"nu-03","text":"HbA1c 6,5%","language":null,"authorLocale":"pt","category":"untranslatable"},

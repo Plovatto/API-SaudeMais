@@ -10,9 +10,10 @@ import {
 import { translationLanguages } from '@/translation/languages.js';
 import { mask, unmask } from '@/translation/masking.js';
 import { normalizeForTranslation } from '@/translation/normalization.js';
-import { protectedSpans } from '@/translation/protection.js';
+import { protectedSpans, shoutLike, titleCaseNames } from '@/translation/protection.js';
+import { repeatedWord } from '@/translation/repair.js';
 import { joinSentences, splitSentences } from '@/translation/segments.js';
-import { fold } from '@/translation/text.js';
+import { fold, isShouting, sentenceCase } from '@/translation/text.js';
 import { loadCorpus } from '../scripts/translation-corpus.js';
 
 const corpora = [...loadCorpus('golden'), ...loadCorpus('heldout')];
@@ -50,6 +51,49 @@ describe('protectedSpans', () => {
 
   it('does not treat a shouted sentence as a list of codes', () => {
     expect(protectedTexts('NÃO VOU PODER IR NA CONSULTA')).toEqual([]);
+  });
+});
+
+describe('shouted text', () => {
+  it('recognizes mostly uppercase text and leaves acronyms and single shouted words alone', () => {
+    expect(isShouting('EU QUERO REMARCAR A CONSULTA')).toBe(true);
+    expect(isShouting('PRIMEIRA COISA QUE VERÃO SERÁ O MÉDICO: ana@x.com')).toBe(true);
+    expect(isShouting('Exame de TSH e HbA1c')).toBe(false);
+    expect(isShouting('URGENTE')).toBe(false);
+  });
+
+  it('writes shouted text in sentence case and shouts a translation back, keeping lowercase tokens', () => {
+    expect(sentenceCase('NÃO SEI. EU QUERO O MÉDICO, ana@x.com')).toBe('Não sei. Eu quero o médico, ana@x.com');
+    expect(shoutLike('ESCREVA PARA ana@x.com', 'Write to ana@x.com')).toBe('WRITE TO ana@x.com');
+  });
+
+  it('restores only protected values, never pieces of translated words', () => {
+    expect(shoutLike('CONSULTA de ROTINA PARA O PACIENTE', 'Routine appointment with the department')).toBe(
+      'ROUTINE APPOINTMENT WITH THE DEPARTMENT',
+    );
+    expect(shoutLike('LIGAR PARA joao@x.com HOJE', 'Call joao@x.com today; Joao@x.compiled')).toBe(
+      'CALL joao@x.com TODAY; JOAO@X.COMPILED',
+    );
+  });
+});
+
+describe('repeatedWord', () => {
+  it('only treats a text made of one repeated word as a repetition', () => {
+    expect(repeatedWord('oi oi, oi!')?.expand('Hi')).toBe('hi hi, hi!');
+    for (const text of ['casa a casa', 'dia a dia', 'mãe e mãe', 'oi oi o i oi']) expect(repeatedWord(text), text).toBeNull();
+  });
+});
+
+describe('titleCaseNames', () => {
+  it('keeps place names that start with a saint, title or district word', () => {
+    expect(titleCaseNames('Unidade São Lucas')).toEqual(['São Lucas']);
+    expect(titleCaseNames('Laboratório Dom Pedro II')).toEqual(['Dom Pedro II']);
+    expect(titleCaseNames('Unidade Vila Mariana e Clínica Santa Maria da Serra')).toEqual([
+      'Vila Mariana',
+      'Santa Maria da Serra',
+    ]);
+    expect(titleCaseNames('Unidade Central')).toEqual([]);
+    expect(titleCaseNames('Medicina Esportiva')).toEqual([]);
   });
 });
 
@@ -126,6 +170,14 @@ describe('normalizeForTranslation', () => {
     expect(normalizeForTranslation('vitamina D baixa e vitamina d alta, exame d urina', 'pt')).toBe(
       'vitamina D baixa e vitamina d alta, exame de urina',
     );
+  });
+
+  it('gives elliptical first person negations after a comma their subject so the verb is not dropped', () => {
+    expect(normalizeForTranslation('Não sei, não quero', 'pt')).toBe('Não sei, eu não quero');
+    expect(normalizeForTranslation('Obrigado; não posso.', 'pt')).toBe('Obrigado; eu não posso.');
+    expect(normalizeForTranslation('Não sabemos, não queremos!', 'pt')).toBe('Não sabemos, nós não queremos!');
+    expect(normalizeForTranslation('Não sei, não quero ir', 'pt')).toBe('Não sei, não quero ir');
+    expect(normalizeForTranslation('Ele sabe, não quer', 'pt')).toBe('Ele sabe, não quer');
   });
 
   it('expands Spanish and English abbreviations', () => {

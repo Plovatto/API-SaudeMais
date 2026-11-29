@@ -16,6 +16,7 @@ import {
   viewOf,
 } from '../bookings/bookings.repository.js';
 import { catalogName, examPreparation } from '../catalog/catalog.names.js';
+import { authorLocales } from '../content-translations/content-translations.authors.js';
 import type { Untranslated } from '../bookings/bookings.texts.js';
 import { hoursOf } from '../doctor-schedule/doctor-schedule.repository.js';
 import { bookingWindow, slotPolicy } from '../doctors/doctors.repository.js';
@@ -186,6 +187,7 @@ export class ExamBookingsRepository {
           endsAt: bookings.endsAt,
           notes: bookings.notes,
           notesLocale: bookings.notesSourceLocale,
+          notesAuthor: authorLocales.bookingNotes,
           examType: {
             id: examTypes.id,
             name: catalogName('exam_type', locale),
