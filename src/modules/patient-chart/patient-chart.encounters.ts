@@ -10,7 +10,7 @@ import { clinicalNotes, examRequests, followUpRecommendations } from '../../data
 import { isoOrNull } from '../../lib/time.js';
 import { metricColumns } from '../appointments/appointments.repository.js';
 import { cancellationColumns, cancellationOf } from '../bookings/bookings.repository.js';
-import { catalogName } from '../catalog/catalog.names.js';
+import { catalogName, readerExamTypeColumns } from '../catalog/catalog.names.js';
 import {
   EXAM_REOPENED_BY,
   FOLLOW_UP_REOPENED_BY,
@@ -71,7 +71,7 @@ async function examDetails({ tx, now, locale }: ChartScope, ids: string[]) {
       id: bookings.id,
       at: bookings.startsAt,
       status: effectiveStatus(now),
-      examType: { id: examTypes.id, name: catalogName('exam_type', locale), kind: examTypes.kind },
+      examType: readerExamTypeColumns(locale),
       unit: { id: units.id, name: catalogName('unit', locale) },
     })
     .from(bookings)
@@ -98,7 +98,7 @@ async function careRecords({ tx, now, locale }: ChartScope, ids: string[]) {
     .select({
       bookingId: examRequests.bookingId,
       id: examRequests.id,
-      examType: { id: examTypes.id, name: catalogName('exam_type', locale), kind: examTypes.kind },
+      examType: readerExamTypeColumns(locale),
       note: examRequests.note,
       noteLocale: examRequests.noteSourceLocale,
       status: statusOf(examRequests.fulfilledBookingId, EXAM_REOPENED_BY, now),

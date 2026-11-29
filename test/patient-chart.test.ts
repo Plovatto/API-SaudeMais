@@ -305,9 +305,12 @@ describe('GET /api/doctor/patients/:patientId/encounters', () => {
     expect((await exams(doctor.token, {}, otherPatient).expect(403)).body).toMatchObject({ code: 'FORBIDDEN_NO_LINK' });
   });
 
-  it('refuses patients', async () => {
-    expect((await encounters(context.patient).expect(403)).body).toMatchObject({ code: 'FORBIDDEN' });
-    expect((await exams(context.patient).expect(403)).body).toMatchObject({ code: 'FORBIDDEN' });
+  it('refuses patients and admins', async () => {
+    const admin = await createAdmin(context, 'admin.atendimentos@email.com');
+    for (const token of [context.patient, admin]) {
+      expect((await encounters(token).expect(403)).body).toMatchObject({ code: 'FORBIDDEN' });
+      expect((await exams(token).expect(403)).body).toMatchObject({ code: 'FORBIDDEN' });
+    }
   });
 });
 

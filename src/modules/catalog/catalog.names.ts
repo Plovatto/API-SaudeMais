@@ -47,3 +47,9 @@ export const examPreparation = (locale: ReaderLocale) =>
     },
     locale,
   )}`;
+
+export const readerExamTypeColumns = (locale: ReaderLocale) => ({
+  id: examTypes.id,
+  name: catalogName('exam_type', locale),
+  kind: examTypes.kind,
+});

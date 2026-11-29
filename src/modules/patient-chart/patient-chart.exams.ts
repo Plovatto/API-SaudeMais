@@ -6,9 +6,9 @@ import { examResults } from '../../database/schema/exam-results.js';
 import { users } from '../../database/schema/users.js';
 import { examRequests } from '../../database/schema/visit-records.js';
 import { hasResult } from '../bookings/bookings.repository.js';
-import { catalogName } from '../catalog/catalog.names.js';
+import { catalogName, readerExamTypeColumns } from '../catalog/catalog.names.js';
 import { EXAM_REOPENED_BY, requestNoteText, statusOf } from '../visit-records/visit-records.repository.js';
-import { cursorOf, idKey, ordered, pageOf, type ChartRow, type ChartScope } from './patient-chart.keyset.js';
+import { cursorOf, idKey, ordered, pageOf, withTexts, type ChartRow, type ChartScope } from './patient-chart.keyset.js';
 import type { ChartExam, ExamFilter } from './patient-chart.model.js';
 import { latestResults } from './patient-chart.results.js';
 
@@ -39,7 +39,7 @@ async function requestRows(scope: ChartScope, status: ExamFilter) {
       id: examRequests.id,
       at: examRequests.createdAt,
       progress,
-      examType: { id: examTypes.id, name: catalogName('exam_type', locale), kind: examTypes.kind },
+      examType: readerExamTypeColumns(locale),
       appointmentId: examRequests.bookingId,
       doctor: { id: requestDoctors.id, fullName: requestDoctors.fullName },
       note: examRequests.note,
@@ -72,7 +72,7 @@ async function requestRows(scope: ChartScope, status: ExamFilter) {
           : null,
       result: null,
     } satisfies ChartExam,
-    texts: { sources: [requestNoteText('exam_request', row.id, note, noteLocale)] },
+    noteSources: [requestNoteText('exam_request', row.id, note, noteLocale)],
   }));
 }
 
@@ -93,7 +93,7 @@ async function bookingRows(scope: ChartScope, status: ExamFilter) {
       id: bookings.id,
       at: bookings.startsAt,
       progress: bookingProgress,
-      examType: { id: examTypes.id, name: catalogName('exam_type', locale), kind: examTypes.kind },
+      examType: readerExamTypeColumns(locale),
       status: sql<BookingStatus>`${bookings.status}`,
       unit: { id: units.id, name: catalogName('unit', locale) },
     })
@@ -133,18 +133,14 @@ export async function readExams(scope: ChartScope, status: ExamFilter) {
     page.rows.flatMap((row) => (row.examId ? [row.examId] : [])),
   );
   const rows = page.rows.map((row): ChartRow<ChartExam> => {
-    const entry = { ...row.entry, result: (row.examId && results.get(row.examId)) || null };
-    const sources = 'texts' in row ? row.texts.sources : [];
-    return {
-      entry,
-      cursor: row.cursor,
-      ...(entry.request && {
-        texts: {
-          sources,
-          apply: ([note = null]) => ({ ...entry, request: entry.request && { ...entry.request, note } }),
-        },
-      }),
-    };
+    const entry: ChartExam = { ...row.entry, result: (row.examId && results.get(row.examId)) || null };
+    const texts = withTexts(entry, [
+      {
+        sources: 'noteSources' in row ? row.noteSources : [],
+        put: (current, [note = null]) => ({ ...current, request: current.request && { ...current.request, note } }),
+      },
+    ]);
+    return { entry, cursor: row.cursor, ...(texts && { texts }) };
   });
   return { rows, nextCursor: page.nextCursor };
 }
