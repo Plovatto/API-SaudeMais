@@ -21,6 +21,7 @@ import {
 import type { Untranslated } from '../bookings/bookings.texts.js';
 import { slotContext, type SlotContext } from '../doctors/doctors.repository.js';
 import type { Appointment, HealthMetricsInput } from './appointments.model.js';
+import { shownName } from '../users/user.repository.js';
 
 interface NewAppointment {
   patientId: string;
@@ -149,7 +150,7 @@ export class AppointmentsRepository {
         .select({
           ...bookingColumns(now, locale),
           visitType: sql<VisitType>`${bookings.visitType}`,
-          patient: { id: users.id, fullName: users.fullName },
+          patient: { id: users.id, fullName: shownName() },
           doctor: { id: doctorUsers.id, fullName: doctorUsers.fullName },
           createdAt: bookings.createdAt,
           rescheduleCount: bookings.rescheduleCount,

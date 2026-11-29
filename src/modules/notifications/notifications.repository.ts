@@ -4,7 +4,7 @@ import { notifications } from '../../database/schema/notifications.js';
 import { users, type Role } from '../../database/schema/users.js';
 import { pageOf, type Page, type Pagination } from '../../lib/pagination.js';
 import { isoOrNull } from '../../lib/time.js';
-import { hasRole } from '../users/user.repository.js';
+import { hasRole, shownName } from '../users/user.repository.js';
 import type { Area, NotificationView } from './notifications.model.js';
 
 export type NewNotification = typeof notifications.$inferInsert;
@@ -22,7 +22,7 @@ function selectIn(db: Pick<Database, 'select'>, area: Area) {
       createdAt: notifications.createdAt,
       fullName: sql<
         string | null
-      >`case when ${notifications.type} = 'user_registered' then (select ${users.fullName} from ${users} where ${users.id} = (${notifications.params}->>'userId')::uuid) end`,
+      >`case when ${notifications.type} = 'user_registered' then (select ${shownName()} from ${users} where ${users.id} = (${notifications.params}->>'userId')::uuid) end`,
     })
     .from(notifications)
     .where(ofArea(area))

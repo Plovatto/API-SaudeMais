@@ -1,7 +1,10 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { users } from '@/database/schema/users.js';
+import { runWithLocale } from '@/lib/locale-context.js';
 import { ANONYMIZED_NAME } from '@/modules/privacy/privacy.repository.js';
+import { shownName } from '@/modules/users/user.repository.js';
 import { EXAMPLE_MULTI } from '@/modules/seed/seed.data.js';
 import { createDoctor, doctorNamed, setupClinic, type Clinic, type Doctor } from './support/doctors.js';
 import { as, createAdmin, login, registerAndLogin, signUp } from './support/users.js';
@@ -240,6 +243,10 @@ describe('POST /api/me/deletion', () => {
     expect(rename.status).toBe(409);
     expect(reset.status).toBe(409);
     expect(reset.body).toMatchObject({ code: 'ACCOUNT_ANONYMIZED' });
+    const nameIn = (locale: 'pt' | 'en') =>
+      runWithLocale(locale, () => context.db.select({ name: shownName() }).from(users).where(eq(users.id, id)));
+    expect(await nameIn('pt')).toEqual([{ name: 'Conta excluída' }]);
+    expect(await nameIn('en')).toEqual([{ name: 'Deleted account' }]);
     expect((audit.body as { items: { action: string; actor: unknown }[] }).items).toContainEqual(
       expect.objectContaining({ action: 'user.anonymized', actor: null }),
     );

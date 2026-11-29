@@ -1,6 +1,8 @@
 import type { FieldConflict } from '../../lib/app-error.js';
 import type { Message } from '../../lib/messages.js';
 
+export const deletedAccountName: Message = { pt: 'Conta excluída', en: 'Deleted account' };
+
 export const sessionNotFound: Message = { pt: 'Sessão não encontrada.', en: 'Session not found.' };
 
 export const currentSession = {
