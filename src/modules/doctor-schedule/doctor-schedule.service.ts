@@ -18,7 +18,7 @@ import type {
   TimeOff,
   UnitHour,
 } from './doctor-schedule.model.js';
-import type { DoctorScheduleRepository, StoredTimeOff } from './doctor-schedule.repository.js';
+import type { AuthoredTimeOff, DoctorScheduleRepository } from './doctor-schedule.repository.js';
 
 const DEFAULT_RANGES = [
   { startMin: 8 * 60, endMin: 12 * 60 },
@@ -134,14 +134,15 @@ export class DoctorScheduleService {
     return { date: result.date, reason: result.reason, warnings: result.warnings };
   }
 
-  private reasonsOf(entries: readonly StoredTimeOff[]): Promise<(string | null)[]> {
+  private reasonsOf(entries: readonly AuthoredTimeOff[]): Promise<(string | null)[]> {
     return this.freeText.translate(
-      entries.map(({ id, reason, sourceLocale }) => ({
+      entries.map(({ id, reason, sourceLocale, authorLocale }) => ({
         entity: 'doctor_time_off',
         id,
         field: 'reason',
         text: reason,
         sourceLocale,
+        authorLocale,
       })),
     );
   }

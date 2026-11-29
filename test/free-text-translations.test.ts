@@ -110,6 +110,7 @@ describe('appointment notes', () => {
 
     const inEnglish = (await show(booked.token, booked.id, 'en')).body as Booking;
     await context.modules.freeText.settled();
+    await context.modules.prefill.settled();
     expect(inEnglish.notes).toBe(booked.notes);
     expect(inEnglish.notes).toMatch(/^\[en\] /);
     expect(engine.calls.length).toBeGreaterThan(0);
@@ -118,10 +119,21 @@ describe('appointment notes', () => {
     ]);
   });
 
+  it('translates shouted notes in sentence case and shouts the translation back', async () => {
+    const booked = await appointmentWith('EU VOU CHEGAR ATRASADO HOJE');
+
+    expect(await storedLocale(booked.id)).toMatchObject({ notes: 'pt' });
+    const inEnglish = (await show(booked.token, booked.id, 'en')).body as Booking;
+
+    expect(inEnglish.notes).toBe('[EN] EU VOU CHEGAR ATRASADO HOJE');
+    expect(engine.calls).toContain('Eu vou chegar atrasado hoje');
+  });
+
   it('serves the cached translation without calling the engine again', async () => {
     const booked = await appointmentWith('Chego um pouco atrasado porque trabalho longe da clínica.');
     await show(booked.token, booked.id, 'en');
     await context.modules.freeText.settled();
+    await context.modules.prefill.settled();
     await context.db.execute(
       sql`update content_translations set text = 'Cached text from the database.' where entity_id = ${booked.id}`,
     );
@@ -166,6 +178,7 @@ describe('appointment notes', () => {
       'Gostaria de receber o pedido de exames impresso na consulta.',
     );
     await context.modules.freeText.settled();
+    await context.modules.prefill.settled();
     expect(await machineRows(down.id)).toEqual([]);
     expect(await machineRows(broken.id)).toEqual([]);
   });
@@ -200,6 +213,7 @@ describe('appointment notes', () => {
     const booked = await appointmentWith('Sinto tontura quando fico muito tempo em pé.');
     await show(booked.token, booked.id, 'en');
     await context.modules.freeText.settled();
+    await context.modules.prefill.settled();
     expect(await machineRows(booked.id)).toHaveLength(1);
 
     await context.db.execute(sql`update bookings set notes = 'Sinto tontura ao levantar.' where id = ${booked.id}`);
@@ -251,21 +265,23 @@ describe('announcements feed', () => {
       ).body as { items: { id: string; title: string; body: string }[] }
     ).items;
 
-  const announce = async (title: string, body: string) =>
-    (
-      await request(context.app)
-        .post('/api/admin/announcements')
-        .set(as(admin))
-        .set('Accept-Language', 'pt-BR')
-        .send({ title, body, audienceRoles: ['patient'] })
-        .expect(201)
-    ).body as { id: string };
+  const announce = async (title: string, body: string) => {
+    const response = await request(context.app)
+      .post('/api/admin/announcements')
+      .set(as(admin))
+      .set('Accept-Language', 'pt-BR')
+      .send({ title, body, audienceRoles: ['patient'] })
+      .expect(201);
+    await context.modules.prefill.settled();
+    return response.body as { id: string };
+  };
 
   it('uses the reviewed translation over the machine one', async () => {
     const created = await announce('Vacinação contra a gripe', 'A campanha de vacinação começa na próxima semana.');
     const machine = (await feed('en')).find((item) => item.id === created.id);
     expect(machine?.title).toMatch(/^\[en\] /);
     await context.modules.freeText.settled();
+    await context.modules.prefill.settled();
 
     await request(context.app)
       .patch(`/api/admin/announcements/${created.id}`)
@@ -283,6 +299,7 @@ describe('announcements feed', () => {
     const created = await announce('Horário especial', 'A recepção abre mais tarde na segunda-feira.');
     await feed('en');
     await context.modules.freeText.settled();
+    await context.modules.prefill.settled();
     engine.calls = [];
 
     await request(context.app)
@@ -399,6 +416,8 @@ describe('machine text length', () => {
         .send({ title: 'Aviso curto', body: 'Texto do aviso.', audienceRoles: ['patient'] })
         .expect(201)
     ).body as { id: string };
+    await context.modules.prefill.settled();
+    await context.db.execute(sql`delete from content_translations where entity_id = ${announcement.id}`);
     const insert = (entity: string, entityId: string, field: string, origin: string, length: number) =>
       context.db.execute(sql`
         insert into content_translations (entity_type, entity_id, field, locale, text, origin, source_locale, source_hash)
