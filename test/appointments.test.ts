@@ -93,6 +93,7 @@ describe('POST /api/appointments', () => {
       doctor: { id: carlos.id, fullName: 'Dr. Carlos Mendes' },
       specialty: carlos.specialty,
       unit: carlos.unit,
+      attendanceConfirmedAt: null,
       cancellation: null,
       createdAt: START.toISOString(),
       patientActions: {
@@ -102,6 +103,7 @@ describe('POST /api/appointments', () => {
         canReschedule: true,
         rescheduleBlockedReason: null,
         reschedulesLeft: 2,
+        canConfirmAttendance: false,
       },
       doctorActions: null,
       metrics: null,
