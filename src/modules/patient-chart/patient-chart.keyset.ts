@@ -18,6 +18,7 @@ export interface TimelineScope {
   now: Date;
   locale: Locale;
   after: TimelineCursor | undefined;
+  mayReadRecords: boolean;
   limit: number;
 }
 

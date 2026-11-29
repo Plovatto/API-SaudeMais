@@ -36,20 +36,21 @@ export const NOTE_FIELDS = {
 
 const noteKeys = Object.keys(NOTE_FIELDS) as (keyof NoteTexts)[];
 
-export const noteFreeTexts = (
-  bookingId: string,
-  note: NoteTexts,
-  sourceLocale: Locale,
-  protectedTerms?: readonly string[],
-): FreeText[] =>
+export const noteFreeTexts = (bookingId: string, note: NoteTexts, sourceLocale: Locale): FreeText[] =>
   noteKeys.map((key) => ({
     entity: 'clinical_note',
     id: bookingId,
     field: NOTE_FIELDS[key],
     text: note[key],
     sourceLocale,
-    ...(protectedTerms && { protectedTerms }),
   }));
+
+export const requestNoteText = (
+  entity: 'exam_request' | 'follow_up',
+  id: string,
+  text: string | null,
+  sourceLocale: FreeText['sourceLocale'],
+): FreeText => ({ entity, id, field: 'note', text, sourceLocale });
 
 export const notesFrom = (texts: readonly (string | null)[]): NoteTexts => ({
   chiefComplaint: texts[0] ?? null,

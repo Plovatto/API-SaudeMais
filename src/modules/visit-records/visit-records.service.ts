@@ -18,6 +18,7 @@ import {
   NOTE_FIELDS,
   noteFreeTexts,
   notesFrom,
+  requestNoteText,
   patientInstructionsOf,
   type NoteTexts,
   type RecordLocales,
@@ -96,16 +97,8 @@ export class VisitRecordsService {
     const noteTexts: FreeText[] = note ? noteFreeTexts(bookingId, note, note.sourceLocale) : [];
     const translated = await this.freeText.translate([
       ...noteTexts,
-      ...requests.map((item) => ({
-        entity: 'exam_request' as const,
-        id: item.id,
-        field: 'note',
-        text: item.note,
-        sourceLocale: item.noteLocale,
-      })),
-      ...(followUp
-        ? [{ entity: 'follow_up' as const, id: bookingId, field: 'note', text: followUp.note, sourceLocale: followUp.noteLocale }]
-        : []),
+      ...requests.map((item) => requestNoteText('exam_request', item.id, item.note, item.noteLocale)),
+      ...(followUp ? [requestNoteText('follow_up', bookingId, followUp.note, followUp.noteLocale)] : []),
     ]);
     const textAt = (index: number) => translated[index] ?? null;
     if (note && audited) {

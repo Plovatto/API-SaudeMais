@@ -3,7 +3,7 @@ import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
 import { insertExam, offerOf } from './support/exams.js';
-import { valueOf } from './support/lab.js';
+import { rowsOf, valueOf } from './support/lab.js';
 import { insertAppointment, REPORT_PATIENT } from './support/report-bookings.js';
 import { as } from './support/users.js';
 import { TranslationService, type Translator } from '@/translation/index.js';
@@ -80,13 +80,13 @@ beforeAll(async () => {
     startsAt: new Date('2026-11-18T12:00:00.000Z'),
     status: 'confirmed',
   });
-  fulfilledRequest = await insertRequest(ownVisit, hemograma.examTypeId, '2026-11-10T13:31:00Z', exam.id);
+  fulfilledRequest = await insertRequest(ownVisit, hemograma.examTypeId, '2026-11-10T13:30:00Z', exam.id);
   openRequest = await insertRequest(ownVisit, await examTypeOf('glicemia'), '2026-11-10T13:32:00Z', null);
   await context.db.execute(sql`
     insert into follow_up_recommendations (booking_id, patient_id, specialty_id, due_on, note, note_source_locale,
       created_at, updated_at)
-    select id, patient_id, specialty_id, '2026-12-20', 'Trazer exames', 'pt', '2026-11-10T13:33:00Z',
-      '2026-11-10T13:33:00Z'
+    select id, patient_id, specialty_id, '2026-12-20', 'Trazer exames', 'pt', '2026-11-10T13:30:00Z',
+      '2026-11-10T13:30:00Z'
     from bookings where id = ${ownVisit}
   `);
 }, 60_000);
@@ -94,12 +94,12 @@ beforeAll(async () => {
 const timeline = (token: string, query: Record<string, string | number> = {}) =>
   request(context.app).get(`/api/doctor/patients/${patientId}/timeline`).query(query).set(as(token));
 
-const allEntries = async () => {
+const allEntries = async (token = doctor.token, limit = 4) => {
   const entries: Entry[] = [];
   let cursor: string | null = null;
   do {
-    const query: Record<string, string | number> = cursor ? { limit: 4, cursor } : { limit: 4 };
-    const page = (await timeline(doctor.token, query).expect(200)).body as { items: Entry[]; nextCursor: string | null };
+    const query: Record<string, string | number> = cursor ? { limit, cursor } : { limit };
+    const page = (await timeline(token, query).expect(200)).body as { items: Entry[]; nextCursor: string | null };
     entries.push(...page.items);
     cursor = page.nextCursor;
   } while (cursor);
@@ -172,15 +172,15 @@ describe('care records in the patient timeline', () => {
     );
   });
 
-  it('keeps the merged order and the cursor across every entry type', async () => {
-    const entries = await allEntries();
+  it('keeps the merged order and the cursor across every entry type, even on the same instant', async () => {
+    const entries = await allEntries(doctor.token, 1);
 
     expect(entries.map(({ type, at }) => `${type}@${at}`)).toEqual([
       'exam@2026-11-18T12:00:00.000Z',
-      'follow_up@2026-11-10T13:33:00.000Z',
       'exam_request@2026-11-10T13:32:00.000Z',
-      'exam_request@2026-11-10T13:31:00.000Z',
       'clinical_note@2026-11-10T13:30:00.000Z',
+      'exam_request@2026-11-10T13:30:00.000Z',
+      'follow_up@2026-11-10T13:30:00.000Z',
       'appointment@2026-11-10T13:00:00.000Z',
       'clinical_note@2026-10-01T13:30:00.000Z',
       'appointment@2026-10-01T13:00:00.000Z',
@@ -199,6 +199,32 @@ describe('care records in the patient timeline', () => {
     });
     expect(items.find((entry) => entry.type === 'exam_request')).toMatchObject({ note: TRANSLATED });
     expect(items.find((entry) => entry.type === 'follow_up')).toMatchObject({ note: TRANSLATED });
+  });
+
+  it('audits each clinical note read through the timeline', async () => {
+    await timeline(doctor.token).expect(200);
+
+    const audits = await rowsOf<{ entity_id: string }>(
+      context.db,
+      sql`select distinct entity_id from audit_logs
+        where action = 'clinical_note.read' and entity_type = 'clinical_note' and actor_id = ${doctor.id}`,
+    );
+    expect(audits.map((row) => row.entity_id).sort()).toEqual([ownVisit, otherVisit].sort());
+  });
+
+  it.each([
+    ['a pending request', 'pending', 'Dr. Pedido Futuro', '88803', '2026-12-15T13:00:00Z'],
+    ['a confirmed visit still to come', 'confirmed', 'Dr. Consulta Futura', '88804', '2026-12-16T13:00:00Z'],
+  ])('keeps the care records of other doctors from a doctor linked only by %s', async (_link, status, name, crm, startsAt) => {
+    const linked = await createDoctor(context, `${crm}@email.com`, name, crm);
+    await appointment(startsAt, status, name);
+
+    const types = (await allEntries(linked.token)).map((entry) => entry.type);
+
+    expect(types).toContain('appointment');
+    expect(types).not.toContain('clinical_note');
+    expect(types).not.toContain('exam_request');
+    expect(types).not.toContain('follow_up');
   });
 
   it('hides the care records from a doctor without a care link', async () => {
