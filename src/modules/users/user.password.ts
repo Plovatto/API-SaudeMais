@@ -1,8 +1,12 @@
 import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 import { AppError } from '../../lib/app-error.js';
+import type { Message } from '../../lib/messages.js';
 import { QueueFullError, Semaphore } from '../../lib/semaphore.js';
 
-export const SERVER_BUSY_MESSAGE = 'O servidor está ocupado. Tente de novo em instantes.';
+export const SERVER_BUSY_MESSAGE: Message = {
+  pt: 'O servidor está ocupado. Tente de novo em instantes.',
+  en: 'The server is busy. Try again in a moment.',
+};
 
 const KEY_LENGTH = 64;
 const SALT_LENGTH = 16;

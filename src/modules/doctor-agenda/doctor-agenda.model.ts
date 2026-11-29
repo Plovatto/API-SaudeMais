@@ -2,6 +2,7 @@ import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { countSchema, nullableRef } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
+import { localized } from '../../lib/messages.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { searchText } from '../../lib/search.js';
 import { appointmentSchema, doctorActionsSchema, person } from '../appointments/appointments.model.js';
@@ -14,7 +15,10 @@ export const doctorAppointmentsQuery = paginationQuery
   .extend({
     tab: z
       .enum(agendaTabs, {
-        error: 'Escolha entre a confirmar, confirmadas, aguardando registro, histórico e todas.',
+        ...localized({
+          pt: 'Escolha entre a confirmar, confirmadas, aguardando registro, histórico e todas.',
+          en: 'Choose between to confirm, confirmed, awaiting record, history and all.',
+        }),
       })
       .default('pending')
       .openapi({

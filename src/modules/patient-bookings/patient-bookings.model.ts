@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { bookingKinds, bookingStatuses } from '../../database/schema/bookings.js';
 import { nullableRef } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
+import { localized } from '../../lib/messages.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import {
   bookingActionsSchema,
@@ -17,16 +18,22 @@ import { notificationSchema } from '../notifications/notifications.model.js';
 const bookingScopes = ['upcoming', 'past'] as const;
 
 export const patientBookingsQuery = paginationQuery.extend({
-  scope: z.enum(bookingScopes, { error: 'Escolha entre agendados e realizados.' }).default('upcoming').openapi({
+  scope: z.enum(bookingScopes, localized({
+    pt: 'Escolha entre agendados e realizados.',
+    en: 'Choose between upcoming and past.',
+  })).default('upcoming').openapi({
     description:
       'Aba da lista: agendados (`upcoming`, pendentes e confirmados que ainda não começaram, do mais próximo para o mais distante) ou realizados (`past`, todo o resto, do mais recente para o mais antigo).',
   }),
   kind: z
-    .enum(bookingKinds, { error: 'Escolha entre consulta e exame.' })
+    .enum(bookingKinds, localized({
+      pt: 'Escolha entre consulta e exame.',
+      en: 'Choose between appointment and exam.',
+    }))
     .optional()
     .openapi({ description: 'Só consultas (`appointment`) ou só exames (`exam`).' }),
   status: z
-    .enum(bookingStatuses, { error: 'Escolha uma situação válida.' })
+    .enum(bookingStatuses, localized({ pt: 'Escolha uma situação válida.', en: 'Choose a valid status.' }))
     .optional()
     .openapi({ description: 'Só agendamentos nesta situação, já com `expired` calculado.' }),
 });

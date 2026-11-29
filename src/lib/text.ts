@@ -1,5 +1,6 @@
 import '../docs/zod-extend.js';
 import { z } from 'zod';
+import { localized, type Message } from './messages.js';
 
 const lineControls = new Set(['\n', '\r', '\t']);
 
@@ -11,14 +12,23 @@ function hasControlCharacter(value: string, multiline = false): boolean {
   });
 }
 
-export function boundedText(label: string, min: number, max: number, { multiline = false } = {}) {
+export function boundedText(label: Message, min: number, max: number, { multiline = false } = {}) {
   return z
     .string()
     .trim()
-    .refine((value) => !hasControlCharacter(value, multiline), `${label} não pode ter caracteres de controle.`)
+    .refine(
+      (value) => !hasControlCharacter(value, multiline),
+      localized({
+        pt: `${label.pt} não pode ter caracteres de controle.`,
+        en: `${label.en} cannot contain control characters.`,
+      }),
+    )
     .refine(
       (value) => [...value].length >= min && [...value].length <= max,
-      `${label} precisa ter entre ${min} e ${max} caracteres.`,
+      localized({
+        pt: `${label.pt} precisa ter entre ${min} e ${max} caracteres.`,
+        en: `${label.en} must have between ${min} and ${max} characters.`,
+      }),
     )
     .openapi({ maxLength: max });
 }

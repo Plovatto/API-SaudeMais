@@ -2,11 +2,12 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import '../docs/zod-extend.js';
 import { z } from 'zod';
+import { localized } from './messages.js';
 
 export const searchText = z
   .string()
   .trim()
-  .max(120, 'A busca pode ter até 120 caracteres.')
+  .max(120, localized({ pt: 'A busca pode ter até 120 caracteres.', en: 'The search can have up to 120 characters.' }))
   .optional()
   .openapi({ example: 'maria' });
 

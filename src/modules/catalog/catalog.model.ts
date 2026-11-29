@@ -4,25 +4,35 @@ import { z } from 'zod';
 import { DEFAULT_ACTIVE_LIMIT, examKinds, MAX_ACTIVE_LIMIT } from '../../database/schema/catalog.js';
 import { registry } from '../../docs/registry.js';
 import { paginatedSchema } from '../../lib/pagination.js';
+import { localized } from '../../lib/messages.js';
 import { boundedText } from '../../lib/text.js';
 import { endMinute, endsAfterStart, startMinute, weekday, weekList } from '../../lib/week.js';
 import { phoneNumber } from '../users/user.model.js';
 
 export const MAX_BOOKING_HORIZON_DAYS = 365;
 
-const catalogName = boundedText('O nome', 2, 80);
+const catalogName = boundedText({ pt: 'O nome', en: 'The name' }, 2, 80);
 
 const duration = (min: number, max: number) =>
   z
     .number()
-    .int('Use minutos inteiros.')
-    .min(min, `A duração mínima é de ${min} minutos.`)
-    .max(max, `A duração máxima é de ${max} minutos.`)
-    .multipleOf(5, 'Use múltiplos de 5 minutos.');
+    .int(localized({ pt: 'Use minutos inteiros.', en: 'Use whole minutes.' }))
+    .min(
+      min,
+      localized({ pt: `A duração mínima é de ${min} minutos.`, en: `The minimum duration is ${min} minutes.` }),
+    )
+    .max(
+      max,
+      localized({ pt: `A duração máxima é de ${max} minutos.`, en: `The maximum duration is ${max} minutes.` }),
+    )
+    .multipleOf(5, localized({ pt: 'Use múltiplos de 5 minutos.', en: 'Use multiples of 5 minutes.' }));
 
 const nonEmpty = <T extends Record<string, unknown>>(data: T) =>
   Object.values(data).some((value) => value !== undefined);
-const nonEmptyIssue = { message: 'Envie pelo menos um campo para alterar.' };
+const nonEmptyIssue = localized({
+  pt: 'Envie pelo menos um campo para alterar.',
+  en: 'Send at least one field to update.',
+});
 
 export const offerParams = z.strictObject({ id: uuidParam, examTypeId: uuidParam });
 
@@ -32,7 +42,13 @@ const specialtyFields = {
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z]{3,10}$/, 'Use a sigla do conselho, de 3 a 10 letras.')
+    .regex(
+      /^[A-Z]{3,10}$/,
+      localized({
+        pt: 'Use a sigla do conselho, de 3 a 10 letras.',
+        en: 'Use the council acronym, from 3 to 10 letters.',
+      }),
+    )
     .openapi({ description: 'Conselho profissional da especialidade.', example: 'CRM' }),
   appointmentDurationMin: duration(10, 240).openapi({ description: 'Duração padrão da consulta.', example: 30 }),
 };
@@ -67,7 +83,7 @@ const unitHourSchema = endsAfterStart(
   }),
   'openMin',
   'closeMin',
-  'O fechamento precisa ser depois da abertura.',
+  { pt: 'O fechamento precisa ser depois da abertura.', en: 'Closing time must be after opening time.' },
 );
 
 const unitHours = weekList(unitHourSchema)
@@ -76,7 +92,7 @@ const unitHours = weekList(unitHourSchema)
 
 const unitFields = {
   name: catalogName.openapi({ example: 'Unidade Central' }),
-  address: boundedText('O endereço', 5, 200).openapi({ example: 'Rua das Flores, 123 - Centro' }),
+  address: boundedText({ pt: 'O endereço', en: 'The address' }, 5, 200).openapi({ example: 'Rua das Flores, 123 - Centro' }),
   phone: phoneNumber.openapi({ example: '(11) 3333-4444' }),
   hours: unitHours,
 };
@@ -115,12 +131,18 @@ const examTypeFields = {
   code: z
     .string()
     .trim()
-    .regex(/^[a-z][a-z0-9_]{1,39}$/, 'Use letras minúsculas, números e _, começando por letra.')
+    .regex(
+      /^[a-z][a-z0-9_]{1,39}$/,
+      localized({
+        pt: 'Use letras minúsculas, números e _, começando por letra.',
+        en: 'Use lowercase letters, numbers and _, starting with a letter.',
+      }),
+    )
     .openapi({ description: 'Código estável, usado na integração com o laboratório.', example: 'hemograma' }),
   name: catalogName.openapi({ example: 'Hemograma' }),
   kind: z.enum(examKinds).openapi({ description: '`lab` para exames laboratoriais, `imaging` para imagem.' }),
   durationMin: duration(5, 240).openapi({ example: 15 }),
-  preparationNotes: boundedText('O texto das orientações', 0, 1000, { multiline: true })
+  preparationNotes: boundedText({ pt: 'O texto das orientações', en: 'The instructions text' }, 0, 1000, { multiline: true })
     .nullable()
     .openapi({ example: 'Jejum de 8 horas.' }),
 };
@@ -155,8 +177,8 @@ export const saveOfferSchema = registry.register(
     capacityPerSlot: z
       .number()
       .int()
-      .min(1, 'A capacidade mínima é 1.')
-      .max(50, 'A capacidade máxima é 50.')
+      .min(1, localized({ pt: 'A capacidade mínima é 1.', en: 'The minimum capacity is 1.' }))
+      .max(50, localized({ pt: 'A capacidade máxima é 50.', en: 'The maximum capacity is 50.' }))
       .openapi({ description: 'Quantos exames iguais a unidade faz ao mesmo tempo.', example: 3 }),
     isActive: z.boolean().default(true),
   }),

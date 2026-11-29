@@ -162,6 +162,19 @@ describe('POST /api/appointments', () => {
     });
   });
 
+  it('answers the SLOT_TAKEN conflict in English when Accept-Language is en', async () => {
+    await book(context.patient, appointment(carlos, slot('2026-11-25', '14:00'))).expect(201);
+
+    const response = await book(context.examplePatient, appointment(carlos, slot('2026-11-25', '14:00'))).set('Accept-Language', 'en');
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      message: 'This time was just taken. Choose another slot.',
+      code: 'SLOT_TAKEN',
+      fields: { startsAt: 'This time was just taken. Choose another slot.' },
+    });
+  });
+
   it('answers 409 PATIENT_CONFLICT when the patient already has an overlapping booking', async () => {
     const patient = await signUp(context.app, 'conflito@email.com');
     await book(patient, appointment(carlos, slot('2026-11-26', '11:30'))).expect(201);

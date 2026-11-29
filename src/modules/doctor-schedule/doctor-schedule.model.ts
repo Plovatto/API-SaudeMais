@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { APPOINTMENT_DURATIONS } from '../../database/schema/doctor-profiles.js';
 import { MAX_TIME_OFF_REASON } from '../../database/schema/doctor-schedule.js';
 import { registry } from '../../docs/registry.js';
+import { localized } from '../../lib/messages.js';
 import { endMinute, endsAfterStart, startMinute, weekday, weekList } from '../../lib/week.js';
 import { civilDay } from '../doctors/doctors.model.js';
 
@@ -18,7 +19,7 @@ const rangeSchema = endsAfterStart(
   }),
   'startMin',
   'endMin',
-  'O fim precisa ser depois do início.',
+  { pt: 'O fim precisa ser depois do início.', en: 'The end must be after the start.' },
 );
 
 const daySchema = z.strictObject({
@@ -27,7 +28,10 @@ const daySchema = z.strictObject({
   ranges: z.array(rangeSchema).max(MAX_RANGES_PER_DAY),
 });
 
-const durationChoice = z.literal(APPOINTMENT_DURATIONS, 'Escolha 15, 20, 30, 45 ou 60 minutos.');
+const durationChoice = z.literal(
+  APPOINTMENT_DURATIONS,
+  localized({ pt: 'Escolha 15, 20, 30, 45 ou 60 minutos.', en: 'Choose 15, 20, 30, 45 or 60 minutes.' }),
+);
 
 export const saveScheduleSchema = registry.register(
   'SaveDoctorScheduleRequest',
@@ -113,7 +117,13 @@ export const createTimeOffSchema = registry.register(
     reason: z
       .string()
       .trim()
-      .max(MAX_TIME_OFF_REASON, `Use no máximo ${MAX_TIME_OFF_REASON} caracteres.`)
+      .max(
+        MAX_TIME_OFF_REASON,
+        localized({
+          pt: `Use no máximo ${MAX_TIME_OFF_REASON} caracteres.`,
+          en: `Use at most ${MAX_TIME_OFF_REASON} characters.`,
+        }),
+      )
       .optional()
       .openapi({ description: 'Motivo opcional, visível só para o médico.', example: 'Congresso de cardiologia' }),
   }),

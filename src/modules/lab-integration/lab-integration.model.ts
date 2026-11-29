@@ -2,6 +2,7 @@ import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { resultFlags, resultStatuses } from '../../database/schema/exam-results.js';
 import { registry } from '../../docs/registry.js';
+import { localized } from '../../lib/messages.js';
 import { paginatedSchema } from '../../lib/pagination.js';
 import { boundedText } from '../../lib/text.js';
 import { instant } from '../appointments/appointments.model.js';
@@ -13,12 +14,15 @@ const resultOutcomes = ['created', 'unchanged', 'amended'] as const;
 
 const examCode = z
   .string()
-  .regex(PUBLIC_CODE_PATTERN, 'Use o código do exame recebido na worklist.')
+  .regex(
+    PUBLIC_CODE_PATTERN,
+    localized({ pt: 'Use o código do exame recebido na worklist.', en: 'Use the exam code received in the worklist.' }),
+  )
   .openapi({ description: 'Código público do exame.', example: 'EX-7F3K2Q' });
 
 export const createClientSchema = registry.register(
   'CreateIntegrationClientRequest',
-  z.strictObject({ name: boundedText('O nome', 2, 80).openapi({ example: 'Laboratório Central' }) }),
+  z.strictObject({ name: boundedText({ pt: 'O nome', en: 'The name' }, 2, 80).openapi({ example: 'Laboratório Central' }) }),
 );
 
 export const integrationClientSchema = registry.register(
@@ -68,12 +72,12 @@ export const worklistSchema = registry.register(
 );
 
 export const resultItemSchema = z.strictObject({
-  name: boundedText('O nome do item', 1, 80).openapi({ example: 'Hemoglobina' }),
+  name: boundedText({ pt: 'O nome do item', en: 'The item name' }, 1, 80).openapi({ example: 'Hemoglobina' }),
   value: z
-    .union([z.number(), boundedText('O valor', 1, 40)])
+    .union([z.number(), boundedText({ pt: 'O valor', en: 'The value' }, 1, 40)])
     .openapi({ description: 'Número ou texto, como `Negativo`.', example: 13.8 }),
-  unit: boundedText('A unidade', 1, 20).nullable().default(null).openapi({ example: 'g/dL' }),
-  referenceRange: boundedText('A faixa de referência', 1, 60)
+  unit: boundedText({ pt: 'A unidade', en: 'The unit' }, 1, 20).nullable().default(null).openapi({ example: 'g/dL' }),
+  referenceRange: boundedText({ pt: 'A faixa de referência', en: 'The reference range' }, 1, 60)
     .nullable()
     .default(null)
     .openapi({ example: '12,0 a 16,0' }),
@@ -84,7 +88,7 @@ export const resultInputSchema = registry.register(
   'LabResultRequest',
   z
     .strictObject({
-      externalId: boundedText('O externalId', 1, 64).openapi({
+      externalId: boundedText({ pt: 'O externalId', en: 'The externalId' }, 1, 64).openapi({
         description: 'Identificador do resultado no laboratório; o mesmo em reenvios e retificações.',
         example: 'LAB-2026-000123',
       }),
@@ -92,20 +96,26 @@ export const resultInputSchema = registry.register(
       status: z.enum(resultStatuses).openapi({
         description: '`final` na primeira publicação; `amended` para retificar o conteúdo já publicado.',
       }),
-      issuedAt: instant('Envie a data de emissão em ISO 8601.', 'Emissão do resultado no laboratório.'),
+      issuedAt: instant(
+        { pt: 'Envie a data de emissão em ISO 8601.', en: 'Send the issue date in ISO 8601.' },
+        'Emissão do resultado no laboratório.',
+      ),
       items: z
         .array(resultItemSchema)
-        .min(1, 'Envie pelo menos um item.')
-        .max(50, 'Envie no máximo 50 itens.')
+        .min(1, localized({ pt: 'Envie pelo menos um item.', en: 'Send at least one item.' }))
+        .max(50, localized({ pt: 'Envie no máximo 50 itens.', en: 'Send at most 50 items.' }))
         .optional()
         .openapi({ description: 'Itens do exame laboratorial.' }),
-      report: boundedText('O laudo', 1, 10000, { multiline: true })
+      report: boundedText({ pt: 'O laudo', en: 'The report' }, 1, 10000, { multiline: true })
         .optional()
         .openapi({ description: 'Laudo em texto do exame de imagem.', example: 'Fígado de dimensões normais.' }),
     })
     .refine(({ items, report }) => (items === undefined) !== (report === undefined), {
       path: ['items'],
-      message: 'Envie itens, no exame laboratorial, ou laudo, no exame de imagem.',
+      ...localized({
+        pt: 'Envie itens, no exame laboratorial, ou laudo, no exame de imagem.',
+        en: 'Send items for a lab exam, or a report for an imaging exam.',
+      }),
     }),
 );
 

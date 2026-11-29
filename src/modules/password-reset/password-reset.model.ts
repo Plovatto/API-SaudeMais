@@ -1,10 +1,13 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { registry } from '../../docs/registry.js';
+import { localized } from '../../lib/messages.js';
 import { email, password, passwordConfirmationMatches } from '../users/user.model.js';
 import { TOKEN_PATTERN } from '../users/user.token.js';
 
-export const linkToken = z.string().regex(TOKEN_PATTERN, 'Link inválido ou vencido.').openapi({
+export const linkToken = z
+  .string()
+  .regex(TOKEN_PATTERN, localized({ pt: 'Link inválido ou vencido.', en: 'Invalid or expired link.' })).openapi({
   description: 'Token recebido no link do e-mail, depois de `#token=`.',
   example: 'q8Zr3VtYw1mN0pLk7sXc2bHf9dGj4uEa6oIi5nRy_-T',
 });

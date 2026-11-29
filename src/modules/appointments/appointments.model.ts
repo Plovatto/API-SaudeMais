@@ -9,19 +9,23 @@ import {
 } from '../../database/schema/bookings.js';
 import { nullableRef } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
+import { localized, translate, type Message } from '../../lib/messages.js';
 import { uuidParam } from '../../lib/params.js';
 import { boundedText } from '../../lib/text.js';
 import { cancelBlockedReasons, rescheduleBlockedReasons } from '../bookings/booking-policy.js';
 import { doctorSchema } from '../doctors/doctors.model.js';
 
-export const visitType = z.enum(visitTypes, { error: 'Escolha o tipo de consulta.' }).openapi({
+export const visitType = z.enum(visitTypes, localized({
+  pt: 'Escolha o tipo de consulta.',
+  en: 'Choose the appointment type.',
+})).openapi({
   description:
     'Tipo de consulta: primeira consulta (`first_visit`), rotina (`routine`), retorno (`follow_up`) ou avaliação de exames (`exam_review`).',
   example: 'first_visit',
 });
 
-export const instant = (error: string, description: string) =>
-  z.iso.datetime({ offset: true, error }).openapi({ description, example: '2026-11-23T11:00:00.000Z' });
+export const instant = (message: Message, description: string) =>
+  z.iso.datetime({ offset: true, ...localized(message) }).openapi({ description, example: '2026-11-23T11:00:00.000Z' });
 
 export const bookAppointmentSchema = registry.register(
   'BookAppointmentRequest',
@@ -29,15 +33,18 @@ export const bookAppointmentSchema = registry.register(
     doctorId: uuidParam.openapi({ description: 'Médico escolhido.' }),
     specialtyId: uuidParam.openapi({ description: 'Especialidade escolhida; precisa ser a do médico.' }),
     visitType,
-    startsAt: instant('Envie o startsAt de uma vaga da lista.', 'Início da vaga, como veio da lista de vagas.'),
-    notes: boundedText('O texto das observações', 0, 500, { multiline: true })
+    startsAt: instant(
+      { pt: 'Envie o startsAt de uma vaga da lista.', en: 'Send the startsAt of a slot from the list.' },
+      'Início da vaga, como veio da lista de vagas.',
+    ),
+    notes: boundedText({ pt: 'O texto das observações', en: 'The notes' }, 0, 500, { multiline: true })
       .optional()
       .openapi({ description: 'Observações para o médico.', example: 'Tenho alergia a dipirona.' }),
   }),
 );
 
 export const seenStartsAt = instant(
-  'Envie o startsAt do agendamento como ele apareceu na tela.',
+  { pt: 'Envie o startsAt do agendamento como ele apareceu na tela.', en: 'Send the startsAt of the booking as it appeared on screen.' },
   'Início do agendamento como o cliente o exibiu. Se ele mudou desde então, a resposta é `INVALID_STATE`.',
 );
 
@@ -47,26 +54,44 @@ export const confirmAppointmentSchema = registry.register('ConfirmAppointmentReq
 
 export const recordAppointmentSchema = registry.register('RecordAppointmentRequest', seenRequest());
 
-const SYSTOLIC_RANGE = 'A sistólica vai de 50 a 300 mmHg.';
-const DIASTOLIC_RANGE = 'A diastólica vai de 30 a 200 mmHg.';
-const WEIGHT_RANGE = 'O peso vai de 1 a 500 kg.';
+const SYSTOLIC_RANGE = localized({
+  pt: 'A sistólica vai de 50 a 300 mmHg.',
+  en: 'Systolic pressure ranges from 50 to 300 mmHg.',
+});
+const DIASTOLIC_RANGE = localized({
+  pt: 'A diastólica vai de 30 a 200 mmHg.',
+  en: 'Diastolic pressure ranges from 30 to 200 mmHg.',
+});
+const WEIGHT_RANGE = localized({ pt: 'O peso vai de 1 a 500 kg.', en: 'Weight ranges from 1 to 500 kg.' });
 
 export const metricFields = {
   systolic: z
-    .int({ error: 'Informe a sistólica em mmHg, sem casas decimais.' })
+    .int(localized({
+      pt: 'Informe a sistólica em mmHg, sem casas decimais.',
+      en: 'Enter the systolic pressure in mmHg, without decimals.',
+    }))
     .min(50, SYSTOLIC_RANGE)
     .max(300, SYSTOLIC_RANGE)
     .openapi({ description: 'Pressão sistólica, em mmHg.', example: 120 }),
   diastolic: z
-    .int({ error: 'Informe a diastólica em mmHg, sem casas decimais.' })
+    .int(localized({
+      pt: 'Informe a diastólica em mmHg, sem casas decimais.',
+      en: 'Enter the diastolic pressure in mmHg, without decimals.',
+    }))
     .min(30, DIASTOLIC_RANGE)
     .max(200, DIASTOLIC_RANGE)
     .openapi({ description: 'Pressão diastólica, em mmHg.', example: 80 }),
   weightKg: z
-    .number({ error: 'Informe o peso em kg.' })
+    .number(localized({ pt: 'Informe o peso em kg.', en: 'Enter the weight in kg.' }))
     .min(1, WEIGHT_RANGE)
     .max(500, WEIGHT_RANGE)
-    .multipleOf(0.01, 'Informe o peso com no máximo duas casas decimais.')
+    .multipleOf(
+      0.01,
+      localized({
+        pt: 'Informe o peso com no máximo duas casas decimais.',
+        en: 'Enter the weight with at most two decimal places.',
+      }),
+    )
     .openapi({ description: 'Peso, em kg, com até duas casas decimais.', example: 72.4 }),
 };
 
@@ -80,16 +105,27 @@ const healthMetricsInput = registry.register(
     })
     .superRefine(({ systolic, diastolic, weightKg }, ctx) => {
       if (systolic === undefined && diastolic === undefined && weightKg === undefined) {
-        ctx.addIssue({ code: 'custom', message: 'Informe a pressão, o peso ou os dois.' });
+        ctx.addIssue({
+          code: 'custom',
+          message: translate({ pt: 'Informe a pressão, o peso ou os dois.', en: 'Enter the blood pressure, the weight or both.' }),
+        });
       } else if (systolic === undefined && diastolic !== undefined) {
-        ctx.addIssue({ code: 'custom', path: ['systolic'], message: 'Informe a sistólica junto com a diastólica.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['systolic'],
+          message: translate({ pt: 'Informe a sistólica junto com a diastólica.', en: 'Enter the systolic pressure together with the diastolic.' }),
+        });
       } else if (systolic !== undefined && diastolic === undefined) {
-        ctx.addIssue({ code: 'custom', path: ['diastolic'], message: 'Informe a diastólica junto com a sistólica.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['diastolic'],
+          message: translate({ pt: 'Informe a diastólica junto com a sistólica.', en: 'Enter the diastolic pressure together with the systolic.' }),
+        });
       } else if (systolic !== undefined && diastolic !== undefined && systolic <= diastolic) {
         ctx.addIssue({
           code: 'custom',
           path: ['systolic'],
-          message: 'A sistólica precisa ser maior que a diastólica.',
+          message: translate({ pt: 'A sistólica precisa ser maior que a diastólica.', en: 'Systolic pressure must be greater than diastolic pressure.' }),
         });
       }
     })
@@ -108,7 +144,7 @@ export const cancelAppointmentSchema = registry.register(
   'CancelAppointmentRequest',
   z.strictObject({
     startsAt: seenStartsAt,
-    reason: boundedText('O motivo', 0, 500, { multiline: true }).optional().openapi({
+    reason: boundedText({ pt: 'O motivo', en: 'The reason' }, 0, 500, { multiline: true }).optional().openapi({
       description: 'Motivo do cancelamento; obrigatório para o médico.',
       example: 'Imprevisto de trabalho.',
     }),
@@ -120,7 +156,7 @@ export const rescheduleSchema = registry.register(
   z.strictObject({
     startsAt: seenStartsAt,
     newStartsAt: instant(
-      'Envie o startsAt de uma vaga da lista.',
+      { pt: 'Envie o startsAt de uma vaga da lista.', en: 'Send the startsAt of a slot from the list.' },
       'Início da nova vaga, como veio da lista de vagas aberta com `rescheduling`.',
     ),
   }),

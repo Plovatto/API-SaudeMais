@@ -1,6 +1,7 @@
 import './zod-extend.js';
 import { z } from 'zod';
 import { INTERNAL_ERROR_MESSAGE, INVALID_DATA_MESSAGE, type FieldConflict } from '../lib/app-error.js';
+import type { Message } from '../lib/messages.js';
 import { EXAMPLE_ACCOUNT_RESTRICTED_MESSAGE } from '../lib/example-account.js';
 import { FORBIDDEN_MESSAGE, UNAUTHENTICATED_MESSAGE } from '../middleware/auth.js';
 import { TOO_MANY_REQUESTS_MESSAGE } from '../middleware/rate-limit.js';
@@ -12,7 +13,7 @@ const errorResponseSchema = registry.register(
   z
     .object({
       message: z.string().openapi({
-        description: 'Texto em português, pronto para exibir.',
+        description: 'Texto no idioma da requisição (`Accept-Language`), pronto para exibir.',
         example: 'Dados inválidos.',
       }),
       code: z.string().openapi({
@@ -23,7 +24,7 @@ const errorResponseSchema = registry.register(
         .record(z.string(), z.string())
         .optional()
         .openapi({
-          description: 'Uma mensagem por campo inválido.',
+          description: 'Uma mensagem por campo inválido, no idioma da requisição.',
           example: { email: 'E-mail inválido.' },
         }),
     })
@@ -31,19 +32,27 @@ const errorResponseSchema = registry.register(
 );
 
 interface ErrorExample {
-  message: string;
+  message: Message;
   code: string;
-  fields?: Record<string, string>;
+  fields?: Record<string, Message>;
 }
 
 export function fieldErrorExample({ code, field, message }: FieldConflict): ErrorExample {
   return { message, code, fields: { [field]: message } };
 }
 
+function portugueseExample({ message, code, fields }: ErrorExample) {
+  return {
+    message: message.pt,
+    code,
+    ...(fields && { fields: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.pt])) }),
+  };
+}
+
 export function errorResponse(description: string, example: ErrorExample) {
   return {
     description,
-    content: { 'application/json': { schema: errorResponseSchema, example } },
+    content: { 'application/json': { schema: errorResponseSchema, example: portugueseExample(example) } },
   };
 }
 
@@ -55,7 +64,7 @@ export const internalErrorResponse = errorResponse('Erro inesperado no servidor 
 export const validationErrorResponse = errorResponse('Dados inválidos (`VALIDATION_ERROR` ou `INVALID_JSON`).', {
   message: INVALID_DATA_MESSAGE,
   code: 'VALIDATION_ERROR',
-  fields: { email: 'Informe um e-mail válido.' },
+  fields: { email: { pt: 'Informe um e-mail válido.', en: 'Enter a valid e-mail.' } },
 });
 
 export const unauthenticatedResponse = errorResponse('Sem sessão ou com sessão expirada (`UNAUTHENTICATED`).', {
@@ -105,7 +114,7 @@ export function conflictResponse(...conflicts: [FieldConflict, ...FieldConflict[
   return errorResponse(`Conflito com o estado atual (${codes}).`, fieldErrorExample(conflicts[0]));
 }
 
-export function notFoundResponse(message: string) {
+export function notFoundResponse(message: Message) {
   return errorResponse('Registro inexistente (`NOT_FOUND`).', { message, code: 'NOT_FOUND' });
 }
 

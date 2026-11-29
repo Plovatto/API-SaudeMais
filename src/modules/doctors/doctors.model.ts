@@ -1,6 +1,7 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { registry } from '../../docs/registry.js';
+import { localized } from '../../lib/messages.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { uuidParam } from '../../lib/params.js';
 import { searchText } from '../../lib/search.js';
@@ -38,7 +39,10 @@ export const doctorSchema = registry.register(
 
 export const doctorPageSchema = registry.register('DoctorPage', paginatedSchema(doctorSchema));
 
-export const civilDay = z.iso.date('Use uma data no formato AAAA-MM-DD.');
+export const civilDay = z.iso.date(localized({
+  pt: 'Use uma data no formato AAAA-MM-DD.',
+  en: 'Use a date in the YYYY-MM-DD format.',
+}));
 
 export const periodShape = {
   from: civilDay.openapi({ description: 'Primeiro dia, no fuso de São Paulo.', example: '2026-11-23' }),
@@ -47,7 +51,10 @@ export const periodShape = {
 
 export const endNotBeforeStart = {
   path: ['to'],
-  message: 'A data final precisa ser igual ou posterior à inicial.',
+  ...localized({
+    pt: 'A data final precisa ser igual ou posterior à inicial.',
+    en: 'The end date must be the same as or later than the start date.',
+  }),
 };
 
 export function withPeriodRules<T extends z.ZodType<{ from: string; to: string }>>(
@@ -58,7 +65,10 @@ export function withPeriodRules<T extends z.ZodType<{ from: string; to: string }
     .refine(({ from, to }) => to >= from, endNotBeforeStart)
     .refine(({ from, to }) => Date.parse(to) - Date.parse(from) < maxDays * DAY, {
       path: ['to'],
-      message: `Consulte no máximo ${maxDays} dias por vez.`,
+      ...localized({
+        pt: `Consulte no máximo ${maxDays} dias por vez.`,
+        en: `Query at most ${maxDays} days at a time.`,
+      }),
     });
 }
 

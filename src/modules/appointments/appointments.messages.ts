@@ -1,32 +1,48 @@
 import type { FieldConflict } from '../../lib/app-error.js';
+import type { Message } from '../../lib/messages.js';
 
-export const appointmentNotFound = 'Consulta não encontrada.';
+export const appointmentNotFound: Message = { pt: 'Consulta não encontrada.', en: 'Appointment not found.' };
 
 export const appointmentConflicts = {
   slotTaken: {
     code: 'SLOT_TAKEN',
     field: 'startsAt',
-    message: 'Este horário acabou de ser ocupado. Escolha outra vaga.',
+    message: {
+      pt: 'Este horário acabou de ser ocupado. Escolha outra vaga.',
+      en: 'This time was just taken. Choose another slot.',
+    },
   },
   invalidState: {
     code: 'INVALID_STATE',
     field: '_root',
-    message: 'Esta consulta mudou ou não pode mais ser cancelada. Atualize a página.',
+    message: {
+      pt: 'Esta consulta mudou ou não pode mais ser cancelada. Atualize a página.',
+      en: 'This appointment has changed or can no longer be canceled. Refresh the page.',
+    },
   },
   notReschedulable: {
     code: 'INVALID_STATE',
     field: '_root',
-    message: 'Esta consulta mudou ou não pode mais ser reagendada. Atualize a página.',
+    message: {
+      pt: 'Esta consulta mudou ou não pode mais ser reagendada. Atualize a página.',
+      en: 'This appointment has changed or can no longer be rescheduled. Refresh the page.',
+    },
   },
   notConfirmable: {
     code: 'INVALID_STATE',
     field: '_root',
-    message: 'Esta consulta mudou ou não pode mais ser confirmada. Atualize a página.',
+    message: {
+      pt: 'Esta consulta mudou ou não pode mais ser confirmada. Atualize a página.',
+      en: 'This appointment has changed or can no longer be confirmed. Refresh the page.',
+    },
   },
   notRecordable: {
     code: 'INVALID_STATE',
     field: '_root',
-    message: 'Esta consulta mudou ou já foi registrada. Atualize a página.',
+    message: {
+      pt: 'Esta consulta mudou ou já foi registrada. Atualize a página.',
+      en: 'This appointment has changed or was already recorded. Refresh the page.',
+    },
   },
 } satisfies Record<string, FieldConflict>;
 
@@ -34,21 +50,30 @@ export const appointmentRules = {
   outsideAvailability: {
     code: 'OUTSIDE_AVAILABILITY',
     field: 'startsAt',
-    message: 'Este horário não é uma vaga do médico. Escolha uma vaga da lista.',
+    message: {
+      pt: 'Este horário não é uma vaga do médico. Escolha uma vaga da lista.',
+      en: 'This time is not one of the doctor’s slots. Choose a slot from the list.',
+    },
   },
   specialtyMismatch: {
     code: 'SPECIALTY_MISMATCH',
     field: 'specialtyId',
-    message: 'Este médico não atende a especialidade escolhida.',
+    message: {
+      pt: 'Este médico não atende a especialidade escolhida.',
+      en: 'This doctor does not practice the chosen specialty.',
+    },
   },
   reasonRequired: {
     code: 'REASON_REQUIRED',
     field: 'reason',
-    message: 'Informe o motivo do cancelamento.',
+    message: { pt: 'Informe o motivo do cancelamento.', en: 'Enter the reason for the cancellation.' },
   },
   selfBooking: {
     code: 'SELF_BOOKING',
     field: 'doctorId',
-    message: 'Você não pode marcar uma consulta com você mesmo.',
+    message: {
+      pt: 'Você não pode marcar uma consulta com você mesmo.',
+      en: 'You cannot book an appointment with yourself.',
+    },
   },
 } satisfies Record<string, FieldConflict>;

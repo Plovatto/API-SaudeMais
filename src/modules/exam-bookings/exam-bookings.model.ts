@@ -54,8 +54,11 @@ export const bookExamSchema = registry.register(
   'BookExamRequest',
   z.strictObject({
     ...offerShape,
-    startsAt: instant('Envie o startsAt de uma vaga da lista.', 'Início da vaga, como veio da lista de vagas.'),
-    notes: boundedText('O texto das observações', 0, 500, { multiline: true })
+    startsAt: instant(
+      { pt: 'Envie o startsAt de uma vaga da lista.', en: 'Send the startsAt of a slot from the list.' },
+      'Início da vaga, como veio da lista de vagas.',
+    ),
+    notes: boundedText({ pt: 'O texto das observações', en: 'The notes' }, 0, 500, { multiline: true })
       .optional()
       .openapi({ description: 'Observações para a unidade.', example: 'Tenho dificuldade de locomoção.' }),
   }),

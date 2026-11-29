@@ -4,6 +4,7 @@ import { emailTopics, type EmailTopic } from '../../database/schema/email-prefer
 import type { NotificationType } from '../../database/schema/notifications.js';
 import { roles, type Role } from '../../database/schema/users.js';
 import { registry } from '../../docs/registry.js';
+import { localized, type Message } from '../../lib/messages.js';
 
 export const TOPIC_ROLES: Record<EmailTopic, Role> = {
   booking_reminder: 'patient',
@@ -54,16 +55,28 @@ export const updateEmailPreferencesSchema = registry.register(
   z.strictObject({
     preferences: z
       .array(z.strictObject({ topic, enabled: z.boolean() }))
-      .min(1, 'Envie pelo menos uma preferência.')
-      .max(emailTopics.length, `Envie no máximo ${emailTopics.length} preferências.`)
-      .refine((items) => new Set(items.map((item) => item.topic)).size === items.length, 'Envie cada assunto uma vez.')
+      .min(1, localized({ pt: 'Envie pelo menos uma preferência.', en: 'Send at least one preference.' }))
+      .max(
+        emailTopics.length,
+        localized({
+          pt: `Envie no máximo ${emailTopics.length} preferências.`,
+          en: `Send at most ${emailTopics.length} preferences.`,
+        }),
+      )
+      .refine(
+        (items) => new Set(items.map((item) => item.topic)).size === items.length,
+        localized({ pt: 'Envie cada assunto uma vez.', en: 'Send each topic only once.' }),
+      )
       .openapi({ example: [{ topic: 'booking_reminder', enabled: false }] }),
   }),
 );
 
-export const topicNotAvailable = {
+export const topicNotAvailable: { code: string; message: Message } = {
   code: 'TOPIC_NOT_AVAILABLE',
-  message: 'Este aviso não pertence a nenhum perfil da sua conta.',
+  message: {
+    pt: 'Este aviso não pertence a nenhum perfil da sua conta.',
+    en: 'This notification does not belong to any role on your account.',
+  },
 };
 
 export type EmailPreference = z.infer<typeof emailPreferenceSchema>;

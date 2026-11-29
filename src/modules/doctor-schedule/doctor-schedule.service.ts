@@ -1,6 +1,7 @@
 import { conflictError, notFound, unprocessable, unprocessableField, type FieldErrors } from '../../lib/app-error.js';
 import type { Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
+import type { Message } from '../../lib/messages.js';
 import { isExclusionViolation } from '../../lib/pg-errors.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
 import { MAX_BOOKING_HORIZON_DAYS } from '../catalog/catalog.model.js';
@@ -30,7 +31,7 @@ export const DEFAULT_SCHEDULE: ScheduleDay[] = WEEKDAYS.map((weekday) => {
 
 const rangeField = (dayIndex: number, rangeIndex: number) => `days.${dayIndex}.ranges.${rangeIndex}`;
 
-const rejection = ({ code, message }: { code: string; message: string }, fields?: FieldErrors) =>
+const rejection = ({ code, message }: { code: string; message: Message }, fields?: FieldErrors) =>
   unprocessable(code, message, fields);
 
 

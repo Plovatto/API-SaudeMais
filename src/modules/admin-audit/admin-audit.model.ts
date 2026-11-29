@@ -3,12 +3,13 @@ import { z } from 'zod';
 import { actorTypes, auditActions } from '../../database/schema/audit-logs.js';
 import { nullableRef } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
+import { localized } from '../../lib/messages.js';
 import { uuidParam } from '../../lib/params.js';
 import { civilDay, endNotBeforeStart } from '../doctors/doctors.model.js';
 
 const entityNeedsType = {
   path: ['entityType'],
-  message: 'Informe o tipo do item junto com o item.',
+  ...localized({ pt: 'Informe o tipo do item junto com o item.', en: 'Enter the item type along with the item.' }),
 };
 
 export const DEFAULT_AUDIT_PAGE = 30;

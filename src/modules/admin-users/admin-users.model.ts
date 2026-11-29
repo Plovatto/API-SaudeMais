@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { roles } from '../../database/schema/users.js';
 import { nullableRef } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
+import { localized, translate } from '../../lib/messages.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { uuidParam } from '../../lib/params.js';
 import { searchText } from '../../lib/search.js';
@@ -49,20 +50,29 @@ export const usersQuery = paginationQuery.extend({
 
 export const roleParams = z.strictObject({
   id: uuidParam,
-  role: z.literal('admin', { error: 'Por esta rota só se concede o perfil de administrador.' }),
+  role: z.literal('admin', localized({
+    pt: 'Por esta rota só se concede o perfil de administrador.',
+    en: 'This route only grants the admin role.',
+  })),
 });
 
 const registryNumber = z
   .string()
   .trim()
-  .regex(/^[1-9][0-9]{0,9}$/, 'Informe o número do registro só com dígitos, sem zeros à esquerda.')
+  .regex(
+    /^[1-9][0-9]{0,9}$/,
+    localized({
+      pt: 'Informe o número do registro só com dígitos, sem zeros à esquerda.',
+      en: 'Enter the registration number with digits only, without leading zeros.',
+    }),
+  )
   .openapi({ example: '123456' });
 
 const registryUf = z
   .string()
   .trim()
   .toUpperCase()
-  .pipe(z.enum(ufs, { error: 'Informe a UF do registro.' }))
+  .pipe(z.enum(ufs, localized({ pt: 'Informe a UF do registro.', en: 'Enter the registration state.' })))
   .openapi({ example: 'SP' });
 
 export const doctorProfileInputSchema = registry.register(
@@ -77,7 +87,10 @@ export const createUserSchema = registry.register(
       fullName: personName,
       email,
       phone: optionalPhone,
-      role: z.enum(roles, { error: 'Escolha o perfil: paciente, médico ou administrador.' }).openapi({
+      role: z.enum(roles, localized({
+          pt: 'Escolha o perfil: paciente, médico ou administrador.',
+          en: 'Choose the role: patient, doctor or admin.',
+        })).openapi({
         description:
           'Perfil da nova conta. Toda conta também é paciente; `doctor` e `admin` somam o próprio perfil ao de paciente.',
         example: 'doctor',
@@ -91,10 +104,17 @@ export const createUserSchema = registry.register(
       context.addIssue({
         code: 'custom',
         path: ['doctorProfile'],
-        message:
+        message: translate(
           role === 'doctor'
-            ? 'Informe especialidade, unidade e registro do médico.'
-            : 'Envie o perfil médico só para o perfil de médico.',
+            ? {
+                pt: 'Informe especialidade, unidade e registro do médico.',
+                en: 'Enter the doctor specialty, unit and registration.',
+              }
+            : {
+                pt: 'Envie o perfil médico só para o perfil de médico.',
+                en: 'Send the doctor profile only for the doctor role.',
+              },
+        ),
       });
     })
     .openapi({
@@ -124,7 +144,7 @@ export const updateDoctorProfileSchema = registry.register(
     })
     .refine((data) => Object.values(data).some((value) => value !== undefined), {
       path: ['_root'],
-      message: 'Envie ao menos um campo.',
+      ...localized({ pt: 'Envie ao menos um campo.', en: 'Send at least one field.' }),
     }),
 );
 
