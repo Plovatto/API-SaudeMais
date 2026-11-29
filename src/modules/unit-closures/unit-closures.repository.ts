@@ -175,7 +175,7 @@ export class UnitClosuresRepository {
     return rows.map(toStored);
   }
 
-  async audit(tx: Transaction, actor: Actor, closures: StoredClosure[], cancelledBookings: number): Promise<void> {
+  async auditCreated(tx: Transaction, actor: Actor, closures: StoredClosure[]): Promise<void> {
     for (const closure of closures) {
       await recordAudit(tx, {
         ...actor,
@@ -187,10 +187,30 @@ export class UnitClosuresRepository {
           startsOn: closure.startsOn,
           endsOn: closure.endsOn,
           kind: closure.kind,
-          cancelledBookings,
         },
       });
     }
+  }
+
+  auditCancelled(
+    tx: Transaction,
+    actor: Actor,
+    closure: StoredClosure,
+    unitIds: string[] | null,
+    cancelledBookings: number,
+  ): Promise<void> {
+    return recordAudit(tx, {
+      ...actor,
+      action: 'unit_closure.bookings_cancelled',
+      entityType: 'unit_closure',
+      entityId: closure.id,
+      metadata: {
+        units: unitIds?.length ?? null,
+        startsOn: closure.startsOn,
+        endsOn: closure.endsOn,
+        cancelledBookings,
+      },
+    });
   }
 
   remove(id: string, today: string, actor: Actor): Promise<'missing' | 'started' | 'deleted'> {

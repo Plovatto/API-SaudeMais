@@ -1,12 +1,13 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { EXAMPLE_MULTI } from '@/modules/seed/seed.data.js';
 import { easterSunday, nationalHolidays } from '@/modules/unit-closures/unit-closures.holidays.js';
 import { UNKNOWN_ID } from './support/agenda.js';
 import { bookedBy, rescheduleOn, slot } from './support/bookings.js';
 import { availability, createDoctor, setupClinic, type Availability, type Clinic, type Doctor } from './support/doctors.js';
 import { offerOf, type Offer } from './support/exams.js';
-import { as, createAdmin, createPatient } from './support/users.js';
+import { as, createAdmin, createPatient, login } from './support/users.js';
 
 const PATH = '/api/admin/unit-closures';
 const MONDAY = '2026-11-23';
@@ -227,6 +228,7 @@ describe('impact and cancellation', () => {
 
     const created = await close(body);
     expect(created.cancelledBookings).toBe(2);
+    expect(await auditCount('unit_closure.bookings_cancelled')).toBe(1);
     expect(created.items).toHaveLength(1);
     expect(await bookingRow(appointment.booking.id)).toEqual({
       status: 'cancelled',
@@ -314,6 +316,9 @@ describe('holidays', () => {
       code: 'NOT_A_HOLIDAY',
     });
     expect((await call('get', `${PATH}/holidays?year=2030`).expect(422)).body).toMatchObject({ code: 'YEAR_OUT_OF_RANGE' });
+    expect((await call('post', `${PATH}/holidays`, { dates: ['2030-01-01'] }).expect(422)).body).toMatchObject({
+      code: 'YEAR_OUT_OF_RANGE',
+    });
   });
 
   it('answers in English when asked', async () => {
@@ -342,5 +347,19 @@ describe('doctor notice', () => {
       [WEDNESDAY, false],
       [THURSDAY, true],
     ]);
+  });
+});
+
+describe('example account', () => {
+  it('cannot create, import or delete closures because the daily restore would not undo them', async () => {
+    await context.modules.seed.service.seedMultiProfile();
+    const token = ((await login(context.app, { email: EXAMPLE_MULTI.email, password: EXAMPLE_MULTI.password })).body as {
+      token: string;
+    }).token;
+    const restricted = { code: 'EXAMPLE_ACCOUNT_RESTRICTED' };
+    expect((await call('post', PATH, draft(), token).expect(403)).body).toMatchObject(restricted);
+    expect((await call('post', `${PATH}/holidays`, { dates: ['2026-12-25'] }, token).expect(403)).body).toMatchObject(restricted);
+    expect((await call('delete', `${PATH}/${UNKNOWN_ID}`, undefined, token).expect(403)).body).toMatchObject(restricted);
+    await call('get', PATH, undefined, token).expect(200);
   });
 });

@@ -2,6 +2,7 @@ import { runAfterCommit, type AfterCommit } from '../../database/pg-client.js';
 import { notFound, unprocessableField } from '../../lib/app-error.js';
 import type { Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
+import { refuseExampleEscalation } from '../../lib/example-account.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import type { Page } from '../../lib/pagination.js';
 import { retryOnDeadlock } from '../../lib/pg-errors.js';
@@ -38,6 +39,14 @@ const todayAt = (now: Date) => civilDateIn(CLINIC_TIME_ZONE, now);
 
 const yearOf = (day: string) => Number(day.slice(0, 4));
 
+function ensureYear(year: number, today: string): void {
+  const current = yearOf(today);
+  if (year < current || year > current + 1) throw unprocessableField(closureMessages.yearOutOfRange);
+}
+
+const samePeriod = (closure: Pick<NewClosure, 'startsOn' | 'endsOn'>) => (row: StoredClosure) =>
+  row.startsOn === closure.startsOn && row.endsOn === closure.endsOn;
+
 function ensureSchedulable(startsOn: string, today: string): void {
   if (startsOn < today) throw unprocessableField(closureMessages.pastStart);
   if (startsOn > civilDate(Date.parse(today) + MAX_CLOSURE_LEAD_DAYS * DAY)) {
@@ -71,6 +80,7 @@ export class UnitClosuresService {
   }
 
   async create(actor: Actor, { unitIds, startsOn, endsOn, kind, reason, cancelAffected }: CreateClosureInput) {
+    refuseExampleEscalation(actor.actorId);
     ensureSchedulable(startsOn, todayAt(this.clock.now()));
     const sourceLocale = (await detectSourceLocale(reason)) ?? currentLocale();
     return this.close(actor, unitIds, [{ startsOn, endsOn, kind, reason, sourceLocale }], cancelAffected);
@@ -79,8 +89,7 @@ export class UnitClosuresService {
   async holidays(year: number): Promise<{ year: number; items: Holiday[] }> {
     const now = this.clock.now();
     const today = todayAt(now);
-    const current = yearOf(today);
-    if (year < current || year > current + 1) throw unprocessableField(closureMessages.yearOutOfRange);
+    ensureYear(year, today);
     const { registered, affected } = await this.repository.holidayFacts(
       { from: `${year}-01-01`, to: `${year}-12-31` },
       now,
@@ -100,9 +109,11 @@ export class UnitClosuresService {
   }
 
   importHolidays(actor: Actor, { dates, cancelAffected }: ImportHolidaysInput): Promise<CreatedClosures> {
+    refuseExampleEscalation(actor.actorId);
     const today = todayAt(this.clock.now());
     const locale = currentLocale();
     const closures = dates.map((date): NewClosure => {
+      ensureYear(yearOf(date), today);
       const holiday = nationalHolidays(yearOf(date)).find((entry) => entry.date === date);
       if (!holiday || date < today) throw unprocessableField(closureMessages.notAHoliday);
       ensureSchedulable(date, today);
@@ -113,6 +124,7 @@ export class UnitClosuresService {
   }
 
   async remove(actor: Actor, id: string): Promise<void> {
+    refuseExampleEscalation(actor.actorId);
     const result = await this.repository.remove(id, todayAt(this.clock.now()), actor);
     if (result === 'missing') throw notFound(closureNotFound);
     if (result === 'started') throw unprocessableField(closureMessages.started);
@@ -141,26 +153,30 @@ export class UnitClosuresService {
       this.repository.transaction(async (tx) => {
         if (!(await this.repository.lockUnits(tx, unitIds))) throw unprocessableField(closureMessages.unknownUnit);
         const { created, all } = await this.repository.insert(tx, unitIds, closures, actor.actorId);
-        const pending: AfterCommit[] = [];
-        let total = 0;
-        if (cancelAffected) {
-          for (const { startsOn, endsOn, reason, sourceLocale } of closures) {
-            const result = await this.bookings.cancelInScope(
-              tx,
-              bookingScope({ unitIds, periods: [{ from: startsOn, to: endsOn }] }),
-              { role: 'admin', userId: actor.actorId, reason: { text: reason, locale: sourceLocale } },
-            );
-            total += result.cancelled;
-            pending.push(result.afterCommit);
-          }
-        }
         const rows = await this.repository.byIds(tx, all, locale);
-        await this.repository.audit(
+        await this.repository.auditCreated(
           tx,
           actor,
           rows.filter((row) => created.includes(row.id)),
-          total,
         );
+        const pending: AfterCommit[] = [];
+        let total = 0;
+        for (const closure of cancelAffected ? closures : []) {
+          const stored = rows.find(samePeriod(closure));
+          if (!stored) continue;
+          const result = await this.bookings.cancelInScope(
+            tx,
+            bookingScope({ unitIds, periods: [{ from: stored.startsOn, to: stored.endsOn }] }),
+            {
+              role: 'admin',
+              userId: actor.actorId,
+              reason: { text: stored.reason, locale: stored.sourceLocale ?? closure.sourceLocale },
+            },
+          );
+          if (result.cancelled > 0) await this.repository.auditCancelled(tx, actor, stored, unitIds, result.cancelled);
+          total += result.cancelled;
+          pending.push(result.afterCommit);
+        }
         return { stored: rows, cancelled: total, afterCommits: pending };
       }),
     );

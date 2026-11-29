@@ -110,6 +110,6 @@ export const sameSlot: FieldConflict = {
 };
 
 export const sameSlotResponse = errorResponse(
-  'A nova vaga não existe (`OUTSIDE_AVAILABILITY`) ou é o horário atual (`SAME_SLOT`).',
+  'A nova vaga não existe (`OUTSIDE_AVAILABILITY`), cai em dia de unidade fechada (`UNIT_CLOSED`, no campo `newStartsAt`) ou é o horário atual (`SAME_SLOT`).',
   { message: sameSlot.message, code: sameSlot.code, fields: { [sameSlot.field]: sameSlot.message } },
 );

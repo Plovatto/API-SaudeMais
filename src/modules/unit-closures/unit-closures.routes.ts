@@ -1,7 +1,14 @@
 import { Router, type RequestHandler } from 'express';
-import { errorResponse, forbiddenResponse, notFoundResponse } from '../../docs/common-schemas.js';
+import {
+  errorResponse,
+  exampleRestrictedResponse,
+  fieldErrorExample,
+  forbiddenResponse,
+  notFoundResponse,
+} from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
+import type { FieldConflict } from '../../lib/app-error.js';
 import { idParams } from '../../lib/params.js';
 import { noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
@@ -27,8 +34,7 @@ const adminPath = '/api/admin/unit-closures';
 const holidaysPath = `${adminPath}/holidays`;
 const doctorPath = '/api/doctor/closures';
 
-const fieldError = (description: string, { code, field, message }: { code: string; field: string; message: { pt: string; en: string } }) =>
-  errorResponse(description, { message, code, fields: { [field]: message } });
+const fieldError = (description: string, conflict: FieldConflict) => errorResponse(description, fieldErrorExample(conflict));
 
 const draftRejected = fieldError(
   `Início no passado (\`PAST_DATE\`), a mais de ${MAX_CLOSURE_LEAD_DAYS} dias (\`DATE_TOO_FAR\`) ou unidade inexistente (\`UNIT_NOT_FOUND\`).`,
@@ -68,10 +74,10 @@ documentOperation({
   operationId: 'adminCreateUnitClosure',
   tag: tags.administration.name,
   summary: 'Fechar unidades',
-  description: `Cria um fechamento por unidade escolhida (ou um só para todas). Dias fechados deixam de ter vagas de consulta e de exame, e marcar ou reagendar para eles responde \`UNIT_CLOSED\`. Com \`cancelAffected\` (padrão), cancela na mesma transação os agendamentos pendentes e confirmados das unidades no período, como cancelados pela administração e com o motivo do fechamento, avisando pacientes e médicos por notificação e e-mail. Repetir o mesmo pedido não duplica: devolve os fechamentos existentes e só cancela o que ainda estiver ativo. ${draftRules} Motivo de até ${MAX_CLOSURE_REASON} caracteres, traduzido na leitura. Registra \`unit_closure.created\` na auditoria. Limite: 30 requisições por minuto por IP.`,
+  description: `Cria um fechamento por unidade escolhida (ou um só para todas). Dias fechados deixam de ter vagas de consulta e de exame, e marcar ou reagendar para eles responde \`UNIT_CLOSED\`. Com \`cancelAffected\` (padrão), cancela na mesma transação os agendamentos pendentes e confirmados das unidades no período, como cancelados pela administração e com o motivo do fechamento, avisando pacientes e médicos por notificação e e-mail. Repetir o mesmo pedido não duplica: devolve os fechamentos existentes e só cancela o que ainda estiver ativo. ${draftRules} Motivo de até ${MAX_CLOSURE_REASON} caracteres, traduzido na leitura. Registra \`unit_closure.created\` e, quando cancela, \`unit_closure.bookings_cancelled\` na auditoria. Limite: 30 requisições por minuto por IP.`,
   body: createClosureSchema,
   success: { status: 201, description: 'Fechamentos do pedido.', schema: createdClosuresSchema },
-  errors: { 403: forbiddenResponse, 422: draftRejected },
+  errors: { 403: exampleRestrictedResponse, 422: draftRejected },
 });
 
 documentOperation({
@@ -85,7 +91,7 @@ documentOperation({
   params: idParams,
   success: { status: 204, description: 'Fechamento apagado.' },
   errors: {
-    403: forbiddenResponse,
+    403: exampleRestrictedResponse,
     404: notFoundResponse(closureNotFound),
     422: fieldError('O fechamento já começou (`CLOSURE_STARTED`).', closureMessages.started),
   },
@@ -115,8 +121,11 @@ documentOperation({
   body: importHolidaysSchema,
   success: { status: 201, description: 'Fechamentos criados ou já existentes.', schema: createdClosuresSchema },
   errors: {
-    403: forbiddenResponse,
-    422: fieldError('Data que não é feriado nacional futuro (`NOT_A_HOLIDAY`).', closureMessages.notAHoliday),
+    403: exampleRestrictedResponse,
+    422: fieldError(
+      'Data que não é feriado nacional futuro (`NOT_A_HOLIDAY`) ou de um ano que não é o atual nem o próximo (`YEAR_OUT_OF_RANGE`).',
+      closureMessages.notAHoliday,
+    ),
   },
 });
 

@@ -43,6 +43,7 @@ export const auditActions = [
   'translation_glossary.deleted',
   'unit_closure.created',
   'unit_closure.deleted',
+  'unit_closure.bookings_cancelled',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 
