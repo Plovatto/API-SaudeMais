@@ -84,7 +84,7 @@ documentOperation({
   operationId: 'addClinicalNoteAddendum',
   tag: tags.doctor.name,
   summary: 'Acrescentar um adendo à evolução',
-  description: `Grava um adendo imutável (autor, data e texto) ao registro de uma consulta concluída. Só o médico que a atendeu acrescenta, e só depois de encerrado o prazo de edição de ${EDIT_WINDOW_HOURS} horas, sem prazo final; antes disso, ou se a consulta não foi concluída, a resposta é \`ADDENDUM_LOCKED\`. No máximo ${MAX_ADDENDA} adendos por consulta (\`ADDENDUM_LIMIT\`). O idioma do texto é detectado na gravação para a tradução na leitura. Responde o registro atualizado; para os demais médicos, responde como inexistente. ${auditNote} Limite: 60 requisições por minuto por IP.`,
+  description: `Grava um adendo imutável (autor, data e texto) à evolução de uma consulta concluída. Só o médico que a atendeu acrescenta, e só depois de encerrado o prazo de edição de ${EDIT_WINDOW_HOURS} horas (ou antes, se a evolução já chegou a ${MAX_NOTE_VERSIONS} versões), sem prazo final; sem evolução registrada, antes disso ou se a consulta não foi concluída, a resposta é \`ADDENDUM_LOCKED\`. No máximo ${MAX_ADDENDA} adendos por consulta (\`ADDENDUM_LIMIT\`). O idioma do texto é detectado na gravação para a tradução na leitura. Responde o registro atualizado; para os demais médicos, responde como inexistente. ${auditNote} Limite: 60 requisições por minuto por IP.`,
   params: idParams,
   body: addendumInput,
   success: { status: 201, description: 'Adendo gravado.', schema: visitRecordSchema },

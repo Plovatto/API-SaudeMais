@@ -79,7 +79,7 @@ export const contentTranslations = pgTable(
           `(entity_type = 'visit_rating' and field = 'comment' and ${machineText})`,
           `(entity_type = 'clinical_note_version' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions', 'assessment') and char_length(text) <= ${MAX_CLINICAL_TRANSLATION})`,
           `(entity_type in ('exam_request', 'follow_up') and field = 'note' and ${machineText})`,
-          `(entity_type = 'clinical_note_addendum' and field = 'text' and ${machineText})`,
+          `(entity_type = 'clinical_note_addendum' and field = 'text' and char_length(text) <= ${MAX_CLINICAL_TRANSLATION})`,
         ].join(' or '),
       ),
     ),

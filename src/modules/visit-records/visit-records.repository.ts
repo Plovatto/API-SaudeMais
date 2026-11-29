@@ -41,7 +41,7 @@ export const NOTE_FIELDS = {
   assessment: 'assessment',
 } as const satisfies Record<keyof NoteTexts, string>;
 
-const noteKeys = Object.keys(NOTE_FIELDS) as (keyof NoteTexts)[];
+export const noteKeys = Object.keys(NOTE_FIELDS) as (keyof NoteTexts)[];
 
 export const noteFreeTexts = (versionId: string, note: NoteTexts, sourceLocale: Locale): FreeText[] =>
   noteKeys.map((key) => ({

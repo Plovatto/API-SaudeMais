@@ -227,7 +227,7 @@ export const visitRecordSchema = registry.register(
     }),
     canEdit: z.boolean().openapi({ description: 'Se quem vê pode editar a evolução agora.' }),
     canAddend: z.boolean().openapi({
-      description: `Se quem vê pode acrescentar um adendo agora: só quem atendeu, depois do prazo de edição, até ${MAX_ADDENDA} adendos.`,
+      description: `Se quem vê pode acrescentar um adendo agora: só quem atendeu, com a evolução registrada, depois do prazo de edição ou do limite de versões, até ${MAX_ADDENDA} adendos.`,
     }),
   }),
 );

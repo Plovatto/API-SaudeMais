@@ -94,7 +94,24 @@ describe('versions and addenda of the clinical note', () => {
     expect((await visitRecord(party.doctor, visit.id).expect(200)).body).toMatchObject({
       note: { plan: 'Versão 20', version: 20 },
       canEdit: false,
+      canAddend: true,
     });
+    await addend(party.doctor, visit.id, 'Complemento depois da última versão').expect(201);
+  });
+
+  it('refuses addenda to a visit without a note and accepts them right at the end of the window', async () => {
+    const empty = await completed();
+    const visit = await completed({ record: { note: { plan: 'Plano' } } });
+    await closeWindow(empty.id);
+    await context.db.execute(sql`
+      update booking_events set created_at = ${new Date(context.clock.now().getTime() - 24 * 60 * 60 * 1000)}
+      where booking_id = ${visit.id} and event_type = 'completed'
+    `);
+
+    expect((await addend(party.doctor, empty.id, 'Sem evolução')).body).toMatchObject({ code: 'ADDENDUM_LOCKED' });
+    expect((await visitRecord(party.doctor, empty.id).expect(200)).body).toMatchObject({ canAddend: false });
+    expect((await editNote(party.doctor, visit.id, { plan: 'No limite' })).body).toMatchObject({ code: 'NOTE_LOCKED' });
+    await addend(party.doctor, visit.id, 'No limite').expect(201);
   });
 
   it('accepts addenda from the attending doctor only after the editing window', async () => {

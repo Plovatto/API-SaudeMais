@@ -63,8 +63,8 @@ export const visitRecordConflicts = {
     code: 'ADDENDUM_LOCKED',
     field: '_root',
     message: {
-      pt: 'Só quem atendeu acrescenta adendos, depois de concluída a consulta e encerrado o prazo de edição.',
-      en: 'Only the attending doctor adds addenda, after the appointment is completed and the editing window ends.',
+      pt: 'Só quem atendeu acrescenta adendos a uma evolução já registrada, depois do prazo de edição ou do limite de versões.',
+      en: 'Only the attending doctor adds addenda to a recorded clinical note, after the editing window or the version limit.',
     },
   },
   addendumLimit: {

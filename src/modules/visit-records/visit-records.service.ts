@@ -26,6 +26,7 @@ import {
   insertRecord,
   NOTE_FIELDS,
   noteFreeTexts,
+  noteKeys,
   notesFrom,
   requestNoteText,
   patientInstructionsOf,
@@ -35,13 +36,14 @@ import {
   type VisitRecordsRepository,
 } from './visit-records.repository.js';
 
-const noteKeys = Object.keys(NOTE_FIELDS) as (keyof NoteTexts)[];
-
 const EMPTY_NOTE: NoteTexts = notesFrom([]);
 
 const pickTexts = (note: NoteTexts): NoteTexts => notesFrom(noteKeys.map((key) => note[key]));
 
 const sameTexts = (a: NoteTexts, b: NoteTexts) => noteKeys.every((key) => a[key] === b[key]);
+
+const addendaOpen = (until: Date | null, now: Date, version: number) =>
+  until !== null && version > 0 && (now >= until || version >= MAX_NOTE_VERSIONS);
 
 const addendumText = (item: StoredAddendum): FreeText => ({
   entity: 'clinical_note_addendum',
@@ -178,7 +180,7 @@ export class VisitRecordsService {
         : null,
       editableUntil: until?.toISOString() ?? null,
       canEdit: isAuthor && windowOpen && (note?.version ?? 0) < MAX_NOTE_VERSIONS,
-      canAddend: isAuthor && until !== null && !windowOpen && addenda.length < MAX_ADDENDA,
+      canAddend: isAuthor && addendaOpen(until, now, note?.version ?? 0) && addenda.length < MAX_ADDENDA,
     };
   }
 
@@ -190,8 +192,13 @@ export class VisitRecordsService {
       ...versions.flatMap((item) => noteFreeTexts(item.versionId, item, item.sourceLocale)),
       ...addenda.map(addendumText),
     ]);
-    const fields = Object.keys(NOTE_FIELDS).length;
-    await auditNote(this.db, actor, 'clinical_note.history_read', bookingId, { versions: versions.length, addenda: addenda.length });
+    const fields = noteKeys.length;
+    if (versions.length > 0 || addenda.length > 0) {
+      await auditNote(this.db, actor, 'clinical_note.history_read', bookingId, {
+        versions: versions.length,
+        addenda: addenda.length,
+      });
+    }
     return {
       versions: versions.map((item, index) => ({
         version: item.version,
@@ -210,7 +217,7 @@ export class VisitRecordsService {
       const locked = await this.repository.lockForNote(tx, bookingId, actor.actorId);
       if (!locked) throw notFound(appointmentNotFound);
       const until = editableUntil(locked.completed);
-      if (!until || now < until) throw conflictError(visitRecordConflicts.addendumLocked);
+      if (!addendaOpen(until, now, locked.note?.version ?? 0)) throw conflictError(visitRecordConflicts.addendumLocked);
       if (locked.addenda >= MAX_ADDENDA) throw conflictError(visitRecordConflicts.addendumLimit);
       const addendumId = await this.repository.addAddendum(tx, { bookingId, authorId: actor.actorId, text, sourceLocale, now });
       await auditNote(tx, actor, 'clinical_note.addendum_created', bookingId, { addendumId });

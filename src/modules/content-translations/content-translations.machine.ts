@@ -131,7 +131,12 @@ const machineSources: Record<FreeTextEntity, MachineSource> = {
     },
     MAX_CLINICAL_TRANSLATION,
   ),
-  clinical_note_addendum: columnSource(clinicalNoteAddenda, clinicalNoteAddenda.id, { text: clinicalNoteAddenda.text }),
+  clinical_note_addendum: columnSource(
+    clinicalNoteAddenda,
+    clinicalNoteAddenda.id,
+    { text: clinicalNoteAddenda.text },
+    MAX_CLINICAL_TRANSLATION,
+  ),
   exam_request: columnSource(examRequests, examRequests.id, { note: examRequests.note }),
   follow_up: columnSource(followUpRecommendations, followUpRecommendations.bookingId, {
     note: followUpRecommendations.note,
