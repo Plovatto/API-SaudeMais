@@ -17,6 +17,7 @@ import { createBookingsModule } from './bookings/index.js';
 import { createCatalogModule } from './catalog/index.js';
 import { createContentTranslationsModule } from './content-translations/index.js';
 import { createDoctorAgendaModule } from './doctor-agenda/index.js';
+import { createDoctorInsightsModule } from './doctor-insights/index.js';
 import { createDoctorScheduleModule } from './doctor-schedule/index.js';
 import { createDoctorsModule } from './doctors/index.js';
 import { emailPreferencesDataExport } from './email-notifications/email-notifications.data-export.js';
@@ -29,6 +30,7 @@ import { notificationsDataExport } from './notifications/notifications.data-expo
 import { createNotificationsModule } from './notifications/index.js';
 import { createPasswordResetModule } from './password-reset/index.js';
 import { createPatientBookingsModule } from './patient-bookings/index.js';
+import { createPatientChartModule } from './patient-chart/index.js';
 import { createPrivacyModule } from './privacy/index.js';
 import { createSeedModule } from './seed/index.js';
 import { createSignUpModule } from './sign-up/index.js';
@@ -70,9 +72,9 @@ export function createModules(deps: ModulesDeps) {
     glossary: glossary.store,
     requireAuth: users.requireAuth,
   });
-  const { freeText } = contentTranslations;
+  const { freeText, prefill } = contentTranslations;
   const bookings = createBookingsModule({ db: deps.db, clock: deps.clock, notifications: notifications.service });
-  const catalog = createCatalogModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const catalog = createCatalogModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth, prefill });
   const adminUsers = createAdminUsersModule({
     db: deps.db,
     clock: deps.clock,
@@ -138,6 +140,13 @@ export function createModules(deps: ModulesDeps) {
     requireAuth: users.requireAuth,
     freeText,
   });
+  const patientChart = createPatientChartModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    freeText,
+  });
+  const doctorInsights = createDoctorInsightsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const attendance = createAttendanceModule({
     db: deps.db,
     clock: deps.clock,
@@ -150,6 +159,7 @@ export function createModules(deps: ModulesDeps) {
     clock: deps.clock,
     requireAuth: users.requireAuth,
     freeText,
+    prefill,
   });
   const adminAudit = createAdminAuditModule({ db: deps.db, requireAuth: users.requireAuth });
   const adminReports = createAdminReportsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
@@ -206,6 +216,7 @@ export function createModules(deps: ModulesDeps) {
     translation,
     glossary,
     freeText,
+    prefill,
     privacy,
     routers: [
       users.router,
@@ -227,6 +238,8 @@ export function createModules(deps: ModulesDeps) {
       doctorAgenda.router,
       labIntegration.router,
       examResults.router,
+      patientChart.router,
+      doctorInsights.router,
       notifications.routerFor(users.requireAuth),
       email.routerFor(users.requireAuth),
       privacy.router,

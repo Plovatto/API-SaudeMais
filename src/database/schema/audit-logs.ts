@@ -43,6 +43,7 @@ export const auditActions = [
   'translation_glossary.deleted',
   'user.data_exported',
   'user.anonymized',
+  'patient_chart.read',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 
