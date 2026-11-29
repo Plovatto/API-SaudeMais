@@ -2,6 +2,7 @@ import { asc, inArray, lt, lte, sql } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { logger } from '../config/logger.js';
 import type { Database, Transaction } from '../database/pg-client.js';
+import { attendanceTokens } from '../database/schema/attendance-tokens.js';
 import { settings } from '../database/schema/catalog.js';
 import { auditLogs } from '../database/schema/audit-logs.js';
 import { notifications } from '../database/schema/notifications.js';
@@ -19,6 +20,7 @@ const MAINTENANCE_LOCK = 727_004;
 
 const RESET_TOKEN_RETENTION = 48 * HOUR;
 const SIGN_UP_MAIL_RETENTION = 2 * DAY;
+const ATTENDANCE_TOKEN_RETENTION = 2 * DAY;
 const PURGE_BATCH = 5000;
 
 async function purgeInBatches(
@@ -119,12 +121,20 @@ export function createMaintenance({
       signUpMails.sentAt,
       before(SIGN_UP_MAIL_RETENTION),
     );
+    const attendanceTokensPurged = await purgeBefore(
+      db,
+      attendanceTokens,
+      attendanceTokens.id,
+      attendanceTokens.expiresAt,
+      before(ATTENDANCE_TOKEN_RETENTION),
+    );
     notificationsService.forget(recipients);
     return {
       ...purged,
       auditLogs: auditLogsPurged,
       pendingSignUps: pendingSignUpsPurged,
       signUpMails: signUpMailsPurged,
+      attendanceTokens: attendanceTokensPurged,
     };
   };
 
