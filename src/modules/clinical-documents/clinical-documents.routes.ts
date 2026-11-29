@@ -23,6 +23,7 @@ import {
 } from './clinical-documents.model.js';
 
 const doctorAppointmentPath = '/api/doctor/appointments/{id}/documents';
+const doctorAppointmentRoute = doctorAppointmentPath.replace('{id}', ':id');
 const doctorPath = '/api/doctor/documents';
 const patientPath = '/api/patient/documents';
 const verifyPath = '/api/documents/verify';
@@ -173,12 +174,12 @@ export function createClinicalDocumentsRouter({
   const doctor = [noStore, requireAuth, requireDoctor];
   const patient = [noStore, requireAuth, requirePatient];
   const router = Router();
-  router.post('/api/doctor/appointments/:id/documents', issueLimit, ...doctor, controller.issue);
-  router.get('/api/doctor/appointments/:id/documents', readLimit, ...doctor, controller.appointmentDocuments);
+  router.post(doctorAppointmentRoute, issueLimit, ...doctor, controller.issue);
+  router.get(doctorAppointmentRoute, readLimit, ...doctor, controller.appointmentDocuments);
   router.post(`${doctorPath}/:id/revoke`, revokeLimit, ...doctor, controller.revoke);
   router.get(`${doctorPath}/:id/pdf`, pdfLimit, ...doctor, controller.doctorPdf);
   router.get(patientPath, readLimit, ...patient, controller.patientDocuments);
   router.get(`${patientPath}/:id/pdf`, pdfLimit, ...patient, controller.patientPdf);
-  router.get(`${verifyPath}/:code`, verifyLimit, verifyDailyLimit, noStore, controller.verify);
+  router.get(`${verifyPath}/:code`, noStore, verifyLimit, verifyDailyLimit, controller.verify);
   return router;
 }

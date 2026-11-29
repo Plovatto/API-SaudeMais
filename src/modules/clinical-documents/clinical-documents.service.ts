@@ -133,7 +133,7 @@ export class ClinicalDocumentsService {
     return {
       status: revokedAt ? 'revoked' : 'valid',
       kind,
-      issuedOn: civilDateIn(CLINIC_TIME_ZONE, new Date(issuedAt)),
+      issuedOn: civilDateIn(CLINIC_TIME_ZONE, issuedAt),
       doctor,
     };
   }

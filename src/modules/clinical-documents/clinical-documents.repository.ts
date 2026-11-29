@@ -193,7 +193,18 @@ export class ClinicalDocumentsRepository {
     });
   }
 
-  verification(code: string): Promise<ClinicalDocument | undefined> {
-    return this.find(eq(clinicalDocuments.verificationCode, code));
+  async verification(code: string) {
+    const [row] = await this.db
+      .select({
+        kind: clinicalDocuments.kind,
+        issuedAt: clinicalDocuments.issuedAt,
+        revokedAt: clinicalDocuments.revokedAt,
+        doctor: documentColumns.doctor,
+      })
+      .from(clinicalDocuments)
+      .innerJoin(doctorUsers, eq(doctorUsers.id, clinicalDocuments.doctorId))
+      .innerJoin(doctorProfiles, eq(doctorProfiles.userId, clinicalDocuments.doctorId))
+      .where(eq(clinicalDocuments.verificationCode, code));
+    return row;
   }
 }

@@ -39,7 +39,7 @@ export const topicsFor = (owned: readonly Role[]) => emailTopics.filter((topic) 
 
 const topic = z.enum(emailTopics).openapi({
   description:
-    'Assunto do aviso: `booking_reminder` (lembrete com a antecedência definida na política em `reminderLeadHours`), `booking_decision` (confirmação, cancelamento ou pedido não confirmado), `exam_result` (resultado disponível), `appointment_request` (pedido novo ou reagendado), `appointment_cancellation` (consulta cancelada pelo paciente ou pela administração) `user_registration` (conta nova) e `clinical_document` (receita, atestado ou declaração emitidos pelo médico).',
+    'Assunto do aviso: `booking_reminder` (lembrete com a antecedência definida na política em `reminderLeadHours`), `booking_decision` (confirmação, cancelamento ou pedido não confirmado), `exam_result` (resultado disponível), `appointment_request` (pedido novo ou reagendado), `appointment_cancellation` (consulta cancelada pelo paciente ou pela administração), `user_registration` (conta nova) e `clinical_document` (receita, atestado ou declaração emitidos pelo médico).',
   example: 'booking_reminder',
 });
 
