@@ -41,5 +41,15 @@ export function workbookOf(content: Buffer) {
     return Array.from(rows, (row = []) => (row.length === 0 ? [] : padded(row)));
   };
   const names = [...read('xl/workbook.xml').matchAll(/<sheet [^>]*name="([^"]+)"/g)].map(([, name]) => name);
-  return { names, sheet, text: Object.keys(files).map(read).join('') };
+  const section = (title: string) => {
+    const rows = sheet(1);
+    const start = rows.findIndex((row) => row[0] === title);
+    const header = rows[start + 1] ?? [];
+    const size = header.filter((cell) => cell !== null).length;
+    const end = rows.findIndex((row, index) => index > start + 1 && row.length === 0);
+    const body = rows.slice(start + 2, end === -1 ? undefined : end).map((row) => row.slice(0, size));
+    const total = body.at(-1)?.[0] === 'Total' ? body.pop() : undefined;
+    return { header: header.slice(0, size), rows: body, total };
+  };
+  return { names, sheet, section, text: Object.keys(files).map(read).join('') };
 }

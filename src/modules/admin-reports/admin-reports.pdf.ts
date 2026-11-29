@@ -11,14 +11,16 @@ import {
   periodLabel,
   RANKINGS,
   REPORT_TITLE,
+  columnTotals,
   SERIES_COLUMNS,
   seriesStartLabel,
+  seriesTitle,
+  seriesTotal,
   SUMMARY_KINDS,
   SUMMARY_LINES,
 } from './admin-reports.export.js';
 import type { AdminReport } from './admin-reports.model.js';
 
-const TILE = { columns: 4, height: 40, gap: 8 };
 const COLUMN_PADDING = 10;
 
 const footer = (page: number, pages: number) => `${BRAND} · ${REPORT_TITLE} · Página ${page} de ${pages}`;
@@ -53,28 +55,6 @@ export function renderReportPdf(report: AdminReport, insights: ExportInsights, g
     doc.moveDown(0.5);
   };
 
-  const tiles = (values: { label: string; value: string }[]) => {
-    const tileWidth = (width - TILE.gap * (TILE.columns - 1)) / TILE.columns;
-    const rows = Math.ceil(values.length / TILE.columns);
-    keepSpace(rows * (TILE.height + TILE.gap));
-    const top = doc.y;
-    values.forEach(({ label, value }, index) => {
-      const x = PDF_MARGIN + (index % TILE.columns) * (tileWidth + TILE.gap);
-      const y = top + Math.floor(index / TILE.columns) * (TILE.height + TILE.gap);
-      doc.roundedRect(x, y, tileWidth, TILE.height, 6).fill(PDF_COLORS.band);
-      doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.mute).text(printable(label), x + 10, y + 8, {
-        width: tileWidth - 20,
-        lineBreak: false,
-      });
-      doc.font('Helvetica-Bold').fontSize(14).fillColor(PDF_COLORS.ink).text(value, x + 10, y + 19, {
-        width: tileWidth - 20,
-        lineBreak: false,
-      });
-    });
-    doc.y = top + rows * (TILE.height + TILE.gap);
-    doc.moveDown(0.6);
-  };
-
   header('Administração da clínica');
   doc.font('Helvetica-Bold').fontSize(14).fillColor(PDF_COLORS.ink).text(printable(REPORT_TITLE.toUpperCase()));
   doc.moveDown(0.4);
@@ -87,17 +67,23 @@ export function renderReportPdf(report: AdminReport, insights: ExportInsights, g
     return finish(footer);
   }
 
-  for (const kind of SUMMARY_KINDS) {
-    heading(kind.label);
-    tiles(
-      SUMMARY_LINES.map(({ label, value, percent }) => {
+  heading('Resumo');
+  table(
+    fittedColumns(
+      ['Indicador', ...SUMMARY_KINDS.map(({ label }) => label)],
+      ['Cancelados por administrador', ...SUMMARY_KINDS.map(() => '000000')],
+    ),
+    SUMMARY_LINES.map(({ label, value, percent }) => [
+      label,
+      ...SUMMARY_KINDS.map((kind) => {
         const amount = value(kind.of(report));
-        return { label, value: amount === null ? '—' : percent ? percentFormat.format(amount) : String(amount) };
+        return amount === null ? '—' : percent ? percentFormat.format(amount) : String(amount);
       }),
-    );
-  }
+    ]),
+  );
+  doc.moveDown(0.6);
 
-  heading(report.period.granularity === 'day' ? 'Agendamentos por dia' : 'Agendamentos por semana');
+  heading(seriesTitle(report));
   table(
     fittedColumns(
       [seriesStartLabel(report), ...SERIES_COLUMNS.map(({ label }) => label)],
@@ -107,6 +93,7 @@ export function renderReportPdf(report: AdminReport, insights: ExportInsights, g
       civilDayLabel(bucket.start),
       ...SERIES_COLUMNS.map(({ key }) => ({ text: String(bucket[key]), bold: key === 'total' })),
     ]),
+    ['Total', ...SERIES_COLUMNS.map(({ key }) => String(seriesTotal(report, key)))],
   );
 
   for (const ranking of RANKINGS) {
@@ -123,7 +110,7 @@ export function renderReportPdf(report: AdminReport, insights: ExportInsights, g
     );
   }
 
-  for (const { heading: title, label, labels, of } of BREAKDOWNS) {
+  for (const { heading: title, label, labels, of, complete } of BREAKDOWNS) {
     const rows = of(insights);
     if (rows.length === 0) continue;
     doc.moveDown(0.6);
@@ -131,6 +118,7 @@ export function renderReportPdf(report: AdminReport, insights: ExportInsights, g
     table(
       fittedColumns([label, ...labels], ['Dra. Beatriz Lima Ferreira', ...labels.map(() => '000000')]),
       rows.map(({ name, values }) => [name, ...values.map(String)]),
+      complete ? ['Total', ...columnTotals(rows).map(String)] : undefined,
     );
   }
 

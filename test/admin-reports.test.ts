@@ -274,22 +274,25 @@ describe('GET /api/admin/reports/export', () => {
 
     expect(pdf.headers['content-disposition']).toBe('attachment; filename=relatorio_2026-01-01_a_2026-01-07.pdf');
     expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
-    expect(workbookOf(xlsx.body as Buffer).sheet(3)).toEqual([['Especialidade', 'Agendamentos']]);
+    const specialties = workbookOf(xlsx.body as Buffer).section('Especialidades mais procuradas');
+    expect(specialties).toEqual({ header: ['Especialidade', 'Agendamentos'], rows: [], total: undefined });
   });
 
   it('downloads a spreadsheet with the same numbers as the report', async () => {
     const response = await exportOf({ ...period, format: 'xlsx' }).expect(200);
     const report = await reportOf(period);
     const workbook = workbookOf(response.body as Buffer);
-    const summary = workbook.sheet(1);
+    const sheet = workbook.sheet(1);
+    const summary = workbook.section('Resumo');
     expect(response.headers['content-type']).toBe(
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     );
     expect(response.headers['content-disposition']).toBe('attachment; filename=relatorio_2026-11-10_a_2026-11-20.xlsx');
-    expect(workbook.names).toEqual(['Resumo', 'Série', 'Especialidades', 'Exames', 'Médicos', 'Unidades']);
-    expect(summary[1]).toEqual(['Período', '10/11/2026 a 20/11/2026', null]);
-    expect(summary[4]).toEqual(['Indicador', 'Consultas', 'Exames']);
-    expect(summary.slice(5)).toEqual(
+    expect(workbook.names).toEqual(['Relatório']);
+    expect(sheet[1]?.slice(0, 2)).toEqual(['Período', '10/11/2026 a 20/11/2026']);
+    expect(summary.header).toEqual(['Indicador', 'Consultas', 'Exames']);
+    expect(summary.total).toBeUndefined();
+    expect(summary.rows).toEqual(
       (
         [
           ['Total', ({ total }) => total],
@@ -307,9 +310,10 @@ describe('GET /api/admin/reports/export', () => {
           ['Cancelados por administrador', ({ cancelledBy }) => cancelledBy.admin],
           ['Cancelados pelo sistema', ({ cancelledBy }) => cancelledBy.system],
         ] satisfies [string, (totals: Report['appointments'] | Report['exams']) => number | null][]
-      ).map(([label, value]) => [label, value(report.appointments), value(report.exams)]),
+      ).map(([label, value]) => [label, value(report.appointments) ?? '—', value(report.exams) ?? '—']),
     );
-    expect(workbook.sheet(2).slice(1)).toEqual(
+    const series = workbook.section('Agendamentos por dia');
+    expect(series.rows).toEqual(
       report.series.map((bucket) => [
         Date.parse(`${bucket.start}T00:00:00Z`) / DAY + EXCEL_EPOCH,
         bucket.total,
@@ -322,8 +326,9 @@ describe('GET /api/admin/reports/export', () => {
         bucket.expired,
       ]),
     );
-    expect(workbook.sheet(3).slice(1)).toEqual(report.topSpecialties.map(({ name, total }) => [name, total]));
-    expect(workbook.sheet(4).slice(1)).toEqual(report.topExamTypes.map(({ name, total }) => [name, total]));
+    expect(series.total).toEqual(['Total', ...series.rows.reduce<number[]>((sums, [, ...values]) => values.map((value, index) => (sums[index] ?? 0) + Number(value)), [])]);
+    expect(workbook.section('Especialidades mais procuradas').rows).toEqual(report.topSpecialties.map(({ name, total }) => [name, total]));
+    expect(workbook.section('Exames mais procurados').rows).toEqual(report.topExamTypes.map(({ name, total }) => [name, total]));
     expect(workbook.text).not.toContain(PATIENT);
   });
 
