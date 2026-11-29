@@ -118,6 +118,9 @@ describe('visit records on PostgreSQL', () => {
     const requestId = await newRequest();
     const foreign = await examFor(otherPatientId, 14);
     const own = await examFor(patientId, 15);
+    const other = await pool.query<{ id: string }>('select id from exam_types where id <> $1 limit 1', [
+      offer.examTypeId,
+    ]);
 
     await expect(
       pool.query('update exam_requests set fulfilled_booking_id = $1 where id = $2', [foreign.id, requestId]),
@@ -126,7 +129,7 @@ describe('visit records on PostgreSQL', () => {
       pool.query('insert into exam_requests (booking_id, patient_id, exam_type_id) values ($1, $2, $3)', [
         appointmentId,
         otherPatientId,
-        offer.examTypeId,
+        other.rows[0]?.id,
       ]),
     ).rejects.toMatchObject({ code: '23503', constraint: 'exam_requests_booking_fkey' });
     await pool.query('update exam_requests set fulfilled_booking_id = $1 where id = $2', [own.id, requestId]);
