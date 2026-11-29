@@ -5,7 +5,9 @@ As rotas de negócio ficam sob \`/api\`. Nesta versão existem o cadastro, o log
 
 ## Idioma
 
-A API fala português (\`pt\`) e inglês (\`en\`). O idioma de cada requisição vem do cabeçalho \`Accept-Language\`: vale o primeiro idioma suportado pela ordem de preferência e, sem nenhum, o português. Mensagens de sucesso e de erro, inclusive as de validação, saem nesse idioma, e toda resposta traz \`Content-Language\` com o idioma usado e \`Vary: Accept-Language\`. O cadastro guarda o idioma da requisição para a conta criada, e cada pessoa pode escolher o seu em \`PATCH /api/me\` (campo \`locale\`); esse é o idioma dos e-mails e das tarefas feitas fora de uma requisição.
+A API fala português (\`pt\`) e inglês (\`en\`). O idioma de cada requisição vem do cabeçalho \`Accept-Language\`: vale o primeiro idioma suportado pela ordem de preferência e, sem nenhum, o português. Mensagens de sucesso e de erro, inclusive as de validação, saem nesse idioma, e toda resposta traz \`Content-Language\` com o idioma usado e \`Vary: Accept-Language\`. O cadastro guarda o idioma da requisição para a conta criada, e cada pessoa pode escolher o seu em \`PATCH /api/me\` (campo \`locale\`); esse é o idioma dos e-mails e das tarefas feitas fora de uma requisição. Sem escolha gravada, o e-mail que a própria pessoa pediu (confirmação de cadastro, redefinição de senha) sai no idioma da requisição, e os enviados a outras pessoas (avisos, lembretes, conta criada pela administração) saem em português.
+
+Arquivos gerados (PDF e planilha) seguem o idioma da requisição, com datas e números no formato desse idioma.
 
 ## Erros
 

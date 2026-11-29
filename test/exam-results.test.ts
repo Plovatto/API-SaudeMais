@@ -229,6 +229,20 @@ describe('patient exam results', () => {
     await download(admin, labExam.id).expect(403);
   });
 
+  it('names the pdf in the language of the request', async () => {
+    const lab = await request(context.app)
+      .get(`/api/patient/exam-results/${labExam.id}/pdf`)
+      .set(as(patient))
+      .set('Accept-Language', 'en')
+      .buffer(true)
+      .parse(binary)
+      .expect(200);
+
+    expect(lab.headers['content-disposition']).toBe(`attachment; filename=report-${labExam.code}.pdf`);
+    expect(lab.headers['content-language']).toBe('en');
+    expect((lab.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
   it('shows the report of an imaging exam', async () => {
     const response = await patientRead(patient, imagingExam.id).expect(200);
 

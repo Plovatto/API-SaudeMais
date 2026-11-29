@@ -5,6 +5,7 @@ import { publicSecurity } from '../../docs/registry.js';
 import { tags } from '../../docs/tags.js';
 import { runInBackground } from '../../lib/background.js';
 import { DAY, MINUTE } from '../../lib/time.js';
+import { localeOf } from '../../middleware/locale.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { resetConfirmSchema, resetRequestSchema } from './password-reset.model.js';
 import { INVALID_RESET_TOKEN_MESSAGE, type PasswordResetService } from './password-reset.service.js';
@@ -50,7 +51,8 @@ export function createPasswordResetRouter(service: PasswordResetService): Router
   const request: RequestHandler = (req, res) => {
     const input = resetRequestSchema.parse(req.body);
     res.status(204).end();
-    runInBackground(() => service.request(input), 'Password reset request failed');
+    const locale = localeOf(req);
+    runInBackground(() => service.request(input, locale), 'Password reset request failed');
   };
   const confirm: RequestHandler = async (req, res) => {
     await service.confirm(resetConfirmSchema.parse(req.body));

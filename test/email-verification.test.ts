@@ -126,7 +126,7 @@ describe('POST /api/users/verify-email', () => {
     const context = await pendingSignUp();
     await registerAndVerify(context.app, { email: 'outra@email.com' });
     const resetToken = await nextResetToken(context, () =>
-      context.modules.passwordReset.service.request({ email: 'outra@email.com' }),
+      context.modules.passwordReset.service.request({ email: 'outra@email.com' }, 'pt'),
     );
 
     await verify(context.app, resetToken).expect(400);

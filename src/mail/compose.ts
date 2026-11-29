@@ -1,17 +1,27 @@
 import { readFileSync } from 'node:fs';
+import { BRAND } from '../lib/brand.js';
+import { CONTENT_LANGUAGE, type Locale } from '../lib/locale.js';
+import { translate, type Localized } from '../lib/messages.js';
+import { mailLayout } from './mail.messages.js';
 import type { MailMessage } from './mailer.js';
 
-interface MailContent {
-  to: string;
+export interface MailText {
   subject: string;
   heading?: string;
   paragraphs: string[];
-  link: { href: string; label: string };
   footer?: string;
 }
 
-const BRAND = 'Saúde+';
-const TAGLINE = 'Sua saúde, seus horários, em um só lugar.';
+interface MailContent extends MailText {
+  to: string;
+  locale: Locale;
+  link: { href: string; label: string };
+}
+
+export interface MailCopy extends MailText {
+  label: string;
+}
+
 const LOGO_CID = 'logo@saudemais.plovatto.dev';
 const logo = readFileSync(new URL('./email-logo.png', import.meta.url));
 const FONT = "'Segoe UI',Helvetica,Arial,sans-serif";
@@ -72,7 +82,8 @@ const button = (href: string, label: string) => `
   </tr>
 </table>`;
 
-export function composeMail({ to, subject, heading, paragraphs, link, footer }: MailContent): MailMessage {
+export function composeMail({ to, locale, subject, heading, paragraphs, link, footer }: MailContent): MailMessage {
+  const layout = (message: keyof typeof mailLayout) => translate(mailLayout[message], locale);
   const text = [
     ...(heading ? [heading] : []),
     ...paragraphs,
@@ -91,11 +102,11 @@ export function composeMail({ to, subject, heading, paragraphs, link, footer }: 
     .join('\n');
 
   const legalLinks = origin
-    ? `<a class="link" href="${escapeHtml(origin)}/privacidade" style="color:#0a6668;text-decoration:underline">Política de privacidade</a> &nbsp;·&nbsp; <a class="link" href="${escapeHtml(origin)}/termos" style="color:#0a6668;text-decoration:underline">Termos de uso</a>`
+    ? `<a class="link" href="${escapeHtml(origin)}/privacidade" style="color:#0a6668;text-decoration:underline">${layout('privacy')}</a> &nbsp;·&nbsp; <a class="link" href="${escapeHtml(origin)}/termos" style="color:#0a6668;text-decoration:underline">${layout('terms')}</a>`
     : '';
 
   const html = `<!doctype html>
-<html lang="pt-BR">
+<html lang="${CONTENT_LANGUAGE[locale]}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -122,7 +133,7 @@ export function composeMail({ to, subject, heading, paragraphs, link, footer }: 
               </tr>
               <tr>
                 <td class="rule" style="padding-top:20px;border-top:1px solid #e0ecea">
-                  <p class="strong" style="margin:0 0 8px;font-family:${FONT};font-size:13px;font-weight:700;line-height:1.5;color:#344847">O botão não abriu? Copie o link abaixo.</p>
+                  <p class="strong" style="margin:0 0 8px;font-family:${FONT};font-size:13px;font-weight:700;line-height:1.5;color:#344847">${escapeHtml(layout('copyLink'))}</p>
                   <p class="box" style="margin:0;padding:10px 12px;background-color:#f2f8f7;border:1px solid #deebe9;border-radius:8px;font-family:${FONT};font-size:13px;line-height:1.5;word-break:break-all;overflow-wrap:anywhere"><a class="link" href="${actionUrl}" style="color:#0a6668;text-decoration:underline">${actionUrl}</a></p>
                 </td>
               </tr>
@@ -132,9 +143,9 @@ export function composeMail({ to, subject, heading, paragraphs, link, footer }: 
         <tr>
           <td class="pad" align="center" style="padding:20px 24px 0">
             ${footer ? `<p class="text" style="margin:0 0 14px;font-family:${FONT};font-size:13px;line-height:1.6;color:#344847">${escapeHtml(footer)}</p>` : ''}
-            <p class="muted" style="margin:0 0 8px;font-family:${FONT};font-size:12px;line-height:1.6;color:#546968">${TAGLINE}</p>
+            <p class="muted" style="margin:0 0 8px;font-family:${FONT};font-size:12px;line-height:1.6;color:#546968">${layout('tagline')}</p>
             ${legalLinks ? `<p class="muted" style="margin:0 0 8px;font-family:${FONT};font-size:12px;line-height:1.6;color:#546968">${legalLinks}</p>` : ''}
-            <p class="muted" style="margin:0;font-family:${FONT};font-size:12px;line-height:1.6;color:#546968">Esta é uma mensagem automática. Não responda a este e-mail.</p>
+            <p class="muted" style="margin:0;font-family:${FONT};font-size:12px;line-height:1.6;color:#546968">${layout('automatic')}</p>
           </td>
         </tr>
       </table>
@@ -146,4 +157,9 @@ export function composeMail({ to, subject, heading, paragraphs, link, footer }: 
 </html>`;
 
   return { to, subject, text, html, attachments: [{ filename: 'email-logo.png', content: logo, cid: LOGO_CID }] };
+}
+
+export function localizedMail(to: string, locale: Locale, copy: Localized<MailCopy>, href: string): MailMessage {
+  const { label, ...text } = translate(copy, locale);
+  return composeMail({ to, locale, ...text, link: { href, label } });
 }

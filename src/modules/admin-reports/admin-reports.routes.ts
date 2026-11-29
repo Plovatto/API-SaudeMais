@@ -3,6 +3,7 @@ import { forbiddenResponse } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import { noStore } from '../../middleware/auth.js';
+import { localeOf } from '../../middleware/locale.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import {
   adminInsightsSchema,
@@ -46,14 +47,15 @@ documentOperation({
   operationId: 'exportAdminReport',
   tag: tags.administration.name,
   summary: 'Exportar os relatórios',
-  description: `Gera o mesmo relatório de \`GET /api/admin/reports\`, com os mesmos períodos e regras, como arquivo para baixar: \`pdf\` para imprimir (resumo de consultas e exames, série por dia ou semana e especialidades e exames mais procurados, médicos e unidades) ou \`xlsx\` para abrir em planilha (abas Resumo, Série, Especialidades, Exames, Médicos e Unidades, com números, datas e percentuais de verdade). Responde como anexo (\`Content-Disposition: attachment; filename=relatorio_<início>_a_<fim>.<formato>\`). Só números e nomes de médicos e unidades, sem dados de pacientes. Limite: 20 arquivos por minuto por IP.`,
+  description: `Gera o mesmo relatório de \`GET /api/admin/reports\`, com os mesmos períodos e regras, como arquivo para baixar: \`pdf\` para imprimir (resumo de consultas e exames, série por dia ou semana e especialidades e exames mais procurados, médicos e unidades) ou \`xlsx\` para abrir em planilha (seções Resumo, Série, Especialidades, Exames, Médicos e Unidades, com números, datas e percentuais de verdade). Títulos, rótulos, nome do arquivo e formato de datas e números seguem o idioma da requisição (\`Accept-Language\`); nomes de médicos, unidades, especialidades e exames saem como cadastrados. Responde como anexo (\`Content-Disposition: attachment; filename=relatorio_<início>_a_<fim>.<formato>\`, ou \`report_<início>_to_<fim>.<formato>\` em inglês). Só números e nomes de médicos e unidades, sem dados de pacientes. Limite: 20 arquivos por minuto por IP.`,
   query: reportExportQuery,
   success: {
     status: 200,
     description: 'Relatório no formato pedido.',
     file: {
       mediaTypes: [exportMediaTypes.pdf, exportMediaTypes.xlsx],
-      disposition: 'Sempre `attachment`, com o nome `relatorio_<primeiro dia>_a_<último dia>.<pdf ou xlsx>`.',
+      disposition:
+        'Sempre `attachment`, com o nome `relatorio_<primeiro dia>_a_<último dia>.<pdf ou xlsx>` (em inglês, `report_<primeiro dia>_to_<último dia>.<pdf ou xlsx>`).',
       example: 'attachment; filename=relatorio_2026-10-22_a_2026-11-20.pdf',
     },
   },
@@ -76,7 +78,7 @@ export function createAdminReportsRouter({ service, requireAuth, requireAdmin }:
   };
   const exportLimit = limitRequests(20);
   const exportReport: RequestHandler = async (req, res) => {
-    const { fileName, content } = await service.export(reportExportQuery.parse(req.query));
+    const { fileName, content } = await service.export(reportExportQuery.parse(req.query), localeOf(req));
     res.attachment(fileName).send(content);
   };
   const router = Router();

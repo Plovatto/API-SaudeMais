@@ -38,14 +38,14 @@ documentOperation({
   operationId: 'downloadPatientExamResultPdf',
   tag: tags.patient.name,
   summary: 'Baixar o laudo em PDF',
-  description: `Gera o laudo em PDF da versão atual do exame \`bookingId\` do paciente logado: unidade, nome do paciente, código do exame, datas e os itens com valor, referência e indicador, ou o laudo do exame de imagem. Responde como anexo (\`Content-Disposition: attachment; filename=laudo-<código>.pdf\`). Exame de outra pessoa, consulta ou exame sem resultado respondem 404. Cada laudo gerado fica na auditoria como \`exam_result.read\`, como na leitura. Limite: 20 laudos por minuto por IP.`,
+  description: `Gera o laudo em PDF da versão atual do exame \`bookingId\` do paciente logado: unidade, nome do paciente, código do exame, datas e os itens com valor, referência e indicador, ou o laudo do exame de imagem. Rótulos, datas e números seguem o idioma da requisição (\`Accept-Language\`). Responde como anexo (\`Content-Disposition: attachment; filename=laudo-<código>.pdf\`, ou \`report-<código>.pdf\` em inglês). Exame de outra pessoa, consulta ou exame sem resultado respondem 404. Cada laudo gerado fica na auditoria como \`exam_result.read\`, como na leitura. Limite: 20 laudos por minuto por IP.`,
   params: bookingParams,
   success: {
     status: 200,
     description: 'Laudo em PDF.',
     file: {
       mediaTypes: ['application/pdf'],
-      disposition: 'Sempre `attachment`, com o nome `laudo-<código do exame>.pdf`.',
+      disposition: 'Sempre `attachment`, com o nome `laudo-<código do exame>.pdf` (em inglês, `report-<código do exame>.pdf`).',
       example: 'attachment; filename=laudo-EX-7F3K2Q.pdf',
     },
   },

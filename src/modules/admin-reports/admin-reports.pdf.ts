@@ -1,16 +1,15 @@
 import { BRAND } from '../../lib/brand.js';
+import type { Locale } from '../../lib/locale.js';
+import { translator } from '../../lib/messages.js';
 import { openPdf, PDF_COLORS, PDF_MARGIN, printable, type PdfColumn } from '../../lib/pdf.js';
-import { clinicDateTime } from '../../lib/time.js';
+import { clinicDateTime, formatCivilDay } from '../../lib/time.js';
 import {
   BREAKDOWNS,
-  civilDayLabel,
   type ExportInsights,
-  EMPTY_REPORT,
   isEmptyReport,
   percentFormat,
   periodLabel,
   RANKINGS,
-  REPORT_TITLE,
   columnTotals,
   SERIES_COLUMNS,
   seriesStartLabel,
@@ -19,17 +18,26 @@ import {
   SUMMARY_KINDS,
   SUMMARY_LINES,
 } from './admin-reports.export.js';
+import { pageFooter, reportText } from './admin-reports.messages.js';
 import type { AdminReport } from './admin-reports.model.js';
 
 const COLUMN_PADDING = 10;
 
-const footer = (page: number, pages: number) => `${BRAND} · ${REPORT_TITLE} · Página ${page} de ${pages}`;
-
-export function renderReportPdf(report: AdminReport, insights: ExportInsights, generatedAt: Date): Promise<Buffer> {
+export function renderReportPdf(
+  report: AdminReport,
+  insights: ExportInsights,
+  generatedAt: Date,
+  locale: Locale,
+): Promise<Buffer> {
+  const t = translator(locale);
+  const title = t(reportText.title);
+  const total = t(reportText.total);
   const { doc, width, pair, header, keepSpace, table, finish } = openPdf({
-    Title: REPORT_TITLE,
-    Subject: periodLabel(report),
+    Title: title,
+    Subject: periodLabel(report, locale),
   });
+
+  const footer = (page: number, pages: number) => `${BRAND} · ${title} · ${t(pageFooter(page, pages))}`;
 
   const fittedColumns = (labels: string[], widest: string[]): PdfColumn[] => {
     const natural = labels.map(
@@ -39,7 +47,7 @@ export function renderReportPdf(report: AdminReport, insights: ExportInsights, g
           doc.font('Helvetica-Bold').fontSize(9).widthOfString(widest[index] ?? ''),
         ) + COLUMN_PADDING,
     );
-    const scale = width / natural.reduce((total, size) => total + size, 0);
+    const scale = width / natural.reduce((sum, size) => sum + size, 0);
     let x = PDF_MARGIN;
     return labels.map((label, index) => {
       const size = (natural[index] ?? 0) * scale;
@@ -55,70 +63,71 @@ export function renderReportPdf(report: AdminReport, insights: ExportInsights, g
     doc.moveDown(0.5);
   };
 
-  header('Administração da clínica');
-  doc.font('Helvetica-Bold').fontSize(14).fillColor(PDF_COLORS.ink).text(printable(REPORT_TITLE.toUpperCase()));
+  header(t(reportText.subtitle));
+  doc.font('Helvetica-Bold').fontSize(14).fillColor(PDF_COLORS.ink).text(printable(title.toUpperCase()));
   doc.moveDown(0.4);
-  pair('Período', periodLabel(report));
-  pair('Gerado em', clinicDateTime.format(generatedAt));
+  pair(t(reportText.period), periodLabel(report, locale));
+  pair(t(reportText.generatedAt), clinicDateTime(locale).format(generatedAt));
   doc.moveDown(0.8);
 
   if (isEmptyReport(report)) {
-    doc.font('Helvetica').fontSize(10).fillColor(PDF_COLORS.mute).text(printable(EMPTY_REPORT));
+    doc.font('Helvetica').fontSize(10).fillColor(PDF_COLORS.mute).text(printable(t(reportText.empty)));
     return finish(footer);
   }
 
-  heading('Resumo');
+  heading(t(reportText.summary));
   table(
     fittedColumns(
-      ['Indicador', ...SUMMARY_KINDS.map(({ label }) => label)],
-      ['Cancelados por administrador', ...SUMMARY_KINDS.map(() => '000000')],
+      [t(reportText.indicator), ...SUMMARY_KINDS.map(({ label }) => t(label))],
+      [t(reportText.cancelledByAdmin), ...SUMMARY_KINDS.map(() => '000000')],
     ),
     SUMMARY_LINES.map(({ label, value, percent }) => [
-      label,
+      t(label),
       ...SUMMARY_KINDS.map((kind) => {
         const amount = value(kind.of(report));
-        return amount === null ? '—' : percent ? percentFormat.format(amount) : String(amount);
+        return amount === null ? '—' : percent ? percentFormat(locale).format(amount) : String(amount);
       }),
     ]),
   );
   doc.moveDown(0.6);
 
-  heading(seriesTitle(report));
+  heading(t(seriesTitle(report)));
   table(
     fittedColumns(
-      [seriesStartLabel(report), ...SERIES_COLUMNS.map(({ label }) => label)],
+      [t(seriesStartLabel(report)), ...SERIES_COLUMNS.map(({ label }) => t(label))],
       ['00/00/0000', ...SERIES_COLUMNS.map(() => '000000')],
     ),
     report.series.map((bucket) => [
-      civilDayLabel(bucket.start),
+      formatCivilDay(bucket.start, locale),
       ...SERIES_COLUMNS.map(({ key }) => ({ text: String(bucket[key]), bold: key === 'total' })),
     ]),
-    ['Total', ...SERIES_COLUMNS.map(({ key }) => String(seriesTotal(report, key)))],
+    [total, ...SERIES_COLUMNS.map(({ key }) => String(seriesTotal(report, key)))],
   );
 
   for (const ranking of RANKINGS) {
     const items = ranking.of(report);
     if (items.length === 0) continue;
     doc.moveDown(0.6);
-    heading(ranking.heading);
+    heading(t(ranking.heading));
     table(
       [
-        { label: ranking.label, x: PDF_MARGIN + 4, width: width - 100 },
-        { label: 'Agendamentos', x: PDF_MARGIN + width - 90, width: 86, align: 'right' },
+        { label: t(ranking.label), x: PDF_MARGIN + 4, width: width - 100 },
+        { label: t(reportText.bookings), x: PDF_MARGIN + width - 90, width: 86, align: 'right' },
       ],
-      items.map(({ name, total }) => [name, String(total)]),
+      items.map(({ name, total: amount }) => [name, String(amount)]),
     );
   }
 
-  for (const { heading: title, label, labels, of, complete } of BREAKDOWNS) {
+  for (const { heading: section, label, labels, of, complete } of BREAKDOWNS) {
     const rows = of(insights);
     if (rows.length === 0) continue;
     doc.moveDown(0.6);
-    heading(title);
+    heading(t(section));
+    const names = labels.map(t);
     table(
-      fittedColumns([label, ...labels], ['Dra. Beatriz Lima Ferreira', ...labels.map(() => '000000')]),
+      fittedColumns([t(label), ...names], ['Dra. Beatriz Lima Ferreira', ...names.map(() => '000000')]),
       rows.map(({ name, values }) => [name, ...values.map(String)]),
-      complete ? ['Total', ...columnTotals(rows).map(String)] : undefined,
+      complete ? [total, ...columnTotals(rows).map(String)] : undefined,
     );
   }
 

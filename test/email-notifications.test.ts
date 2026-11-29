@@ -181,7 +181,40 @@ describe('doctor e-mails', () => {
   });
 });
 
+describe('language of the e-mails to other people', () => {
+  it('writes to the patient in the language the patient chose, never in the language of the doctor', async () => {
+    const { token: doctor } = await createDoctor(context, 'rita.email@email.com', 'Dra. Rita Email', '77702');
+    const english = 'bruno.email@email.com';
+    await createPatient(context, english);
+    await context.db.update(users).set({ locale: null }).where(eq(users.email, PATIENT_EMAIL));
+    await context.db.update(users).set({ locale: 'en' }).where(eq(users.email, english));
+    const confirm = async (email: string, startsAt: Date) => {
+      const id = await appointment(email, 'pending', startsAt, 'Dra. Rita Email');
+      await request(context.app)
+        .post(`/api/appointments/${id}/confirm`)
+        .set(as(doctor))
+        .set('Accept-Language', 'en')
+        .send({ startsAt: startsAt.toISOString() })
+        .expect(200);
+    };
+
+    await confirm(PATIENT_EMAIL, later(48 * HOUR));
+    await confirm(english, later(72 * HOUR));
+
+    await vi.waitFor(async () => {
+      await context.modules.email.notifier.settled();
+      await context.mail.drain();
+      expect(sentTo(PATIENT_EMAIL)).toHaveLength(1);
+      expect(sentTo(english)).toHaveLength(1);
+    });
+    expect(sentTo(PATIENT_EMAIL)[0]?.subject).toBe('Consulta confirmada · Saúde+');
+    expect(sentTo(PATIENT_EMAIL)[0]?.html).toContain('lang="pt-BR"');
+    expect(sentTo(english)[0]?.subject).toBe('Appointment confirmed · Saúde+');
+  });
+});
+
 describe('notifier', () => {
+
   it('lets callers wait for background deliveries before draining the queue', async () => {
     context.modules.email.notifier.deliver([
       { userId: await userId(PATIENT_EMAIL), audienceRole: 'patient', type: 'appointment_expired' },
@@ -214,7 +247,30 @@ describe('reminders', () => {
     expect(await remindedAt(pending)).toBeNull();
   });
 
+  it('writes each reminder and notice in the language the patient chose, even outside a request', async () => {
+    const english = 'bruno.email@email.com';
+    await createPatient(context, english);
+    await context.db.update(users).set({ locale: 'en' }).where(eq(users.email, english));
+    await context.db.update(users).set({ locale: null }).where(eq(users.email, PATIENT_EMAIL));
+    await appointment(english, 'confirmed', later(23 * HOUR));
+    await appointment(PATIENT_EMAIL, 'confirmed', later(22 * HOUR));
+    await appointment(english, 'pending', later(-MINUTE));
+
+    await runMaintenance();
+
+    await vi.waitFor(() => expect(sentTo(english)).toHaveLength(2));
+    const subjects = sentTo(english).map(({ subject }) => subject);
+    expect(subjects).toEqual(
+      expect.arrayContaining(['Your appointment reminder · Saúde+', 'Appointment request not confirmed · Saúde+']),
+    );
+    const reminder = sentTo(english).find(({ subject }) => subject.startsWith('Your appointment reminder'));
+    expect(reminder?.text).toContain('Reminder: your appointment with Dr. Carlos Mendes is on');
+    expect(reminder?.html).toContain('lang="en"');
+    expect(sentTo(PATIENT_EMAIL).map(({ subject }) => subject)).toEqual(['Lembrete do seu agendamento · Saúde+']);
+  });
+
   it('follows the reminder lead time configured in the policy', async () => {
+
     await context.db.update(settings).set({ reminderLeadHours: 48 });
     const inTwoDays = await appointment(PATIENT_EMAIL, 'confirmed', later(47 * HOUR));
     const tooFar = await appointment(PATIENT_EMAIL, 'confirmed', later(49 * HOUR));

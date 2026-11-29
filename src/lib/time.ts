@@ -1,3 +1,5 @@
+import { perLocale, type Locale } from './locale.js';
+
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;
@@ -8,11 +10,25 @@ export function isoOrNull(date: Date | null): string | null {
 
 export const CLINIC_TIME_ZONE = 'America/Sao_Paulo';
 
-export const clinicDateTime = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: CLINIC_TIME_ZONE,
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
+const DAY_FIELDS = { day: '2-digit', month: '2-digit', year: 'numeric' } as const;
+
+export const HOUR_STYLE: Record<Locale, '2-digit' | 'numeric'> = { pt: '2-digit', en: 'numeric' };
+
+export const clinicDateTime = perLocale(
+  (tag, locale) =>
+    new Intl.DateTimeFormat(tag, {
+      timeZone: CLINIC_TIME_ZONE,
+      ...DAY_FIELDS,
+      hour: HOUR_STYLE[locale],
+      minute: '2-digit',
+    }),
+);
+
+const civilDayFormat = perLocale((tag) => new Intl.DateTimeFormat(tag, { timeZone: 'UTC', ...DAY_FIELDS }));
+
+export function formatCivilDay(day: string, locale: Locale): string {
+  return civilDayFormat(locale).format(new Date(`${day}T00:00:00Z`));
+}
 
 const offsetFormats = new Map<string, Intl.DateTimeFormat>();
 
