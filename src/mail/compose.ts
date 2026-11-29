@@ -12,10 +12,16 @@ export interface MailText {
   footer?: string;
 }
 
+interface MailLink {
+  href: string;
+  label: string;
+}
+
 interface MailContent extends MailText {
   to: string;
   locale: Locale;
-  link: { href: string; label: string };
+  link: MailLink;
+  secondaryLink?: MailLink;
 }
 
 export interface MailCopy extends MailText {
@@ -73,7 +79,7 @@ const header = `
   </td>
 </tr>`;
 
-const button = (href: string, label: string) => `
+const button = ({ href, label }: MailLink) => `
 <table role="presentation" class="cta-table" cellpadding="0" cellspacing="0" border="0">
   <tr>
     <td align="center" bgcolor="#086e70" style="background-color:#086e70;border-radius:10px;mso-padding-alt:14px 24px">
@@ -82,12 +88,31 @@ const button = (href: string, label: string) => `
   </tr>
 </table>`;
 
-export function composeMail({ to, locale, subject, heading, paragraphs, link, footer }: MailContent): MailMessage {
+const secondaryButton = ({ href, label }: MailLink) => `
+<table role="presentation" class="cta-table" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px">
+  <tr>
+    <td align="center" class="box" style="border:2px solid #086e70;border-radius:10px;mso-padding-alt:12px 22px">
+      <a class="cta link" href="${escapeHtml(href)}" style="display:inline-block;padding:12px 22px;font-family:${FONT};font-size:16px;line-height:22px;font-weight:700;color:#086e70;text-decoration:none;border-radius:10px;mso-padding-alt:0">${escapeHtml(label)}</a>
+    </td>
+  </tr>
+</table>`;
+
+export function composeMail({
+  to,
+  locale,
+  subject,
+  heading,
+  paragraphs,
+  link,
+  secondaryLink,
+  footer,
+}: MailContent): MailMessage {
   const layout = (message: keyof typeof mailLayout) => translate(mailLayout[message], locale);
   const text = [
     ...(heading ? [heading] : []),
     ...paragraphs,
     `${link.label}: ${link.href}`,
+    ...(secondaryLink ? [`${secondaryLink.label}: ${secondaryLink.href}`] : []),
     ...(footer ? [footer] : []),
   ].join('\n\n');
 
@@ -129,7 +154,7 @@ export function composeMail({ to, locale, subject, heading, paragraphs, link, fo
             ${body}
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed">
               <tr>
-                <td style="padding:6px 0 24px">${button(link.href, link.label)}</td>
+                <td style="padding:6px 0 24px">${button(link)}${secondaryLink ? secondaryButton(secondaryLink) : ''}</td>
               </tr>
               <tr>
                 <td class="rule" style="padding-top:20px;border-top:1px solid #e0ecea">
