@@ -1,3 +1,8 @@
-export const announcementNotFound = 'Comunicado não encontrado.';
+import type { Message } from '../../lib/messages.js';
 
-export const endNotAfterStart = 'O fim precisa ser depois do início.';
+export const announcementNotFound: Message = { pt: 'Comunicado não encontrado.', en: 'Announcement not found.' };
+
+export const endNotAfterStart: Message = {
+  pt: 'O fim precisa ser depois do início.',
+  en: 'The end must be after the start.',
+};

@@ -7,6 +7,7 @@ import {
   notFoundResponse,
   serverBusyResponse,
 } from '../../docs/common-schemas.js';
+import type { Message } from '../../lib/messages.js';
 import { documentOperation, type OperationDoc } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import type { FieldConflict } from '../../lib/app-error.js';
@@ -44,7 +45,7 @@ const unavailableResponse = ({ code, field, message }: FieldConflict) =>
   });
 
 interface Operation extends Omit<OperationDoc, 'tag' | 'errors'> {
-  notFound?: string;
+  notFound?: Message;
   conflict?: ReturnType<typeof conflictResponse>;
   unprocessable?: FieldConflict;
   busy?: boolean;

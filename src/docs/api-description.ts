@@ -5,7 +5,7 @@ As rotas de negócio ficam sob \`/api\`. Nesta versão existem o cadastro, o log
 
 ## Idioma
 
-A API fala português (\`pt\`) e inglês (\`en\`). O idioma de cada requisição vem do cabeçalho \`Accept-Language\`: vale o primeiro idioma suportado pela ordem de preferência e, sem nenhum, o português. Toda resposta traz \`Content-Language\` com o idioma usado e \`Vary: Accept-Language\`. O cadastro guarda o idioma da requisição para a conta criada, e cada pessoa pode escolher o seu em \`PATCH /api/me\` (campo \`locale\`); esse é o idioma dos e-mails e das tarefas feitas fora de uma requisição.
+A API fala português (\`pt\`) e inglês (\`en\`). O idioma de cada requisição vem do cabeçalho \`Accept-Language\`: vale o primeiro idioma suportado pela ordem de preferência e, sem nenhum, o português. Mensagens de sucesso e de erro, inclusive as de validação, saem nesse idioma, e toda resposta traz \`Content-Language\` com o idioma usado e \`Vary: Accept-Language\`. O cadastro guarda o idioma da requisição para a conta criada, e cada pessoa pode escolher o seu em \`PATCH /api/me\` (campo \`locale\`); esse é o idioma dos e-mails e das tarefas feitas fora de uma requisição.
 
 ## Erros
 
@@ -19,9 +19,9 @@ Toda resposta de erro tem o mesmo formato:
 }
 \`\`\`
 
-- \`message\` é um texto em português, pronto para exibir.
+- \`message\` é um texto no idioma da requisição (\`Accept-Language\`), pronto para exibir.
 - \`code\` é estável e serve para o cliente decidir o que fazer ou escolher o próprio texto.
-- \`fields\` aparece em erros de validação e nos de regra ligados a um campo, com uma mensagem por campo.
+- \`fields\` aparece em erros de validação e nos de regra ligados a um campo, com uma mensagem por campo, também no idioma da requisição.
 
 | Status | Quando acontece |
 |---|---|

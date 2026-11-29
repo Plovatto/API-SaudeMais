@@ -7,6 +7,7 @@ import {
 } from '../../database/schema/announcements.js';
 import { roles } from '../../database/schema/users.js';
 import { registry } from '../../docs/registry.js';
+import { localized } from '../../lib/messages.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { boundedText } from '../../lib/text.js';
 import { areaQuery } from '../notifications/notifications.model.js';
@@ -17,25 +18,38 @@ export const MAX_VISIBLE_ANNOUNCEMENTS = 5;
 export const announcementStatuses = ['scheduled', 'active', 'ended'] as const;
 export type AnnouncementStatus = (typeof announcementStatuses)[number];
 
-export const endBeforeStart = { path: ['endsAt'], message: endNotAfterStart };
+export const endBeforeStart = { path: ['endsAt'], ...localized(endNotAfterStart) };
 
 const instant = (description: string, example: string) =>
-  z.iso.datetime({ offset: true, error: 'Use data e hora no formato ISO 8601.' }).openapi({ description, example });
+  z.iso
+    .datetime({
+      offset: true,
+      ...localized({ pt: 'Use data e hora no formato ISO 8601.', en: 'Use date and time in ISO 8601 format.' }),
+    }).openapi({ description, example });
 
 const fields = {
-  title: boundedText('O título', 1, MAX_ANNOUNCEMENT_TITLE).openapi({ example: 'Manutenção programada' }),
-  body: boundedText('O texto', 1, MAX_ANNOUNCEMENT_BODY, { multiline: true }).openapi({
+  title: boundedText({ pt: 'O título', en: 'The title' }, 1, MAX_ANNOUNCEMENT_TITLE).openapi({ example: 'Manutenção programada' }),
+  body: boundedText({ pt: 'O texto', en: 'The text' }, 1, MAX_ANNOUNCEMENT_BODY, { multiline: true }).openapi({
     description: 'Texto simples, exibido como está, sem formatação.',
     example: 'O sistema ficará fora do ar no sábado, das 2h às 4h.',
   }),
-  severity: z.enum(announcementSeverities, { error: 'Escolha a gravidade: info, warning ou critical.' }).openapi({
+  severity: z.enum(announcementSeverities, localized({
+      pt: 'Escolha a gravidade: info, warning ou critical.',
+      en: 'Choose the severity: info, warning or critical.',
+    })).openapi({
     description: 'Gravidade: `info`, `warning` ou `critical`. Comunicados críticos aparecem primeiro.',
     example: 'info',
   }),
   audienceRoles: z
-    .array(z.enum(roles, { error: 'Escolha os perfis: patient, doctor ou admin.' }))
-    .min(1, 'Escolha ao menos um perfil.')
-    .refine((values) => new Set(values).size === values.length, 'Não repita perfis.')
+    .array(z.enum(roles, localized({
+          pt: 'Escolha os perfis: patient, doctor ou admin.',
+          en: 'Choose the roles: patient, doctor or admin.',
+        })))
+    .min(1, localized({ pt: 'Escolha ao menos um perfil.', en: 'Choose at least one role.' }))
+    .refine(
+      (values) => new Set(values).size === values.length,
+      localized({ pt: 'Não repita perfis.', en: 'Do not repeat roles.' }),
+    )
     .openapi({ description: 'Perfis que veem o comunicado, sem repetição.', example: ['patient', 'doctor'] }),
   startsAt: instant('Quando o comunicado passa a aparecer. Sem ele, agora.', '2026-11-28T12:00:00.000Z'),
   endsAt: instant('Quando deixa de aparecer; precisa ser depois do início.', '2026-11-29T12:00:00.000Z'),
@@ -82,7 +96,7 @@ export const updateAnnouncementSchema = registry.register(
       }),
     })
     .refine((data) => Object.values(data).some((value) => value !== undefined), {
-      message: 'Envie pelo menos um campo para alterar.',
+      ...localized({ pt: 'Envie pelo menos um campo para alterar.', en: 'Send at least one field to update.' }),
     })
     .refine(closesAfterOpening, endBeforeStart)
     .openapi({ example: { severity: 'critical', endsAt: null } }),

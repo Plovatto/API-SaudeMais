@@ -1,15 +1,16 @@
 import type { ExamKind } from '../../database/schema/catalog.js';
 import type { FieldConflict } from '../../lib/app-error.js';
+import type { Message } from '../../lib/messages.js';
 
-export const clientNotFound = 'Integração não encontrada.';
+export const clientNotFound: Message = { pt: 'Integração não encontrada.', en: 'Integration not found.' };
 
-export const examNotFound = 'Nenhum exame tem este código.';
+export const examNotFound: Message = { pt: 'Nenhum exame tem este código.', en: 'No exam has this code.' };
 
 export const clientConflicts = {
   integration_clients_name_key: {
     code: 'NAME_TAKEN',
     field: 'name',
-    message: 'Já existe uma integração com esse nome.',
+    message: { pt: 'Já existe uma integração com esse nome.', en: 'An integration with this name already exists.' },
   },
 } satisfies Record<string, FieldConflict>;
 
@@ -17,33 +18,53 @@ export const resultConflicts = {
   otherResult: {
     code: 'RESULT_EXISTS',
     field: 'externalId',
-    message: 'Este exame já tem um resultado com outro externalId.',
+    message: {
+      pt: 'Este exame já tem um resultado com outro externalId.',
+      en: 'This exam already has a result with a different externalId.',
+    },
   },
   final: {
     code: 'RESULT_FINAL',
     field: 'status',
-    message: 'Este resultado já foi publicado com outro conteúdo. Para corrigi-lo, envie status amended.',
+    message: {
+      pt: 'Este resultado já foi publicado com outro conteúdo. Para corrigi-lo, envie status amended.',
+      en: 'This result was already published with different content. To correct it, send status amended.',
+    },
   },
   exam_results_client_external_id_key: {
     code: 'EXTERNAL_ID_TAKEN',
     field: 'externalId',
-    message: 'Este externalId já foi usado no resultado de outro exame.',
+    message: {
+      pt: 'Este externalId já foi usado no resultado de outro exame.',
+      en: 'This externalId was already used for the result of another exam.',
+    },
   },
 } satisfies Record<string, FieldConflict>;
 
 export const issuedInFuture: FieldConflict = {
   code: 'ISSUED_IN_FUTURE',
   field: 'issuedAt',
-  message: 'A data de emissão não pode estar no futuro.',
+  message: { pt: 'A data de emissão não pode estar no futuro.', en: 'The issue date cannot be in the future.' },
 };
 
 export const notEligible: FieldConflict = {
   code: 'NOT_ELIGIBLE',
   field: 'examCode',
-  message: 'Este exame foi cancelado ou ainda não aconteceu, então não recebe resultado.',
+  message: {
+    pt: 'Este exame foi cancelado ou ainda não aconteceu, então não recebe resultado.',
+    en: 'This exam was canceled or has not taken place yet, so it cannot receive a result.',
+  },
 };
 
 export const wrongFormat = {
-  lab: { code: 'WRONG_RESULT_FORMAT', field: 'items', message: 'Exame laboratorial recebe itens, não laudo.' },
-  imaging: { code: 'WRONG_RESULT_FORMAT', field: 'report', message: 'Exame de imagem recebe laudo, não itens.' },
+  lab: {
+    code: 'WRONG_RESULT_FORMAT',
+    field: 'items',
+    message: { pt: 'Exame laboratorial recebe itens, não laudo.', en: 'A lab exam takes items, not a report.' },
+  },
+  imaging: {
+    code: 'WRONG_RESULT_FORMAT',
+    field: 'report',
+    message: { pt: 'Exame de imagem recebe laudo, não itens.', en: 'An imaging exam takes a report, not items.' },
+  },
 } satisfies Record<ExamKind, FieldConflict>;

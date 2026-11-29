@@ -1,15 +1,42 @@
+import type { Message } from '../../lib/messages.js';
 import { MAX_BOOKING_HORIZON_DAYS } from '../catalog/catalog.model.js';
 
 export const scheduleMessages = {
-  profileMissing: 'Esta conta ainda não tem perfil médico.',
-  overlap: { code: 'OVERLAP', message: 'Esta faixa se sobrepõe a outra do mesmo dia.' },
-  outsideUnitHours: { code: 'OUTSIDE_UNIT_HOURS', message: 'Esta faixa fica fora do horário da unidade.' },
-  timeOffMissing: 'Esta data não está bloqueada.',
-  pastDate: { code: 'PAST_DATE', field: 'date', message: 'Escolha hoje ou uma data futura.' },
+  profileMissing: {
+    pt: 'Esta conta ainda não tem perfil médico.',
+    en: 'This account does not have a doctor profile yet.',
+  } satisfies Message,
+  overlap: {
+    code: 'OVERLAP',
+    message: {
+      pt: 'Esta faixa se sobrepõe a outra do mesmo dia.',
+      en: 'This range overlaps another one on the same day.',
+    },
+  },
+  outsideUnitHours: {
+    code: 'OUTSIDE_UNIT_HOURS',
+    message: {
+      pt: 'Esta faixa fica fora do horário da unidade.',
+      en: 'This range is outside the unit’s opening hours.',
+    },
+  },
+  timeOffMissing: { pt: 'Esta data não está bloqueada.', en: 'This date is not blocked.' } satisfies Message,
+  pastDate: {
+    code: 'PAST_DATE',
+    field: 'date',
+    message: { pt: 'Escolha hoje ou uma data futura.', en: 'Choose today or a future date.' },
+  },
   tooFar: {
     code: 'DATE_TOO_FAR',
     field: 'date',
-    message: `Escolha uma data em até ${MAX_BOOKING_HORIZON_DAYS} dias.`,
+    message: {
+      pt: `Escolha uma data em até ${MAX_BOOKING_HORIZON_DAYS} dias.`,
+      en: `Choose a date within ${MAX_BOOKING_HORIZON_DAYS} days.`,
+    },
   },
-  timeOffExists: { code: 'TIME_OFF_EXISTS', field: 'date', message: 'Esta data já está bloqueada.' },
+  timeOffExists: {
+    code: 'TIME_OFF_EXISTS',
+    field: 'date',
+    message: { pt: 'Esta data já está bloqueada.', en: 'This date is already blocked.' },
+  },
 };

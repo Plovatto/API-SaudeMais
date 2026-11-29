@@ -3,10 +3,14 @@ import { z } from 'zod';
 import { notificationTypes } from '../../database/schema/notifications.js';
 import { roles } from '../../database/schema/users.js';
 import { registry } from '../../docs/registry.js';
+import { localized } from '../../lib/messages.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 
 export const areaQuery = z.strictObject({
-  role: z.enum(roles, { error: 'Informe o perfil da área aberta.' }).openapi({
+  role: z.enum(roles, localized({
+    pt: 'Informe o perfil da área aberta.',
+    en: 'Enter the role of the open area.',
+  })).openapi({
     description: 'Perfil da área aberta no cliente; precisa ser um perfil da conta.',
     example: 'patient',
   }),

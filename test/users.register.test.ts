@@ -72,6 +72,26 @@ describe('POST /api/users/register', () => {
     });
   });
 
+  it('explains invalid sign-up fields in the language of the request', async () => {
+    const context = await buildUsersApp();
+
+    const response = await register(context.app, { password: 'curta', passwordConfirmation: 'outra' }).set(
+      'Accept-Language',
+      'en',
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.headers['content-language']).toBe('en');
+    expect(response.body).toEqual({
+      message: 'Invalid data.',
+      code: 'VALIDATION_ERROR',
+      fields: {
+        password: 'The password must have at least 8 characters.',
+        passwordConfirmation: 'The passwords do not match.',
+      },
+    });
+  });
+
   it('remembers the language of the request and gives it to the account it creates', async () => {
     const context = await buildUsersApp();
 

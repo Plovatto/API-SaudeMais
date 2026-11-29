@@ -1,6 +1,7 @@
 import type { AfterCommit, Database } from '../../database/pg-client.js';
 import type { AuditEntry } from '../../lib/audit.js';
 import { AppError } from '../../lib/app-error.js';
+import type { Message } from '../../lib/messages.js';
 import type { Clock } from '../../lib/clock.js';
 import { EXAMPLE_ACCOUNT_ID } from '../../lib/example-account.js';
 import { HOUR, MINUTE } from '../../lib/time.js';
@@ -14,7 +15,10 @@ import type { ResetConfirmInput, ResetRequestInput } from './password-reset.mode
 import type { PasswordResetRepository } from './password-reset.repository.js';
 
 const RESET_TOKEN_MINUTES = 30;
-export const INVALID_RESET_TOKEN_MESSAGE = 'Este link é inválido ou já venceu. Peça um novo.';
+export const INVALID_RESET_TOKEN_MESSAGE: Message = {
+  pt: 'Este link é inválido ou já venceu. Peça um novo.',
+  en: 'This link is invalid or has expired. Request a new one.',
+};
 export const WELCOME_TOKEN_HOURS = 72;
 
 function invalidResetToken(): AppError {

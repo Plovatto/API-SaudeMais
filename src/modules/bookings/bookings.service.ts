@@ -54,7 +54,7 @@ const nothingAfterCommit: AfterCommit = () => undefined;
 function onNewStartsAt(error: unknown): unknown {
   if (!(error instanceof AppError) || error.fields?.startsAt === undefined) return error;
   const { startsAt, ...fields } = error.fields;
-  return new AppError(error.status, error.code, error.message, { ...fields, newStartsAt: startsAt });
+  return new AppError(error.status, error.code, error.localized, { ...fields, newStartsAt: startsAt });
 }
 
 function counterparts(booking: ChangedBooking, userId: string, canceller: Canceller) {

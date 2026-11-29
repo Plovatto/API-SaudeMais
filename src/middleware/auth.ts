@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from 'express';
 import { AppError } from '../lib/app-error.js';
+import type { Message } from '../lib/messages.js';
 import type { Actor } from '../lib/audit.js';
 import { clientIp } from '../lib/client-ip.js';
 import type { Role } from '../database/schema/users.js';
@@ -7,9 +8,15 @@ import type { AuthContext, UserService } from '../modules/users/user.service.js'
 
 const contexts = new WeakMap<Request, AuthContext>();
 
-export const UNAUTHENTICATED_MESSAGE = 'Sua sessão expirou. Entre novamente.';
+export const UNAUTHENTICATED_MESSAGE: Message = {
+  pt: 'Sua sessão expirou. Entre novamente.',
+  en: 'Your session has expired. Please sign in again.',
+};
 
-export const FORBIDDEN_MESSAGE = 'Você não tem acesso a esta área.';
+export const FORBIDDEN_MESSAGE: Message = {
+  pt: 'Você não tem acesso a esta área.',
+  en: 'You do not have access to this area.',
+};
 
 export const unauthenticated = () => new AppError(401, 'UNAUTHENTICATED', UNAUTHENTICATED_MESSAGE);
 

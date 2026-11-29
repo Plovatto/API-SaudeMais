@@ -1,9 +1,13 @@
 import type { Request, RequestHandler } from 'express';
 import { AppError } from '../lib/app-error.js';
+import type { Message } from '../lib/messages.js';
 
 const clients = new WeakMap<Request, string>();
 
-export const INVALID_API_KEY_MESSAGE = 'Chave de API ausente, inválida ou revogada.';
+export const INVALID_API_KEY_MESSAGE: Message = {
+  pt: 'Chave de API ausente, inválida ou revogada.',
+  en: 'The API key is missing, invalid or revoked.',
+};
 
 export function createRequireApiKey(authenticate: (apiKey: string) => Promise<string | null>): RequestHandler {
   return async (req, _res, next) => {
