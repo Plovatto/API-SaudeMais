@@ -13,6 +13,7 @@ import { createAnnouncementsModule } from './announcements/index.js';
 import { createAppointmentsModule } from './appointments/index.js';
 import { createBookingsModule } from './bookings/index.js';
 import { createCatalogModule } from './catalog/index.js';
+import { createContentTranslationsModule } from './content-translations/index.js';
 import { createDoctorAgendaModule } from './doctor-agenda/index.js';
 import { createDoctorScheduleModule } from './doctor-schedule/index.js';
 import { createDoctorsModule } from './doctors/index.js';
@@ -108,6 +109,7 @@ export function createModules(deps: ModulesDeps) {
   const examResults = createExamResultsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const adminHome = createAdminHomeModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const announcements = createAnnouncementsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const contentTranslations = createContentTranslationsModule({ translation, requireAuth: users.requireAuth });
   const adminAudit = createAdminAuditModule({ db: deps.db, requireAuth: users.requireAuth });
   const adminReports = createAdminReportsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const maintenance = createMaintenance({
@@ -152,6 +154,7 @@ export function createModules(deps: ModulesDeps) {
       adminReports.router,
       adminAudit.router,
       announcements.router,
+      contentTranslations.router,
       doctorSchedule.router,
       doctors.router,
       appointments.router,

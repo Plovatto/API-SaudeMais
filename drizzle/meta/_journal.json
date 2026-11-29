@@ -204,6 +204,13 @@
       "when": 1795926516288,
       "tag": "0028_user_locale",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795938233374,
+      "tag": "0029_content_translations",
+      "breakpoints": true
     }
   ]
 }

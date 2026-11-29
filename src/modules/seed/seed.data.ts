@@ -11,6 +11,7 @@ export interface SpecialtySeed {
   name: string;
   council: string;
   appointmentDurationMin: number;
+  en: { name: string };
 }
 
 export interface UnitSeed {
@@ -18,6 +19,7 @@ export interface UnitSeed {
   address: string;
   phone: string;
   hours: { weekday: number; openMin: number; closeMin: number }[];
+  en: { name: string };
 }
 
 export interface ExamTypeSeed {
@@ -26,6 +28,7 @@ export interface ExamTypeSeed {
   kind: ExamKind;
   durationMin: number;
   preparationNotes: string | null;
+  en: { name: string; preparationNotes?: string };
 }
 
 export interface DoctorProfileTarget {
@@ -38,11 +41,11 @@ export interface DoctorProfileTarget {
 const weekdays = (openMin: number, closeMin: number) => WORKDAYS.map((weekday) => ({ weekday, openMin, closeMin }));
 
 export const SPECIALTIES: readonly SpecialtySeed[] = [
-  { name: 'Clínica Geral', council: 'CRM', appointmentDurationMin: 30 },
-  { name: 'Cardiologia', council: 'CRM', appointmentDurationMin: 30 },
-  { name: 'Dermatologia', council: 'CRM', appointmentDurationMin: 20 },
-  { name: 'Nutrição', council: 'CRN', appointmentDurationMin: 40 },
-  { name: 'Psicologia', council: 'CRP', appointmentDurationMin: 50 },
+  { name: 'Clínica Geral', council: 'CRM', appointmentDurationMin: 30, en: { name: 'General Practice' } },
+  { name: 'Cardiologia', council: 'CRM', appointmentDurationMin: 30, en: { name: 'Cardiology' } },
+  { name: 'Dermatologia', council: 'CRM', appointmentDurationMin: 20, en: { name: 'Dermatology' } },
+  { name: 'Nutrição', council: 'CRN', appointmentDurationMin: 40, en: { name: 'Nutrition' } },
+  { name: 'Psicologia', council: 'CRP', appointmentDurationMin: 50, en: { name: 'Psychology' } },
 ];
 
 export const UNITS: readonly UnitSeed[] = [
@@ -51,23 +54,33 @@ export const UNITS: readonly UnitSeed[] = [
     address: 'Rua das Flores, 123 - Centro, São Paulo - SP',
     phone: '+551133334444',
     hours: [...weekdays(7 * 60, 19 * 60), { weekday: 6, openMin: 8 * 60, closeMin: 12 * 60 }],
+    en: { name: 'Central Unit' },
   },
   {
     name: 'Unidade Sul',
     address: 'Av. Ipiranga, 987 - Zona Sul, São Paulo - SP',
     phone: '+551155556666',
     hours: weekdays(8 * 60, 18 * 60),
+    en: { name: 'South Unit' },
   },
 ];
 
 export const EXAM_TYPES: readonly ExamTypeSeed[] = [
-  { code: 'hemograma', name: 'Hemograma', kind: 'lab', durationMin: 10, preparationNotes: null },
+  {
+    code: 'hemograma',
+    name: 'Hemograma',
+    kind: 'lab',
+    durationMin: 10,
+    preparationNotes: null,
+    en: { name: 'Complete blood count' },
+  },
   {
     code: 'glicemia',
     name: 'Glicemia',
     kind: 'lab',
     durationMin: 10,
     preparationNotes: 'Jejum de 8 horas. Água é liberada.',
+    en: { name: 'Blood glucose', preparationNotes: '8-hour fast. Water is allowed.' },
   },
   {
     code: 'colesterol',
@@ -75,6 +88,7 @@ export const EXAM_TYPES: readonly ExamTypeSeed[] = [
     kind: 'lab',
     durationMin: 10,
     preparationNotes: 'Jejum de 12 horas e nada de álcool nas 72 horas anteriores.',
+    en: { name: 'Cholesterol', preparationNotes: '12-hour fast and no alcohol in the previous 72 hours.' },
   },
   {
     code: 'ultrassom',
@@ -82,8 +96,16 @@ export const EXAM_TYPES: readonly ExamTypeSeed[] = [
     kind: 'imaging',
     durationMin: 30,
     preparationNotes: 'Para ultrassom abdominal, jejum de 6 horas.',
+    en: { name: 'Ultrasound', preparationNotes: 'For abdominal ultrasound, 6-hour fast.' },
   },
-  { code: 'raio_x', name: 'Raio-X', kind: 'imaging', durationMin: 15, preparationNotes: 'Retire objetos de metal.' },
+  {
+    code: 'raio_x',
+    name: 'Raio-X',
+    kind: 'imaging',
+    durationMin: 15,
+    preparationNotes: 'Retire objetos de metal.',
+    en: { name: 'X-ray', preparationNotes: 'Remove metal objects.' },
+  },
 ];
 
 export const OFFERS: readonly { unit: string; examType: string; capacityPerSlot: number }[] = [

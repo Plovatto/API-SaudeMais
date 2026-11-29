@@ -12,10 +12,16 @@ import {
   unitHours,
   units,
 } from '../../database/schema/catalog.js';
+import type { TranslatableField } from '../../database/schema/content-translations.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
-import { pageOf, type Page, type Pagination } from '../../lib/pagination.js';
+import type { Locale } from '../../lib/locale.js';
+import { pageOf, type Page } from '../../lib/pagination.js';
 import type {
+  AdminExamType,
+  AdminSpecialty,
+  AdminUnit,
+  CatalogPageQuery,
   CreateExamTypeInput,
   CreateSpecialtyInput,
   CreateUnitInput,
@@ -31,6 +37,24 @@ import type {
   UpdateUnitInput,
 } from './catalog.model.js';
 import { hasActiveFuture } from '../bookings/bookings.repository.js';
+import {
+  localizedOrder,
+  localizedText,
+  localizeRows,
+  matchesTranslatedText,
+  saveTranslations,
+  withTranslationDetails,
+} from '../content-translations/content-translations.repository.js';
+import {
+  fieldsOf,
+  hasTexts,
+  rejectUntranslatable,
+  sourceTexts,
+  splitTexts,
+  textsByLocale,
+  type LocaleTexts,
+  type SourceTexts,
+} from '../content-translations/content-translations.texts.js';
 import { capacityInUse, inUse, type CatalogEntity, type Conflict } from './catalog.messages.js';
 
 export type { Actor };
@@ -56,6 +80,7 @@ const specialtyColumns = {
   council: specialties.council,
   appointmentDurationMin: specialties.appointmentDurationMin,
   isActive: specialties.isActive,
+  sourceLocale: specialties.sourceLocale,
 };
 
 const unitColumns = {
@@ -64,6 +89,7 @@ const unitColumns = {
   address: units.address,
   phone: units.phone,
   isActive: units.isActive,
+  sourceLocale: units.sourceLocale,
 };
 
 const examTypeColumns = {
@@ -74,6 +100,7 @@ const examTypeColumns = {
   durationMin: examTypes.durationMin,
   preparationNotes: examTypes.preparationNotes,
   isActive: examTypes.isActive,
+  sourceLocale: examTypes.sourceLocale,
 };
 
 const policyColumns = {
@@ -100,6 +127,8 @@ interface Lockable {
   name: AnyPgColumn<{ data: string; notNull: true }>;
   booked: AnyPgColumn;
   isActive: AnyPgColumn;
+  sourceLocale: AnyPgColumn;
+  texts: Record<string, AnyPgColumn>;
   limitLock: number;
 }
 
@@ -110,6 +139,8 @@ const lockable: Record<CatalogEntity, Lockable> = {
     name: specialties.name,
     booked: bookings.specialtyId,
     isActive: specialties.isActive,
+    sourceLocale: specialties.sourceLocale,
+    texts: { name: specialties.name },
     limitLock: 1,
   },
   unit: {
@@ -118,6 +149,8 @@ const lockable: Record<CatalogEntity, Lockable> = {
     name: units.name,
     booked: bookings.unitId,
     isActive: units.isActive,
+    sourceLocale: units.sourceLocale,
+    texts: { name: units.name },
     limitLock: 2,
   },
   exam_type: {
@@ -126,15 +159,32 @@ const lockable: Record<CatalogEntity, Lockable> = {
     name: examTypes.name,
     booked: bookings.examTypeId,
     isActive: examTypes.isActive,
+    sourceLocale: examTypes.sourceLocale,
+    texts: { name: examTypes.name, preparationNotes: examTypes.preparationNotes },
     limitLock: 3,
   },
 };
 
-export type CurrentNameGuard = (currentName: string) => void;
+export type CurrentNameGuard = (
+  currentName: string,
+  changes: { name?: string | undefined; isActive?: boolean | undefined },
+) => void;
 
 const allowAny: CurrentNameGuard = () => undefined;
 
-type UnitRow = Omit<Unit, 'hours'>;
+type UnitRow = Omit<Unit, 'hours'> & { sourceLocale: Locale };
+type Translatable<Input> = Input & { translations?: LocaleTexts<string> | undefined };
+type Changes<Input> = Omit<Input, 'translations'>;
+
+const localizedName = (entity: CatalogEntity, locale: Locale) => {
+  const { id, name, sourceLocale } = lockable[entity];
+  return localizedOrder({ entity, field: 'name', id, source: name, sourceLocale }, locale);
+};
+
+const nameSearch = (db: Pick<Database, 'select'>, entity: CatalogEntity, search: string | undefined) => {
+  const { id, name } = lockable[entity];
+  return search ? matchesTranslatedText(db, { entity, field: 'name', id, source: name }, search) : undefined;
+};
 type HourRow = Unit['hours'][number];
 type PolicyRow = Omit<Policy, 'updatedAt'> & { updatedAt: Date };
 
@@ -145,23 +195,25 @@ export class CatalogRepository {
     private readonly activeLimit: number = MAX_ACTIVE_CATALOG_ITEMS,
   ) {}
 
-  activeSpecialties(): Promise<Specialty[]> {
-    return this.db
+  async activeSpecialties(locale: Locale): Promise<Specialty[]> {
+    const rows = await this.db
       .select(specialtyColumns)
       .from(specialties)
       .where(eq(specialties.isActive, true))
-      .orderBy(asc(specialties.name));
+      .orderBy(localizedName('specialty', locale), asc(specialties.id));
+    return localizeRows(this.db, 'specialty', rows, locale);
   }
 
-  activeExamTypes(): Promise<ExamType[]> {
-    return this.db
+  async activeExamTypes(locale: Locale): Promise<ExamType[]> {
+    const rows = await this.db
       .select(examTypeColumns)
       .from(examTypes)
       .where(eq(examTypes.isActive, true))
-      .orderBy(asc(examTypes.name));
+      .orderBy(localizedName('exam_type', locale), asc(examTypes.id));
+    return localizeRows(this.db, 'exam_type', rows, locale);
   }
 
-  async activeUnits(examTypeId: string | undefined): Promise<Unit[]> {
+  async activeUnits(examTypeId: string | undefined, locale: Locale): Promise<Unit[]> {
     const offersExam = examTypeId
       ? exists(
           this.db
@@ -182,87 +234,127 @@ export class CatalogRepository {
       .select(unitColumns)
       .from(units)
       .where(and(eq(units.isActive, true), offersExam))
-      .orderBy(asc(units.name));
-    return this.withHours(rows);
+      .orderBy(localizedName('unit', locale), asc(units.id));
+    return localizeRows(this.db, 'unit', await this.withHours(rows), locale);
   }
 
-  specialtyPage(pagination: Pagination): Promise<Page<Specialty>> {
-    const query = this.db.select(specialtyColumns).from(specialties).orderBy(asc(specialties.name)).$dynamic();
-    return pageOf(query, pagination, () => this.db.$count(specialties));
+  async specialtyPage({ search, ...pagination }: CatalogPageQuery, locale: Locale): Promise<Page<AdminSpecialty>> {
+    const where = nameSearch(this.db, 'specialty', search);
+    const query = this.db
+      .select(specialtyColumns)
+      .from(specialties)
+      .where(where)
+      .orderBy(localizedName('specialty', locale), asc(specialties.id))
+      .$dynamic();
+    const page = await pageOf(query, pagination, () => this.db.$count(specialties, where));
+    return { ...page, items: await withTranslationDetails(this.db, 'specialty', page.items, locale) };
   }
 
-  async unitPage(pagination: Pagination): Promise<Page<Unit>> {
-    const query = this.db.select(unitColumns).from(units).orderBy(asc(units.name)).$dynamic();
-    const page = await pageOf(query, pagination, () => this.db.$count(units));
-    return { ...page, items: await this.withHours(page.items) };
+  async unitPage({ search, ...pagination }: CatalogPageQuery, locale: Locale): Promise<Page<AdminUnit>> {
+    const where = nameSearch(this.db, 'unit', search);
+    const query = this.db
+      .select(unitColumns)
+      .from(units)
+      .where(where)
+      .orderBy(localizedName('unit', locale), asc(units.id))
+      .$dynamic();
+    const page = await pageOf(query, pagination, () => this.db.$count(units, where));
+    return { ...page, items: await withTranslationDetails(this.db, 'unit', await this.withHours(page.items), locale) };
   }
 
-  examTypePage(pagination: Pagination): Promise<Page<ExamType>> {
-    const query = this.db.select(examTypeColumns).from(examTypes).orderBy(asc(examTypes.name)).$dynamic();
-    return pageOf(query, pagination, () => this.db.$count(examTypes));
+  async examTypePage({ search, ...pagination }: CatalogPageQuery, locale: Locale): Promise<Page<AdminExamType>> {
+    const where = nameSearch(this.db, 'exam_type', search);
+    const query = this.db
+      .select(examTypeColumns)
+      .from(examTypes)
+      .where(where)
+      .orderBy(localizedName('exam_type', locale), asc(examTypes.id))
+      .$dynamic();
+    const page = await pageOf(query, pagination, () => this.db.$count(examTypes, where));
+    return { ...page, items: await withTranslationDetails(this.db, 'exam_type', page.items, locale) };
   }
 
-  createSpecialty(input: CreateSpecialtyInput, actor: Actor): Promise<Specialty> {
-    return this.createAudited('specialty', actor, (tx) =>
-      tx.insert(specialties).values(input).returning(specialtyColumns),
+  createSpecialty({ translations, ...input }: CreateSpecialtyInput, actor: Actor, locale: Locale): Promise<AdminSpecialty> {
+    return this.createAudited('specialty', actor, locale, translations, (tx) =>
+      tx
+        .insert(specialties)
+        .values({ ...input, sourceLocale: locale })
+        .returning(specialtyColumns),
     );
   }
 
   updateSpecialty(
     id: string,
-    changes: UpdateSpecialtyInput,
+    input: UpdateSpecialtyInput,
     actor: Actor,
+    locale: Locale,
     guard = allowAny,
-  ): Promise<Specialty | undefined> {
+  ): Promise<AdminSpecialty | undefined> {
     return this.updateAudited(
       'specialty',
       id,
-      changes,
+      input,
       actor,
-      (tx) => tx.update(specialties).set(changes).where(eq(specialties.id, id)).returning(specialtyColumns),
+      locale,
+      (tx, changes) =>
+        hasKeys(changes)
+          ? tx.update(specialties).set(changes).where(eq(specialties.id, id)).returning(specialtyColumns)
+          : tx.select(specialtyColumns).from(specialties).where(eq(specialties.id, id)),
       guard,
     );
   }
 
-  createExamType(input: CreateExamTypeInput, actor: Actor): Promise<ExamType> {
-    return this.createAudited('exam_type', actor, (tx) =>
-      tx.insert(examTypes).values(input).returning(examTypeColumns),
+  createExamType({ translations, ...input }: CreateExamTypeInput, actor: Actor, locale: Locale): Promise<AdminExamType> {
+    return this.createAudited('exam_type', actor, locale, translations, (tx) =>
+      tx
+        .insert(examTypes)
+        .values({ ...input, sourceLocale: locale })
+        .returning(examTypeColumns),
     );
   }
 
-  updateExamType(id: string, changes: UpdateExamTypeInput, actor: Actor): Promise<ExamType | undefined> {
-    return this.updateAudited('exam_type', id, changes, actor, (tx) =>
-      tx.update(examTypes).set(changes).where(eq(examTypes.id, id)).returning(examTypeColumns),
+  updateExamType(
+    id: string,
+    input: UpdateExamTypeInput,
+    actor: Actor,
+    locale: Locale,
+  ): Promise<AdminExamType | undefined> {
+    return this.updateAudited('exam_type', id, input, actor, locale, (tx, changes) =>
+      hasKeys(changes)
+        ? tx.update(examTypes).set(changes).where(eq(examTypes.id, id)).returning(examTypeColumns)
+        : tx.select(examTypeColumns).from(examTypes).where(eq(examTypes.id, id)),
     );
   }
 
-  async createUnit({ hours, ...input }: CreateUnitInput, actor: Actor): Promise<Unit> {
-    const row = await this.createAudited('unit', actor, async (tx) => {
-      const rows = await tx.insert(units).values(input).returning(unitColumns);
+  createUnit({ hours, translations, ...input }: CreateUnitInput, actor: Actor, locale: Locale): Promise<AdminUnit> {
+    return this.createAudited('unit', actor, locale, translations, async (tx) => {
+      const rows = await tx
+        .insert(units)
+        .values({ ...input, sourceLocale: locale })
+        .returning(unitColumns);
       const created = rows[0];
       if (created) await replaceHours(tx, created.id, hours);
-      return rows;
+      return rows.map((row) => ({ ...row, hours: sortHours(hours) }));
     });
-    return { ...row, hours: sortHours(hours) };
   }
 
   updateUnit(
     id: string,
-    { hours, ...changes }: UpdateUnitInput,
+    input: UpdateUnitInput,
     actor: Actor,
+    locale: Locale,
     guard = allowAny,
-  ): Promise<Unit | undefined> {
-    const audited = { ...changes, ...(hours && { hours: hours.length }) };
+  ): Promise<AdminUnit | undefined> {
     return this.updateAudited(
       'unit',
       id,
-      audited,
+      input,
       actor,
-      async (tx) => {
-        const [row] =
-          Object.keys(changes).length > 0
-            ? await tx.update(units).set(changes).where(eq(units.id, id)).returning(unitColumns)
-            : await tx.select(unitColumns).from(units).where(eq(units.id, id));
+      locale,
+      async (tx, { hours, ...changes }) => {
+        const [row] = hasKeys(changes)
+          ? await tx.update(units).set(changes).where(eq(units.id, id)).returning(unitColumns)
+          : await tx.select(unitColumns).from(units).where(eq(units.id, id));
         if (!row) return [];
         if (hours) await replaceHours(tx, id, hours);
         return this.withHours([row], tx);
@@ -281,18 +373,22 @@ export class CatalogRepository {
     return row.isActive ? 'active' : 'inactive';
   }
 
-  offersOf(unitId: string): Promise<ExamOffer[]> {
+  offersOf(unitId: string, locale: Locale): Promise<ExamOffer[]> {
+    const name = localizedText(
+      { entity: 'exam_type', field: 'name', id: examTypes.id, source: examTypes.name, sourceLocale: examTypes.sourceLocale },
+      locale,
+    );
     return this.db
       .select({
         examTypeId: unitExamOffers.examTypeId,
-        examTypeName: examTypes.name,
+        examTypeName: name,
         capacityPerSlot: unitExamOffers.capacityPerSlot,
         isActive: unitExamOffers.isActive,
       })
       .from(unitExamOffers)
       .innerJoin(examTypes, eq(examTypes.id, unitExamOffers.examTypeId))
       .where(eq(unitExamOffers.unitId, unitId))
-      .orderBy(asc(examTypes.name));
+      .orderBy(sql`lower(${name})`, asc(examTypes.id));
   }
 
   saveOffer(unitId: string, examTypeId: string, input: SaveOfferInput, actor: Actor): Promise<void> {
@@ -354,15 +450,20 @@ export class CatalogRepository {
     if (active >= this.activeLimit) throw new CatalogLimitError(entity);
   }
 
-  private createAudited<Row extends { id: string; name: string }>(
-    entity: CatalogEntity,
+  private createAudited<E extends CatalogEntity, Row extends { id: string; name: string; sourceLocale: Locale } & Record<TranslatableField<E>, string | null>>(
+    entity: E,
     actor: Actor,
+    locale: Locale,
+    translations: LocaleTexts<TranslatableField<E>> | undefined,
     insert: (tx: Transaction) => Promise<Row[]>,
-  ): Promise<Row> {
+  ) {
     return this.db.transaction(async (tx) => {
       await this.ensureRoom(tx, entity);
       const [row] = await insert(tx);
       if (!row) throw new Error(`Insert into ${entity} returned no row`);
+      const source = sourceTexts(entity, row);
+      rejectUntranslatable(source, translations ?? {});
+      await saveTranslations(tx, { entity, id: row.id, sourceLocale: locale, source, texts: translations ?? {} });
       await recordAudit(tx, {
         ...actor,
         action: `${entity}.created`,
@@ -370,31 +471,61 @@ export class CatalogRepository {
         entityId: row.id,
         metadata: { name: row.name },
       });
-      return row;
+      const [described] = await withTranslationDetails(tx, entity, [row], locale);
+      if (!described) throw new Error(`Created ${entity} could not be described`);
+      return described;
     });
   }
 
-  private updateAudited<Row>(
-    entity: CatalogEntity,
+  private updateAudited<
+    E extends CatalogEntity,
+    Input extends Translatable<{ name?: string | undefined; isActive?: boolean | undefined }>,
+    Row extends { id: string; sourceLocale: Locale } & Record<TranslatableField<E>, string | null>,
+  >(
+    entity: E,
     id: string,
-    changes: Record<string, unknown>,
+    { translations, ...input }: Input,
     actor: Actor,
-    update: (tx: Transaction) => Promise<Row[]>,
+    locale: Locale,
+    update: (tx: Transaction, changes: Changes<Input>) => Promise<Row[]>,
     guard = allowAny,
-  ): Promise<Row | undefined> {
+  ) {
     return this.db.transaction(async (tx) => {
       const current = await lockRow(tx, entity, id);
       if (!current) return undefined;
-      guard(current.name);
+      const fields: readonly string[] = fieldsOf(entity);
+      const own = Object.fromEntries(Object.entries(input).filter(([key]) => fields.includes(key)));
+      const { source, others } = splitTexts(entity, current.sourceLocale, textsByLocale(locale, own, translations));
+      const changes = {
+        ...Object.fromEntries(Object.entries(input).filter(([key, value]) => !fields.includes(key) && value !== undefined)),
+        ...source,
+      } as unknown as Changes<Input>;
+      guard(current.name, changes);
       if (!current.isActive && changes.isActive === true) await this.ensureRoom(tx, entity);
-      const [row] = await update(tx);
+      const [row] = await update(tx, changes);
       if (changes.isActive === false) await this.ensureUnused(tx, eq(lockable[entity].booked, id));
-      if (row) await recordAudit(tx, { ...actor, ...changeEntry(entity, id, changes) });
-      return row;
+      if (!row) return undefined;
+      const updated = sourceTexts(entity, row);
+      rejectUntranslatable(updated, others);
+      await saveTranslations(tx, {
+        entity,
+        id,
+        sourceLocale: current.sourceLocale,
+        previous: current.texts as SourceTexts<TranslatableField<E>>,
+        source: updated,
+        texts: others,
+      });
+      const audited = [...Object.keys(changes), ...(hasTexts(others) ? ['translations'] : [])];
+      await recordAudit(tx, { ...actor, ...changeEntry(entity, id, changes.isActive, audited) });
+      const [described] = await withTranslationDetails(tx, entity, [row], locale);
+      return described;
     });
   }
 
-  private async withHours(rows: UnitRow[], db: Pick<Database, 'select'> = this.db): Promise<Unit[]> {
+  private async withHours<Row extends UnitRow>(
+    rows: Row[],
+    db: Pick<Database, 'select'> = this.db,
+  ): Promise<(Row & Pick<Unit, 'hours'>)[]> {
     if (rows.length === 0) return [];
     const hours = await db
       .select({
@@ -420,14 +551,32 @@ export class CatalogRepository {
   }
 }
 
-async function lockRow(
-  tx: Transaction,
-  entity: CatalogEntity,
-  id: string,
-): Promise<{ name: string; isActive: boolean } | undefined> {
-  const { table, id: idColumn, name, isActive } = lockable[entity];
-  const [row] = await tx.select({ name, isActive }).from(table).where(eq(idColumn, id)).for('no key update');
-  return row ? { name: row.name, isActive: Boolean(row.isActive) } : undefined;
+interface LockedRow {
+  name: string;
+  isActive: boolean;
+  sourceLocale: Locale;
+  texts: Record<string, string | null>;
+}
+
+async function lockRow(tx: Transaction, entity: CatalogEntity, id: string): Promise<LockedRow | undefined> {
+  const { table, id: idColumn, name, isActive, sourceLocale, texts } = lockable[entity];
+  const [row] = await tx
+    .select({ name, isActive, sourceLocale, ...texts })
+    .from(table)
+    .where(eq(idColumn, id))
+    .for('no key update');
+  if (!row) return undefined;
+  const values = row as Record<string, unknown>;
+  return {
+    name: row.name,
+    isActive: Boolean(row.isActive),
+    sourceLocale: row.sourceLocale as Locale,
+    texts: Object.fromEntries(Object.keys(texts).map((key) => [key, (values[key] as string | null) ?? null])),
+  };
+}
+
+function hasKeys(value: object): boolean {
+  return Object.keys(value).length > 0;
 }
 
 async function replaceHours(tx: Transaction, unitId: string, hours: HourRow[]): Promise<void> {
@@ -444,8 +593,8 @@ function sortHours(hours: HourRow[]): HourRow[] {
   return [...hours].sort((a, b) => a.weekday - b.weekday);
 }
 
-function changeEntry(entityType: CatalogEntity, entityId: string, changes: Record<string, unknown>) {
-  const change = changes.isActive === false ? 'deactivated' : changes.isActive === true ? 'activated' : 'updated';
+function changeEntry(entityType: CatalogEntity, entityId: string, isActive: boolean | undefined, fields: string[]) {
+  const change = isActive === false ? 'deactivated' : isActive === true ? 'activated' : 'updated';
   const action: AuditAction = `${entityType}.${change}`;
-  return { action, entityType, entityId, metadata: { fields: Object.keys(changes) } };
+  return { action, entityType, entityId, metadata: { fields } };
 }

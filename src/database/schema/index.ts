@@ -2,6 +2,7 @@ export * from './announcements.js';
 export * from './audit-logs.js';
 export * from './bookings.js';
 export * from './catalog.js';
+export * from './content-translations.js';
 export * from './doctor-profiles.js';
 export * from './doctor-schedule.js';
 export * from './email-preferences.js';

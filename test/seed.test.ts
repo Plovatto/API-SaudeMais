@@ -15,6 +15,7 @@ const tables = [
   'exam_types',
   'unit_exam_offers',
   'doctor_profiles',
+  'content_translations',
 ];
 
 async function counts(db: Awaited<ReturnType<typeof buildUsersApp>>['db']) {
@@ -58,6 +59,29 @@ describe('sample data', () => {
       unit_exam_offers: 8,
       doctor_profiles: 5,
     });
+  });
+
+  it('seeds reviewed English texts for the catalog without overwriting an admin review', async () => {
+    const context = await buildUsersApp();
+    await context.modules.seed.service.seed();
+    await context.db.execute(
+      sql`update content_translations set text = 'Heart care' where text = 'Cardiology' and origin = 'human'`,
+    );
+
+    await context.modules.seed.service.seed();
+
+    const rows = await context.db.execute<{ entity_type: string; field: string; text: string }>(sql`
+      select entity_type, field, text from content_translations where locale = 'en' and origin = 'human'
+      order by entity_type, field, text
+    `);
+    expect(rows.rows).toContainEqual({ entity_type: 'specialty', field: 'name', text: 'Heart care' });
+    expect(rows.rows).toContainEqual({ entity_type: 'unit', field: 'name', text: 'Central Unit' });
+    expect(rows.rows).toContainEqual({
+      entity_type: 'exam_type',
+      field: 'preparation_notes',
+      text: '8-hour fast. Water is allowed.',
+    });
+    expect(rows.rows.filter(({ text }) => text === 'Cardiology')).toEqual([]);
   });
 
   it('runs again after the admin changed a sample account', async () => {

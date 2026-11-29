@@ -2,7 +2,9 @@ import { and, desc, eq, gt, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
 import { announcements } from '../../database/schema/announcements.js';
 import type { Role } from '../../database/schema/users.js';
+import type { Locale } from '../../lib/locale.js';
 import { pageOf, type Page } from '../../lib/pagination.js';
+import { localizeRows, withTranslationDetails } from '../content-translations/content-translations.repository.js';
 import {
   MAX_VISIBLE_ANNOUNCEMENTS,
   type Announcement,
@@ -21,6 +23,7 @@ const announcementColumns = {
   endsAt: announcements.endsAt,
   createdAt: announcements.createdAt,
   updatedAt: announcements.updatedAt,
+  sourceLocale: announcements.sourceLocale,
 };
 
 type Row = typeof announcements.$inferSelect;
@@ -42,7 +45,10 @@ export function statusAt(row: Pick<Row, 'startsAt' | 'endsAt'>, now: Date): Anno
   return row.endsAt && row.endsAt <= now ? 'ended' : 'active';
 }
 
-function toAnnouncement(row: Stored, now: Date): Announcement {
+type Described = 'translations' | 'staleTranslations';
+type StoredAnnouncement = Omit<Announcement, Described>;
+
+function toAnnouncement(row: Stored, now: Date): StoredAnnouncement {
   return {
     ...row,
     startsAt: row.startsAt.toISOString(),
@@ -60,7 +66,7 @@ export class AnnouncementsRepository {
     return this.db.transaction(work);
   }
 
-  async page({ status, page, pageSize }: AnnouncementsQuery, now: Date): Promise<Page<Announcement>> {
+  async page({ status, page, pageSize }: AnnouncementsQuery, now: Date, locale: Locale): Promise<Page<Announcement>> {
     const where = status ? statusFilters(now)[status] : undefined;
     const query = this.db
       .select(announcementColumns)
@@ -69,10 +75,11 @@ export class AnnouncementsRepository {
       .orderBy(desc(announcements.id))
       .$dynamic();
     const result = await pageOf(query, { page, pageSize }, () => this.db.$count(announcements, where));
-    return { ...result, items: result.items.map((row) => toAnnouncement(row, now)) };
+    const items = result.items.map((row) => toAnnouncement(row, now));
+    return { ...result, items: await withTranslationDetails(this.db, 'announcement', items, locale) };
   }
 
-  async visible(role: Role, now: Date): Promise<VisibleAnnouncement[]> {
+  async visible(role: Role, now: Date, locale: Locale): Promise<VisibleAnnouncement[]> {
     const rows = await this.db
       .select({
         id: announcements.id,
@@ -81,6 +88,7 @@ export class AnnouncementsRepository {
         severity: announcements.severity,
         startsAt: announcements.startsAt,
         endsAt: announcements.endsAt,
+        sourceLocale: announcements.sourceLocale,
       })
       .from(announcements)
       .where(and(statusFilters(now).active, sql`${announcements.audienceRoles} @> array[${role}]::text[]`))
@@ -90,7 +98,8 @@ export class AnnouncementsRepository {
         desc(announcements.id),
       )
       .limit(MAX_VISIBLE_ANNOUNCEMENTS);
-    return rows.map((row) => ({
+    const localized = await localizeRows(this.db, 'announcement', rows, locale);
+    return localized.map((row) => ({
       ...row,
       startsAt: row.startsAt.toISOString(),
       endsAt: row.endsAt?.toISOString() ?? null,
@@ -102,16 +111,22 @@ export class AnnouncementsRepository {
     return row;
   }
 
-  async insert(tx: Transaction, values: NewAnnouncement, now: Date): Promise<Announcement> {
+  async insert(tx: Transaction, values: NewAnnouncement, now: Date): Promise<StoredAnnouncement> {
     const [row] = await tx.insert(announcements).values(values).returning(announcementColumns);
     if (!row) throw new Error('Insert into announcements returned no row');
     return toAnnouncement(row, now);
   }
 
-  async update(tx: Transaction, id: string, changes: AnnouncementChanges, now: Date): Promise<Announcement> {
+  async update(tx: Transaction, id: string, changes: AnnouncementChanges, now: Date): Promise<StoredAnnouncement> {
     const [row] = await tx.update(announcements).set(changes).where(eq(announcements.id, id)).returning(announcementColumns);
     if (!row) throw new Error('Update of announcements returned no row');
     return toAnnouncement(row, now);
+  }
+
+  async describe(tx: Transaction, row: StoredAnnouncement, locale: Locale): Promise<Announcement> {
+    const [described] = await withTranslationDetails(tx, 'announcement', [row], locale);
+    if (!described) throw new Error('Announcement could not be described');
+    return described;
   }
 
   async remove(tx: Transaction, id: string): Promise<void> {

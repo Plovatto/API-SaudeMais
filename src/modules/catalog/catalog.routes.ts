@@ -12,7 +12,6 @@ import {
 } from '../../docs/common-schemas.js';
 import { documentOperation, type OperationDoc } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
-import { paginationQuery } from '../../lib/pagination.js';
 import { noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { CatalogController } from './catalog.controller.js';
@@ -28,6 +27,10 @@ import {
   type CatalogEntity,
 } from './catalog.messages.js';
 import {
+  adminExamTypeSchema,
+  adminSpecialtySchema,
+  adminUnitSchema,
+  catalogPageQuery,
   createExamTypeSchema,
   createSpecialtySchema,
   createUnitSchema,
@@ -85,7 +88,11 @@ function document({ admin = true, entity = 'unit', conflict, restricted, limited
   });
 }
 
-const pageNote = 'Lista paginada, em ordem alfabética, incluindo os inativos.';
+const localeNote =
+  ' Nomes e orientações vêm no idioma da requisição (`Accept-Language`): a tradução revisada quando existe, senão o texto original.';
+const pageNote = `Lista paginada, em ordem alfabética no idioma da requisição, incluindo os inativos. \`search\` procura no nome original e nas traduções revisadas. Cada item traz \`sourceLocale\`, os textos em cada idioma (\`translations\`) e as traduções desatualizadas (\`staleTranslations\`).${localeNote}`;
+const writeNote =
+  ' Os textos traduzíveis enviados nos campos principais valem para o idioma da requisição; `translations` traz os revisados dos demais idiomas. Num cadastro criado em outro idioma, os campos principais gravam a tradução revisada do idioma da requisição, e o original só muda por `translations`. Ao mudar o original, as traduções revisadas continuam valendo, mas aparecem em `staleTranslations` até serem salvas de novo.';
 
 document({
   method: 'get',
@@ -93,7 +100,7 @@ document({
   operationId: 'listSpecialties',
   admin: false,
   summary: 'Listar especialidades ativas',
-  description: 'Especialidades disponíveis para agendar, em ordem alfabética.',
+  description: `Especialidades disponíveis para agendar, em ordem alfabética.${localeNote}`,
   success: { status: 200, description: 'Especialidades ativas.', schema: z.array(specialtySchema) },
 });
 document({
@@ -102,7 +109,7 @@ document({
   operationId: 'listUnits',
   admin: false,
   summary: 'Listar unidades ativas',
-  description: 'Unidades ativas com os horários. Com `examTypeId`, só as que oferecem o exame no momento.',
+  description: `Unidades ativas com os horários. Com \`examTypeId\`, só as que oferecem o exame no momento. Endereço e telefone nunca são traduzidos.${localeNote}`,
   query: unitsQuery,
   success: { status: 200, description: 'Unidades ativas.', schema: z.array(unitSchema) },
 });
@@ -112,7 +119,7 @@ document({
   operationId: 'listExamTypes',
   admin: false,
   summary: 'Listar tipos de exame ativos',
-  description: 'Exames disponíveis para agendar, com duração e orientações de preparo.',
+  description: `Exames disponíveis para agendar, com duração e orientações de preparo.${localeNote}`,
   success: { status: 200, description: 'Tipos de exame ativos.', schema: z.array(examTypeSchema) },
 });
 document({
@@ -121,7 +128,7 @@ document({
   operationId: 'adminListSpecialties',
   summary: 'Listar especialidades',
   description: pageNote,
-  query: paginationQuery,
+  query: catalogPageQuery,
   success: { status: 200, description: 'Página de especialidades.', schema: specialtyPageSchema },
 });
 document({
@@ -130,11 +137,13 @@ document({
   operationId: 'adminCreateSpecialty',
   summary: 'Criar especialidade',
   description:
-    'Cria uma especialidade ativa com o conselho e a duração padrão da consulta (30 minutos se omitida).' + limitNote,
+    'Cria uma especialidade ativa com o conselho e a duração padrão da consulta (30 minutos se omitida). O idioma da requisição vira o idioma original.' +
+    writeNote +
+    limitNote,
   entity: 'specialty',
   limited: true,
   body: createSpecialtySchema,
-  success: { status: 201, description: 'Especialidade criada.', schema: specialtySchema },
+  success: { status: 201, description: 'Especialidade criada.', schema: adminSpecialtySchema },
   conflict: specialtyConflict,
 });
 document({
@@ -142,12 +151,12 @@ document({
   path: '/api/admin/specialties/{id}',
   operationId: 'adminUpdateSpecialty',
   summary: 'Alterar ou ativar e desativar especialidade',
-  description: `Altera só os campos enviados. A nova duração vale para agendamentos futuros criados depois da mudança.${deactivationNote}${limitNote}`,
+  description: `Altera só os campos enviados. A nova duração vale para agendamentos futuros criados depois da mudança.${writeNote}${deactivationNote}${limitNote}`,
   params: idParams,
   entity: 'specialty',
   limited: true,
   body: updateSpecialtySchema,
-  success: { status: 200, description: 'Especialidade atualizada.', schema: specialtySchema },
+  success: { status: 200, description: 'Especialidade atualizada.', schema: adminSpecialtySchema },
   conflict: conflictResponse(uniqueConflicts.specialties_name_key, councilInUse, inUse),
   restricted: true,
 });
@@ -157,7 +166,7 @@ document({
   operationId: 'adminListUnits',
   summary: 'Listar unidades',
   description: pageNote,
-  query: paginationQuery,
+  query: catalogPageQuery,
   success: { status: 200, description: 'Página de unidades.', schema: unitPageSchema },
 });
 document({
@@ -165,10 +174,13 @@ document({
   path: '/api/admin/units',
   operationId: 'adminCreateUnit',
   summary: 'Criar unidade',
-  description: 'Cria uma unidade ativa com endereço, telefone e o horário de cada dia em que abre.' + limitNote,
+  description:
+    'Cria uma unidade ativa com endereço, telefone e o horário de cada dia em que abre. O idioma da requisição vira o idioma original.' +
+    writeNote +
+    limitNote,
   limited: true,
   body: createUnitSchema,
-  success: { status: 201, description: 'Unidade criada.', schema: unitSchema },
+  success: { status: 201, description: 'Unidade criada.', schema: adminUnitSchema },
   conflict: unitConflict,
 });
 document({
@@ -176,11 +188,11 @@ document({
   path: '/api/admin/units/{id}',
   operationId: 'adminUpdateUnit',
   summary: 'Alterar ou ativar e desativar unidade',
-  description: `Altera só os campos enviados. \`hours\`, quando enviado, substitui todos os horários da unidade.${deactivationNote}${limitNote}`,
+  description: `Altera só os campos enviados. \`hours\`, quando enviado, substitui todos os horários da unidade.${writeNote}${deactivationNote}${limitNote}`,
   params: idParams,
   limited: true,
   body: updateUnitSchema,
-  success: { status: 200, description: 'Unidade atualizada.', schema: unitSchema },
+  success: { status: 200, description: 'Unidade atualizada.', schema: adminUnitSchema },
   conflict: conflictResponse(uniqueConflicts.units_name_key, inUse),
   restricted: true,
 });
@@ -190,7 +202,7 @@ document({
   operationId: 'adminListExamTypes',
   summary: 'Listar tipos de exame',
   description: pageNote,
-  query: paginationQuery,
+  query: catalogPageQuery,
   success: { status: 200, description: 'Página de tipos de exame.', schema: examTypePageSchema },
 });
 document({
@@ -199,11 +211,13 @@ document({
   operationId: 'adminCreateExamType',
   summary: 'Criar tipo de exame',
   description:
-    'Cria um tipo de exame ativo, laboratorial ou de imagem, com código estável, duração e preparo.' + limitNote,
+    'Cria um tipo de exame ativo, laboratorial ou de imagem, com código estável, duração e preparo. O idioma da requisição vira o idioma original.' +
+    writeNote +
+    limitNote,
   entity: 'exam_type',
   limited: true,
   body: createExamTypeSchema,
-  success: { status: 201, description: 'Tipo de exame criado.', schema: examTypeSchema },
+  success: { status: 201, description: 'Tipo de exame criado.', schema: adminExamTypeSchema },
   conflict: examTypeConflict,
 });
 document({
@@ -211,12 +225,12 @@ document({
   path: '/api/admin/exam-types/{id}',
   operationId: 'adminUpdateExamType',
   summary: 'Alterar ou ativar e desativar tipo de exame',
-  description: `Altera só os campos enviados.${deactivationNote}${limitNote}`,
+  description: `Altera só os campos enviados. Apagar o preparo (\`preparationNotes: null\` no idioma original) apaga também as traduções dele.${writeNote}${deactivationNote}${limitNote}`,
   params: idParams,
   entity: 'exam_type',
   limited: true,
   body: updateExamTypeSchema,
-  success: { status: 200, description: 'Tipo de exame atualizado.', schema: examTypeSchema },
+  success: { status: 200, description: 'Tipo de exame atualizado.', schema: adminExamTypeSchema },
   conflict: conflictResponse(uniqueConflicts.exam_types_code_key, uniqueConflicts.exam_types_name_key, inUse),
 });
 document({
@@ -224,7 +238,7 @@ document({
   path: '/api/admin/units/{id}/exam-offers',
   operationId: 'adminListExamOffers',
   summary: 'Listar exames oferecidos pela unidade',
-  description: 'Exames que a unidade faz, com a capacidade por horário e se a oferta está ativa.',
+  description: 'Exames que a unidade faz, com a capacidade por horário e se a oferta está ativa. O nome do exame vem no idioma da requisição.',
   params: idParams,
   success: { status: 200, description: 'Ofertas da unidade.', schema: z.array(examOfferSchema) },
 });

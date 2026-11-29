@@ -15,6 +15,6 @@ export function likePattern(search: string): string {
   return `%${search.replace(/[\\%_]/g, '\\$&')}%`;
 }
 
-export function unaccentMatch(column: AnyPgColumn, search: string): SQL {
+export function unaccentMatch(column: AnyPgColumn | SQL, search: string): SQL {
   return sql`unaccent(${column}) ilike unaccent(${likePattern(search)})`;
 }

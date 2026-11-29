@@ -13,6 +13,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { citext, isE164, isOneOf, timestamps, timestamptz, uuidv7Id } from './columns.js';
+import { sourceLocaleCheck, sourceLocaleColumn } from './locales.js';
 import { users } from './users.js';
 
 export const examKinds = ['lab', 'imaging'] as const;
@@ -26,9 +27,11 @@ export const specialties = pgTable(
     council: text('council').notNull(),
     appointmentDurationMin: smallint('appointment_duration_min').notNull().default(30),
     isActive: boolean('is_active').notNull().default(true),
+    sourceLocale: sourceLocaleColumn(),
     ...timestamps(),
   },
   (table) => [
+    sourceLocaleCheck('specialties'),
     unique('specialties_name_key').on(table.name),
     unique('specialties_id_council_key').on(table.id, table.council),
     check('specialties_name_check', sql`char_length(name) between 2 and 80`),
@@ -48,9 +51,11 @@ export const units = pgTable(
     address: text('address').notNull(),
     phone: text('phone').notNull(),
     isActive: boolean('is_active').notNull().default(true),
+    sourceLocale: sourceLocaleColumn(),
     ...timestamps(),
   },
   (table) => [
+    sourceLocaleCheck('units'),
     unique('units_name_key').on(table.name),
     check('units_name_check', sql`char_length(name) between 2 and 80`),
     check('units_address_check', sql`char_length(address) between 5 and 200`),
@@ -86,9 +91,11 @@ export const examTypes = pgTable(
     durationMin: smallint('duration_min').notNull(),
     preparationNotes: text('preparation_notes'),
     isActive: boolean('is_active').notNull().default(true),
+    sourceLocale: sourceLocaleColumn(),
     ...timestamps(),
   },
   (table) => [
+    sourceLocaleCheck('exam_types'),
     unique('exam_types_code_key').on(table.code),
     unique('exam_types_name_key').on(table.name),
     check('exam_types_code_check', sql`code ~ '^[a-z][a-z0-9_]{1,39}$'`),
