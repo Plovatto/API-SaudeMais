@@ -90,14 +90,14 @@ export const patientBookingPageSchema = registry.register(
 
 const recordedAt = z.iso.datetime().openapi({ description: 'Quando a medida foi registrada na consulta.' });
 
-const bloodPressureSchema = registry.register(
+export const bloodPressureSchema = registry.register(
   'BloodPressureReading',
   z
     .object({ systolic: metricFields.systolic, diastolic: metricFields.diastolic, recordedAt })
     .openapi({ description: 'A pressão mais recente registrada pelo médico ao concluir uma consulta.' }),
 );
 
-const weightSchema = registry.register(
+export const weightSchema = registry.register(
   'WeightReading',
   z
     .object({ kg: metricFields.weightKg, recordedAt })

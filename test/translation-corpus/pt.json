@@ -2008,5 +2008,26 @@
         "12:00"
       ]
     }
+  },
+  {
+    "id": "pt-121",
+    "text": "Não posso, não quero.",
+    "language": "pt",
+    "authorLocale": "pt",
+    "category": "cancellation",
+    "references": {
+      "en": "I can't, I don't want to.",
+      "es": "No puedo, no quiero."
+    }
+  },
+  {
+    "id": "pt-122",
+    "text": "NÃO VOU PODER IR AMANHÃ",
+    "language": "pt",
+    "authorLocale": "pt",
+    "category": "cancellation",
+    "references": {
+      "en": "I WON'T BE ABLE TO GO TOMORROW"
+    }
   }
 ]

@@ -28,6 +28,29 @@ export function isUppercaseWord(text: string): boolean {
   return text.length > 1 && text === text.toUpperCase() && text !== text.toLowerCase();
 }
 
+const SHOUTING_RATIO = 0.6;
+const SHOUTING_MIN_LETTERS = 12;
+const MIN_SHOUTED_WORDS = 2;
+const SENTENCE_START = /(^|[.!?…]\s+|\n\s*)(\p{Ll})/gu;
+const VALUE_TOKEN = /[@/\d]/u;
+
+export function isShouting(text: string): boolean {
+  const prose = text
+    .split(/\s+/u)
+    .filter((token) => !VALUE_TOKEN.test(token))
+    .join(' ');
+  const upper = prose.match(/\p{Lu}/gu)?.length ?? 0;
+  const lower = prose.match(/\p{Ll}/gu)?.length ?? 0;
+  if (upper + lower < SHOUTING_MIN_LETTERS || upper / (upper + lower) <= SHOUTING_RATIO) return false;
+  return words(prose).filter(isUppercaseWord).length >= MIN_SHOUTED_WORDS;
+}
+
+export function sentenceCase(text: string): string {
+  return text
+    .replace(WORD, (word) => (word === word.toUpperCase() ? word.toLowerCase() : word))
+    .replace(SENTENCE_START, (_, before: string, letter: string) => before + letter.toUpperCase());
+}
+
 export function capitalizeLike(original: string, value: string): string {
   return startsUppercase(original) ? value.charAt(0).toUpperCase() + value.slice(1) : value;
 }

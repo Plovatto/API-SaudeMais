@@ -5,6 +5,7 @@ import { createRequireRole } from '../../middleware/auth.js';
 import type { GlossarySource, TranslationService } from '../../translation/index.js';
 import { createContentTranslationsController } from './content-translations.controller.js';
 import { FreeTextTranslator } from './content-translations.free-text.js';
+import { MachinePrefill } from './content-translations.prefill.js';
 import { createContentTranslationsRouter } from './content-translations.routes.js';
 import { ContentTranslationsService } from './content-translations.service.js';
 
@@ -29,5 +30,10 @@ export function createContentTranslationsModule({
     requireAuth,
     requireAdmin: createRequireRole('admin'),
   });
-  return { router, service, freeText: new FreeTextTranslator(db, translation, clock, { glossary }) };
+  return {
+    router,
+    service,
+    freeText: new FreeTextTranslator(db, translation, clock, { glossary }),
+    prefill: new MachinePrefill(db, translation, glossary),
+  };
 }

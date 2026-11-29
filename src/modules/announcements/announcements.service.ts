@@ -6,6 +6,7 @@ import type { Clock } from '../../lib/clock.js';
 import { definedFields } from '../../lib/defined.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
+import type { Prefill } from '../content-translations/content-translations.prefill.js';
 import { saveTranslations } from '../content-translations/content-translations.repository.js';
 import { hasTexts, sourceTexts, splitTexts, textsByLocale } from '../content-translations/content-translations.texts.js';
 import {
@@ -36,6 +37,7 @@ export class AnnouncementsService {
   constructor(
     private readonly repository: AnnouncementsRepository,
     private readonly freeText: FreeTextTranslator,
+    private readonly prefill: Prefill,
     private readonly clock: Clock,
   ) {}
 
@@ -81,7 +83,7 @@ export class AnnouncementsService {
     const endsAt = dateOrNull(input.endsAt);
     if (endsAt && endsAt <= startsAt) throw invalidData({ endsAt: endNotAfterStart });
     const targets = { unitIds: input.audienceUnitIds, specialtyIds: input.audienceSpecialtyIds };
-    return this.repository.transaction(async (tx) => {
+    const saved = this.repository.transaction(async (tx) => {
       await this.ensureAudience(tx, input.audienceRoles, targets, targets);
       const id = await this.repository.insert(tx, {
         title: input.title,
@@ -120,6 +122,7 @@ export class AnnouncementsService {
       });
       return this.repository.describe(tx, created, locale);
     });
+    return this.prefill.after(entity, saved);
   }
 
   update(actor: Actor, id: string, input: UpdateAnnouncementInput) {
@@ -127,7 +130,7 @@ export class AnnouncementsService {
     const locale = currentLocale();
     const { startsAt, endsAt, title, body, translations, audienceUnitIds, audienceSpecialtyIds, ...rest } = input;
     const sentTargets = definedFields({ unitIds: audienceUnitIds, specialtyIds: audienceSpecialtyIds });
-    return this.repository.transaction(async (tx) => {
+    const saved = this.repository.transaction(async (tx) => {
       const current = await this.repository.lock(tx, id);
       if (!current) throw notFound(announcementNotFound);
       const { source, others } = splitTexts(entity, current.sourceLocale, textsByLocale(locale, { title, body }, translations));
@@ -180,6 +183,7 @@ export class AnnouncementsService {
       });
       return this.repository.describe(tx, updated, locale);
     });
+    return this.prefill.after(entity, saved);
   }
 
   async remove(actor: Actor, id: string): Promise<void> {

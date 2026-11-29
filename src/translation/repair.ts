@@ -10,7 +10,7 @@ import type { TranslationLanguage } from './languages.js';
 import { PLACEHOLDER, type MaskedText, type Replacement } from './masking.js';
 import { selectSpans } from './protection.js';
 import { splitSentences } from './segments.js';
-import { escapeRegExp, fold, words, WORD_END, WORD_START } from './text.js';
+import { capitalizeLike, escapeRegExp, fold, words, WORD_END, WORD_START } from './text.js';
 
 const NEXT_CAPITALIZED = /^\s+\p{Lu}/u;
 const PREVIOUS_CAPITALIZED = /\p{Lu}\p{L}*\s+$/u;
@@ -119,4 +119,26 @@ export function collapseRepetition(source: string, output: string): string {
   if (!first || sentences.length < 2) return output;
   const key = normalizedSentence(first.text);
   return sentences.every((sentence) => normalizedSentence(sentence.text) === key) ? first.text : output;
+}
+
+export interface RepeatedWord {
+  word: string;
+  expand(translation: string): string;
+}
+
+const MIN_REPEATS = 2;
+
+export function repeatedWord(text: string): RepeatedWord | null {
+  const found = words(text).filter((word) => word.length > 1);
+  const [word] = found;
+  if (!word || found.length < MIN_REPEATS || new Set(found.map(fold)).size !== 1) return null;
+  const pattern = new RegExp(`${WORD_START}${escapeRegExp(word)}${WORD_END}`, 'giu');
+  if (!/^[\s\p{P}]*$/u.test(text.replace(pattern, ''))) return null;
+  return {
+    word: word.toLowerCase(),
+    expand: (translation) => {
+      const value = translation.trim().replace(/[.!?…]+$/u, '').toLowerCase();
+      return text.replace(pattern, (match) => capitalizeLike(match, value));
+    },
+  };
 }
