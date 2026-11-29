@@ -27,6 +27,7 @@ export const bookingsDataExport: DataExportSection = {
         doctorName: doctorUsers.fullName,
         notes: bookings.notes,
         rescheduleCount: bookings.rescheduleCount,
+        attendanceConfirmedAt: bookings.attendanceConfirmedAt,
         cancelledByRole: bookings.cancelledByRole,
         cancelReason: bookings.cancelReason,
         lateCancellation: bookings.lateCancellation,

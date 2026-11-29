@@ -182,7 +182,8 @@ describe('POST /api/me/deletion', () => {
       select (select count(*) from sessions where user_id = ${id})
         + (select count(*) from email_preferences where user_id = ${id})
         + (select count(*) from notifications where user_id = ${id})
-        + (select count(*) from password_reset_tokens where user_id = ${id}) as total
+        + (select count(*) from password_reset_tokens where user_id = ${id})
+        + (select count(*) from attendance_tokens where booking_id = ${booking.id}) as total
     `);
     expect(Number(leftovers.rows[0]?.total)).toBe(0);
     const audit = await context.db.execute<{ action: string }>(

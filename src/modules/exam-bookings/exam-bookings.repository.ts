@@ -183,6 +183,7 @@ export class ExamBookingsRepository {
           },
           unit: placeColumns(locale).unit,
           hasResult,
+          attendanceConfirmedAt: bookings.attendanceConfirmedAt,
           cancellation: cancellationColumns,
           createdAt: bookings.createdAt,
           rescheduleCount: bookings.rescheduleCount,

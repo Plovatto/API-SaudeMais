@@ -1,5 +1,7 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
+import { attendanceTokens } from '../../database/schema/attendance-tokens.js';
+import { bookings } from '../../database/schema/bookings.js';
 import { emailPreferences } from '../../database/schema/email-preferences.js';
 import { notifications } from '../../database/schema/notifications.js';
 import { passwordResetTokens } from '../../database/schema/password-reset-tokens.js';
@@ -45,6 +47,11 @@ export class PrivacyRepository {
     await tx.delete(emailPreferences).where(eq(emailPreferences.userId, id));
     await tx.delete(notifications).where(eq(notifications.userId, id));
     await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, id));
+    await tx
+      .delete(attendanceTokens)
+      .where(
+        inArray(attendanceTokens.bookingId, tx.select({ id: bookings.id }).from(bookings).where(eq(bookings.patientId, id))),
+      );
     await tx.delete(pendingSignUps).where(eq(pendingSignUps.email, email));
     await tx.delete(signUpMails).where(eq(signUpMails.email, email));
     await tx

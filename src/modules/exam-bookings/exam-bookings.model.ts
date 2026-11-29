@@ -8,6 +8,7 @@ import { boundedText } from '../../lib/text.js';
 import {
   bookingActionsSchema,
   bookingEventSchema,
+  attendanceConfirmedAt,
   cancellationSchema,
   instant,
   seenStartsAt,
@@ -91,6 +92,7 @@ export const examBookingSchema = registry.register(
     hasResult: z
       .boolean()
       .openapi({ description: 'Se o exame já tem resultado, aberto em `GET /api/patient/exam-results/{bookingId}`.' }),
+    attendanceConfirmedAt,
     cancellation: cancellationSchema,
     createdAt: z.iso.datetime(),
     actions: bookingActionsSchema,
