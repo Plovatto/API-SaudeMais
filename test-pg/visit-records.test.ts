@@ -3,7 +3,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/database/migrate.js';
 import { createDb, type Database } from '@/database/pg-client.js';
-import { fulfilExamRequest } from '@/modules/visit-records/visit-records.repository.js';
+import { fulfilExamRequest, notesFrom, VisitRecordsRepository } from '@/modules/visit-records/visit-records.repository.js';
 import { bookings } from '@/database/schema/bookings.js';
 import { newPublicCode } from '@/modules/exam-bookings/exam-bookings.code.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
@@ -142,18 +142,105 @@ describe('visit records on PostgreSQL', () => {
     ).rejects.toMatchObject({ code: '23505', constraint: 'exam_requests_booking_exam_type_key' });
   });
 
+  const doctorOf = async () =>
+    (await pool.query<{ doctor_id: string }>('select doctor_id from bookings where id = $1', [appointmentId])).rows[0]
+      ?.doctor_id ?? '';
+
+  const insertVersion = (version: number, values: { plan?: string | null; findings?: string | null; assessment?: string | null }) =>
+    pool.query(
+      `insert into clinical_note_versions (booking_id, version, author_id, plan, findings, assessment)
+       select id, $2, doctor_id, $3, $4, $5 from bookings where id = $1`,
+      [appointmentId, version, values.plan ?? null, values.findings ?? null, values.assessment ?? null],
+    );
+
   it.each([
-    [{ plan: ' ' }, 'clinical_notes_plan_check'],
-    [{ findings: 'x'.repeat(4001) }, 'clinical_notes_findings_check'],
-    [{}, 'clinical_notes_present_check'],
-  ])('rejects the clinical note %#: %s', async (values, constraint) => {
-    const note = values as { plan?: string; findings?: string };
+    [{ plan: ' ' }, 'clinical_note_versions_plan_check'],
+    [{ findings: 'x'.repeat(4001) }, 'clinical_note_versions_findings_check'],
+    [{ assessment: 'x'.repeat(4001) }, 'clinical_note_versions_assessment_check'],
+    [{}, 'clinical_note_versions_present_check'],
+  ])('rejects the clinical note version %#: %s', async (values, constraint) => {
+    await expect(insertVersion(1, values)).rejects.toMatchObject({ code: '23514', constraint });
+  });
+
+  it('keeps versions gapless, immutable and the head moving only forward', async () => {
+    await insertVersion(1, { plan: 'Primeira' });
+    await pool.query('insert into clinical_notes (booking_id, version) values ($1, 1)', [appointmentId]);
+
+    await expect(insertVersion(3, { plan: 'Pulou' })).rejects.toMatchObject({
+      code: '23503',
+      constraint: 'clinical_note_versions_prior_version_fkey',
+    });
+    await expect(insertVersion(21, { plan: 'Demais' })).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'clinical_note_versions_version_check',
+    });
+    await expect(pool.query('update clinical_notes set version = 2 where booking_id = $1', [appointmentId])).rejects.toMatchObject({
+      code: '23503',
+      constraint: 'clinical_notes_booking_id_version_fkey',
+    });
+    await insertVersion(2, { plan: 'Segunda' });
+    await pool.query('update clinical_notes set version = 2 where booking_id = $1', [appointmentId]);
+    for (const statement of [
+      "update clinical_note_versions set plan = 'Trocado' where booking_id = $1",
+      'delete from clinical_note_versions where booking_id = $1',
+      'update clinical_notes set version = 1 where booking_id = $1',
+      'delete from clinical_notes where booking_id = $1',
+    ]) {
+      await expect(pool.query(statement, [appointmentId])).rejects.toMatchObject({ code: '23001' });
+    }
+  });
+
+  it('keeps addenda immutable and bounded', async () => {
+    const author = await doctorOf();
+    const inserted = await pool.query<{ id: string }>(
+      'insert into clinical_note_addenda (booking_id, author_id, text) values ($1, $2, $3) returning id',
+      [appointmentId, author, 'Adendo'],
+    );
+
     await expect(
-      pool.query('insert into clinical_notes (booking_id, plan, findings) values ($1, $2, $3)', [
+      pool.query('insert into clinical_note_addenda (booking_id, author_id, text) values ($1, $2, $3)', [
         appointmentId,
-        note.plan ?? null,
-        note.findings ?? null,
+        author,
+        'x'.repeat(2001),
       ]),
-    ).rejects.toMatchObject({ code: '23514', constraint });
+    ).rejects.toMatchObject({ code: '23514', constraint: 'clinical_note_addenda_text_check' });
+    await expect(
+      pool.query("update clinical_note_addenda set text = 'Trocado' where id = $1", [inserted.rows[0]?.id]),
+    ).rejects.toMatchObject({ code: '23001' });
+    await expect(pool.query('delete from clinical_note_addenda where id = $1', [inserted.rows[0]?.id])).rejects.toMatchObject({
+      code: '23001',
+    });
+  });
+
+  it('serialises two concurrent edits into consecutive versions', async () => {
+    const repository = new VisitRecordsRepository(db);
+    const doctorId = await doctorOf();
+    const edit = (plan: string, delayMs: number) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_sleep(${delayMs / 1000})`);
+        const locked = await repository.lockForNote(tx, appointmentId, doctorId);
+        const version = (locked?.note?.version ?? 0) + 1;
+        await tx.execute(sql`select pg_sleep(0.3)`);
+        await repository.saveNoteVersion(tx, {
+          bookingId: appointmentId,
+          authorId: doctorId,
+          version,
+          texts: { ...notesFrom([]), plan },
+          sourceLocale: 'pt',
+          now: new Date(),
+        });
+        return version;
+      });
+    const before = (
+      await pool.query<{ version: number }>('select version from clinical_notes where booking_id = $1', [appointmentId])
+    ).rows[0]?.version ?? 0;
+
+    const versions = await Promise.all([edit('Edição A', 0), edit('Edição B', 100)]);
+
+    expect(versions.sort()).toEqual([before + 1, before + 2]);
+    const head = await pool.query<{ version: number }>('select version from clinical_notes where booking_id = $1', [
+      appointmentId,
+    ]);
+    expect(head.rows[0]?.version).toBe(before + 2);
   });
 });

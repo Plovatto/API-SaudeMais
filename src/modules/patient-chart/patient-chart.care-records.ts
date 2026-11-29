@@ -3,12 +3,19 @@ import { alias } from 'drizzle-orm/pg-core';
 import { bookings } from '../../database/schema/bookings.js';
 import { examTypes, specialties } from '../../database/schema/catalog.js';
 import { users } from '../../database/schema/users.js';
-import { clinicalNotes, examRequests, followUpRecommendations } from '../../database/schema/visit-records.js';
+import {
+  clinicalNotes,
+  clinicalNoteVersions,
+  examRequests,
+  followUpRecommendations,
+} from '../../database/schema/visit-records.js';
 import { catalogName } from '../catalog/catalog.names.js';
 import {
+  currentNoteVersion,
   EXAM_REOPENED_BY,
   FOLLOW_UP_REOPENED_BY,
   noteFreeTexts,
+  noteTextColumns,
   notesFrom,
   requestNoteText,
   statusOf,
@@ -49,25 +56,24 @@ const clinicalNoteProvider: TimelineProvider<'clinical_note'> = {
         ...authorColumns,
         at: clinicalNotes.createdAt,
         specialty: { id: specialties.id, name: catalogName('specialty', locale) },
-        chiefComplaint: clinicalNotes.chiefComplaint,
-        findings: clinicalNotes.findings,
-        plan: clinicalNotes.plan,
-        patientInstructions: clinicalNotes.patientInstructions,
-        sourceLocale: clinicalNotes.sourceLocale,
-        updatedAt: clinicalNotes.updatedAt,
+        ...noteTextColumns,
+        version: clinicalNotes.version,
+        updatedAt: clinicalNoteVersions.createdAt,
       })
       .from(clinicalNotes)
+      .innerJoin(clinicalNoteVersions, currentNoteVersion)
       .innerJoin(bookings, eq(bookings.id, clinicalNotes.bookingId))
       .innerJoin(careDoctors, eq(careDoctors.id, bookings.doctorId))
       .innerJoin(specialties, eq(specialties.id, bookings.specialtyId))
       .where(and(eq(bookings.patientId, patientId), authoredFor(scope), afterWhere))
       .orderBy(...orderBy)
       .limit(limit);
-    return rows.map(({ atKey, key, at, updatedAt, sourceLocale, ...row }) => {
+    return rows.map(({ atKey, key, at, updatedAt, sourceLocale, versionId, version, ...row }) => {
       const entry: EntryOf<'clinical_note'> = {
         type: 'clinical_note',
         id: row.appointmentId,
         ...row,
+        edited: version > 1,
         own: row.doctor.id === doctorId,
         at: at.toISOString(),
         updatedAt: updatedAt.toISOString(),
@@ -76,7 +82,7 @@ const clinicalNoteProvider: TimelineProvider<'clinical_note'> = {
         entry,
         cursor: cursorOf('clinical_note', { atKey, key }),
         texts: {
-          sources: noteFreeTexts(row.appointmentId, row, sourceLocale),
+          sources: noteFreeTexts(versionId, row, sourceLocale),
           apply: (texts: readonly (string | null)[]): EntryOf<'clinical_note'> => ({ ...entry, ...notesFrom(texts) }),
         },
       };

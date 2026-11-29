@@ -16,7 +16,8 @@ import { examResults, examResultVersions } from '../../database/schema/exam-resu
 import { unitClosures } from '../../database/schema/unit-closures.js';
 import { visitRatings } from '../../database/schema/visit-ratings.js';
 import {
-  clinicalNotes,
+  clinicalNoteAddenda,
+  clinicalNoteVersions,
   examRequests,
   followUpRecommendations,
   MAX_CLINICAL_TRANSLATION,
@@ -118,17 +119,19 @@ const machineSources: Record<FreeTextEntity, MachineSource> = {
   exam_type: translatableSource('exam_type'),
   announcement: translatableSource('announcement'),
   unit_closure: columnSource(unitClosures, unitClosures.id, { reason: unitClosures.reason }),
-  clinical_note: columnSource(
-    clinicalNotes,
-    clinicalNotes.bookingId,
+  clinical_note_version: columnSource(
+    clinicalNoteVersions,
+    clinicalNoteVersions.id,
     {
-      chief_complaint: clinicalNotes.chiefComplaint,
-      findings: clinicalNotes.findings,
-      plan: clinicalNotes.plan,
-      patient_instructions: clinicalNotes.patientInstructions,
+      chief_complaint: clinicalNoteVersions.chiefComplaint,
+      findings: clinicalNoteVersions.findings,
+      plan: clinicalNoteVersions.plan,
+      patient_instructions: clinicalNoteVersions.patientInstructions,
+      assessment: clinicalNoteVersions.assessment,
     },
     MAX_CLINICAL_TRANSLATION,
   ),
+  clinical_note_addendum: columnSource(clinicalNoteAddenda, clinicalNoteAddenda.id, { text: clinicalNoteAddenda.text }),
   exam_request: columnSource(examRequests, examRequests.id, { note: examRequests.note }),
   follow_up: columnSource(followUpRecommendations, followUpRecommendations.bookingId, {
     note: followUpRecommendations.note,

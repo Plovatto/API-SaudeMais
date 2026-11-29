@@ -1,7 +1,7 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { examKinds } from '../../database/schema/catalog.js';
-import { NOTE_LIMITS, REQUEST_NOTE_LIMIT } from '../../database/schema/visit-records.js';
+import { ADDENDUM_LIMIT, MAX_ADDENDA, NOTE_LIMITS, REQUEST_NOTE_LIMIT } from '../../database/schema/visit-records.js';
 import { nullableRef } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
 import { localized, translate, type Message } from '../../lib/messages.js';
@@ -41,6 +41,12 @@ const noteFields = {
     NOTE_LIMITS.patientInstructions,
     'Orientações ao paciente; é o único campo da evolução que o paciente vê.',
     'Beber bastante água e evitar sal.',
+  ),
+  assessment: noteText(
+    { pt: 'A avaliação', en: 'The assessment' },
+    NOTE_LIMITS.assessment,
+    'Avaliação: hipóteses e diagnósticos, o "A" do SOAP. Privada: só médicos veem.',
+    'Hipertensão arterial sem controle; descartar causa secundária.',
   ),
 };
 
@@ -133,18 +139,66 @@ const doctorRef = z.object({ id: z.uuid(), fullName: z.string().openapi({ exampl
 export const freeNote = (description: string) =>
   z.string().nullable().openapi({ description: `${description}${translatedOnRead}` });
 
+const noteTexts = {
+  chiefComplaint: freeNote('Queixa principal.'),
+  findings: freeNote('Achados.'),
+  plan: freeNote('Conduta.'),
+  patientInstructions: freeNote('Orientações ao paciente.'),
+  assessment: freeNote('Avaliação.'),
+};
+
+const noteVersionField = z.int().min(1).openapi({ description: 'Número da versão, a partir de 1.', example: 2 });
+
 const clinicalNoteSchema = registry.register(
   'ClinicalNote',
   z
     .object({
-      chiefComplaint: freeNote('Queixa principal.'),
-      findings: freeNote('Achados.'),
-      plan: freeNote('Conduta.'),
-      patientInstructions: freeNote('Orientações ao paciente.'),
+      ...noteTexts,
+      version: noteVersionField.openapi({ description: 'Versão atual da evolução, a partir de 1.' }),
+      edited: z.boolean().openapi({ description: 'Se a evolução foi editada depois de gravada (versão maior que 1).' }),
       createdAt: z.iso.datetime(),
-      updatedAt: z.iso.datetime(),
+      updatedAt: z.iso.datetime().openapi({ description: 'Quando a versão atual foi gravada.' }),
     })
-    .openapi({ description: 'Evolução clínica; só médicos veem os campos privados.' }),
+    .openapi({ description: 'Versão atual da evolução clínica; só médicos veem os campos privados.' }),
+);
+
+const noteAddendumSchema = registry.register(
+  'ClinicalNoteAddendum',
+  z
+    .object({
+      id: z.uuid(),
+      author: doctorRef,
+      text: freeNote('Texto do adendo.'),
+      createdAt: z.iso.datetime(),
+    })
+    .openapi({ description: 'Adendo à evolução: texto imutável com autor e data, acrescentado depois do prazo de edição.' }),
+);
+
+export const noteHistorySchema = registry.register(
+  'ClinicalNoteHistory',
+  z.object({
+    versions: z
+      .array(
+        z.object({
+          version: noteVersionField,
+          author: doctorRef,
+          ...noteTexts,
+          createdAt: z.iso.datetime().openapi({ description: 'Quando esta versão foi gravada.' }),
+        }),
+      )
+      .openapi({ description: 'Todas as versões da evolução, da mais nova para a mais antiga.' }),
+    addenda: z.array(noteAddendumSchema).openapi({ description: 'Adendos, do mais antigo para o mais novo.' }),
+  }),
+);
+
+export const addendumInput = registry.register(
+  'ClinicalNoteAddendumInput',
+  z.strictObject({
+    text: boundedText({ pt: 'O adendo', en: 'The addendum' }, 1, ADDENDUM_LIMIT, { multiline: true }).openapi({
+      description: 'Texto do adendo. Depois de gravado, não muda nem sai.',
+      example: 'Paciente retornou com o resultado do hemograma, sem alterações.',
+    }),
+  }),
 );
 
 const recordedExamRequest = z.object({
@@ -165,12 +219,16 @@ export const visitRecordSchema = registry.register(
   'VisitRecord',
   z.object({
     note: nullableRef(clinicalNoteSchema).openapi({ description: 'Evolução; nula quando não foi registrada.' }),
+    addenda: z.array(noteAddendumSchema).openapi({ description: 'Adendos à evolução, do mais antigo para o mais novo.' }),
     examRequests: z.array(recordedExamRequest).openapi({ description: 'Exames pedidos na consulta.' }),
     followUp: recordedFollowUp.nullable().openapi({ description: 'Retorno sugerido; nulo quando não houve.' }),
     editableUntil: z.iso.datetime().nullable().openapi({
       description: `Até quando o médico que atendeu pode editar a evolução: ${EDIT_WINDOW_HOURS} horas depois da conclusão. Nulo se a consulta não foi concluída.`,
     }),
     canEdit: z.boolean().openapi({ description: 'Se quem vê pode editar a evolução agora.' }),
+    canAddend: z.boolean().openapi({
+      description: `Se quem vê pode acrescentar um adendo agora: só quem atendeu, depois do prazo de edição, até ${MAX_ADDENDA} adendos.`,
+    }),
   }),
 );
 
@@ -213,5 +271,7 @@ export const followUpIdField = uuidParam.optional().openapi({
 export type VisitRecordInput = z.infer<typeof visitRecordInput>;
 export type ClinicalNoteInput = z.infer<typeof updateClinicalNoteSchema>;
 export type VisitRecord = z.infer<typeof visitRecordSchema>;
+export type NoteHistory = z.infer<typeof noteHistorySchema>;
+export type AddendumInput = z.infer<typeof addendumInput>;
 export type CarePlan = z.infer<typeof carePlanSchema>;
 export type RequestStatus = (typeof requestStatuses)[number];

@@ -51,4 +51,28 @@ export const visitRecordConflicts = {
       en: 'The clinical note can only be edited by the attending doctor, up to 24 hours after completion.',
     },
   },
+  versionLimit: {
+    code: 'NOTE_VERSION_LIMIT',
+    field: '_root',
+    message: {
+      pt: 'A evolução chegou ao limite de versões. Registre o que falta num adendo depois do prazo de edição.',
+      en: 'The clinical note reached its version limit. Record what is missing in an addendum after the editing window.',
+    },
+  },
+  addendumLocked: {
+    code: 'ADDENDUM_LOCKED',
+    field: '_root',
+    message: {
+      pt: 'Só quem atendeu acrescenta adendos, depois de concluída a consulta e encerrado o prazo de edição.',
+      en: 'Only the attending doctor adds addenda, after the appointment is completed and the editing window ends.',
+    },
+  },
+  addendumLimit: {
+    code: 'ADDENDUM_LIMIT',
+    field: '_root',
+    message: {
+      pt: 'Esta consulta chegou ao limite de adendos.',
+      en: 'This appointment reached its addendum limit.',
+    },
+  },
 } satisfies Record<string, FieldConflict>;

@@ -14,9 +14,10 @@ export const machineEntities = [
   'exam_result',
   'unit_closure',
   'visit_rating',
-  'clinical_note',
+  'clinical_note_version',
   'exam_request',
   'follow_up',
+  'clinical_note_addendum',
 ] as const;
 export type MachineEntity = (typeof machineEntities)[number];
 
@@ -76,8 +77,9 @@ export const contentTranslations = pgTable(
           `(entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and ${machineText})`,
           `(entity_type = 'unit_closure' and field = 'reason' and ${machineText})`,
           `(entity_type = 'visit_rating' and field = 'comment' and ${machineText})`,
-          `(entity_type = 'clinical_note' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions') and char_length(text) <= ${MAX_CLINICAL_TRANSLATION})`,
+          `(entity_type = 'clinical_note_version' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions', 'assessment') and char_length(text) <= ${MAX_CLINICAL_TRANSLATION})`,
           `(entity_type in ('exam_request', 'follow_up') and field = 'note' and ${machineText})`,
+          `(entity_type = 'clinical_note_addendum' and field = 'text' and ${machineText})`,
         ].join(' or '),
       ),
     ),

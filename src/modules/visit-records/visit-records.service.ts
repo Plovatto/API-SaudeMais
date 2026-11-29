@@ -1,6 +1,8 @@
 import type { AfterCommit, Database, Transaction } from '../../database/pg-client.js';
 import { conflictError, notFound, unprocessableField } from '../../lib/app-error.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
+import type { AuditAction } from '../../database/schema/audit-logs.js';
+import { MAX_ADDENDA, MAX_NOTE_VERSIONS } from '../../database/schema/visit-records.js';
 import type { Clock } from '../../lib/clock.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
@@ -8,7 +10,14 @@ import { detectSourceLocale, type FreeText, type FreeTextTranslator } from '../c
 import { appointmentNotFound } from '../appointments/appointments.messages.js';
 import type { Delivery, NotificationsService } from '../notifications/notifications.service.js';
 import { visitRecordConflicts, visitRecordRules } from './visit-records.messages.js';
-import type { CarePlan, ClinicalNoteInput, VisitRecord, VisitRecordInput } from './visit-records.model.js';
+import type {
+  AddendumInput,
+  CarePlan,
+  ClinicalNoteInput,
+  NoteHistory,
+  VisitRecord,
+  VisitRecordInput,
+} from './visit-records.model.js';
 import {
   activeExamTypes,
   editableUntil,
@@ -22,8 +31,41 @@ import {
   patientInstructionsOf,
   type NoteTexts,
   type RecordLocales,
+  type StoredAddendum,
   type VisitRecordsRepository,
 } from './visit-records.repository.js';
+
+const noteKeys = Object.keys(NOTE_FIELDS) as (keyof NoteTexts)[];
+
+const EMPTY_NOTE: NoteTexts = notesFrom([]);
+
+const pickTexts = (note: NoteTexts): NoteTexts => notesFrom(noteKeys.map((key) => note[key]));
+
+const sameTexts = (a: NoteTexts, b: NoteTexts) => noteKeys.every((key) => a[key] === b[key]);
+
+const addendumText = (item: StoredAddendum): FreeText => ({
+  entity: 'clinical_note_addendum',
+  id: item.id,
+  field: 'text',
+  text: item.text,
+  sourceLocale: item.sourceLocale,
+  protectedTerms: [item.author.fullName],
+});
+
+const addendumOf = ({ id, author, createdAt }: StoredAddendum, text: string | null) => ({
+  id,
+  author,
+  text,
+  createdAt: createdAt.toISOString(),
+});
+
+const auditNote = (
+  db: Pick<Database, 'insert'>,
+  actor: Actor,
+  action: AuditAction,
+  bookingId: string,
+  metadata: Record<string, unknown>,
+) => recordAudit(db, { ...actor, action, entityType: 'clinical_note', entityId: bookingId, metadata });
 
 const joined = (texts: { [K in keyof NoteTexts]?: string | null | undefined }) =>
   Object.values(texts)
@@ -73,10 +115,17 @@ export class VisitRecordsService {
     const dueOn = record.followUp
       ? civilDate(Date.parse(civilDateIn(CLINIC_TIME_ZONE, now)) + record.followUp.inDays * DAY)
       : null;
-    await insertRecord(tx, { bookingId, patientId: facts.patientId, specialtyId: facts.specialtyId, dueOn, record, locales, now });
-    if (record.note) {
-      await recordAudit(tx, { ...actor, action: 'clinical_note.created', entityType: 'clinical_note', entityId: bookingId });
-    }
+    await insertRecord(tx, {
+      bookingId,
+      authorId: actor.actorId,
+      patientId: facts.patientId,
+      specialtyId: facts.specialtyId,
+      dueOn,
+      record,
+      locales,
+      now,
+    });
+    if (record.note) await auditNote(tx, actor, 'clinical_note.created', bookingId, { version: 1 });
     const startsAt = facts.startsAt.toISOString();
     const recipient = { userId: facts.patientId, audienceRole: 'patient' as const, bookingId };
     const deliveries: Delivery[] = [
@@ -92,27 +141,32 @@ export class VisitRecordsService {
     const now = this.clock.now();
     const stored = await this.repository.find(bookingId, actor.actorId, now, currentLocale());
     if (!stored) throw notFound(appointmentNotFound);
-    const { note, requests, followUp, completed, isAuthor } = stored;
+    const { note, addenda, requests, followUp, completed, isAuthor } = stored;
     const until = editableUntil(completed);
-    const noteTexts: FreeText[] = note ? noteFreeTexts(bookingId, note, note.sourceLocale) : [];
+    const noteTexts: FreeText[] = note ? noteFreeTexts(note.versionId, note, note.sourceLocale) : [];
     const translated = await this.freeText.translate([
       ...noteTexts,
+      ...addenda.map(addendumText),
       ...requests.map((item) => requestNoteText('exam_request', item.id, item.note, item.noteLocale)),
       ...(followUp ? [requestNoteText('follow_up', bookingId, followUp.note, followUp.noteLocale)] : []),
     ]);
     const textAt = (index: number) => translated[index] ?? null;
-    if (note && audited) {
-      await recordAudit(this.db, { ...actor, action: 'clinical_note.read', entityType: 'clinical_note', entityId: bookingId });
+    if ((note || addenda.length > 0) && audited) {
+      await auditNote(this.db, actor, 'clinical_note.read', bookingId, { version: note?.version ?? null });
     }
-    const offset = noteTexts.length;
+    const offset = noteTexts.length + addenda.length;
+    const windowOpen = until !== null && now < until;
     return {
       note: note
         ? {
             ...notesFrom(translated),
+            version: note.version,
+            edited: note.version > 1,
             createdAt: note.createdAt.toISOString(),
             updatedAt: note.updatedAt.toISOString(),
           }
         : null,
+      addenda: addenda.map((item, index) => addendumOf(item, textAt(noteTexts.length + index))),
       examRequests: requests.map(({ noteLocale: _locale, ...item }, index) => ({ ...item, note: textAt(offset + index) })),
       followUp: followUp
         ? {
@@ -123,8 +177,45 @@ export class VisitRecordsService {
           }
         : null,
       editableUntil: until?.toISOString() ?? null,
-      canEdit: isAuthor && until !== null && now < until,
+      canEdit: isAuthor && windowOpen && (note?.version ?? 0) < MAX_NOTE_VERSIONS,
+      canAddend: isAuthor && until !== null && !windowOpen && addenda.length < MAX_ADDENDA,
     };
+  }
+
+  async history(bookingId: string, actor: Actor): Promise<NoteHistory> {
+    const stored = await this.repository.history(bookingId, actor.actorId, this.clock.now());
+    if (!stored) throw notFound(appointmentNotFound);
+    const { versions, addenda } = stored;
+    const translated = await this.freeText.translate([
+      ...versions.flatMap((item) => noteFreeTexts(item.versionId, item, item.sourceLocale)),
+      ...addenda.map(addendumText),
+    ]);
+    const fields = Object.keys(NOTE_FIELDS).length;
+    await auditNote(this.db, actor, 'clinical_note.history_read', bookingId, { versions: versions.length, addenda: addenda.length });
+    return {
+      versions: versions.map((item, index) => ({
+        version: item.version,
+        author: item.author,
+        ...notesFrom(translated.slice(index * fields, (index + 1) * fields)),
+        createdAt: item.createdAt.toISOString(),
+      })),
+      addenda: addenda.map((item, index) => addendumOf(item, translated[versions.length * fields + index] ?? null)),
+    };
+  }
+
+  async addAddendum(bookingId: string, actor: Actor, { text }: AddendumInput): Promise<VisitRecord> {
+    const sourceLocale = (await detectSourceLocale(text)) ?? currentLocale();
+    await this.db.transaction(async (tx) => {
+      const now = this.clock.now();
+      const locked = await this.repository.lockForNote(tx, bookingId, actor.actorId);
+      if (!locked) throw notFound(appointmentNotFound);
+      const until = editableUntil(locked.completed);
+      if (!until || now < until) throw conflictError(visitRecordConflicts.addendumLocked);
+      if (locked.addenda >= MAX_ADDENDA) throw conflictError(visitRecordConflicts.addendumLimit);
+      const addendumId = await this.repository.addAddendum(tx, { bookingId, authorId: actor.actorId, text, sourceLocale, now });
+      await auditNote(tx, actor, 'clinical_note.addendum_created', bookingId, { addendumId });
+    });
+    return this.record(bookingId, actor, { audited: false });
   }
 
   async updateNote(bookingId: string, actor: Actor, input: ClinicalNoteInput): Promise<VisitRecord> {
@@ -137,28 +228,15 @@ export class VisitRecordsService {
       if (!locked) throw notFound(appointmentNotFound);
       const until = editableUntil(locked.completed);
       if (!until || now >= until) throw conflictError(visitRecordConflicts.noteLocked);
-      const texts: NoteTexts = {
-        chiefComplaint: null,
-        findings: null,
-        plan: null,
-        patientInstructions: null,
-        ...(locked.note && {
-          chiefComplaint: locked.note.chiefComplaint,
-          findings: locked.note.findings,
-          plan: locked.note.plan,
-          patientInstructions: locked.note.patientInstructions,
-        }),
-        ...changes,
-      };
+      const current = locked.note ? pickTexts(locked.note) : EMPTY_NOTE;
+      const texts: NoteTexts = { ...current, ...changes };
       if (!joined(texts)) throw unprocessableField(visitRecordRules.noteRequired);
+      if (locked.note && sameTexts(current, texts)) return;
+      const version = (locked.note?.version ?? 0) + 1;
+      if (version > MAX_NOTE_VERSIONS) throw conflictError(visitRecordConflicts.versionLimit);
       const sourceLocale = (await detectSourceLocale(joined(texts))) ?? currentLocale();
-      await this.repository.saveNote(tx, bookingId, texts, sourceLocale, now);
-      await recordAudit(tx, {
-        ...actor,
-        action: locked.note ? 'clinical_note.updated' : 'clinical_note.created',
-        entityType: 'clinical_note',
-        entityId: bookingId,
-      });
+      await this.repository.saveNoteVersion(tx, { bookingId, authorId: actor.actorId, version, texts, sourceLocale, now });
+      await auditNote(tx, actor, locked.note ? 'clinical_note.updated' : 'clinical_note.created', bookingId, { version });
     });
     return this.record(bookingId, actor, { audited: false });
   }
@@ -201,8 +279,8 @@ export class VisitRecordsService {
     if (!stored) return null;
     const [text] = await this.freeText.translate([
       {
-        entity: 'clinical_note',
-        id: bookingId,
+        entity: 'clinical_note_version',
+        id: stored.versionId,
         field: NOTE_FIELDS.patientInstructions,
         text: stored.text,
         sourceLocale: stored.locale,

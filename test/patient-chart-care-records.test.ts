@@ -64,14 +64,21 @@ beforeAll(async () => {
   otherVisit = await appointment('2026-10-01T13:00:00Z', 'completed', OTHER);
   ownVisit = await appointment('2026-11-10T13:00:00Z', 'completed', DOCTOR);
   await context.db.execute(sql`
-    insert into clinical_notes (booking_id, chief_complaint, findings, plan, patient_instructions, source_locale,
-      created_at, updated_at)
-    values (${ownVisit}, 'Dor no peito', 'Pressão alta', 'Pedir hemograma', 'Beber água', 'pt',
-      '2026-11-10T13:30:00Z', '2026-11-10T14:00:00Z')
+    insert into clinical_note_versions (booking_id, version, author_id, chief_complaint, findings, plan,
+      patient_instructions, assessment, source_locale, created_at)
+    select id, 1, doctor_id, 'Dor no peito', 'Pressão alta', 'Pedir hemograma', 'Beber água', null::text, 'pt',
+      '2026-11-10T13:30:00Z'::timestamptz from bookings where id = ${ownVisit}
+    union all
+    select id, 2, doctor_id, 'Dor no peito', 'Pressão alta', 'Pedir hemograma', 'Beber água', 'Angina estável', 'pt',
+      '2026-11-10T14:00:00Z'::timestamptz from bookings where id = ${ownVisit}
+    union all
+    select id, 1, doctor_id, null, 'Sem alterações', null, null, null, 'pt', '2026-10-01T13:30:00Z'::timestamptz
+      from bookings where id = ${otherVisit}
   `);
   await context.db.execute(sql`
-    insert into clinical_notes (booking_id, findings, source_locale, created_at, updated_at)
-    values (${otherVisit}, 'Sem alterações', 'pt', '2026-10-01T13:30:00Z', '2026-10-01T13:30:00Z')
+    insert into clinical_notes (booking_id, version, created_at, updated_at)
+    values (${ownVisit}, 2, '2026-11-10T13:30:00Z', '2026-11-10T14:00:00Z'),
+      (${otherVisit}, 1, '2026-10-01T13:30:00Z', '2026-10-01T13:30:00Z')
   `);
   const hemograma = await offerOf(context, 'Unidade Central', 'hemograma');
   exam = await insertExam(context, {
@@ -124,6 +131,8 @@ describe('care records in the patient timeline', () => {
         findings: 'Pressão alta',
         plan: 'Pedir hemograma',
         patientInstructions: 'Beber água',
+        assessment: 'Angina estável',
+        edited: true,
         updatedAt: '2026-11-10T14:00:00.000Z',
       },
       expect.objectContaining({

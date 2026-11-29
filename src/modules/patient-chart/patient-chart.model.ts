@@ -144,6 +144,8 @@ const clinicalNoteEntry = entryBase(
   findings: freeNote('Achados.'),
   plan: freeNote('Conduta.'),
   patientInstructions: freeNote('Orientações ao paciente.'),
+  assessment: freeNote('Avaliação.'),
+  edited: z.boolean().openapi({ description: 'Se a evolução foi editada depois de gravada.' }),
   updatedAt: z.iso.datetime().openapi({ description: 'Última edição da evolução.' }),
 });
 

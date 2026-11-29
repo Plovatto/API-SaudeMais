@@ -4,9 +4,14 @@ import { alias } from 'drizzle-orm/pg-core';
 import { readSnapshot, type Database, type Transaction } from '../../database/pg-client.js';
 import { bookingEvents, bookings, type BookingStatus } from '../../database/schema/bookings.js';
 import { examTypes, specialties } from '../../database/schema/catalog.js';
-import { contentTranslations } from '../../database/schema/content-translations.js';
 import { users } from '../../database/schema/users.js';
-import { clinicalNotes, examRequests, followUpRecommendations } from '../../database/schema/visit-records.js';
+import {
+  clinicalNoteAddenda,
+  clinicalNotes,
+  clinicalNoteVersions,
+  examRequests,
+  followUpRecommendations,
+} from '../../database/schema/visit-records.js';
 import type { Locale } from '../../lib/locale.js';
 import type { FreeText } from '../content-translations/content-translations.free-text.js';
 import { pageOf, type Pagination } from '../../lib/pagination.js';
@@ -25,6 +30,7 @@ export interface NoteTexts {
   findings: string | null;
   plan: string | null;
   patientInstructions: string | null;
+  assessment: string | null;
 }
 
 export const NOTE_FIELDS = {
@@ -32,14 +38,15 @@ export const NOTE_FIELDS = {
   findings: 'findings',
   plan: 'plan',
   patientInstructions: 'patient_instructions',
+  assessment: 'assessment',
 } as const satisfies Record<keyof NoteTexts, string>;
 
 const noteKeys = Object.keys(NOTE_FIELDS) as (keyof NoteTexts)[];
 
-export const noteFreeTexts = (bookingId: string, note: NoteTexts, sourceLocale: Locale): FreeText[] =>
+export const noteFreeTexts = (versionId: string, note: NoteTexts, sourceLocale: Locale): FreeText[] =>
   noteKeys.map((key) => ({
-    entity: 'clinical_note',
-    id: bookingId,
+    entity: 'clinical_note_version',
+    id: versionId,
     field: NOTE_FIELDS[key],
     text: note[key],
     sourceLocale,
@@ -57,6 +64,7 @@ export const notesFrom = (texts: readonly (string | null)[]): NoteTexts => ({
   findings: texts[1] ?? null,
   plan: texts[2] ?? null,
   patientInstructions: texts[3] ?? null,
+  assessment: texts[4] ?? null,
 });
 
 export interface TextLocale {
@@ -72,6 +80,7 @@ export interface RecordLocales {
 
 interface NewRecord {
   bookingId: string;
+  authorId: string;
   patientId: string;
   specialtyId: string;
   dueOn: string | null;
@@ -108,17 +117,49 @@ const noteValues = (note: ClinicalNoteInput): NoteTexts => ({
   findings: blankToNull(note.findings),
   plan: blankToNull(note.plan),
   patientInstructions: blankToNull(note.patientInstructions),
+  assessment: blankToNull(note.assessment),
 });
 
-const noteColumns = {
-  chiefComplaint: clinicalNotes.chiefComplaint,
-  findings: clinicalNotes.findings,
-  plan: clinicalNotes.plan,
-  patientInstructions: clinicalNotes.patientInstructions,
-  sourceLocale: clinicalNotes.sourceLocale,
-  createdAt: clinicalNotes.createdAt,
-  updatedAt: clinicalNotes.updatedAt,
+export const currentNoteVersion = and(
+  eq(clinicalNoteVersions.bookingId, clinicalNotes.bookingId),
+  eq(clinicalNoteVersions.version, clinicalNotes.version),
+);
+
+export const noteTextColumns = {
+  versionId: clinicalNoteVersions.id,
+  chiefComplaint: clinicalNoteVersions.chiefComplaint,
+  findings: clinicalNoteVersions.findings,
+  plan: clinicalNoteVersions.plan,
+  patientInstructions: clinicalNoteVersions.patientInstructions,
+  assessment: clinicalNoteVersions.assessment,
+  sourceLocale: clinicalNoteVersions.sourceLocale,
 };
+
+const noteColumns = {
+  ...noteTextColumns,
+  version: clinicalNotes.version,
+  createdAt: clinicalNotes.createdAt,
+  updatedAt: clinicalNoteVersions.createdAt,
+};
+
+const authorUsers = alias(users, 'author_users');
+
+export interface NewNoteVersion {
+  bookingId: string;
+  authorId: string;
+  version: number;
+  texts: NoteTexts;
+  sourceLocale: Locale;
+  now: Date;
+}
+
+async function insertNoteVersion(tx: Transaction, { bookingId, authorId, version, texts, sourceLocale, now }: NewNoteVersion) {
+  const [row] = await tx
+    .insert(clinicalNoteVersions)
+    .values({ bookingId, authorId, version, ...texts, sourceLocale, createdAt: now })
+    .returning({ id: clinicalNoteVersions.id });
+  return row?.id;
+}
 
 const appointmentWith = (id: string) => and(eq(bookings.id, id), eq(bookings.kind, 'appointment'));
 
@@ -153,10 +194,12 @@ export async function activeExamTypes(tx: Transaction, ids: string[]): Promise<n
 }
 
 export async function insertRecord(tx: Transaction, input: NewRecord) {
-  const { bookingId, patientId, specialtyId, dueOn, record, locales, now } = input;
+  const { bookingId, authorId, patientId, specialtyId, dueOn, record, locales, now } = input;
   const stamps = { createdAt: now, updatedAt: now };
   if (record.note) {
-    await tx.insert(clinicalNotes).values({ bookingId, ...noteValues(record.note), sourceLocale: locales.note, ...stamps });
+    const texts = noteValues(record.note);
+    await insertNoteVersion(tx, { bookingId, authorId, version: 1, texts, sourceLocale: locales.note, now });
+    await tx.insert(clinicalNotes).values({ bookingId, version: 1, ...stamps });
   }
   const requests = record.examRequests ?? [];
   if (requests.length > 0) {
@@ -219,10 +262,15 @@ export async function fulfilFollowUp(tx: Transaction, specialtyId: string, fulfi
 
 export async function patientInstructionsOf(db: Pick<Database, 'select'>, bookingId: string) {
   const [row] = await db
-    .select({ text: clinicalNotes.patientInstructions, locale: clinicalNotes.sourceLocale })
+    .select({
+      versionId: clinicalNoteVersions.id,
+      text: clinicalNoteVersions.patientInstructions,
+      locale: clinicalNoteVersions.sourceLocale,
+    })
     .from(clinicalNotes)
-    .where(and(eq(clinicalNotes.bookingId, bookingId), isNotNull(clinicalNotes.patientInstructions)));
-  return row?.text ? { text: row.text, locale: row.locale } : null;
+    .innerJoin(clinicalNoteVersions, currentNoteVersion)
+    .where(and(eq(clinicalNotes.bookingId, bookingId), isNotNull(clinicalNoteVersions.patientInstructions)));
+  return row?.text ? { versionId: row.versionId, text: row.text, locale: row.locale } : null;
 }
 
 export async function clinicalNotesOfPatient(
@@ -242,6 +290,7 @@ export async function clinicalNotesOfPatient(
         ...noteColumns,
       })
       .from(clinicalNotes)
+      .innerJoin(clinicalNoteVersions, currentNoteVersion)
       .innerJoin(bookings, eq(bookings.id, clinicalNotes.bookingId))
       .innerJoin(doctorUsers, sql`${doctorUsers.id} = ${bookings.doctorId}`)
       .innerJoin(specialties, sql`${specialties.id} = ${bookings.specialtyId}`)
@@ -255,6 +304,23 @@ export async function clinicalNotesOfPatient(
 }
 
 export type PatientNotesPage = NonNullable<Awaited<ReturnType<typeof clinicalNotesOfPatient>>>;
+
+async function addendaOf(tx: Pick<Database, 'select'>, bookingId: string) {
+  return tx
+    .select({
+      id: clinicalNoteAddenda.id,
+      author: { id: authorUsers.id, fullName: authorUsers.fullName },
+      text: clinicalNoteAddenda.text,
+      sourceLocale: clinicalNoteAddenda.sourceLocale,
+      createdAt: clinicalNoteAddenda.createdAt,
+    })
+    .from(clinicalNoteAddenda)
+    .innerJoin(authorUsers, eq(authorUsers.id, clinicalNoteAddenda.authorId))
+    .where(eq(clinicalNoteAddenda.bookingId, bookingId))
+    .orderBy(asc(clinicalNoteAddenda.createdAt), asc(clinicalNoteAddenda.id));
+}
+
+export type StoredAddendum = Awaited<ReturnType<typeof addendaOf>>[number];
 
 export class VisitRecordsRepository {
   constructor(private readonly db: Database) {}
@@ -277,7 +343,12 @@ export class VisitRecordsRepository {
       const isAuthor = booking.doctorId === doctorId;
       if (!isAuthor && !(await doctorMayRead(tx, doctorId, booking.patientId, now))) return undefined;
       const completed = booking.status === 'completed' ? await completedAt(tx, bookingId) : null;
-      const [note] = await tx.select(noteColumns).from(clinicalNotes).where(eq(clinicalNotes.bookingId, bookingId));
+      const [note] = await tx
+        .select(noteColumns)
+        .from(clinicalNotes)
+        .innerJoin(clinicalNoteVersions, currentNoteVersion)
+        .where(eq(clinicalNotes.bookingId, bookingId));
+      const addenda = await addendaOf(tx, bookingId);
       const requests = await tx
         .select({
           id: examRequests.id,
@@ -301,7 +372,7 @@ export class VisitRecordsRepository {
         .from(followUpRecommendations)
         .innerJoin(specialties, eq(specialties.id, followUpRecommendations.specialtyId))
         .where(eq(followUpRecommendations.bookingId, bookingId));
-      return { isAuthor, completed, note, requests, followUp };
+      return { isAuthor, completed, note, addenda, requests, followUp };
     }, readSnapshot);
   }
 
@@ -314,21 +385,55 @@ export class VisitRecordsRepository {
     if (!booking) return undefined;
     const completed = booking.status === 'completed' ? await completedAt(tx, bookingId) : null;
     const [note] = await tx
-      .select({ ...noteColumns })
+      .select(noteColumns)
       .from(clinicalNotes)
+      .innerJoin(clinicalNoteVersions, currentNoteVersion)
       .where(eq(clinicalNotes.bookingId, bookingId))
-      .for('update');
-    return { completed, note };
+      .for('update', { of: clinicalNotes });
+    const addenda = await tx.$count(clinicalNoteAddenda, eq(clinicalNoteAddenda.bookingId, bookingId));
+    return { completed, note, addenda };
   }
 
-  async saveNote(tx: Transaction, bookingId: string, texts: NoteTexts, sourceLocale: Locale, now: Date) {
+  async saveNoteVersion(tx: Transaction, version: NewNoteVersion) {
+    const { bookingId, now } = version;
+    const id = await insertNoteVersion(tx, version);
     await tx
       .insert(clinicalNotes)
-      .values({ bookingId, ...texts, sourceLocale, createdAt: now, updatedAt: now })
-      .onConflictDoUpdate({ target: clinicalNotes.bookingId, set: { ...texts, sourceLocale, updatedAt: now } });
-    await tx
-      .delete(contentTranslations)
-      .where(and(eq(contentTranslations.entityType, 'clinical_note'), eq(contentTranslations.entityId, bookingId)));
+      .values({ bookingId, version: version.version, createdAt: now, updatedAt: now })
+      .onConflictDoUpdate({ target: clinicalNotes.bookingId, set: { version: version.version, updatedAt: now } });
+    return id;
+  }
+
+  async addAddendum(tx: Transaction, addendum: { bookingId: string; authorId: string; text: string; sourceLocale: Locale; now: Date }) {
+    const { now, ...values } = addendum;
+    const [row] = await tx
+      .insert(clinicalNoteAddenda)
+      .values({ ...values, createdAt: now })
+      .returning({ id: clinicalNoteAddenda.id });
+    return row?.id;
+  }
+
+  history(bookingId: string, doctorId: string, now: Date) {
+    return this.db.transaction(async (tx) => {
+      const [booking] = await tx
+        .select({ doctorId: bookings.doctorId, patientId: bookings.patientId })
+        .from(bookings)
+        .where(appointmentWith(bookingId));
+      if (!booking) return undefined;
+      if (booking.doctorId !== doctorId && !(await doctorMayRead(tx, doctorId, booking.patientId, now))) return undefined;
+      const versions = await tx
+        .select({
+          ...noteTextColumns,
+          version: clinicalNoteVersions.version,
+          author: { id: authorUsers.id, fullName: authorUsers.fullName },
+          createdAt: clinicalNoteVersions.createdAt,
+        })
+        .from(clinicalNoteVersions)
+        .innerJoin(authorUsers, eq(authorUsers.id, clinicalNoteVersions.authorId))
+        .where(eq(clinicalNoteVersions.bookingId, bookingId))
+        .orderBy(desc(clinicalNoteVersions.version));
+      return { versions, addenda: await addendaOf(tx, bookingId) };
+    }, readSnapshot);
   }
 
   carePlan(patientId: string, now: Date, locale: Locale) {
