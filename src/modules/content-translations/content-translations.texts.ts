@@ -3,6 +3,7 @@ import {
   translatableFields,
   type TranslatableEntity,
   type TranslatableField,
+  type TranslationOrigin,
 } from '../../database/schema/content-translations.js';
 import { invalidData } from '../../lib/app-error.js';
 import type { Locale } from '../../lib/locale.js';
@@ -17,6 +18,7 @@ export interface StoredTranslation<F extends string> {
   field: F;
   locale: Locale;
   text: string;
+  origin: TranslationOrigin;
   sourceHash: string;
 }
 
@@ -107,10 +109,15 @@ export function localize<E extends TranslatableEntity, Row extends SourceRow & R
   if (sourceLocale === locale) return rest;
   const texts = Object.fromEntries(
     fieldsOf(entity).flatMap((field) => {
+      const original = row[field];
       const translation = stored.find(
-        (item) => item.entityId === row.id && item.field === field && item.locale === locale,
+        (item) =>
+          item.entityId === row.id &&
+          item.field === field &&
+          item.locale === locale &&
+          (item.origin === 'human' || (original !== null && item.sourceHash === contentHash(original))),
       );
-      return translation && row[field] !== null ? [[field, translation.text]] : [];
+      return translation && original !== null ? [[field, translation.text]] : [];
     }),
   );
   return { ...rest, ...texts };
@@ -131,7 +138,9 @@ export function describeTranslations<E extends TranslatableEntity>(
     if (original === null) continue;
     (details.translations[row.sourceLocale] ??= {})[field] = original;
     for (const item of stored) {
-      if (item.entityId !== row.id || item.field !== field || item.locale === row.sourceLocale) continue;
+      if (item.origin !== 'human' || item.entityId !== row.id || item.field !== field || item.locale === row.sourceLocale) {
+        continue;
+      }
       (details.translations[item.locale] ??= {})[field] = item.text;
       if (item.sourceHash !== contentHash(original)) details.staleTranslations.push({ locale: item.locale, field });
     }

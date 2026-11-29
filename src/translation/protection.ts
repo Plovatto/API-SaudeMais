@@ -1,5 +1,5 @@
 import { brandMedicationNames } from './medications.js';
-import { escapeRegExp, WORD_END, WORD_START } from './text.js';
+import { escapeRegExp, isShouting, WORD_END, WORD_START } from './text.js';
 
 export type SpanKind = 'url' | 'email' | 'number' | 'time' | 'code' | 'medication' | 'term';
 
@@ -93,17 +93,9 @@ const brandPattern = new RegExp(
 const TOKEN = /[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*/gu;
 const UPPER = /\p{Lu}/gu;
 const LOWER = /\p{Ll}/gu;
-const SHOUTING_RATIO = 0.6;
-const SHOUTING_MIN_LETTERS = 12;
 
 function count(text: string, pattern: RegExp): number {
   return text.match(pattern)?.length ?? 0;
-}
-
-function isShouting(text: string): boolean {
-  const upper = count(text, UPPER);
-  const lower = count(text, LOWER);
-  return upper + lower >= SHOUTING_MIN_LETTERS && upper / (upper + lower) > SHOUTING_RATIO;
 }
 
 export function isCodeToken(token: string, shouting = false): boolean {
@@ -146,6 +138,48 @@ export function protectedSpans(text: string, terms: readonly string[] = []): Spa
     if (isCodeToken(match[0], shouting)) spans.push({ start: match.index, end: match.index + match[0].length, kind: 'code' });
   }
   return selectSpans(spans.filter((span) => span.end > span.start));
+}
+
+export function shoutLike(original: string, translated: string, terms: readonly string[] = []): string {
+  let result = translated.toUpperCase();
+  for (const { start, end } of protectedSpans(original, terms)) {
+    const value = original.slice(start, end);
+    if (value === value.toUpperCase()) continue;
+    const shouted = new RegExp(`${WORD_START}${escapeRegExp(value.toUpperCase())}${WORD_END}`, 'gu');
+    result = result.replace(shouted, () => value);
+  }
+  return result;
+}
+
+const NAME_STARTERS = new Set([
+  'são',
+  'santa',
+  'santo',
+  'san',
+  'saint',
+  'dom',
+  'dona',
+  'nossa',
+  'padre',
+  'frei',
+  'irmã',
+  'presidente',
+  'princesa',
+  'vila',
+  'jardim',
+  'parque',
+]);
+const CAPITALIZED_RUN = /\p{Lu}[\p{L}\p{M}'’.-]*(?:\s+(?:(?:de|da|do|dos|das)\s+)?\p{Lu}[\p{L}\p{M}'’.-]*)*/gu;
+
+export function titleCaseNames(text: string): string[] {
+  const names: string[] = [];
+  for (const run of text.matchAll(CAPITALIZED_RUN)) {
+    const parts = [...run[0].matchAll(/\S+/gu)];
+    const first = parts.findIndex((part) => NAME_STARTERS.has(part[0].toLowerCase()));
+    const starter = parts[first];
+    if (starter && first < parts.length - 1) names.push(run[0].slice(starter.index));
+  }
+  return names;
 }
 
 export function stripSpans(text: string, spans: readonly { start: number; end: number }[]): string {

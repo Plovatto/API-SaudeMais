@@ -36,7 +36,7 @@ documentOperation({
     404: notFoundResponse(doctorNotFound),
     409: conflictResponse(appointmentConflicts.slotTaken, patientConflict),
     422: errorResponse(
-      'Vaga inexistente (`OUTSIDE_AVAILABILITY`), limite de agendamentos ativos (`ACTIVE_LIMIT`), especialidade que o médico não atende (`SPECIALTY_MISMATCH`) ou consulta consigo mesmo (`SELF_BOOKING`).',
+      'Vaga inexistente (`OUTSIDE_AVAILABILITY`), unidade fechada no dia (`UNIT_CLOSED`), limite de agendamentos ativos (`ACTIVE_LIMIT`), especialidade que o médico não atende (`SPECIALTY_MISMATCH`) ou consulta consigo mesmo (`SELF_BOOKING`).',
       {
         message: outsideAvailability.message,
         code: outsideAvailability.code,

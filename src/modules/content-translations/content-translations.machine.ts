@@ -3,18 +3,22 @@ import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Database } from '../../database/pg-client.js';
 import { announcements } from '../../database/schema/announcements.js';
 import { bookings } from '../../database/schema/bookings.js';
+import { examTypes, specialties, units } from '../../database/schema/catalog.js';
 import {
   contentTranslations,
   MAX_MACHINE_TEXT,
-  type MachineEntity,
+  type ContentEntity,
+  type TranslatableEntity,
   type TranslationOrigin,
 } from '../../database/schema/content-translations.js';
 import { doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { examResults, examResultVersions } from '../../database/schema/exam-results.js';
+import { unitClosures } from '../../database/schema/unit-closures.js';
 import type { Locale } from '../../lib/locale.js';
+import { builtInGlossary, type Glossary } from '../../translation/index.js';
 import { contentHash } from './content-translations.texts.js';
 
-export type FreeTextEntity = MachineEntity | 'announcement';
+export type FreeTextEntity = ContentEntity;
 
 interface MachineSource {
   table: PgTable;
@@ -58,10 +62,48 @@ function columnSource(table: PgTable, id: AnyPgColumn, columns: Record<string, A
   };
 }
 
+export interface TranslatableSource {
+  table: PgTable;
+  id: AnyPgColumn;
+  sourceLocale: AnyPgColumn;
+  columns: Record<string, AnyPgColumn>;
+}
+
+export const translatableSources: Record<TranslatableEntity, TranslatableSource> = {
+  specialty: {
+    table: specialties,
+    id: specialties.id,
+    sourceLocale: specialties.sourceLocale,
+    columns: { name: specialties.name },
+  },
+  unit: { table: units, id: units.id, sourceLocale: units.sourceLocale, columns: { name: units.name } },
+  exam_type: {
+    table: examTypes,
+    id: examTypes.id,
+    sourceLocale: examTypes.sourceLocale,
+    columns: { name: examTypes.name, preparation_notes: examTypes.preparationNotes },
+  },
+  announcement: {
+    table: announcements,
+    id: announcements.id,
+    sourceLocale: announcements.sourceLocale,
+    columns: { title: announcements.title, body: announcements.body },
+  },
+};
+
+function translatableSource(entity: TranslatableEntity): MachineSource {
+  const { table, id, columns } = translatableSources[entity];
+  return columnSource(table, id, columns);
+}
+
 const machineSources: Record<FreeTextEntity, MachineSource> = {
   booking: columnSource(bookings, bookings.id, { notes: bookings.notes, cancel_reason: bookings.cancelReason }),
   doctor_time_off: columnSource(doctorTimeOff, doctorTimeOff.id, { reason: doctorTimeOff.reason }),
-  announcement: columnSource(announcements, announcements.id, { title: announcements.title, body: announcements.body }),
+  specialty: translatableSource('specialty'),
+  unit: translatableSource('unit'),
+  exam_type: translatableSource('exam_type'),
+  announcement: translatableSource('announcement'),
+  unit_closure: columnSource(unitClosures, unitClosures.id, { reason: unitClosures.reason }),
   exam_result: {
     table: examResults,
     id: examResults.id,
@@ -71,6 +113,17 @@ const machineSources: Record<FreeTextEntity, MachineSource> = {
         : undefined,
   },
 };
+
+export function sameSource(row: StoredText | undefined, text: string): row is StoredText {
+  return row !== undefined && (row.origin === 'human' || row.sourceHash === contentHash(text));
+}
+
+export function isCurrent(row: StoredText | undefined, text: string, glossary: Glossary): row is StoredText {
+  if (!sameSource(row, text)) return false;
+  return row.origin === 'human' || (row.glossaryHash ?? builtInGlossary.digestFor(text)) === glossary.digestFor(text);
+}
+
+export const storedKey = (entity: string, id: string, field: string) => `${entity}\u0000${id}\u0000${field}`;
 
 export async function storedTexts(
   db: Pick<Database, 'select'>,
@@ -99,12 +152,15 @@ export async function storedTexts(
     );
 }
 
-export async function saveMachineTranslation(db: Pick<Database, 'execute'>, translation: MachineTranslation) {
+export async function saveMachineTranslation(
+  db: Pick<Database, 'execute'>,
+  translation: MachineTranslation,
+): Promise<boolean> {
   const { entity, id, field, locale, source, sourceLocale, text, glossaryHash } = translation;
   const origin = machineSources[entity];
   const bound = origin.bound(field, source);
-  if (!bound || text.length > MAX_MACHINE_TEXT) return;
-  await db.execute(sql`
+  if (!bound || text.length > MAX_MACHINE_TEXT) return false;
+  const { rows } = (await db.execute<{ saved: number }>(sql`
     insert into ${ct} (entity_type, entity_id, field, locale, text, origin, source_locale, source_hash, glossary_hash)
     select ${entity}, ${origin.id}, ${field}, ${locale}, ${text}, 'machine', ${sourceLocale}, ${contentHash(source)}, ${glossaryHash}
       from ${origin.table}
@@ -114,5 +170,7 @@ export async function saveMachineTranslation(db: Pick<Database, 'execute'>, tran
        set text = excluded.text, source_locale = excluded.source_locale, source_hash = excluded.source_hash,
            glossary_hash = excluded.glossary_hash
      where ${ct}.origin = 'machine'
-       and (${ct}.source_hash is distinct from excluded.source_hash or ${ct}.glossary_hash is distinct from excluded.glossary_hash)`);
+       and (${ct}.source_hash is distinct from excluded.source_hash or ${ct}.glossary_hash is distinct from excluded.glossary_hash)
+    returning 1 as saved`)) as { rows: { saved: number }[] };
+  return rows.length > 0;
 }

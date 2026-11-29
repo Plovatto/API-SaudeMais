@@ -14,7 +14,7 @@ async function setup() {
   await modules.users.bootstrap(ADMIN);
   const [admin] = await db.select({ id: users.id }).from(users);
   if (!admin) throw new Error('Admin was not created');
-  const service = new CatalogService(new CatalogRepository(db, clock, LIMIT));
+  const service = new CatalogService(new CatalogRepository(db, clock, LIMIT), modules.prefill);
   return { service, actor: { actorId: admin.id, ip: null } };
 }
 
@@ -93,7 +93,7 @@ describe('unit hours', () => {
     const [admin] = await db.select({ id: users.id }).from(users);
     if (!admin) throw new Error('Admin was not created');
     const actor = { actorId: admin.id, ip: null };
-    const service = new CatalogService(new CatalogRepository(db, clock));
+    const service = new CatalogService(new CatalogRepository(db, clock), modules.prefill);
     const morning = { weekday: 1, openMin: 480, closeMin: 720 };
     const sunday = { weekday: 0, openMin: 540, closeMin: 600 };
     const evening = { weekday: 5, openMin: 1020, closeMin: 1200 };
