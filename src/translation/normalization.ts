@@ -169,8 +169,15 @@ const replacements: Record<TranslationLanguage, Replacements> = { pt: portuguese
 const ESTOU_CONTEXT =
   'bem|mal|doente|gripad[oa]|cansad[oa]|melhor|pior|com|sem|aqui|indo|chegando|esperando|atrasad[oa]|preocupad[oa]|grávida|gravida|passando|sentindo|precisando|tomando|saindo|em|no|na';
 
+const FIRST_PERSON_SINGULAR = 'quero|posso|sei|consigo|preciso|gosto|vou|tenho|aguento|lembro|entendo|acho';
+const FIRST_PERSON_PLURAL = 'queremos|podemos|sabemos|conseguimos|precisamos|gostamos|vamos|temos';
+const CLAUSE_END = '(?=\\s*(?:[.,;:!?…]|$))';
+const ellipticalNegation = (verbs: string) => new RegExp(`([,;]\\s*)(não\\s+(?:${verbs})${CLAUSE_END})`, 'giu');
+
 const contextRules: Record<TranslationLanguage, [RegExp, string][]> = {
   pt: [
+    [ellipticalNegation(FIRST_PERSON_SINGULAR), '$1eu $2'],
+    [ellipticalNegation(FIRST_PERSON_PLURAL), '$1nós $2'],
     [new RegExp(`${WORD_START}to\\s+(?=(?:${ESTOU_CONTEXT})(?!\\p{L}))`, 'giu'), 'estou '],
     [/((?:\d+\s+de|em|de|mês de)\s+)marco(?!\p{L})/giu, '$1março'],
     [/((?:de|pela|da|na|amanhã de|hoje de|essa|esta)\s+)manha(?!\p{L})/giu, '$1manhã'],

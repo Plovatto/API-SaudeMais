@@ -58,7 +58,7 @@ const visibleTo = ({ userId, roles }: Viewer) =>
     roles.filter((role): role is BookingSide => role === 'patient' || role === 'doctor'),
   );
 
-const metricColumns = {
+export const metricColumns = {
   systolic: healthMetrics.systolic,
   diastolic: healthMetrics.diastolic,
   weightKg: sql`${healthMetrics.weightKg}`.mapWith((value: string): number | null => Number(value)),

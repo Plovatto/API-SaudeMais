@@ -24,6 +24,7 @@ const shutdown = createShutdown({
   flush: async () => {
     await scheduler?.settled();
     await mail.drain();
+    await prefill.settled();
     await translation.close();
   },
   timeoutMs: 8_000,
@@ -33,6 +34,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     logger.info(`${signal} received, shutting down`);
     scheduler?.stop();
+    prefill.stop();
     setTimeout(() => {
       logger.fatal('Shutdown deadline exceeded');
       process.exit(1);
@@ -60,7 +62,7 @@ process.on('unhandledRejection', (err) => {
   process.exit(1);
 });
 
-const { users, maintenance, translation, routers } = createModulesFromEnv(env, createDb(pool), mail);
+const { users, maintenance, translation, prefill, routers } = createModulesFromEnv(env, createDb(pool), mail);
 
 try {
   await runMigrations(pool);
@@ -74,6 +76,8 @@ try {
   await pool.end();
   process.exit(1);
 }
+
+prefill.start(pool);
 
 const app = createApp({ routers });
 

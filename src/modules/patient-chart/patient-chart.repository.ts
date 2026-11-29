@@ -1,0 +1,105 @@
+import { and, desc, eq, gt, gte, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import type { Database, Transaction } from '../../database/pg-client.js';
+import { bookings, isActiveFuture } from '../../database/schema/bookings.js';
+import { healthMetrics } from '../../database/schema/health-metrics.js';
+import { users } from '../../database/schema/users.js';
+import { recordAudit, type Actor } from '../../lib/audit.js';
+import type { Locale } from '../../lib/locale.js';
+import { DAY } from '../../lib/time.js';
+import { metricColumns } from '../appointments/appointments.repository.js';
+import { countWhere } from '../bookings/bookings.repository.js';
+import { patientMetrics } from '../patient-bookings/patient-bookings.repository.js';
+import { CARE_LINK_DAYS, METRIC_SERIES } from './patient-chart.model.js';
+import { readTimeline, type TimelineCursor } from './patient-chart.timeline.js';
+
+type ChartSection = 'summary' | 'timeline';
+
+const auditedSnapshot = { isolationLevel: 'repeatable read' } as const;
+
+const careLinkWith = (doctorId: string, patientId: string, now: Date): SQL | undefined =>
+  and(
+    eq(bookings.kind, 'appointment'),
+    eq(bookings.doctorId, doctorId),
+    eq(bookings.patientId, patientId),
+    or(
+      and(eq(bookings.status, 'pending'), gt(bookings.startsAt, now)),
+      and(
+        inArray(bookings.status, ['confirmed', 'completed']),
+        gte(bookings.startsAt, new Date(now.getTime() - CARE_LINK_DAYS * DAY)),
+      ),
+    ),
+  );
+
+async function openChart(tx: Transaction, patientId: string, actor: Actor, now: Date, section: ChartSection) {
+  if ((await tx.$count(bookings, careLinkWith(actor.actorId, patientId, now))) === 0) return false;
+  await recordAudit(tx, {
+    ...actor,
+    action: 'patient_chart.read',
+    entityType: 'user',
+    entityId: patientId,
+    metadata: { section },
+  });
+  return true;
+}
+
+async function seriesOf(tx: Transaction, patientId: string, present: SQL) {
+  const rows = await tx
+    .select(metricColumns)
+    .from(healthMetrics)
+    .innerJoin(bookings, eq(bookings.id, healthMetrics.bookingId))
+    .where(and(eq(bookings.patientId, patientId), present))
+    .orderBy(desc(healthMetrics.recordedAt), desc(healthMetrics.bookingId))
+    .limit(METRIC_SERIES);
+  return rows.reverse().map((row) => ({ ...row, recordedAt: row.recordedAt.toISOString() }));
+}
+
+export class PatientChartRepository {
+  constructor(private readonly db: Database) {}
+
+  summary(patientId: string, actor: Actor, now: Date) {
+    return this.db.transaction(async (tx) => {
+      if (!(await openChart(tx, patientId, actor, now, 'summary'))) return undefined;
+      const [patient] = await tx
+        .select({
+          id: users.id,
+          fullName: users.fullName,
+          birthDate: users.birthDate,
+          phone: users.phone,
+          email: sql<string>`${users.email}`,
+        })
+        .from(users)
+        .where(eq(users.id, patientId));
+      if (!patient) return undefined;
+      const [counts] = await tx
+        .select({
+          completed: countWhere(eq(bookings.status, 'completed')),
+          noShow: countWhere(eq(bookings.status, 'no_show')),
+          upcoming: countWhere(isActiveFuture(now)),
+        })
+        .from(bookings)
+        .where(and(eq(bookings.patientId, patientId), eq(bookings.kind, 'appointment')));
+      const pressure = await seriesOf(tx, patientId, isNotNull(healthMetrics.systolic));
+      const weight = await seriesOf(tx, patientId, isNotNull(healthMetrics.weightKg));
+      return {
+        patient,
+        counts: counts ?? { completed: 0, noShow: 0, upcoming: 0 },
+        metrics: await patientMetrics(tx, patientId),
+        series: {
+          bloodPressure: pressure.flatMap(({ systolic, diastolic, recordedAt }) =>
+            systolic !== null && diastolic !== null ? [{ systolic, diastolic, recordedAt }] : [],
+          ),
+          weight: weight.flatMap(({ weightKg, recordedAt }) =>
+            weightKg !== null ? [{ kg: weightKg, recordedAt }] : [],
+          ),
+        },
+      };
+    }, auditedSnapshot);
+  }
+
+  timeline(patientId: string, actor: Actor, now: Date, locale: Locale, after: TimelineCursor | undefined, limit: number) {
+    return this.db.transaction(async (tx) => {
+      if (!(await openChart(tx, patientId, actor, now, 'timeline'))) return undefined;
+      return readTimeline({ tx, patientId, doctorId: actor.actorId, now, locale, after }, limit);
+    }, auditedSnapshot);
+  }
+}

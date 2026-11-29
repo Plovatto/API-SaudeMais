@@ -20,6 +20,7 @@ import type { Locale } from '../../lib/locale.js';
 import { readSettings } from '../../lib/settings.js';
 import { HOUR, isoOrNull, type DayRange } from '../../lib/time.js';
 import { catalogName } from '../catalog/catalog.names.js';
+import { authorLocales } from '../content-translations/content-translations.authors.js';
 import type { TextLocales } from './bookings.texts.js';
 import { bookingActions, type BookingActions, type PolicySettings, type PolicySubject } from './booking-policy.js';
 
@@ -82,6 +83,7 @@ export const cancellationColumns = {
   byRole: bookings.cancelledByRole,
   reason: bookings.cancelReason,
   reasonLocale: bookings.cancelReasonSourceLocale,
+  reasonAuthor: authorLocales.cancelReasons,
   late: bookings.lateCancellation,
   cancelledAt: bookings.cancelledAt,
 };
@@ -93,6 +95,7 @@ export const bookingColumns = (now: Date, locale: Locale) => ({
   endsAt: bookings.endsAt,
   notes: bookings.notes,
   notesLocale: bookings.notesSourceLocale,
+  notesAuthor: authorLocales.bookingNotes,
   attendanceConfirmedAt: bookings.attendanceConfirmedAt,
   ...placeColumns(locale),
   cancellation: cancellationColumns,
@@ -102,11 +105,12 @@ interface CancellationRow {
   byRole: CancellerRole | null;
   reason: string | null;
   reasonLocale: Locale | null;
+  reasonAuthor: Locale | null;
   late: boolean;
   cancelledAt: Date | null;
 }
 
-function cancellationOf({ byRole, reason, late, cancelledAt }: CancellationRow) {
+export function cancellationOf({ byRole, reason, late, cancelledAt }: CancellationRow) {
   return byRole && cancelledAt ? { byRole, reason, late, cancelledAt: cancelledAt.toISOString() } : null;
 }
 
@@ -115,12 +119,18 @@ export function viewOf<
     startsAt: Date;
     endsAt: Date;
     notesLocale: Locale | null;
+    notesAuthor: Locale | null;
     attendanceConfirmedAt: Date | null;
     cancellation: CancellationRow;
   },
 >(row: T) {
-  const { startsAt, endsAt, notesLocale, attendanceConfirmedAt, cancellation, ...rest } = row;
-  const locales: TextLocales = { notes: notesLocale, cancelReason: cancellation.reasonLocale };
+  const { startsAt, endsAt, notesLocale, notesAuthor, attendanceConfirmedAt, cancellation, ...rest } = row;
+  const locales: TextLocales = {
+    notes: notesLocale,
+    notesAuthor,
+    cancelReason: cancellation.reasonLocale,
+    cancelReasonAuthor: cancellation.reasonAuthor,
+  };
   return {
     booking: {
       ...rest,

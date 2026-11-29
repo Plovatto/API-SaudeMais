@@ -2,6 +2,7 @@ import { conflictError, notFound, unprocessable, type AppError } from '../../lib
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
 import { refuseExampleEscalation } from '../../lib/example-account.js';
 import { currentLocale } from '../../lib/locale-context.js';
+import type { Prefill } from '../content-translations/content-translations.prefill.js';
 import { EXAMPLE_MULTI_PROFILE } from '../seed/seed.data.js';
 import type {
   CatalogPageQuery,
@@ -66,7 +67,10 @@ function found<T>(entity: CatalogEntity, value: T | undefined): T {
 }
 
 export class CatalogService {
-  constructor(private readonly repository: CatalogRepository) {}
+  constructor(
+    private readonly repository: CatalogRepository,
+    private readonly prefill: Prefill,
+  ) {}
 
   activeSpecialties() {
     return this.repository.activeSpecialties(currentLocale());
@@ -93,32 +97,47 @@ export class CatalogService {
   }
 
   createSpecialty(input: CreateSpecialtyInput, actor: Actor) {
-    return translated(() => this.repository.createSpecialty(input, actor, currentLocale()));
+    return this.prefill.after('specialty', translated(() => this.repository.createSpecialty(input, actor, currentLocale())));
   }
 
   async updateSpecialty(id: string, changes: UpdateSpecialtyInput, actor: Actor) {
     const guard = keepExamplePlace(actor, EXAMPLE_MULTI_PROFILE.specialty);
     return found(
       'specialty',
-      await translated(() => this.repository.updateSpecialty(id, changes, actor, currentLocale(), guard)),
+      await this.prefill.after(
+        'specialty',
+        translated(() => this.repository.updateSpecialty(id, changes, actor, currentLocale(), guard)),
+      ),
     );
   }
 
   createUnit(input: CreateUnitInput, actor: Actor) {
-    return translated(() => this.repository.createUnit(input, actor, currentLocale()));
+    return this.prefill.after('unit', translated(() => this.repository.createUnit(input, actor, currentLocale())));
   }
 
   async updateUnit(id: string, changes: UpdateUnitInput, actor: Actor) {
     const guard = keepExamplePlace(actor, EXAMPLE_MULTI_PROFILE.unit);
-    return found('unit', await translated(() => this.repository.updateUnit(id, changes, actor, currentLocale(), guard)));
+    return found(
+      'unit',
+      await this.prefill.after('unit', translated(() => this.repository.updateUnit(id, changes, actor, currentLocale(), guard))),
+    );
   }
 
   createExamType(input: CreateExamTypeInput, actor: Actor) {
-    return translated(() => this.repository.createExamType(input, actor, currentLocale()));
+    return this.prefill.after(
+      'exam_type',
+      translated(() => this.repository.createExamType(input, actor, currentLocale())),
+    );
   }
 
   async updateExamType(id: string, changes: UpdateExamTypeInput, actor: Actor) {
-    return found('exam_type', await translated(() => this.repository.updateExamType(id, changes, actor, currentLocale())));
+    return found(
+      'exam_type',
+      await this.prefill.after(
+        'exam_type',
+        translated(() => this.repository.updateExamType(id, changes, actor, currentLocale())),
+      ),
+    );
   }
 
   async offersOf(unitId: string) {
