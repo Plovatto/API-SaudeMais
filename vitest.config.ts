@@ -17,6 +17,7 @@ export default defineConfig({
       TRUST_PROXY_HOPS: '0',
       CORS_ORIGIN: 'http://localhost:5173',
       DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
+      TRANSLATION_PROVIDER: 'none',
     },
     include: ['test/**/*.test.ts'],
     coverage: {

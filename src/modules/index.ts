@@ -4,6 +4,7 @@ import type { Database } from '../database/pg-client.js';
 import { createMaintenance } from '../jobs/maintenance.js';
 import { systemClock, type Clock } from '../lib/clock.js';
 import type { MailQueue } from '../mail/index.js';
+import { createTranslationService, noneTranslator, TranslationService } from '../translation/index.js';
 import { createAdminAuditModule } from './admin-audit/index.js';
 import { createAdminHomeModule } from './admin-home/index.js';
 import { createAdminReportsModule } from './admin-reports/index.js';
@@ -34,10 +35,12 @@ export interface ModulesDeps {
   mail: MailQueue;
   appUrl: string;
   resetExample?: boolean;
+  translation?: TranslationService;
 }
 
 export function createModules(deps: ModulesDeps) {
   const sessions = new SessionCache(deps.clock);
+  const translation = deps.translation ?? new TranslationService(noneTranslator);
   const email = createEmailNotificationsModule(deps);
   const notifications = createNotificationsModule({
     ...deps,
@@ -138,6 +141,7 @@ export function createModules(deps: ModulesDeps) {
     notifications,
     email,
     maintenance,
+    translation,
     routers: [
       users.router,
       signUp.router,
@@ -163,7 +167,16 @@ export function createModules(deps: ModulesDeps) {
 }
 
 export function createModulesFromEnv(
-  config: Pick<Env, 'APP_PUBLIC_URL' | 'SESSION_TTL_HOURS' | 'SESSION_REMEMBER_DAYS' | 'EXAMPLE_ACCOUNT_RESET'>,
+  config: Pick<
+    Env,
+    | 'APP_PUBLIC_URL'
+    | 'SESSION_TTL_HOURS'
+    | 'SESSION_REMEMBER_DAYS'
+    | 'EXAMPLE_ACCOUNT_RESET'
+    | 'TRANSLATION_PROVIDER'
+    | 'TRANSLATION_MODELS_DIR'
+    | 'TRANSLATION_IDLE_UNLOAD_MINUTES'
+  >,
   db: Database,
   mail: MailQueue,
 ) {
@@ -173,6 +186,7 @@ export function createModulesFromEnv(
     clock: systemClock,
     appUrl: config.APP_PUBLIC_URL,
     resetExample: config.EXAMPLE_ACCOUNT_RESET,
+    translation: createTranslationService(config, logger),
     policy: { idleHours: config.SESSION_TTL_HOURS, maxDays: config.SESSION_REMEMBER_DAYS, maxSessionsPerUser: 10 },
   });
 }

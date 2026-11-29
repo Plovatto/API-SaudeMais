@@ -1,0 +1,1430 @@
+[
+  {
+    "id": "en-001",
+    "text": "Thanks!",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short",
+    "references": {
+      "pt": "Obrigado!",
+      "es": "¡Gracias!"
+    }
+  },
+  {
+    "id": "en-002",
+    "text": "chest pain",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short",
+    "references": {
+      "pt": "dor no peito",
+      "es": "dolor de pecho"
+    },
+    "mustContain": {
+      "pt": [
+        "dor no peito"
+      ],
+      "es": [
+        "dolor de pecho"
+      ]
+    }
+  },
+  {
+    "id": "en-003",
+    "text": "sore throat",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short",
+    "references": {
+      "pt": "dor de garganta",
+      "es": "dolor de garganta"
+    },
+    "mustContain": {
+      "pt": [
+        "dor de garganta"
+      ],
+      "es": [
+        "dolor de garganta"
+      ]
+    }
+  },
+  {
+    "id": "en-004",
+    "text": "high fever",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short",
+    "references": {
+      "pt": "febre alta",
+      "es": "fiebre alta"
+    },
+    "mustContain": {
+      "pt": [
+        "febre alta"
+      ],
+      "es": [
+        "fiebre alta"
+      ]
+    }
+  },
+  {
+    "id": "en-005",
+    "text": "headache",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short",
+    "references": {
+      "pt": "dor de cabeça",
+      "es": "dolor de cabeza"
+    },
+    "mustContain": {
+      "pt": [
+        "dor de cabeça"
+      ],
+      "es": [
+        "dolor de cabeza"
+      ]
+    }
+  },
+  {
+    "id": "en-006",
+    "text": "reschedule please",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short",
+    "references": {
+      "pt": "remarcar, por favor",
+      "es": "reprogramar, por favor"
+    }
+  },
+  {
+    "id": "en-007",
+    "text": "thx doc",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "abbreviation"
+  },
+  {
+    "id": "en-008",
+    "text": "pls confirm appt",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "abbreviation",
+    "references": {
+      "pt": "por favor, confirme a consulta",
+      "es": "por favor, confirma la cita"
+    }
+  },
+  {
+    "id": "en-009",
+    "text": "can u come tmrw?",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "abbreviation",
+    "references": {
+      "pt": "você pode vir amanhã?",
+      "es": "¿puedes venir mañana?"
+    }
+  },
+  {
+    "id": "en-010",
+    "text": "see u at 3pm",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "abbreviation"
+  },
+  {
+    "id": "en-011",
+    "text": "dizziness",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short",
+    "references": {
+      "pt": "tontura",
+      "es": "mareo"
+    },
+    "mustContain": {
+      "pt": [
+        "tontura"
+      ],
+      "es": [
+        "mareo"
+      ]
+    }
+  },
+  {
+    "id": "en-012",
+    "text": "shortness of breath",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short",
+    "references": {
+      "pt": "falta de ar",
+      "es": "falta de aire"
+    },
+    "mustContain": {
+      "pt": [
+        "falta de ar"
+      ],
+      "es": [
+        "falta de aire"
+      ]
+    }
+  },
+  {
+    "id": "en-013",
+    "text": "blood test",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "lab_item",
+    "references": {
+      "pt": "exame de sangue",
+      "es": "análisis de sangre"
+    },
+    "mustContain": {
+      "pt": [
+        "exame de sangue"
+      ],
+      "es": [
+        "análisis de sangre"
+      ]
+    }
+  },
+  {
+    "id": "en-014",
+    "text": "complete blood count",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "lab_item",
+    "references": {
+      "pt": "hemograma completo",
+      "es": "hemograma completo"
+    },
+    "mustContain": {
+      "pt": [
+        "hemograma completo"
+      ],
+      "es": [
+        "hemograma completo"
+      ]
+    }
+  },
+  {
+    "id": "en-015",
+    "text": "fasting glucose",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "lab_item",
+    "references": {
+      "pt": "glicemia em jejum",
+      "es": "glucemia en ayunas"
+    },
+    "mustContain": {
+      "pt": [
+        "glicemia em jejum"
+      ],
+      "es": [
+        "glucemia en ayunas"
+      ]
+    }
+  },
+  {
+    "id": "en-016",
+    "text": "urinalysis",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "lab_item",
+    "references": {
+      "pt": "exame de urina",
+      "es": "examen de orina"
+    },
+    "mustContain": {
+      "pt": [
+        "exame de urina"
+      ],
+      "es": [
+        "examen de orina"
+      ]
+    }
+  },
+  {
+    "id": "en-017",
+    "text": "X-ray",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "lab_item",
+    "references": {
+      "pt": "raio-x",
+      "es": "radiografía"
+    },
+    "mustContain": {
+      "pt": [
+        "raio-x"
+      ],
+      "es": [
+        "radiografía"
+      ]
+    }
+  },
+  {
+    "id": "en-018",
+    "text": "ultrasound",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "lab_item",
+    "references": {
+      "pt": "ultrassom",
+      "es": "ecografía"
+    },
+    "mustContain": {
+      "pt": [
+        "ultrassom"
+      ],
+      "es": [
+        "ecografía"
+      ]
+    }
+  },
+  {
+    "id": "en-019",
+    "text": "MRI scan",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "lab_item",
+    "references": {
+      "pt": "ressonância magnética",
+      "es": "resonancia magnética"
+    },
+    "mustContain": {
+      "pt": [
+        "ressonância magnética"
+      ],
+      "es": [
+        "resonancia magnética"
+      ]
+    }
+  },
+  {
+    "id": "en-020",
+    "text": "total cholesterol",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "lab_item",
+    "references": {
+      "pt": "colesterol total",
+      "es": "colesterol total"
+    },
+    "mustContain": {
+      "pt": [
+        "colesterol total"
+      ],
+      "es": [
+        "colesterol total"
+      ]
+    }
+  },
+  {
+    "id": "en-021",
+    "text": "triglycerides",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "lab_item"
+  },
+  {
+    "id": "en-022",
+    "text": "thyroid function",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "lab_item",
+    "references": {
+      "pt": "função da tireoide",
+      "es": "función tiroidea"
+    },
+    "mustContain": {
+      "pt": [
+        "função da tireoide"
+      ],
+      "es": [
+        "función tiroidea"
+      ]
+    }
+  },
+  {
+    "id": "en-023",
+    "text": "medical certificate",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short",
+    "references": {
+      "pt": "atestado médico",
+      "es": "certificado médico"
+    },
+    "mustContain": {
+      "pt": [
+        "atestado médico"
+      ],
+      "es": [
+        "certificado médico"
+      ]
+    }
+  },
+  {
+    "id": "en-024",
+    "text": "health insurance",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short",
+    "references": {
+      "pt": "plano de saúde",
+      "es": "seguro médico"
+    },
+    "mustContain": {
+      "pt": [
+        "plano de saúde"
+      ],
+      "es": [
+        "seguro médico"
+      ]
+    }
+  },
+  {
+    "id": "en-025",
+    "text": "fasting required",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short"
+  },
+  {
+    "id": "en-026",
+    "text": "full bladder",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "preparation",
+    "references": {
+      "pt": "bexiga cheia",
+      "es": "vejiga llena"
+    },
+    "mustContain": {
+      "pt": [
+        "bexiga cheia"
+      ],
+      "es": [
+        "vejiga llena"
+      ]
+    }
+  },
+  {
+    "id": "en-027",
+    "text": "photo ID",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "preparation",
+    "references": {
+      "pt": "documento com foto",
+      "es": "documento con foto"
+    },
+    "mustContain": {
+      "pt": [
+        "documento com foto"
+      ],
+      "es": [
+        "documento con foto"
+      ]
+    }
+  },
+  {
+    "id": "en-028",
+    "text": "follow-up visit",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "scheduling",
+    "references": {
+      "pt": "consulta de retorno",
+      "es": "consulta de seguimiento"
+    },
+    "mustContain": {
+      "pt": [
+        "consulta de retorno"
+      ],
+      "es": [
+        "consulta de seguimiento"
+      ]
+    }
+  },
+  {
+    "id": "en-029",
+    "text": "first appointment",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "scheduling",
+    "references": {
+      "pt": "primeira consulta",
+      "es": "primera consulta"
+    },
+    "mustContain": {
+      "pt": [
+        "primeira consulta"
+      ],
+      "es": [
+        "primera consulta"
+      ]
+    }
+  },
+  {
+    "id": "en-030",
+    "text": "thank you doctor",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short",
+    "references": {
+      "pt": "obrigado, doutor",
+      "es": "gracias, doctor"
+    }
+  },
+  {
+    "id": "en-031",
+    "text": "running late",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short"
+  },
+  {
+    "id": "en-032",
+    "text": "I feel better",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "short",
+    "references": {
+      "pt": "estou me sentindo melhor",
+      "es": "me siento mejor"
+    }
+  },
+  {
+    "id": "en-033",
+    "text": "cancel appointment",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "scheduling"
+  },
+  {
+    "id": "en-034",
+    "text": "I have had a sore throat and a dry cough for four days, with high fever at night. Should I come in or wait?",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "note",
+    "references": {
+      "pt": "Estou com dor de garganta e tosse seca há quatro dias, com febre alta à noite. Devo ir à consulta ou esperar?",
+      "es": "Tengo dolor de garganta y tos seca desde hace cuatro días, con fiebre alta por la noche. ¿Debo ir o esperar?"
+    },
+    "mustContain": {
+      "pt": [
+        "dor de garganta",
+        "tosse seca",
+        "febre alta"
+      ],
+      "es": [
+        "dolor de garganta",
+        "tos seca",
+        "fiebre alta"
+      ]
+    }
+  },
+  {
+    "id": "en-035",
+    "text": "I need to cancel my appointment tomorrow because I have a family emergency. I am very sorry.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "cancel_reason",
+    "references": {
+      "pt": "Preciso cancelar minha consulta amanhã porque tenho uma emergência familiar. Sinto muito.",
+      "es": "Necesito cancelar mi cita de mañana porque tengo una emergencia familiar. Lo siento mucho."
+    },
+    "mustContain": {
+      "pt": [
+        "emergência familiar"
+      ],
+      "es": [
+        "emergencia familiar"
+      ]
+    }
+  },
+  {
+    "id": "en-036",
+    "text": "Could you please reschedule my follow-up appointment with the cardiologist to next week? I have a business trip.",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "scheduling",
+    "references": {
+      "pt": "Você poderia remarcar minha consulta de retorno com o cardiologista para a próxima semana? Tenho uma viagem de trabalho.",
+      "es": "¿Podría reprogramar mi cita de seguimiento con el cardiólogo para la próxima semana? Tengo un viaje de trabajo."
+    },
+    "mustContain": {
+      "pt": [
+        "consulta de retorno",
+        "cardiologista",
+        "viagem de trabalho"
+      ],
+      "es": [
+        "consulta de seguimiento",
+        "cardiólogo",
+        "viaje de trabajo"
+      ]
+    }
+  },
+  {
+    "id": "en-037",
+    "text": "My health insurance card expired. Can I still bring the medical certificate to the clinic on Friday?",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "cancel_reason",
+    "mustContain": {
+      "pt": [
+        "carteirinha do plano",
+        "atestado médico",
+        "clínica"
+      ],
+      "es": [
+        "tarjeta del seguro",
+        "certificado médico",
+        "clínica"
+      ]
+    }
+  },
+  {
+    "id": "en-038",
+    "text": "The doctor requested a complete blood count and a urinalysis. Please arrive early and bring photo ID.",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "preparation",
+    "references": {
+      "pt": "O médico solicitou um hemograma completo e um exame de urina. Chegue com antecedência e traga documento com foto.",
+      "es": "El médico solicitó un hemograma completo y un examen de orina. Llegue temprano y traiga documento con foto."
+    },
+    "mustContain": {
+      "pt": [
+        "hemograma completo",
+        "exame de urina",
+        "chegar com antecedência",
+        "documento com foto"
+      ],
+      "es": [
+        "hemograma completo",
+        "examen de orina",
+        "llegar con anticipación",
+        "documento con foto"
+      ]
+    }
+  },
+  {
+    "id": "en-039",
+    "text": "For the abdominal ultrasound you need a full bladder, so drink water an hour before the exam.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "preparation",
+    "mustContain": {
+      "pt": [
+        "ultrassom",
+        "bexiga cheia",
+        "beber água"
+      ],
+      "es": [
+        "ecografía",
+        "vejiga llena",
+        "beber agua"
+      ]
+    }
+  },
+  {
+    "id": "en-040",
+    "text": "Patient reports chest pain and shortness of breath on exertion. Stress test and electrocardiogram scheduled for 12/05/2026.",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "note",
+    "references": {
+      "pt": "Paciente refere dor no peito e falta de ar aos esforços. Teste ergométrico e eletrocardiograma agendados para 12/05/2026.",
+      "es": "El paciente refiere dolor de pecho y falta de aire al esfuerzo. Prueba de esfuerzo y electrocardiograma programados para el 12/05/2026."
+    },
+    "mustContain": {
+      "pt": [
+        "dor no peito",
+        "falta de ar",
+        "teste ergométrico",
+        "eletrocardiograma",
+        "12/05/2026"
+      ],
+      "es": [
+        "dolor de pecho",
+        "falta de aire",
+        "prueba de esfuerzo",
+        "electrocardiograma",
+        "12/05/2026"
+      ]
+    }
+  },
+  {
+    "id": "en-041",
+    "text": "Glucose 105 mg/dL and creatinine 1 mg/dL, both within the reference range.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "numbers_units",
+    "references": {
+      "pt": "Glicose 105 mg/dL e creatinina 1 mg/dL, ambas dentro do valor de referência.",
+      "es": "Glucosa 105 mg/dL y creatinina 1 mg/dL, ambas dentro del rango de referencia."
+    },
+    "mustContain": {
+      "pt": [
+        "creatinina",
+        "105 mg/dL",
+        "valor de referência"
+      ],
+      "es": [
+        "creatinina",
+        "105 mg/dL",
+        "valor de referencia"
+      ]
+    }
+  },
+  {
+    "id": "en-042",
+    "text": "The clinic will be closed on 07/09 for the holiday. Opening hours return to normal on Monday.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "announcement",
+    "references": {
+      "pt": "A clínica ficará fechada em 07/09 por causa do feriado. O horário de atendimento volta ao normal na segunda-feira.",
+      "es": "La clínica estará cerrada el 07/09 por el feriado. El horario de atención vuelve a la normalidad el lunes."
+    },
+    "mustContain": {
+      "pt": [
+        "clínica",
+        "horário de atendimento"
+      ],
+      "es": [
+        "clínica",
+        "horario de atención"
+      ]
+    }
+  },
+  {
+    "id": "en-043",
+    "text": "New telehealth visit slots with the dermatologist and the nutritionist are available this month.",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "announcement",
+    "mustContain": {
+      "pt": [
+        "teleconsulta",
+        "dermatologista",
+        "nutricionista"
+      ],
+      "es": [
+        "teleconsulta",
+        "dermatólogo",
+        "nutricionista"
+      ]
+    }
+  },
+  {
+    "id": "en-044",
+    "text": "Free flu shots for all patients this week. Book your appointment through the app or at the front desk.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "announcement",
+    "mustContain": {
+      "pt": [
+        "gripe",
+        "recepção"
+      ],
+      "es": [
+        "gripe",
+        "recepción"
+      ]
+    }
+  },
+  {
+    "id": "en-045",
+    "text": "I was admitted to the hospital last night, so I cannot attend the exam on Thursday. Can we reschedule?",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "cancel_reason",
+    "references": {
+      "pt": "Fui internado ontem à noite, então não posso comparecer ao exame na quinta-feira. Podemos remarcar?",
+      "es": "Me internaron anoche, así que no puedo asistir al examen del jueves. ¿Podemos reprogramar?"
+    }
+  },
+  {
+    "id": "en-046",
+    "text": "Appointment with Dr. Emily Carter on 18/03/2026 at 09:15 at Riverside Clinic.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "proper_names",
+    "references": {
+      "pt": "Consulta com Dr. Emily Carter em 18/03/2026 às 09:15 na Riverside Clinic.",
+      "es": "Cita con Dr. Emily Carter el 18/03/2026 a las 09:15 en Riverside Clinic."
+    },
+    "mustContain": {
+      "pt": [
+        "Dr. Emily Carter",
+        "Riverside Clinic",
+        "18/03/2026"
+      ],
+      "es": [
+        "Dr. Emily Carter",
+        "Riverside Clinic",
+        "18/03/2026"
+      ]
+    },
+    "protectedTerms": [
+      "Dr. Emily Carter",
+      "Riverside Clinic"
+    ]
+  },
+  {
+    "id": "en-047",
+    "text": "Please send the results to Dr. Michael Brown before my next visit.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "proper_names",
+    "references": {
+      "pt": "Por favor, envie os resultados para o Dr. Michael Brown antes da minha próxima visita.",
+      "es": "Por favor, envíe los resultados al Dr. Michael Brown antes de mi próxima visita."
+    },
+    "mustContain": {
+      "pt": [
+        "Dr. Michael Brown"
+      ],
+      "es": [
+        "Dr. Michael Brown"
+      ]
+    },
+    "protectedTerms": [
+      "Dr. Michael Brown"
+    ]
+  },
+  {
+    "id": "en-048",
+    "text": "Laura Wilson asked to move her visit to the afternoon.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "proper_names",
+    "references": {
+      "pt": "Laura Wilson pediu para mudar a visita para a tarde.",
+      "es": "Laura Wilson pidió cambiar su visita para la tarde."
+    },
+    "mustContain": {
+      "pt": [
+        "Laura Wilson"
+      ],
+      "es": [
+        "Laura Wilson"
+      ]
+    },
+    "protectedTerms": [
+      "Laura Wilson"
+    ]
+  },
+  {
+    "id": "en-049",
+    "text": "Take 2 tablets of 500 mg every 8 hours for 5 days after meals.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "numbers_units",
+    "references": {
+      "pt": "Tomar 2 comprimidos de 500 mg a cada 8 horas por 5 dias após as refeições.",
+      "es": "Tomar 2 comprimidos de 500 mg cada 8 horas durante 5 días después de las comidas."
+    },
+    "mustContain": {
+      "pt": [
+        "500 mg"
+      ],
+      "es": [
+        "500 mg"
+      ]
+    }
+  },
+  {
+    "id": "en-050",
+    "text": "Blood pressure was 150/95 mmHg today, so please monitor your high blood pressure at home.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "numbers_units",
+    "mustContain": {
+      "pt": [
+        "pressão alta",
+        "150/95 mmHg"
+      ],
+      "es": [
+        "presión alta",
+        "150/95 mmHg"
+      ]
+    }
+  },
+  {
+    "id": "en-051",
+    "text": "Vitamin D is 20 ng/mL and ferritin is 30 ng/mL; we will recheck in 90 days.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "numbers_units",
+    "mustContain": {
+      "pt": [
+        "vitamina D",
+        "ferritina",
+        "20 ng/mL",
+        "30 ng/mL"
+      ],
+      "es": [
+        "vitamina D",
+        "ferritina",
+        "20 ng/mL",
+        "30 ng/mL"
+      ]
+    }
+  },
+  {
+    "id": "en-052",
+    "text": "Weight 68 kg and height 165 cm. Weight loss of 3 kg since the last visit.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "numbers_units",
+    "mustContain": {
+      "pt": [
+        "perda de peso",
+        "68 kg"
+      ],
+      "es": [
+        "pérdida de peso",
+        "68 kg"
+      ]
+    }
+  },
+  {
+    "id": "en-053",
+    "text": "Do you have any available time slot on Saturday? I can only come in the morning.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "scheduling",
+    "references": {
+      "pt": "Você tem algum horário disponível no sábado? Só posso ir de manhã.",
+      "es": "¿Tiene algún horario disponible el sábado? Solo puedo ir por la mañana."
+    },
+    "mustContain": {
+      "pt": [
+        "horário disponível"
+      ],
+      "es": [
+        "horario disponible"
+      ]
+    }
+  },
+  {
+    "id": "en-054",
+    "text": "I would like a second opinion about my MRI. Can the clinic send my medical records to another doctor?",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "scheduling",
+    "mustContain": {
+      "pt": [
+        "segunda opinião",
+        "ressonância magnética",
+        "prontuário",
+        "clínica"
+      ],
+      "es": [
+        "segunda opinión",
+        "resonancia magnética",
+        "historia clínica",
+        "clínica"
+      ]
+    }
+  },
+  {
+    "id": "en-055",
+    "text": "Please remove metal objects and jewelry before the CT scan. Wear comfortable clothing.",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "preparation",
+    "references": {
+      "pt": "Por favor, retire objetos metálicos e joias antes da tomografia. Use roupas confortáveis.",
+      "es": "Por favor, retire objetos metálicos y joyas antes de la tomografía. Use ropa cómoda."
+    },
+    "mustContain": {
+      "pt": [
+        "retirar objetos metálicos",
+        "tomografia computadorizada",
+        "roupas confortáveis"
+      ],
+      "es": [
+        "retirar objetos metálicos",
+        "tomografía computarizada",
+        "ropa cómoda"
+      ]
+    }
+  },
+  {
+    "id": "en-056",
+    "text": "Avoid alcohol and avoid caffeine the day before your blood draw. Bring your doctor's referral.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "preparation",
+    "mustContain": {
+      "pt": [
+        "evitar bebida alcoólica",
+        "evitar cafeína",
+        "coleta de sangue",
+        "pedido médico"
+      ],
+      "es": [
+        "evitar alcohol",
+        "evitar cafeína",
+        "toma de sangre",
+        "orden médica"
+      ]
+    }
+  },
+  {
+    "id": "en-057",
+    "text": "Is a bowel prep needed for the colonoscopy? And can a companion stay with me?",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "preparation",
+    "mustContain": {
+      "pt": [
+        "preparo intestinal",
+        "colonoscopia",
+        "acompanhante"
+      ],
+      "es": [
+        "preparación intestinal",
+        "colonoscopía",
+        "acompañante"
+      ]
+    }
+  },
+  {
+    "id": "en-058",
+    "text": "Sorry, I missed my appointment this morning. Is there a cancellation fee?",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "cancel_reason",
+    "references": {
+      "pt": "Desculpe, perdi minha consulta esta manhã. Existe taxa de cancelamento?",
+      "es": "Disculpe, falté a mi cita de esta mañana. ¿Hay cargo por cancelación?"
+    },
+    "mustContain": {
+      "pt": [
+        "taxa de cancelamento"
+      ],
+      "es": [
+        "cargo por cancelación"
+      ]
+    }
+  },
+  {
+    "id": "en-059",
+    "text": "my insurance plan wont cover it, can i get a reimbursement?",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "cancel_reason",
+    "mustContain": {
+      "pt": [
+        "convênio",
+        "reembolso"
+      ],
+      "es": [
+        "convenio médico",
+        "reembolso"
+      ]
+    }
+  },
+  {
+    "id": "en-060",
+    "text": "I have a scheduling conflict with work. Could we move it to next Wednesday?",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "cancel_reason",
+    "mustContain": {
+      "pt": [
+        "conflito de agenda"
+      ],
+      "es": [
+        "conflicto de horario"
+      ]
+    }
+  },
+  {
+    "id": "en-061",
+    "text": "hi doc, pls cancel my appt tmrw, i have sick leave",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "abbreviation"
+  },
+  {
+    "id": "en-062",
+    "text": "thx, u r the best! see u next week",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "abbreviation"
+  },
+  {
+    "id": "en-063",
+    "text": "can u resend my lab report? i lost it",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "abbreviation",
+    "mustContain": {
+      "pt": [
+        "laudo"
+      ],
+      "es": [
+        "informe médico"
+      ]
+    }
+  },
+  {
+    "id": "en-064",
+    "text": "The pediatrician said no fever for 24 hours before the follow-up appointment.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "note",
+    "mustContain": {
+      "pt": [
+        "pediatra",
+        "consulta de retorno"
+      ],
+      "es": [
+        "pediatra",
+        "consulta de seguimiento"
+      ]
+    }
+  },
+  {
+    "id": "en-065",
+    "text": "Results ready: hemoglobin 13 g/dL, platelets normal, and white blood cells 7000.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "numbers_units",
+    "mustContain": {
+      "pt": [
+        "hemoglobina",
+        "plaquetas",
+        "leucócitos",
+        "13 g/dL"
+      ],
+      "es": [
+        "hemoglobina",
+        "plaquetas",
+        "leucocitos",
+        "13 g/dL"
+      ]
+    }
+  },
+  {
+    "id": "en-066",
+    "text": "The waiting room is full today, please use check-in at the front desk.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "announcement",
+    "mustContain": {
+      "pt": [
+        "sala de espera",
+        "check-in",
+        "recepção"
+      ],
+      "es": [
+        "sala de espera",
+        "registro de llegada",
+        "recepción"
+      ]
+    }
+  },
+  {
+    "id": "en-067",
+    "text": "Could you give me a prescription for the migraine? The headache comes back every week.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "note",
+    "references": {
+      "pt": "Você pode me dar uma receita para a enxaqueca? A dor de cabeça volta toda semana.",
+      "es": "¿Puede darme una receta para la migraña? El dolor de cabeza vuelve cada semana."
+    },
+    "mustContain": {
+      "pt": [
+        "receita médica",
+        "enxaqueca",
+        "dor de cabeça"
+      ],
+      "es": [
+        "receta médica",
+        "migraña",
+        "dolor de cabeza"
+      ]
+    }
+  },
+  {
+    "id": "en-068",
+    "text": "My daughter has a runny nose, cough and fever since yesterday. Do you have a pediatrician available today?",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "note",
+    "mustContain": {
+      "pt": [
+        "coriza",
+        "tosse",
+        "febre",
+        "pediatra"
+      ],
+      "es": [
+        "moqueo",
+        "tos",
+        "fiebre",
+        "pediatra"
+      ]
+    }
+  },
+  {
+    "id": "en-069",
+    "text": "I need a physical therapist and an orthopedist for my lower back pain.",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "scheduling",
+    "mustContain": {
+      "pt": [
+        "fisioterapeuta",
+        "ortopedista",
+        "dor lombar"
+      ],
+      "es": [
+        "fisioterapeuta",
+        "ortopedista",
+        "dolor lumbar"
+      ]
+    }
+  },
+  {
+    "id": "en-070",
+    "text": "Spirometry and audiometry are scheduled for the same day, at 08:00 and 10:30.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "scheduling",
+    "mustContain": {
+      "pt": [
+        "espirometria",
+        "audiometria",
+        "08:00",
+        "10:30"
+      ],
+      "es": [
+        "espirometría",
+        "audiometría",
+        "08:00",
+        "10:30"
+      ]
+    }
+  },
+  {
+    "id": "en-071",
+    "text": "Please bring your previous exams, your ID document and the signed consent form.",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "preparation",
+    "references": {
+      "pt": "Por favor, traga seus exames anteriores, seu documento de identidade e o termo de consentimento assinado.",
+      "es": "Por favor, traiga sus exámenes anteriores, su documento de identidad y el consentimiento informado firmado."
+    },
+    "mustContain": {
+      "pt": [
+        "exames anteriores",
+        "documento de identidade",
+        "termo de consentimento"
+      ],
+      "es": [
+        "exámenes anteriores",
+        "documento de identidad",
+        "consentimiento informado"
+      ]
+    }
+  },
+  {
+    "id": "en-072",
+    "text": "Dr. Olivia Martin will see you at St. Mary Hospital on 03/06/2026.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "proper_names",
+    "mustContain": {
+      "pt": [
+        "Dr. Olivia Martin",
+        "St. Mary Hospital",
+        "03/06/2026"
+      ],
+      "es": [
+        "Dr. Olivia Martin",
+        "St. Mary Hospital",
+        "03/06/2026"
+      ]
+    },
+    "protectedTerms": [
+      "Dr. Olivia Martin",
+      "St. Mary Hospital"
+    ]
+  },
+  {
+    "id": "en-073",
+    "text": "I feel dizzy and have palpitations after the new medication.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "note",
+    "mustContain": {
+      "pt": [
+        "palpitações"
+      ],
+      "es": [
+        "palpitaciones"
+      ]
+    }
+  },
+  {
+    "id": "en-074",
+    "text": "Reminder: urine sample must be midstream urine, collected in the morning.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "preparation",
+    "mustContain": {
+      "pt": [
+        "amostra de urina",
+        "jato médio"
+      ],
+      "es": [
+        "muestra de orina",
+        "orina de chorro medio"
+      ]
+    }
+  },
+  {
+    "id": "en-075",
+    "text": "Free mammogram and bone density scan for patients over 50 this November.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "announcement",
+    "mustContain": {
+      "pt": [
+        "mamografia",
+        "densitometria óssea"
+      ],
+      "es": [
+        "mamografía",
+        "densitometría ósea"
+      ]
+    }
+  },
+  {
+    "id": "en-076",
+    "text": "Fasting for 8 hours is mandatory before the blood test, water is allowed.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "preparation",
+    "references": {
+      "pt": "Jejum de 8 horas é obrigatório antes do exame de sangue, água é permitida.",
+      "es": "El ayuno de 8 horas es obligatorio antes del análisis de sangre, se permite el agua."
+    },
+    "mustContain": {
+      "pt": [
+        "jejum de 8 horas",
+        "exame de sangue"
+      ],
+      "es": [
+        "ayuno de 8 horas",
+        "análisis de sangre"
+      ]
+    }
+  },
+  {
+    "id": "en-077",
+    "text": "I have diabetes and asthma. Do I need to bring my regular medications?",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "note",
+    "mustContain": {
+      "pt": [
+        "diabetes",
+        "asma",
+        "medicamentos de uso contínuo"
+      ],
+      "es": [
+        "diabetes",
+        "asma",
+        "medicamentos de uso continuo"
+      ]
+    }
+  },
+  {
+    "id": "en-078",
+    "text": "Thank you for the quick reply, doctor. I will bring all documents.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "note"
+  },
+  {
+    "id": "en-079",
+    "text": "This is a cancellation by the clinic due to a power outage; we will contact you to reschedule.",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "announcement",
+    "mustContain": {
+      "pt": [
+        "cancelamento pela clínica"
+      ],
+      "es": [
+        "cancelación por parte de la clínica"
+      ]
+    }
+  },
+  {
+    "id": "en-080",
+    "text": "my chest hurts and i cant breathe well, should i go to the emergency room?",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "note",
+    "mustContain": {
+      "pt": [
+        "pronto-socorro"
+      ],
+      "es": [
+        "sala de urgencias"
+      ]
+    }
+  },
+  {
+    "id": "en-081",
+    "text": "Hello, I would like to book a consultation with a psychiatrist and a psychologist.",
+    "language": "en",
+    "authorLocale": "pt",
+    "category": "scheduling",
+    "mustContain": {
+      "pt": [
+        "psiquiatra",
+        "psicólogo"
+      ],
+      "es": [
+        "psiquiatra",
+        "psicólogo"
+      ]
+    }
+  },
+  {
+    "id": "en-082",
+    "text": "Do I need a specialist referral for the endocrinologist?",
+    "language": "en",
+    "authorLocale": "en",
+    "category": "scheduling",
+    "mustContain": {
+      "pt": [
+        "encaminhamento",
+        "endocrinologista"
+      ],
+      "es": [
+        "derivación",
+        "endocrinólogo"
+      ]
+    }
+  }
+]
