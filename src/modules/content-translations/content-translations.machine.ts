@@ -11,6 +11,7 @@ import {
 } from '../../database/schema/content-translations.js';
 import { doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { examResults, examResultVersions } from '../../database/schema/exam-results.js';
+import { unitClosures } from '../../database/schema/unit-closures.js';
 import type { Locale } from '../../lib/locale.js';
 import { contentHash } from './content-translations.texts.js';
 
@@ -62,6 +63,7 @@ const machineSources: Record<FreeTextEntity, MachineSource> = {
   booking: columnSource(bookings, bookings.id, { notes: bookings.notes, cancel_reason: bookings.cancelReason }),
   doctor_time_off: columnSource(doctorTimeOff, doctorTimeOff.id, { reason: doctorTimeOff.reason }),
   announcement: columnSource(announcements, announcements.id, { title: announcements.title, body: announcements.body }),
+  unit_closure: columnSource(unitClosures, unitClosures.id, { reason: unitClosures.reason }),
   exam_result: {
     table: examResults,
     id: examResults.id,

@@ -165,6 +165,14 @@ export class BookingsService {
     return (await this.cancel(tx, ofAccount(userId, sides), userId, canceller)).afterCommit;
   }
 
+  cancelInScope(
+    tx: Transaction,
+    scope: SQL,
+    canceller: Canceller & { userId: string },
+  ): Promise<{ cancelled: number; afterCommit: AfterCommit }> {
+    return this.cancel(tx, scope, canceller.userId, canceller);
+  }
+
   async cancelSeen(
     tx: Transaction,
     seen: SeenBooking,

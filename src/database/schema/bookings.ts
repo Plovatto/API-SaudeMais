@@ -90,6 +90,9 @@ export const bookings = pgTable(
       .on(table.doctorId, table.startsAt)
       .where(sql`kind = 'appointment'`),
     index('bookings_starts_at_idx').on(table.startsAt),
+    index('bookings_unit_id_starts_at_idx')
+      .on(table.unitId, table.startsAt)
+      .where(sql`status in ('pending', 'confirmed')`),
     check('bookings_kind_check', isOneOf('kind', bookingKinds)),
     check('bookings_status_check', isOneOf('status', bookingStatuses)),
     check('bookings_visit_type_check', isOneOf('visit_type', visitTypes)),

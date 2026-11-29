@@ -225,6 +225,13 @@
       "when": 1795948434322,
       "tag": "0031_translation_glossary",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795962836369,
+      "tag": "0032_unit_closures",
+      "breakpoints": true
     }
   ]
 }
