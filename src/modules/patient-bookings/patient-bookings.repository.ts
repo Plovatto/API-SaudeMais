@@ -93,6 +93,18 @@ async function viewsOf(tx: Transaction, rows: BookingRow[], now: Date): Promise<
   });
 }
 
+export async function patientMetrics(db: Pick<Database, 'select'>, patientId: string): Promise<PatientMetrics> {
+  const ofPatient = eq(bookings.patientId, patientId);
+  const pressure = await latestMetrics(db, and(ofPatient, isNotNull(healthMetrics.systolic)));
+  const weight = await latestMetrics(db, and(ofPatient, isNotNull(healthMetrics.weightKg)));
+  const { systolic, diastolic } = pressure ?? {};
+  return {
+    bloodPressure:
+      pressure && systolic != null && diastolic != null ? { systolic, diastolic, recordedAt: pressure.recordedAt } : null,
+    weight: weight?.weightKg != null ? { kg: weight.weightKg, recordedAt: weight.recordedAt } : null,
+  };
+}
+
 export class PatientBookingsRepository {
   constructor(private readonly db: Database) {}
 
@@ -131,18 +143,6 @@ export class PatientBookingsRepository {
   }
 
   metrics(patientId: string): Promise<PatientMetrics> {
-    return this.db.transaction(async (tx) => {
-      const ofPatient = eq(bookings.patientId, patientId);
-      const pressure = await latestMetrics(tx, and(ofPatient, isNotNull(healthMetrics.systolic)));
-      const weight = await latestMetrics(tx, and(ofPatient, isNotNull(healthMetrics.weightKg)));
-      const { systolic, diastolic } = pressure ?? {};
-      return {
-        bloodPressure:
-          pressure && systolic != null && diastolic != null
-            ? { systolic, diastolic, recordedAt: pressure.recordedAt }
-            : null,
-        weight: weight?.weightKg != null ? { kg: weight.weightKg, recordedAt: weight.recordedAt } : null,
-      };
-    }, readSnapshot);
+    return this.db.transaction((tx) => patientMetrics(tx, patientId), readSnapshot);
   }
 }

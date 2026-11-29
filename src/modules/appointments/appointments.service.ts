@@ -13,6 +13,7 @@ import { cancelReasonOf } from '../bookings/bookings.texts.js';
 import { detectSourceLocale, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { SlotContext } from '../doctors/doctors.repository.js';
 import { doctorNotFound } from '../doctors/doctors.messages.js';
+import { ensureOpen } from '../unit-closures/unit-closures.availability.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import { appointmentConflicts, appointmentNotFound, appointmentRules } from './appointments.messages.js';
 import type {
@@ -39,6 +40,7 @@ function ensureParty({ roles }: Viewer): void {
 const patientViewer = (userId: string): Viewer => ({ userId, roles: ['patient'] });
 
 function slotEnd(context: SlotContext, startsAt: Date, now: Date): Date {
+  ensureOpen(context.closedDates, startsAt);
   const slot = slotAt({ ...context, now, timeZone: CLINIC_TIME_ZONE }, startsAt);
   if (!slot) throw unprocessableField(appointmentRules.outsideAvailability);
   return new Date(slot.endsAt);

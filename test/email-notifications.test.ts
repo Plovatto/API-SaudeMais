@@ -9,7 +9,7 @@ import { as, createAdmin, createPatient, HOUR, registration, signUp } from './su
 
 const MINUTE = 60_000;
 const PATIENT_EMAIL = registration().email;
-const PATIENT_TOPICS = ['booking_reminder', 'booking_decision', 'exam_result'];
+const PATIENT_TOPICS = ['booking_reminder', 'booking_decision', 'exam_result', 'clinical_document'];
 
 let context: Clinic;
 
@@ -87,6 +87,7 @@ describe('e-mail preferences', () => {
       { topic: 'booking_reminder', role: 'patient', enabled: true },
       { topic: 'booking_decision', role: 'patient', enabled: true },
       { topic: 'exam_result', role: 'patient', enabled: false },
+      { topic: 'clinical_document', role: 'patient', enabled: true },
     ]);
     expect((await preferences(context.patient)).body).toEqual(back.body);
   });
@@ -96,7 +97,14 @@ describe('e-mail preferences', () => {
 
     const topics = ((await preferences(token).expect(200)).body as { topic: string }[]).map(({ topic }) => topic);
 
-    expect(topics).toEqual([...PATIENT_TOPICS, 'appointment_request', 'appointment_cancellation']);
+    expect(topics).toEqual([
+      'booking_reminder',
+      'booking_decision',
+      'exam_result',
+      'appointment_request',
+      'appointment_cancellation',
+      'clinical_document',
+    ]);
   });
 
   it('refuses a topic of a role the account does not have', async () => {

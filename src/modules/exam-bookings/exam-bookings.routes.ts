@@ -50,7 +50,7 @@ documentOperation({
     403: forbiddenResponse,
     404: notFoundResponse(examOfferNotFound),
     409: conflictResponse(examConflicts.noCapacity, patientConflict),
-    422: errorResponse('Vaga inexistente (`OUTSIDE_AVAILABILITY`) ou limite de agendamentos ativos (`ACTIVE_LIMIT`).', {
+    422: errorResponse('Vaga inexistente (`OUTSIDE_AVAILABILITY`), unidade fechada no dia (`UNIT_CLOSED`) ou limite de agendamentos ativos (`ACTIVE_LIMIT`).', {
       message: outsideExamAvailability.message,
       code: outsideExamAvailability.code,
       fields: { [outsideExamAvailability.field]: outsideExamAvailability.message },

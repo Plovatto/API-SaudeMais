@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, pgTable, primaryKey, text, uuid, type PgColumn } from 'drizzle-orm/pg-core';
+import { specialties, units } from './catalog.js';
 import { isOneOf, timestamps, timestamptz, uuidv7Id } from './columns.js';
 import { sourceLocaleCheck, sourceLocaleColumn } from './locales.js';
 import { roles, users } from './users.js';
@@ -52,3 +53,58 @@ export const announcements = pgTable(
     ),
   ],
 );
+
+export const MAX_ANNOUNCEMENT_TARGETS = 50;
+
+const audienceTable = <const Name extends string, const Column extends string>(
+  name: Name,
+  column: Column,
+  target: { id: PgColumn },
+) =>
+  pgTable(
+    name,
+    {
+      announcementId: uuid('announcement_id').notNull(),
+      targetId: uuid(column).notNull(),
+    },
+    (table) => [
+      primaryKey({ name: `${name}_pkey`, columns: [table.announcementId, table.targetId] }),
+      foreignKey({
+        name: `${name}_announcement_id_fkey`,
+        columns: [table.announcementId],
+        foreignColumns: [announcements.id],
+      }).onDelete('cascade'),
+      foreignKey({ name: `${name}_${column}_fkey`, columns: [table.targetId], foreignColumns: [target.id] }).onDelete(
+        'restrict',
+      ),
+      index(`${name}_${column}_idx`).on(table.targetId),
+    ],
+  );
+
+export const announcementUnits = audienceTable('announcement_units', 'unit_id', units);
+export const announcementSpecialties = audienceTable('announcement_specialties', 'specialty_id', specialties);
+
+const receiptTable = <const Name extends string, const Column extends string>(name: Name, column: Column) =>
+  pgTable(
+    name,
+    {
+      userId: uuid('user_id').notNull(),
+      announcementId: uuid('announcement_id').notNull(),
+      at: timestamptz(column).notNull().defaultNow(),
+    },
+    (table) => [
+      primaryKey({ name: `${name}_pkey`, columns: [table.userId, table.announcementId] }),
+      foreignKey({ name: `${name}_user_id_fkey`, columns: [table.userId], foreignColumns: [users.id] }).onDelete(
+        'cascade',
+      ),
+      foreignKey({
+        name: `${name}_announcement_id_fkey`,
+        columns: [table.announcementId],
+        foreignColumns: [announcements.id],
+      }).onDelete('cascade'),
+      index(`${name}_announcement_id_idx`).on(table.announcementId),
+    ],
+  );
+
+export const announcementViews = receiptTable('announcement_views', 'first_seen_at');
+export const announcementDismissals = receiptTable('announcement_dismissals', 'dismissed_at');

@@ -104,6 +104,38 @@ describe('TranslationService', () => {
     expect((await service.translate('Muito obrigado!', { target: 'en', authorLocale: 'pt' })).text).toBe('Thank you!');
   });
 
+  it('translates shouted text in sentence case and shouts the translation back, keeping lowercase values', async () => {
+    const { translator, calls } = fakeTranslator((text) =>
+      text.replace('Eu quero remarcar, escreva para', 'I want to reschedule, write to'),
+    );
+    const service = new TranslationService(translator);
+    const result = await service.translate('EU QUERO REMARCAR, ESCREVA PARA ana.souza@gmail.com', { target: 'en' });
+    expect(calls[0]?.text).toBe('Eu quero remarcar, escreva para ⟦1⟧');
+    expect(result).toEqual({ text: 'I WANT TO RESCHEDULE, WRITE TO ana.souza@gmail.com', source: 'pt', translated: true });
+  });
+
+  it('translates title case catalog names but keeps the place name', async () => {
+    const outputs: Record<string, string> = {
+      'Unidade São Lucas': 'Unity St. Luke',
+      'Unidade Xavier': 'Xavier Unit',
+      'Clínica Santa Maria': 'Santa Maria Clinic',
+    };
+    const { translator, calls } = fakeTranslator((text) => outputs[text] ?? text);
+    const service = new TranslationService(translator);
+    const options = { target: 'en', authorLocale: 'pt', titleCase: true } as const;
+
+    expect((await service.translate('Unidade São Lucas', options)).text).toBe('São Lucas Unit');
+    expect((await service.translate('Clínica Santa Maria', options)).text).toBe('Santa Maria Clinic');
+    expect(calls.map(({ text }) => text)).toEqual(['Unidade São Lucas', 'Unidade Xavier', 'Clínica Santa Maria']);
+  });
+
+  it('translates a repeated word once and repeats it', async () => {
+    const { translator, calls } = fakeTranslator((text) => (text === 'oi' ? 'Hi' : `?${text}`));
+    const service = new TranslationService(translator);
+    expect((await service.translate('Oi oi oi oi', { target: 'en', authorLocale: 'pt' })).text).toBe('Hi hi hi hi');
+    expect(calls.map(({ text }) => text)).toEqual(['oi']);
+  });
+
   it('keeps the original text when the engine is unavailable', async () => {
     const service = new TranslationService(noneTranslator);
     expect(await service.translate('Consulta cancelada pelo médico.', { target: 'en', authorLocale: 'pt' })).toEqual({

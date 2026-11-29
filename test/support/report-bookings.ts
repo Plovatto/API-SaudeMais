@@ -47,6 +47,7 @@ export function insertAppointment(
       ${extraColumns({ createdAt, reschedules })}
     from users u, doctor_profiles p join users d on d.id = p.user_id
     where u.email = ${email} and d.full_name = ${doctor}
+    returning id
   `);
 }
 

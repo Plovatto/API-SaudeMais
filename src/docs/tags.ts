@@ -46,6 +46,11 @@ export const tags = {
     description:
       'Confirmação de presença pelo paciente: pelo link do lembrete por e-mail, sem login, autorizada pelo token do link, e pelo app, com o perfil de paciente.',
   },
+  documents: {
+    name: 'Documentos',
+    description:
+      'Conferência pública de receitas, atestados e declarações pelo código de verificação impresso no PDF. Não exige login nem devolve dados do paciente.',
+  },
 } as const;
 
 export const tagList = Object.values(tags);

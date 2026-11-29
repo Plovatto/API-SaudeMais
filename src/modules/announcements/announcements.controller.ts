@@ -1,7 +1,8 @@
 import type { RequestHandler } from 'express';
 import { idParams } from '../../lib/params.js';
-import { actorOf, ensureRole } from '../../middleware/auth.js';
+import { actorOf, authOf, ensureRole } from '../../middleware/auth.js';
 import {
+  announcementReachSchema,
   announcementsQuery,
   createAnnouncementSchema,
   updateAnnouncementSchema,
@@ -28,7 +29,15 @@ export function createAnnouncementsController(service: AnnouncementsService) {
     visible: (async (req, res) => {
       const { role } = visibleQuery.parse(req.query);
       ensureRole(req, role);
-      res.json(await service.visible(role));
+      res.json(await service.visible(authOf(req).user.id, role));
+    }) satisfies RequestHandler,
+    dismiss: (async (req, res) => {
+      const { user } = authOf(req);
+      await service.dismiss(user.id, user.roles, idParams.parse(req.params).id);
+      res.status(204).end();
+    }) satisfies RequestHandler,
+    reach: (async (req, res) => {
+      res.json(await service.reach(announcementReachSchema.parse(req.body)));
     }) satisfies RequestHandler,
   };
 }

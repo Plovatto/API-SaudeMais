@@ -2,7 +2,7 @@ import { bookingKinds } from '../../database/schema/bookings.js';
 import type { Clock } from '../../lib/clock.js';
 import type { Locale } from '../../lib/locale.js';
 import { currentLocale } from '../../lib/locale-context.js';
-import { civilDate, civilDateIn, civilPeriodIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
+import { addCivilDays, civilDateIn, civilPeriodIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
 import { noStatusTotals } from '../bookings/bookings.repository.js';
 import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { translateRatingComments } from '../visit-ratings/visit-ratings.texts.js';
@@ -72,7 +72,6 @@ function trendOf(buckets: readonly { bucket: number; points: number; ratings: nu
   };
 }
 
-const shiftDays = (date: string, days: number) => civilDate(Date.parse(date) + days * DAY);
 
 export class AdminReportsService {
   constructor(
@@ -83,7 +82,7 @@ export class AdminReportsService {
 
   private periodOf(query: ReportsQuery, now: Date) {
     const to = query.to ?? civilDateIn(CLINIC_TIME_ZONE, now);
-    const period = reportPeriod.parse({ from: query.from ?? shiftDays(to, 1 - DEFAULT_REPORT_DAYS), to });
+    const period = reportPeriod.parse({ from: query.from ?? addCivilDays(to, 1 - DEFAULT_REPORT_DAYS), to });
     const length = (Date.parse(period.to) - Date.parse(period.from)) / DAY + 1;
     const days = length > MAX_DAILY_DAYS ? 7 : 1;
     return {
@@ -91,7 +90,7 @@ export class AdminReportsService {
       range: civilPeriodIn(CLINIC_TIME_ZONE, period),
       buckets: { from: period.from, days },
       period: { ...period, granularity: days === 1 ? ('day' as const) : ('week' as const) },
-      starts: Array.from({ length: Math.ceil(length / days) }, (_, index) => shiftDays(period.from, index * days)),
+      starts: Array.from({ length: Math.ceil(length / days) }, (_, index) => addCivilDays(period.from, index * days)),
     };
   }
 

@@ -10,16 +10,21 @@ import {
   collapseRepetition,
   forcedReplacements,
   missingTerms,
+  repeatedWord,
   substituteUntranslated,
+  type RepeatedWord,
 } from './repair.js';
+import { shoutLike, titleCaseNames } from './protection.js';
 import { joinSentences, splitSentences, type Sentence } from './segments.js';
-import type { Translator } from './translator.js';
+import { isShouting, sentenceCase } from './text.js';
+import { noneTranslator, type Translator } from './translator.js';
 
 export interface TranslateOptions {
   target: TranslationLanguage;
   authorLocale?: TranslationLanguage | undefined;
   protectedTerms?: readonly string[] | undefined;
   glossary?: Glossary | undefined;
+  titleCase?: boolean | undefined;
 }
 
 interface ChunkOptions {
@@ -69,6 +74,19 @@ function chunks(sentences: readonly Sentence[]): Sentence[][] {
   return result;
 }
 
+const STAND_INS = ['Xavier', 'Valdemar', 'Leopoldo'];
+
+function swapNames(text: string, from: readonly string[], to: readonly string[]): string | null {
+  let result = text;
+  for (const [index, name] of from.entries()) {
+    const parts = result.split(name);
+    const replacement = to[index];
+    if (parts.length !== 2 || replacement === undefined) return null;
+    result = parts.join(replacement);
+  }
+  return result;
+}
+
 export interface TranslationServiceOptions {
   deadlineMs?: number;
   cacheEntries?: number;
@@ -90,11 +108,30 @@ export class TranslationService {
     return this.translator.close();
   }
 
+  get enabled(): boolean {
+    return this.translator.version !== noneTranslator.version;
+  }
+
   async translate(text: string, options: TranslateOptions): Promise<TranslationOutcome> {
+    const names = options.titleCase ? titleCaseNames(text) : [];
+    const plain = await this.translateOnce(text, options);
+    if (names.length === 0 || !plain.translated || names.every((name) => plain.text.includes(name))) return plain;
+    const standIns = STAND_INS.slice(0, names.length);
+    const swapped = STAND_INS.some((standIn) => text.includes(standIn)) ? null : swapNames(text, names, standIns);
+    if (swapped !== null) {
+      const outcome = await this.translateOnce(swapped, options);
+      const restored = outcome.translated ? swapNames(outcome.text, standIns, names) : null;
+      if (restored !== null) return { ...outcome, text: restored };
+    }
+    return this.translateOnce(text, { ...options, protectedTerms: [...(options.protectedTerms ?? []), ...names] });
+  }
+
+  private async translateOnce(text: string, options: TranslateOptions): Promise<TranslationOutcome> {
     if (text.length > MAX_TEXT_LENGTH) return { text, source: null, translated: false };
     const detected = await detectLanguage(text, {
       authorLocale: options.authorLocale,
       protectedTerms: options.protectedTerms,
+      titleCase: options.titleCase,
     });
     if (!detected) return { text, source: null, translated: false };
     const original = { text, source: detected.language, translated: false };
@@ -154,6 +191,7 @@ export class TranslationService {
       const found = await detectLanguage(sentence.text, {
         authorLocale: documentLanguage,
         protectedTerms: options.protectedTerms,
+        titleCase: options.titleCase,
       });
       const language = found?.language ?? previous?.language ?? documentLanguage;
       const continues = previous && previous.language === language && !previous.sentences.at(-1)?.trailing.includes('\n');
@@ -190,10 +228,35 @@ export class TranslationService {
   private async translateCore(
     text: string,
     from: TranslationLanguage,
+    options: ChunkOptions,
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    const shouting = isShouting(text);
+    const source = normalizeForTranslation(shouting ? sentenceCase(text) : text, from);
+    const repeated = repeatedWord(source);
+    const output = repeated
+      ? await this.translateRepeated(repeated, from, options, signal)
+      : await this.translateSource(source, from, options, signal);
+    return output !== null && shouting ? shoutLike(text, output, options.protectedTerms) : output;
+  }
+
+  private async translateRepeated(
+    repeated: RepeatedWord,
+    from: TranslationLanguage,
+    { target: to, protectedTerms }: ChunkOptions,
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    const options: MaskOptions = { protectedTerms, languages: { source: from, target: to } };
+    const word = await this.engine(repeated.word, from, to, options, false, signal);
+    return word === null ? null : repeated.expand(word);
+  }
+
+  private async translateSource(
+    source: string,
+    from: TranslationLanguage,
     { target: to, protectedTerms, glossary }: ChunkOptions,
     signal: AbortSignal,
   ): Promise<string | null> {
-    const source = normalizeForTranslation(text, from);
     const options: MaskOptions = { protectedTerms, languages: { source: from, target: to } };
     const base = await this.engine(source, from, to, options, false, signal);
     if (base === null) return null;

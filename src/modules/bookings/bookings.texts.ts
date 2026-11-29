@@ -14,7 +14,9 @@ export interface TranslatableBooking {
 
 export interface TextLocales {
   notes: Locale | null;
+  notesAuthor: Locale | null;
   cancelReason: Locale | null;
+  cancelReasonAuthor: Locale | null;
 }
 
 export async function cancelReasonOf(reason: string | undefined): Promise<CancelReason | null> {
@@ -39,12 +41,13 @@ export async function translateBookingTexts<T extends TranslatableBooking>(
   const texts = rows.flatMap(({ booking, locales, names }): FreeText[] => {
     const shared = { entity: 'booking' as const, id: booking.id, protectedTerms: names };
     return [
-      { ...shared, field: 'notes', text: booking.notes, sourceLocale: locales.notes },
+      { ...shared, field: 'notes', text: booking.notes, sourceLocale: locales.notes, authorLocale: locales.notesAuthor },
       {
         ...shared,
         field: 'cancel_reason',
         text: booking.cancellation?.reason ?? null,
         sourceLocale: locales.cancelReason,
+        authorLocale: locales.cancelReasonAuthor,
       },
     ];
   });

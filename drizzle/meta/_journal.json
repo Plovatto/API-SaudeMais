@@ -236,8 +236,29 @@
     {
       "idx": 33,
       "version": "7",
-      "when": 1795968884142,
-      "tag": "0033_visit_ratings",
+      "when": 1795968233974,
+      "tag": "0033_targeted_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795972064981,
+      "tag": "0034_unit_closures",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795973378931,
+      "tag": "0035_clinical_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795974346002,
+      "tag": "0036_visit_ratings",
       "breakpoints": true
     }
   ]
