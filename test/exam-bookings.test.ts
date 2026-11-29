@@ -262,6 +262,7 @@ describe('POST /api/exam-bookings', () => {
       examType: { id: hemograma.examTypeId, name: 'Hemograma', kind: 'lab', preparationNotes: null },
       unit: centralUnit,
       hasResult: false,
+      attendanceConfirmedAt: null,
       cancellation: null,
       createdAt: START.toISOString(),
       actions: {
@@ -271,6 +272,7 @@ describe('POST /api/exam-bookings', () => {
         canReschedule: true,
         rescheduleBlockedReason: null,
         reschedulesLeft: 2,
+        canConfirmAttendance: true,
       },
       events: [
         {
@@ -544,6 +546,7 @@ describe('exams in the patient list', () => {
           canReschedule: false,
           rescheduleBlockedReason: 'window_closed',
           reschedulesLeft: 2,
+          canConfirmAttendance: true,
         },
       ],
       [
@@ -556,6 +559,7 @@ describe('exams in the patient list', () => {
           canReschedule: true,
           rescheduleBlockedReason: null,
           reschedulesLeft: 2,
+          canConfirmAttendance: true,
         },
       ],
     ]);

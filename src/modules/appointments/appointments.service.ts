@@ -9,7 +9,7 @@ import { forbidden } from '../../middleware/auth.js';
 import { patientConflict } from '../bookings/bookings.messages.js';
 import type { BookingSide, Outcome, SeenBooking } from '../bookings/bookings.repository.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
-import { translateBookingTexts } from '../bookings/bookings.texts.js';
+import { cancelReasonOf, translateBookingTexts } from '../bookings/bookings.texts.js';
 import { detectSourceLocale, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { SlotContext } from '../doctors/doctors.repository.js';
 import { doctorNotFound } from '../doctors/doctors.messages.js';
@@ -69,10 +69,10 @@ export class AppointmentsService {
 
   async cancel(id: string, viewer: Viewer, { startsAt, reason }: CancelAppointmentInput): Promise<Appointment> {
     ensureParty(viewer);
-    const reasonLocale = await detectSourceLocale(reason);
+    const cancelReason = await cancelReasonOf(reason);
     return this.change(id, viewer, appointmentConflicts.invalidState, (role) => {
       if (role === 'doctor' && !reason) throw unprocessableField(appointmentRules.reasonRequired);
-      const canceller = { role, userId: viewer.userId, reason: reason && reasonLocale ? { text: reason, locale: reasonLocale } : null };
+      const canceller = { role, userId: viewer.userId, reason: cancelReason };
       return (tx) => this.bookings.cancelSeen(tx, { id, startsAt: new Date(startsAt) }, canceller);
     });
   }

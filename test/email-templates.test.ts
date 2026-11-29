@@ -162,6 +162,7 @@ describe('mail language', () => {
       unitName: 'Unidade Centro',
       unitAddress: 'Rua das Flores, 100',
       doctorName: 'Dra. Ana Ferreira',
+      attendanceToken: 'tok',
     };
 
     const mail = reminderEmail(reminder, APP);
@@ -174,6 +175,11 @@ describe('mail language', () => {
     expect(mail.text).toContain('Arrive 15 minutes early and bring a photo ID.');
     expect(exam.subject).toBe('Lembrete do seu exame · Saúde+');
     expect(exam.text).toContain('Lembrete: seu exame é segunda-feira, 23 de novembro às 10:00, na Unidade Centro');
+    expect(mail.text).toContain(`Confirm attendance: ${APP}/presenca#token=tok`);
+    expect(mail.text).toContain(`I can’t go: ${APP}/presenca#token=tok&action=cancel`);
+    expect(exam.html).toContain('Confirmar presença');
+    expect(exam.html).toContain(`href="${APP}/presenca#token=tok&#38;action=cancel"`);
+    expect(exam.html).toContain('Não vou poder ir');
   });
 });
 
