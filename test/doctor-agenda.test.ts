@@ -122,8 +122,10 @@ describe('GET /api/doctor/appointments', () => {
       specialty: owner.specialty,
       unit: owner.unit,
       attendanceConfirmedAt: null,
+      arrivedAt: null,
+      startedAt: null,
       cancellation: null,
-      actions: { canConfirm: true, canCancel: true, canComplete: false, canNoShow: false },
+      actions: { ...NO_ACTIONS, canConfirm: true, canCancel: true },
     });
   });
 
@@ -391,7 +393,7 @@ describe('GET /api/doctor/home', () => {
     expect(ids(body.pending)).toEqual([pendingToday.id, lateToday.id, tomorrow.id]);
     expect(body.pending[0]?.actions).toEqual({ ...NO_ACTIONS, canConfirm: true, canCancel: true });
     expect(ids(body.awaitingRecord)).toEqual([awaiting.id]);
-    expect(body.awaitingRecord[0]?.actions).toEqual(RECORDABLE);
+    expect(body.awaitingRecord[0]?.actions).toEqual({ ...RECORDABLE, canMarkArrival: true });
     expect(body.counts).toEqual({ pending: 4, confirmed: 1, awaiting: 1, history: 6 });
     expect(body.lastNotification).toMatchObject({ type: 'appointment_cancelled_by_patient', bookingId: cancelled.id });
   });

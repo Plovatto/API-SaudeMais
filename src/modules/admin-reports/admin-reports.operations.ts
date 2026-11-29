@@ -14,6 +14,7 @@ interface OutcomeRow extends Grouped {
   booked: number;
   completed: number;
   noShow: number;
+  awaitingRecord: number;
   lateCancellations: number;
   total: number;
 }
@@ -41,6 +42,7 @@ interface Tally {
   booked: number;
   completed: number;
   noShow: number;
+  awaitingRecord: number;
   lateCancellations: number;
   total: number;
   distribution: number[];
@@ -52,6 +54,7 @@ const emptyTally = (): Tally => ({
   booked: 0,
   completed: 0,
   noShow: 0,
+  awaitingRecord: 0,
   lateCancellations: 0,
   total: 0,
   distribution: Array.from({ length: MAX_RATING_SCORE }, () => 0),
@@ -66,10 +69,11 @@ function tallyOf(tallies: Map<string, Tally>, key: string): Tally {
   return created;
 }
 
-function addOutcomes(tally: Tally, { booked, completed, noShow, lateCancellations, total }: OutcomeRow) {
+function addOutcomes(tally: Tally, { booked, completed, noShow, awaitingRecord, lateCancellations, total }: OutcomeRow) {
   tally.booked += booked;
   tally.completed += completed;
   tally.noShow += noShow;
+  tally.awaitingRecord += awaitingRecord;
   tally.lateCancellations += lateCancellations;
   tally.total += total;
 }
@@ -106,6 +110,7 @@ function rowOf(id: string, name: string, tally: Tally): OperationRow {
     completed: tally.completed,
     noShow: tally.noShow,
     noShowRate: rateOf(tally.noShow, tally.completed),
+    awaitingRecord: tally.awaitingRecord,
     lateCancellations: tally.lateCancellations,
     ...satisfactionOf(tally),
   };

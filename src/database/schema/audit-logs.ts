@@ -53,6 +53,9 @@ export const auditActions = [
   'clinical_note.created',
   'clinical_note.updated',
   'clinical_note.read',
+  'appointment.arrived',
+  'appointment.arrival_undone',
+  'appointment.started',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 

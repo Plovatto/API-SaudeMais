@@ -21,7 +21,12 @@ export const bookingEventTypes = [
   'expired',
   'result_received',
   'attendance_confirmed',
+  'arrived',
+  'arrival_undone',
+  'started',
 ] as const;
+export const visitProgressEvents = ['arrived', 'arrival_undone', 'started'] as const;
+export const ARRIVAL_WINDOW_MINUTES = 60;
 export const bookingActorTypes = ['patient', 'doctor', 'admin', 'system', 'integration'] as const;
 
 export type BookingKind = (typeof bookingKinds)[number];
@@ -50,6 +55,8 @@ export const bookings = pgTable(
     cancelledAt: timestamptz('cancelled_at'),
     remindedAt: timestamptz('reminded_at'),
     attendanceConfirmedAt: timestamptz('attendance_confirmed_at'),
+    arrivedAt: timestamptz('arrived_at'),
+    startedAt: timestamptz('started_at'),
     doctorId: uuid('doctor_id'),
     specialtyId: uuid('specialty_id'),
     visitType: text('visit_type', { enum: visitTypes }),
@@ -96,6 +103,9 @@ export const bookings = pgTable(
     index('bookings_unit_id_starts_at_idx')
       .on(table.unitId, table.startsAt)
       .where(isOneOf('status', activeBookingStatuses)),
+    index('bookings_doctor_id_confirmed_starts_at_idx')
+      .on(table.doctorId, table.startsAt)
+      .where(sql`kind = 'appointment' and status = 'confirmed'`),
     check('bookings_kind_check', isOneOf('kind', bookingKinds)),
     check('bookings_status_check', isOneOf('status', bookingStatuses)),
     check('bookings_visit_type_check', isOneOf('visit_type', visitTypes)),
@@ -124,6 +134,10 @@ export const bookings = pgTable(
     check(
       'bookings_attendance_check',
       sql`attendance_confirmed_at is null or (status in ('confirmed', 'completed', 'no_show') and attendance_confirmed_at < starts_at)`,
+    ),
+    check(
+      'bookings_visit_progress_check',
+      sql`(arrived_at is null and started_at is null) or (kind = 'appointment' and status in ('confirmed', 'completed') and arrived_at is not null and arrived_at >= starts_at - ${sql.raw(`interval '${ARRIVAL_WINDOW_MINUTES} minutes'`)} and (started_at is null or started_at >= arrived_at))`,
     ),
   ],
 );
@@ -159,6 +173,10 @@ export const bookingEvents = pgTable(
     check('booking_events_from_status_check', isOneOf('from_status', bookingStatuses)),
     check('booking_events_to_status_check', isOneOf('to_status', bookingStatuses)),
     check('booking_events_actor_check', sql`(actor_user_id is null) = (actor_type in ('system', 'integration'))`),
+    check(
+      'booking_events_visit_progress_check',
+      sql`not (${isOneOf('event_type', visitProgressEvents)}) or (from_status = 'confirmed' and to_status = 'confirmed')`,
+    ),
     check(
       'booking_events_reschedule_check',
       sql`(event_type = 'rescheduled') = (from_starts_at is not null) and (event_type = 'rescheduled') = (to_starts_at is not null)`,

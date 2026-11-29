@@ -20,6 +20,10 @@ const countsShape = {
   total: countSchema('Consultas que começam no período, menos os pedidos não confirmados a tempo.', 40),
   completed: countSchema('Consultas concluídas.', 31),
   noShow: countSchema('Faltas registradas.', 3),
+  awaitingRecord: countSchema(
+    'Consultas confirmadas que já passaram e ainda aguardam o médico concluir ou registrar a falta; não contam como atendidas nem entram nas taxas.',
+    1,
+  ),
   cancelled: countSchema('Consultas canceladas por qualquer pessoa.', 6),
   booked: countSchema('Horários ocupados: consultas não canceladas e não expiradas.', 34),
   offered: countSchema(

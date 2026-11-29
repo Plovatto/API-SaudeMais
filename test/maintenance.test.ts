@@ -151,34 +151,14 @@ describe('maintenance', () => {
     expect(await lastEvent(id)).toMatchObject({ eventType: 'completed', actorType: 'system', actorUserId: null });
   });
 
-  it('completes confirmed appointments 72 hours after they started without a record', async () => {
+  it('never completes confirmed appointments without a record, leaving them pending for the doctor', async () => {
     const id = await appointment(await userId(registration().email), 'confirmed', later(HOUR));
 
-    context.clock.advance(HOUR + 72 * HOUR - 1);
-    expect(await run()).toMatchObject({ appointmentsCompleted: 0 });
-    context.clock.advance(1);
-    expect(await run()).toMatchObject({ appointmentsCompleted: 1 });
-    expect(await run()).toMatchObject({ appointmentsCompleted: 0 });
+    context.clock.advance(HOUR + 30 * DAY);
+    const report = await run();
 
-    expect(await statusOf(id)).toBe('completed');
-    expect(await lastEvent(id)).toEqual({
-      eventType: 'completed',
-      actorType: 'system',
-      actorUserId: null,
-      fromStatus: 'confirmed',
-      toStatus: 'completed',
-    });
-  });
-
-  it('completes stale appointments after the hours configured in the policy', async () => {
-    await context.db.update(settings).set({ autoCompleteAfterHours: 24 });
-    const id = await appointment(await userId(registration().email), 'confirmed', later(HOUR));
-
-    context.clock.advance(HOUR + 24 * HOUR - 1);
-    expect(await run()).toMatchObject({ appointmentsCompleted: 0 });
-    context.clock.advance(1);
-    expect(await run()).toMatchObject({ appointmentsCompleted: 1 });
-    expect(await statusOf(id)).toBe('completed');
+    expect(report).not.toHaveProperty('appointmentsCompleted');
+    expect(await statusOf(id)).toBe('confirmed');
   });
 
   it('keeps notifications and audit logs for the retention configured in the policy', async () => {

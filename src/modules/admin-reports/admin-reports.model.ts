@@ -165,6 +165,10 @@ const operationShape = {
   completed: countSchema('Consultas concluídas.', 70),
   noShow: countSchema('Faltas registradas.', 5),
   noShowRate: shareSchema('Faltas sobre concluídas mais faltas, com três casas; nula sem nenhuma das duas.', 0.067),
+  awaitingRecord: countSchema(
+    'Consultas confirmadas que já começaram e aguardam o médico concluir ou registrar a falta; nunca contam como concluídas nem entram na taxa de faltas.',
+    2,
+  ),
   lateCancellations: countSchema('Cancelamentos tardios do paciente.', 3),
   ...satisfactionShape,
 };

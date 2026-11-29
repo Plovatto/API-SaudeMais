@@ -102,6 +102,7 @@ const operationColumns: BreakdownColumn<OperationRow>[] = [
   { label: text.completed, of: ({ completed }) => completed },
   { label: text.noShow, of: ({ noShow }) => noShow },
   { label: text.noShowRate, of: ({ noShowRate }) => noShowRate, format: 'percent' },
+  { label: text.awaitingRecord, of: ({ awaitingRecord }) => awaitingRecord },
   { label: text.lateCancellations, of: ({ lateCancellations }) => lateCancellations },
 ];
 

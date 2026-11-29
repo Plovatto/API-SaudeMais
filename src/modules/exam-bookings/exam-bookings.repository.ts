@@ -14,6 +14,7 @@ import {
   recordCreated,
   splitActions,
   viewOf,
+  visitColumns,
 } from '../bookings/bookings.repository.js';
 import { catalogName, examPreparation } from '../catalog/catalog.names.js';
 import { authorLocales } from '../content-translations/content-translations.authors.js';
@@ -199,6 +200,7 @@ export class ExamBookingsRepository {
           unit: placeColumns(locale).unit,
           hasResult,
           attendanceConfirmedAt: bookings.attendanceConfirmedAt,
+          ...visitColumns,
           cancellation: cancellationColumns,
           createdAt: bookings.createdAt,
           rescheduleCount: bookings.rescheduleCount,
@@ -215,7 +217,10 @@ export class ExamBookingsRepository {
       const { patientName, ...exam } = row;
       const { rest, state, comment } = splitRating(exam, now);
       const { view, actions } = splitActions(rest, 'exam', await actionsAt(tx, now));
-      const { booking, locales } = viewOf(view);
+      const {
+        booking: { arrivedAt: _arrivedAt, startedAt: _startedAt, ...booking },
+        locales,
+      } = viewOf(view);
       return {
         comment,
         booking: {

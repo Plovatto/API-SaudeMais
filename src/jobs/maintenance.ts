@@ -141,7 +141,6 @@ export function createMaintenance({
   const run = async () => ({
     expired: await bookings.expireOverdue(),
     examsCompleted: await bookings.completeEndedExams(),
-    appointmentsCompleted: await bookings.completeStaleAppointments(),
     remindersSent: await reminders.remindUpcoming(),
     purged: await purge(),
     exampleRestored: await restoreExample(),

@@ -125,6 +125,7 @@ describe('GET /api/doctor/insights', () => {
       total: 1,
       completed: 1,
       noShow: 0,
+      awaitingRecord: 0,
       cancelled: 0,
       booked: 1,
       offered: 2,

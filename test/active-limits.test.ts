@@ -15,7 +15,6 @@ const DEFAULT_POLICY = {
   maxActiveAppointments: 5,
   maxActiveExams: 5,
   reminderLeadHours: 24,
-  autoCompleteAfterHours: 72,
   notificationRetentionDays: 90,
   auditRetentionDays: 180,
 };

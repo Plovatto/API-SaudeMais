@@ -1,6 +1,7 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import {
+  ARRIVAL_WINDOW_MINUTES,
   bookingActorTypes,
   bookingEventTypes,
   bookingStatuses,
@@ -190,6 +191,18 @@ export const attendanceConfirmedAt = z.iso.datetime().nullable().openapi({
   example: null,
 });
 
+export const visitProgressShape = {
+  arrivedAt: z.iso.datetime().nullable().openapi({
+    description: `Quando o médico registrou a chegada do paciente à unidade, no dia da consulta e a partir de ${ARRIVAL_WINDOW_MINUTES} minutos antes do início; nulo enquanto não chegou, se a chegada foi desfeita e sempre em exames.`,
+    example: '2026-11-23T10:52:00.000Z',
+  }),
+  startedAt: z.iso.datetime().nullable().openapi({
+    description:
+      'Quando o médico iniciou o atendimento, sempre depois da chegada; nulo enquanto não iniciou e sempre em exames. Consulta confirmada com chegada e sem início está na sala de espera; com início, em atendimento.',
+    example: null,
+  }),
+};
+
 export const bookingActionsSchema = registry.register(
   'BookingActions',
   z
@@ -205,7 +218,7 @@ export const bookingActionsSchema = registry.register(
       }),
       cancelBlockedReason: z.enum(cancelBlockedReasons).nullable().openapi({
         description:
-          'Por que não dá para cancelar: já começou (`started`) ou já foi encerrado (`closed`). Nulo quando `canCancel` é verdadeiro.',
+          'Por que não dá para cancelar: já começou ou o médico já registrou a chegada do paciente (`started`), ou já foi encerrado (`closed`). Nulo quando `canCancel` é verdadeiro.',
         example: null,
       }),
       canReschedule: z.boolean().openapi({
@@ -240,15 +253,30 @@ export const doctorActionsSchema = registry.register(
         example: true,
       }),
       canCancel: z.boolean().openapi({
-        description: 'Se o médico pode cancelar, com motivo: pendente ou confirmada que ainda não começou.',
+        description:
+          'Se o médico pode cancelar, com motivo: pendente ou confirmada que ainda não começou e sem chegada registrada.',
         example: true,
       }),
       canComplete: z.boolean().openapi({
-        description: 'Se o médico pode concluir: confirmada que já começou e aguarda registro.',
+        description:
+          'Se o médico pode concluir: confirmada que já começou e aguarda registro, ou cujo atendimento já foi iniciado, mesmo antes do horário.',
         example: false,
       }),
       canNoShow: z.boolean().openapi({
-        description: 'Se o médico pode registrar falta: confirmada que já começou e aguarda registro.',
+        description:
+          'Se o médico pode registrar falta: confirmada que já começou, aguarda registro e não tem chegada registrada.',
+        example: false,
+      }),
+      canMarkArrival: z.boolean().openapi({
+        description: `Se o médico pode registrar a chegada: confirmada, sem chegada, no dia da consulta no fuso de São Paulo e a partir de ${ARRIVAL_WINDOW_MINUTES} minutos antes do início.`,
+        example: false,
+      }),
+      canUndoArrival: z.boolean().openapi({
+        description: 'Se o médico pode desfazer a chegada: confirmada, com chegada e sem atendimento iniciado.',
+        example: false,
+      }),
+      canStart: z.boolean().openapi({
+        description: 'Se o médico pode iniciar o atendimento: confirmada, com chegada e sem atendimento iniciado.',
         example: false,
       }),
     })
@@ -282,7 +310,8 @@ export const appointmentSchema = registry.register(
   z.object({
     id: z.uuid(),
     status: z.enum(bookingStatuses).openapi({
-      description: 'Situação da consulta. Pedido pendente cujo horário já chegou aparece como `expired`.',
+      description:
+        'Situação da consulta. Pedido pendente cujo horário já chegou aparece como `expired`. Confirmada cujo horário já chegou continua `confirmed` até o médico concluir ou registrar a falta: nada é concluído automaticamente.',
       example: 'pending',
     }),
     visitType,
@@ -301,6 +330,7 @@ export const appointmentSchema = registry.register(
     specialty: doctorSchema.shape.specialty,
     unit: doctorSchema.shape.unit,
     attendanceConfirmedAt,
+    ...visitProgressShape,
     cancellation: cancellationSchema,
     createdAt: z.iso.datetime(),
     patientActions: nullableRef(bookingActionsSchema).openapi({

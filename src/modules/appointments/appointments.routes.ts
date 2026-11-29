@@ -8,10 +8,19 @@ import {
 } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
+import type { FieldConflict } from '../../lib/app-error.js';
 import { idParams } from '../../lib/params.js';
 import { noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
-import { notStarted, patientConflict, rescheduleConflicts, sameSlotResponse } from '../bookings/bookings.messages.js';
+import {
+  arrivalNotOpen,
+  notStarted,
+  patientArrived,
+  patientConflict,
+  rescheduleConflicts,
+  sameSlotResponse,
+} from '../bookings/bookings.messages.js';
+import { ARRIVAL_WINDOW_MINUTES } from '../../database/schema/bookings.js';
 import { doctorNotFound } from '../doctors/doctors.messages.js';
 import type { AppointmentsController } from './appointments.controller.js';
 import { visitRecordRules } from '../visit-records/visit-records.messages.js';
@@ -138,7 +147,8 @@ const outcomes = [
     status: 'no_show',
     done: 'Falta registrada.',
     body: recordAppointmentSchema,
-    extra: '',
+    extra:
+      ' Se o médico registrou a chegada do paciente, a falta é recusada com `PATIENT_ARRIVED` até ele desfazer a chegada em `POST /api/appointments/{id}/arrival/undo`.',
     unprocessable: {},
   },
 ] as const;
@@ -150,7 +160,7 @@ for (const { action, operationId, summary, status, done, body, extra, unprocessa
     operationId,
     tag: tags.doctor.name,
     summary,
-    description: `Muda uma consulta confirmada (\`confirmed\`) que já começou para \`${status}\` e registra o evento \`${status}\` com o médico como autor; ninguém é avisado sobre a mudança de situação. Só o médico que atende a consulta registra, e só a partir do horário de início. Envie em \`startsAt\` o início que a tela mostrava: se a consulta está confirmada com esse horário, mas ainda não começou, a resposta é \`NOT_STARTED\`; se o horário mudou, se ela não está confirmada ou se já foi concluída ou marcada como falta, a resposta é \`INVALID_STATE\`. Nos dois casos nada muda. Conclusão e falta disputam a mesma consulta, e só a primeira vale.${extra} Responde o detalhe atualizado; para os demais médicos, responde como inexistente. Limite: 60 requisições por minuto por IP.`,
+    description: `Muda uma consulta confirmada (\`confirmed\`) que já começou para \`${status}\` e registra o evento \`${status}\` com o médico como autor; ninguém é avisado sobre a mudança de situação. Só o médico que atende a consulta registra, e só a partir do horário de início; a única exceção é concluir um atendimento já iniciado em \`POST /api/appointments/{id}/start\`, que vale mesmo antes do horário. Nenhuma consulta é concluída automaticamente: a confirmada cujo horário passou fica aguardando registro até o médico concluir ou registrar a falta. Envie em \`startsAt\` o início que a tela mostrava: se a consulta está confirmada com esse horário, mas ainda não começou, a resposta é \`NOT_STARTED\`; se o horário mudou, se ela não está confirmada ou se já foi concluída ou marcada como falta, a resposta é \`INVALID_STATE\`. Nos dois casos nada muda. Conclusão e falta disputam a mesma consulta, e só a primeira vale.${extra} Responde o detalhe atualizado; para os demais médicos, responde como inexistente. Limite: 60 requisições por minuto por IP.`,
     params: idParams,
     body,
     success: { status: 200, description: done, schema: appointmentSchema },
@@ -158,14 +168,84 @@ for (const { action, operationId, summary, status, done, body, extra, unprocessa
       403: forbiddenResponse,
       404: notFoundResponse(appointmentNotFound),
       409: {
-        ...conflictResponse(appointmentConflicts.notRecordable, notStarted),
+        ...conflictResponse(appointmentConflicts.notRecordable, notStarted, patientArrived),
         description:
-          'O `startsAt` enviado está desatualizado, a consulta não está confirmada ou já foi registrada (`INVALID_STATE`), ou ela ainda não começou (`NOT_STARTED`).',
+          'O `startsAt` enviado está desatualizado, a consulta não está confirmada ou já foi registrada (`INVALID_STATE`), ela ainda não começou nem teve o atendimento iniciado (`NOT_STARTED`), ou, na falta, o paciente tem chegada registrada (`PATIENT_ARRIVED`).',
       },
       ...unprocessable,
     },
   });
 }
+interface VisitStepDoc {
+  action: string;
+  operationId: string;
+  summary: string;
+  event: string;
+  audit: string;
+  done: string;
+  rule: string;
+  conflicts: [FieldConflict, ...FieldConflict[]];
+  conflictText: string;
+}
+
+const visitSteps: VisitStepDoc[] = [
+  {
+    action: 'arrival',
+    operationId: 'recordAppointmentArrival',
+    summary: 'Registrar a chegada do paciente',
+    event: 'arrived',
+    audit: 'appointment.arrived',
+    done: 'Chegada registrada.',
+    rule: `Grava em \`arrivedAt\` a chegada do paciente a uma consulta confirmada (\`confirmed\`) ainda sem chegada. Vale no dia da consulta, no fuso de São Paulo, a partir de ${ARRIVAL_WINDOW_MINUTES} minutos antes do início: a recepção costuma pedir que o paciente chegue de 15 a 30 minutos antes, e a margem cobre quem chega mais cedo sem permitir marcar a chegada horas antes, o que travaria o cancelamento do paciente. Fora dessa janela, a resposta é \`ARRIVAL_NOT_OPEN\`. Depois da chegada, o paciente não cancela nem reagenda, a falta é recusada e o tempo de espera aparece na agenda.`,
+    conflicts: [appointmentConflicts.visitChanged, arrivalNotOpen],
+    conflictText:
+      'O `startsAt` enviado está desatualizado, a consulta não está confirmada ou já tem chegada (`INVALID_STATE`), ou ainda não é o dia da consulta ou falta mais do que a janela para o início (`ARRIVAL_NOT_OPEN`).',
+  },
+  {
+    action: 'arrival/undo',
+    operationId: 'undoAppointmentArrival',
+    summary: 'Desfazer a chegada do paciente',
+    event: 'arrival_undone',
+    audit: 'appointment.arrival_undone',
+    done: 'Chegada desfeita.',
+    rule: 'Apaga a chegada registrada por engano, enquanto o atendimento não foi iniciado; `arrivedAt` volta a nulo e as ações voltam a ser as de antes da chegada.',
+    conflicts: [appointmentConflicts.visitChanged],
+    conflictText:
+      'O `startsAt` enviado está desatualizado, a consulta não está confirmada, não tem chegada ou o atendimento já foi iniciado (`INVALID_STATE`).',
+  },
+  {
+    action: 'start',
+    operationId: 'startAppointmentVisit',
+    summary: 'Iniciar o atendimento',
+    event: 'started',
+    audit: 'appointment.started',
+    done: 'Atendimento iniciado.',
+    rule: 'Grava em `startedAt` o início do atendimento de uma consulta confirmada com chegada registrada e ainda não iniciada. Um atendimento iniciado pode ser concluído mesmo antes do horário de início e não aceita mais desfazer a chegada nem registrar falta.',
+    conflicts: [appointmentConflicts.visitChanged],
+    conflictText:
+      'O `startsAt` enviado está desatualizado, a consulta não está confirmada, ainda não tem chegada ou o atendimento já foi iniciado (`INVALID_STATE`).',
+  },
+];
+
+for (const { action, operationId, summary, event, audit, done, rule, conflicts, conflictText } of visitSteps) {
+  documentOperation({
+    method: 'post',
+    path: `${path}/{id}/${action}`,
+    operationId,
+    tag: tags.doctor.name,
+    summary,
+    description: `${rule} Registra o evento \`${event}\` com o médico como autor e a auditoria \`${audit}\`, só com a consulta; ninguém é avisado. Só o médico que atende a consulta registra. Envie em \`startsAt\` o início que a tela mostrava. Ações simultâneas na mesma consulta disputam a mesma linha, e só a primeira vale; nas outras nada muda. Responde o detalhe atualizado; para os demais médicos, responde como inexistente. Limite: 60 requisições por minuto por IP.`,
+    params: idParams,
+    body: recordAppointmentSchema,
+    success: { status: 200, description: done, schema: appointmentSchema },
+    errors: {
+      403: forbiddenResponse,
+      404: notFoundResponse(appointmentNotFound),
+      409: { ...conflictResponse(...conflicts), description: conflictText },
+    },
+  });
+}
+
 documentOperation({
   method: 'post',
   path: `${path}/{id}/reschedule`,
@@ -213,6 +293,9 @@ export function createAppointmentsRouter({
   router.post(`${path}/:id/cancel`, writeLimit, noStore, requireAuth, controller.cancel);
   router.post(`${path}/:id/complete`, writeLimit, noStore, requireAuth, requireDoctor, controller.complete);
   router.post(`${path}/:id/no-show`, writeLimit, noStore, requireAuth, requireDoctor, controller.noShow);
+  router.post(`${path}/:id/arrival`, writeLimit, noStore, requireAuth, requireDoctor, controller.arrive);
+  router.post(`${path}/:id/arrival/undo`, writeLimit, noStore, requireAuth, requireDoctor, controller.undoArrival);
+  router.post(`${path}/:id/start`, writeLimit, noStore, requireAuth, requireDoctor, controller.start);
   router.post(`${path}/:id/reschedule`, writeLimit, noStore, requireAuth, requirePatient, controller.reschedule);
   return router;
 }

@@ -7,7 +7,7 @@ export interface Item {
   id: string;
   status: string;
   startsAt: string;
-  actions: { canConfirm: boolean; canCancel: boolean; canComplete: boolean; canNoShow: boolean };
+  actions: Record<keyof typeof NO_ACTIONS, boolean>;
   [key: string]: unknown;
 }
 
@@ -27,7 +27,15 @@ export interface AgendaPage {
 }
 
 export const UNKNOWN_ID = '0190a5d2-6b7e-7c3a-9f1e-2d4c6b8a0e13';
-export const NO_ACTIONS = { canConfirm: false, canCancel: false, canComplete: false, canNoShow: false };
+export const NO_ACTIONS = {
+  canConfirm: false,
+  canCancel: false,
+  canComplete: false,
+  canNoShow: false,
+  canMarkArrival: false,
+  canUndoArrival: false,
+  canStart: false,
+};
 export const RECORDABLE = { ...NO_ACTIONS, canComplete: true, canNoShow: true };
 
 export const ids = (items: Item[]) => items.map((item) => item.id);

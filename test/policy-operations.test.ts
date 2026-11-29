@@ -7,7 +7,6 @@ const ADMIN = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
 
 const BOUNDS = [
   ['reminderLeadHours', 'reminder_lead_hours', 1, 168],
-  ['autoCompleteAfterHours', 'auto_complete_after_hours', 1, 720],
   ['notificationRetentionDays', 'notification_retention_days', 7, 730],
   ['auditRetentionDays', 'audit_retention_days', 30, 1825],
 ] as const;
@@ -38,7 +37,6 @@ describe('policy operations', () => {
   it('exposes the planned defaults', () => {
     expect(policy).toMatchObject({
       reminderLeadHours: 24,
-      autoCompleteAfterHours: 72,
       notificationRetentionDays: 90,
       auditRetentionDays: 180,
     });
@@ -47,7 +45,6 @@ describe('policy operations', () => {
   it('saves the values and records them in the audit log', async () => {
     const values = {
       reminderLeadHours: 48,
-      autoCompleteAfterHours: 24,
       notificationRetentionDays: 30,
       auditRetentionDays: 365,
     };

@@ -269,7 +269,6 @@ const fullPolicy = {
   maxActiveAppointments: 6,
   maxActiveExams: 4,
   reminderLeadHours: 48,
-  autoCompleteAfterHours: 24,
   notificationRetentionDays: 30,
   auditRetentionDays: 365,
 };
@@ -293,7 +292,6 @@ describe('booking policy', () => {
       maxActiveAppointments: 5,
       maxActiveExams: 5,
       reminderLeadHours: 24,
-      autoCompleteAfterHours: 72,
       notificationRetentionDays: 90,
       auditRetentionDays: 180,
       updatedAt: anyText,
@@ -303,7 +301,6 @@ describe('booking policy', () => {
   it('keeps the operations settings when an older client saves only the booking rules', async () => {
     const {
       reminderLeadHours: _reminder,
-      autoCompleteAfterHours: _autoComplete,
       notificationRetentionDays: _notifications,
       auditRetentionDays: _audit,
       ...bookingRules
@@ -314,7 +311,6 @@ describe('booking policy', () => {
     expect(response.body).toMatchObject({
       ...bookingRules,
       reminderLeadHours: 24,
-      autoCompleteAfterHours: 72,
       notificationRetentionDays: 90,
       auditRetentionDays: 180,
     });
