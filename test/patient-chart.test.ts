@@ -1,12 +1,13 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { maskCpf } from '@/lib/cpf.js';
 import { UNKNOWN_ID } from './support/agenda.js';
 import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
 import { insertExam, offerOf } from './support/exams.js';
 import { createLabKey, ISSUED_AT, publishResult, rowsOf, valueOf } from './support/lab.js';
 import { insertAppointment, REPORT_PATIENT } from './support/report-bookings.js';
-import { as, createAdmin } from './support/users.js';
+import { as, cpfFor, createAdmin } from './support/users.js';
 
 interface Entry {
   type: string;
@@ -108,6 +109,8 @@ describe('GET /api/doctor/patients/:patientId/summary', () => {
         id: patientId,
         fullName: 'Ana Maria Silva',
         age: 35,
+        sex: 'female',
+        cpf: maskCpf(cpfFor(REPORT_PATIENT)),
         phone: '+5511987654321',
         email: REPORT_PATIENT,
       },

@@ -1,4 +1,5 @@
 import { AppError, invalidData } from '../../lib/app-error.js';
+import { maskedCpfOrNull } from '../../lib/cpf.js';
 import type { Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
 import { currentLocale } from '../../lib/locale-context.js';
@@ -28,8 +29,9 @@ export class PatientChartService {
     const now = this.clock.now();
     const found = await this.repository.summary(patientId, actor, now);
     if (!found) throw forbidden();
-    const { birthDate, ...patient } = found.patient;
-    return { ...found, patient: { ...patient, age: ageOn(birthDate, civilDateIn(CLINIC_TIME_ZONE, now)) } };
+    const { birthDate, cpf, ...patient } = found.patient;
+    const age = ageOn(birthDate, civilDateIn(CLINIC_TIME_ZONE, now));
+    return { ...found, patient: { ...patient, age, cpf: maskedCpfOrNull(cpf) } };
   }
 
   async timeline(patientId: string, { cursor, limit }: TimelineQuery, actor: Actor): Promise<TimelinePage> {

@@ -2,8 +2,9 @@ import { and, eq, gt, isNull } from 'drizzle-orm';
 import { runAfterCommit, type AfterCommit, type Database, type Transaction } from '../../database/pg-client.js';
 import type { Locale } from '../../database/schema/locales.js';
 import { pendingSignUps, signUpMails, type SignUpMailKind } from '../../database/schema/sign-ups.js';
-import { users } from '../../database/schema/users.js';
+import { users, type Sex } from '../../database/schema/users.js';
 import { EXAMPLE_ACCOUNT_ID } from '../../lib/example-account.js';
+import { isUniqueViolation } from '../../lib/pg-errors.js';
 import { withinSendLimits } from '../../lib/send-limits.js';
 import { DAY, MINUTE } from '../../lib/time.js';
 import type { PublicUser } from '../users/user.model.js';
@@ -15,6 +16,9 @@ export interface SignUpRequest {
   email: string;
   fullName: string;
   phone: string | undefined;
+  cpf: string;
+  sex: Sex;
+  birthDate: string;
   passwordHash: string;
   termsVersion: string;
   locale: Locale;
@@ -40,13 +44,18 @@ async function ownerOf(tx: Transaction, email: string): Promise<{ id: string; lo
   return owner;
 }
 
+async function cpfTaken(tx: Transaction, cpf: string): Promise<boolean> {
+  const [owner] = await tx.select({ id: users.id }).from(users).where(eq(users.cpf, cpf));
+  return owner !== undefined;
+}
+
 export class SignUpRepository {
   constructor(
     private readonly db: Database,
     private readonly limits: typeof SIGN_UP_MAIL_LIMITS,
   ) {}
 
-  request({ email, fullName, phone, passwordHash, termsVersion, locale, tokenHash, network, now, expiresAt }: SignUpRequest) {
+  request({ email, network, now, ...pending }: SignUpRequest) {
     return this.db.transaction(async (tx): Promise<SignUpOutcome> => {
       await lockEmail(tx, email);
       const owner = await ownerOf(tx, email);
@@ -56,9 +65,7 @@ export class SignUpRepository {
           : { kind: 'none' };
       }
       if (!(await this.reserveMail(tx, { email, kind: 'confirmation', network }, now))) return { kind: 'none' };
-      await tx
-        .insert(pendingSignUps)
-        .values({ email, fullName, phone, passwordHash, termsVersion, locale, tokenHash, createdAt: now, expiresAt });
+      await tx.insert(pendingSignUps).values({ ...pending, email, createdAt: now });
       return { kind: 'confirmation' };
     });
   }
@@ -68,30 +75,44 @@ export class SignUpRepository {
     now: Date,
     onCreated: (tx: Transaction, user: PublicUser) => Promise<AfterCommit>,
   ): Promise<PublicUser | undefined> {
-    const [user, afterCommit] = await this.db.transaction(async (tx) => {
-      const [found] = await tx.select({ email: pendingSignUps.email }).from(pendingSignUps).where(usable(tokenHash, now));
-      if (!found) return [undefined] as const;
-      await lockEmail(tx, found.email);
-      const [pending] = await tx.select().from(pendingSignUps).where(usable(tokenHash, now)).for('update');
-      if (!pending) return [undefined] as const;
-      if (await ownerOf(tx, pending.email)) {
-        await tx.delete(pendingSignUps).where(eq(pendingSignUps.email, pending.email));
-        return [undefined] as const;
-      }
-      const created = await insertAccount(tx, {
-        fullName: pending.fullName,
-        email: pending.email,
-        phone: pending.phone ?? undefined,
-        passwordHash: pending.passwordHash,
-        roles: ['patient'],
-        termsVersion: pending.termsVersion,
-        locale: pending.locale,
-        now,
-      });
-      return [created, await onCreated(tx, created)] as const;
-    });
+    const [user, afterCommit] = await this.createFromPending(tokenHash, now, onCreated);
     runAfterCommit(afterCommit);
     return user;
+  }
+
+  private async createFromPending(
+    tokenHash: string,
+    now: Date,
+    onCreated: (tx: Transaction, user: PublicUser) => Promise<AfterCommit>,
+  ): Promise<readonly [PublicUser | undefined, AfterCommit?]> {
+    try {
+      return await this.db.transaction(async (tx) => {
+        const [found] = await tx.select({ email: pendingSignUps.email }).from(pendingSignUps).where(usable(tokenHash, now));
+        if (!found) return [undefined] as const;
+        await lockEmail(tx, found.email);
+        const [pending] = await tx.select().from(pendingSignUps).where(usable(tokenHash, now)).for('update');
+        if (!pending) return [undefined] as const;
+        if ((await ownerOf(tx, pending.email)) || (await cpfTaken(tx, pending.cpf))) {
+          await tx.delete(pendingSignUps).where(eq(pendingSignUps.email, pending.email));
+          return [undefined] as const;
+        }
+        const created = await insertAccount(tx, {
+          fullName: pending.fullName,
+          email: pending.email,
+          phone: pending.phone ?? undefined,
+          passwordHash: pending.passwordHash,
+          roles: ['patient'],
+          termsVersion: pending.termsVersion,
+          locale: pending.locale,
+          identity: { cpf: pending.cpf, sex: pending.sex, birthDate: pending.birthDate },
+          now,
+        });
+        return [created, await onCreated(tx, created)] as const;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error, 'users_cpf_key')) return [undefined];
+      throw error;
+    }
   }
 
   private async reserveMail(tx: Transaction, mail: SignUpMail, now: Date): Promise<boolean> {

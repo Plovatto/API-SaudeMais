@@ -67,6 +67,8 @@ export class PatientChartRepository {
           id: users.id,
           fullName: shownName(),
           birthDate: users.birthDate,
+          sex: users.sex,
+          cpf: users.cpf,
           phone: users.phone,
           email: sql<string>`${users.email}`,
         })

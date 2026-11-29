@@ -63,7 +63,7 @@ export class AppointmentsService {
     if (input.doctorId === patientId) throw unprocessableField(appointmentRules.selfBooking);
     if (input.followUpId && input.visitType !== 'follow_up') throw unprocessableField(visitRecordRules.followUpVisitType);
     const notesSourceLocale = await detectSourceLocale(input.notes);
-    const { id, afterCommit } = await this.bookings.writeAsPatient(patientId, exclusionConflicts, (tx) =>
+    const { id, afterCommit } = await this.bookings.bookAsPatient(patientId, exclusionConflicts, (tx) =>
       this.create(tx, patientId, input, notesSourceLocale),
     );
     runAfterCommit(afterCommit);

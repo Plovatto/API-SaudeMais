@@ -8,7 +8,7 @@ import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { uuidParam } from '../../lib/params.js';
 import { searchText } from '../../lib/search.js';
 import { readerName } from '../catalog/catalog.model.js';
-import { email, optionalPhone, personName, publicUserSchema } from '../users/user.model.js';
+import { email, maskedCpf, optionalPhone, personName, publicUserSchema } from '../users/user.model.js';
 
 const ufs = [
   'AC',
@@ -165,6 +165,7 @@ const doctorProfileSchema = registry.register(
 const adminUserSchema = registry.register(
   'AdminUser',
   publicUserSchema.extend({
+    cpf: maskedCpf,
     deactivatedAt: z.iso.datetime().nullable(),
     anonymizedAt: z.iso
       .datetime()

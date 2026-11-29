@@ -78,7 +78,7 @@ export class ExamBookingsService {
 
   async book(patientId: string, input: BookExamInput): Promise<ExamBooking> {
     const notesSourceLocale = await detectSourceLocale(input.notes);
-    const id = await this.bookings.writeAsPatient(patientId, exclusionConflicts, (tx) =>
+    const id = await this.bookings.bookAsPatient(patientId, exclusionConflicts, (tx) =>
       this.create(tx, patientId, input, notesSourceLocale),
     );
     return this.detail(id, patientId);
