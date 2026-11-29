@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { aboutItem } from '@/modules/exam-results/exam-results.glossary.js';
+import { knownItem } from '@/modules/exam-results/exam-results.glossary.js';
 import { parseReferenceRange } from '@/modules/exam-results/reference-range.js';
 import { EXAMPLE_DOCTOR, EXAMPLE_PATIENT, SAMPLE_LAB } from '@/modules/seed/seed.data.js';
 import { UNKNOWN_ID } from './support/agenda.js';
@@ -48,7 +48,7 @@ const AMENDED_ITEMS = [{ ...ITEMS[0], value: 11.2, flag: 'low' }, ITEMS[1]];
 const detailed = (items: readonly (object | undefined)[]) =>
   items.map((item) => {
     const { name = '', referenceRange = null } = (item ?? {}) as { name?: string; referenceRange?: string | null };
-    return { ...item, range: parseReferenceRange(referenceRange), about: aboutItem(name) };
+    return { ...item, range: parseReferenceRange(referenceRange), about: knownItem(name, 'pt')?.about ?? null };
   });
 const SECRETS = /Hemoglobina|Leucócitos|Ausentes|Fígado|13\.8|11\.2/;
 

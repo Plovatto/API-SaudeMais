@@ -2,6 +2,7 @@ import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { bookingKinds, bookingStatuses } from '../../database/schema/bookings.js';
 import { nullableRef } from '../../docs/common-schemas.js';
+import { translatedOnRead } from '../content-translations/content-translations.model.js';
 import { registry } from '../../docs/registry.js';
 import { localized } from '../../lib/messages.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
@@ -50,7 +51,7 @@ const patientBookingSchema = registry.register(
     }),
     startsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:00:00.000Z' }),
     endsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:30:00.000Z' }),
-    notes: z.string().nullable().openapi({ description: 'Observações do paciente.' }),
+    notes: z.string().nullable().openapi({ description: `Observações do paciente.${translatedOnRead}` }),
     visitType: visitType.nullable().openapi({ description: 'Tipo de consulta; nulo em exames.' }),
     doctor: person.nullable().openapi({ description: 'Médico da consulta; nulo em exames.' }),
     specialty: doctorSchema.shape.specialty.nullable().openapi({ description: 'Especialidade; nula em exames.' }),

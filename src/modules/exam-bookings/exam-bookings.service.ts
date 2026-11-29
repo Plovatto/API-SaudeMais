@@ -1,11 +1,14 @@
 import type { Transaction } from '../../database/pg-client.js';
 import { conflictError, notFound, unprocessableField } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
+import type { Locale } from '../../lib/locale.js';
 import { civilPeriodIn, CLINIC_TIME_ZONE } from '../../lib/time.js';
 import { slotAt, slotDays } from '../../lib/time-slots.js';
 import { patientConflict } from '../bookings/bookings.messages.js';
 import { exceptOwn } from '../bookings/bookings.repository.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
+import { translateBookingTexts } from '../bookings/bookings.texts.js';
+import { detectSourceLocale, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import {
   examBookingNotFound,
   examConflicts,
@@ -38,6 +41,7 @@ export class ExamBookingsService {
   constructor(
     private readonly repository: ExamBookingsRepository,
     private readonly bookings: BookingsService,
+    private readonly freeText: FreeTextTranslator,
     private readonly clock: Clock,
   ) {}
 
@@ -69,8 +73,9 @@ export class ExamBookingsService {
   }
 
   async book(patientId: string, input: BookExamInput): Promise<ExamBooking> {
+    const notesSourceLocale = await detectSourceLocale(input.notes);
     const id = await this.bookings.writeAsPatient(patientId, exclusionConflicts, (tx) =>
-      this.create(tx, patientId, input),
+      this.create(tx, patientId, input, notesSourceLocale),
     );
     return this.detail(id, patientId);
   }
@@ -78,7 +83,9 @@ export class ExamBookingsService {
   async detail(id: string, patientId: string): Promise<ExamBooking> {
     const exam = await this.repository.find(id, patientId, this.clock.now());
     if (!exam) throw notFound(examBookingNotFound);
-    return exam;
+    const [translated] = await translateBookingTexts(this.freeText, [exam]);
+    if (!translated) throw notFound(examBookingNotFound);
+    return translated;
   }
 
   async cancel(id: string, patientId: string, { startsAt }: CancelExamInput): Promise<ExamBooking> {
@@ -109,7 +116,12 @@ export class ExamBookingsService {
     return this.detail(id, patientId);
   }
 
-  private async create(tx: Transaction, patientId: string, { unitId, examTypeId, notes, ...input }: BookExamInput) {
+  private async create(
+    tx: Transaction,
+    patientId: string,
+    { unitId, examTypeId, notes, ...input }: BookExamInput,
+    notesSourceLocale: Locale | null,
+  ) {
     const now = this.clock.now();
     await this.bookings.ensureActiveLimit(tx, patientId, 'exam', now);
     const offer = { unitId, examTypeId };
@@ -123,6 +135,7 @@ export class ExamBookingsService {
       patientId,
       startsAt,
       notes: notes || null,
+      notesSourceLocale: notes ? notesSourceLocale : null,
       now,
     });
   }

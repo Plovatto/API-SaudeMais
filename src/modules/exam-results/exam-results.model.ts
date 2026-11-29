@@ -1,6 +1,7 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { resultStatuses } from '../../database/schema/exam-results.js';
+import { translatedOnRead } from '../content-translations/content-translations.model.js';
 import { registry } from '../../docs/registry.js';
 import { paginatedSchema } from '../../lib/pagination.js';
 import { uuidParam } from '../../lib/params.js';
@@ -13,6 +14,15 @@ export const bookingParams = z.strictObject({ bookingId: uuidParam });
 export const patientParams = z.strictObject({ patientId: uuidParam });
 
 const itemViewSchema = resultItemSchema.extend({
+  name: z.string().openapi({
+    description: `Nome do item. Itens do dicionário de analitos vêm com o nome no idioma da requisição; os demais seguem a regra de texto livre.${translatedOnRead}`,
+    example: 'Hemoglobina',
+  }),
+  referenceRange: z.string().nullable().openapi({
+    description:
+      'Faixa de referência com os números escritos no formato do idioma da requisição (`12,0 a 16,0` em pt, `12.0 to 16.0` em en); textos que não são faixa numérica vêm como o laboratório enviou.',
+    example: '12,0 a 16,0',
+  }),
   range: z
     .object({ low: z.number(), high: z.number() })
     .nullable()
@@ -21,7 +31,8 @@ const itemViewSchema = resultItemSchema.extend({
       example: { low: 12, high: 16 },
     }),
   about: z.string().nullable().openapi({
-    description: 'Explicação em linguagem simples do que o item mede; nula quando o item não está no glossário.',
+    description:
+      'Explicação em linguagem simples do que o item mede, no idioma da requisição; nula quando o item não está no dicionário de analitos.',
     example: 'Proteína dentro dos glóbulos vermelhos que carrega o oxigênio. Quando está baixa, pode indicar anemia.',
   }),
 });

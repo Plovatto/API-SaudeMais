@@ -9,6 +9,9 @@ import { boundedText } from '../../lib/text.js';
 import { translationLanguages } from '../../translation/index.js';
 import { sameLanguages, translationInRequestLocale } from './content-translations.messages.js';
 
+export const translatedOnRead =
+  ' Vem no idioma da requisição (`Accept-Language`): texto escrito em outro idioma chega com tradução automática feita no próprio servidor (uma tradução revisada vence a automática) ou, se a tradução não estiver disponível, no original.';
+
 export const localeSchema = z.enum(locales).openapi({ description: 'Idioma: `pt` ou `en`.', example: 'en' });
 
 type TextFields = Record<string, z.ZodType<string | null, string | null>>;

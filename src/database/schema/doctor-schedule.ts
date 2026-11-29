@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, foreignKey, pgTable, primaryKey, smallint, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, foreignKey, pgTable, primaryKey, smallint, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { timestamptz, uuidv7Id } from './columns.js';
 import { doctorProfiles } from './doctor-profiles.js';
+import { detectedLocaleColumn, sourceLocaleCheck } from './locales.js';
 
 export const doctorScheduleDays = pgTable(
   'doctor_schedule_days',
@@ -45,9 +46,13 @@ export const MAX_TIME_OFF_REASON = 80;
 export const doctorTimeOff = pgTable(
   'doctor_time_off',
   {
+    id: uuid('id')
+      .notNull()
+      .default(sql`uuidv7()`),
     doctorId: uuid('doctor_id').notNull(),
     date: date('date', { mode: 'string' }).notNull(),
     reason: text('reason'),
+    sourceLocale: detectedLocaleColumn('source_locale'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (table) => [
@@ -57,6 +62,9 @@ export const doctorTimeOff = pgTable(
       columns: [table.doctorId],
       foreignColumns: [doctorProfiles.userId],
     }).onDelete('cascade'),
+    unique('doctor_time_off_id_key').on(table.id),
     check('doctor_time_off_reason_check', sql.raw(`char_length(reason) between 1 and ${MAX_TIME_OFF_REASON}`)),
+    sourceLocaleCheck('doctor_time_off'),
+    check('doctor_time_off_source_locales_check', sql`reason is not null or source_locale is null`),
   ],
 );

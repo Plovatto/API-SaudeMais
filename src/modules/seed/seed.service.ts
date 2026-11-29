@@ -175,6 +175,7 @@ export class SeedService {
       doctorId,
       date: civilDate(sampleDay(now, SAMPLE_TIME_OFF.dayOffset)),
       reason: SAMPLE_TIME_OFF.reason,
+      sourceLocale: SAMPLE_TIME_OFF.sourceLocale,
       createdAt: now,
     });
   }

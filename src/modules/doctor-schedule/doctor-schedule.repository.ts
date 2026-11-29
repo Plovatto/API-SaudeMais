@@ -5,6 +5,7 @@ import { specialties, unitHours, units } from '../../database/schema/catalog.js'
 import { appointmentDuration, doctorProfiles, type AppointmentDuration } from '../../database/schema/doctor-profiles.js';
 import { doctorScheduleDays, doctorScheduleRanges, doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
+import type { Locale } from '../../lib/locale.js';
 import { civilPeriodIn, CLINIC_TIME_ZONE } from '../../lib/time.js';
 import { WEEKDAYS } from '../../lib/week.js';
 import type {
@@ -29,6 +30,7 @@ interface BlockRequest {
   doctorId: string;
   date: string;
   reason: string | null;
+  sourceLocale: Locale | null;
   actor: Actor;
   now: Date;
 }
@@ -41,7 +43,14 @@ interface UnblockRequest {
 
 type Replaced = Duration & { unitHours: UnitHour[] };
 
-const timeOffColumns = { date: doctorTimeOff.date, reason: doctorTimeOff.reason };
+const timeOffColumns = {
+  id: doctorTimeOff.id,
+  date: doctorTimeOff.date,
+  reason: doctorTimeOff.reason,
+  sourceLocale: doctorTimeOff.sourceLocale,
+};
+
+export type StoredTimeOff = TimeOff & { id: string; sourceLocale: Locale | null };
 
 export class DoctorScheduleRepository {
   constructor(private readonly db: Database) {}
@@ -125,7 +134,7 @@ export class DoctorScheduleRepository {
     });
   }
 
-  timeOff(doctorId: string, since: string): Promise<TimeOff[] | undefined> {
+  timeOff(doctorId: string, since: string): Promise<StoredTimeOff[] | undefined> {
     return this.db.transaction(async (tx) => {
       const [profile] = await tx
         .select({ userId: doctorProfiles.userId })
@@ -140,12 +149,19 @@ export class DoctorScheduleRepository {
     }, readSnapshot);
   }
 
-  block({ doctorId, date, reason, actor, now }: BlockRequest): Promise<CreatedTimeOff | 'missing' | 'exists'> {
+  block({
+    doctorId,
+    date,
+    reason,
+    sourceLocale,
+    actor,
+    now,
+  }: BlockRequest): Promise<(CreatedTimeOff & StoredTimeOff) | 'missing' | 'exists'> {
     return this.db.transaction(async (tx) => {
       if (!(await lockProfile(tx, doctorId))) return 'missing';
       const [created] = await tx
         .insert(doctorTimeOff)
-        .values({ doctorId, date, reason, createdAt: now })
+        .values({ doctorId, date, reason, sourceLocale, createdAt: now })
         .onConflictDoNothing()
         .returning(timeOffColumns);
       if (!created) return 'exists';

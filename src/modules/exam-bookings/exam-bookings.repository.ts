@@ -2,6 +2,8 @@ import { and, eq, gt, lt, sql, type SQL } from 'drizzle-orm';
 import { readSnapshot, type Database, type Transaction } from '../../database/pg-client.js';
 import { bookings } from '../../database/schema/bookings.js';
 import { examTypes, unitExamOffers, units } from '../../database/schema/catalog.js';
+import { users } from '../../database/schema/users.js';
+import type { Locale } from '../../lib/locale.js';
 import type { SlotRequest } from '../../lib/time-slots.js';
 import {
   actionsAt,
@@ -13,6 +15,7 @@ import {
   splitActions,
   viewOf,
 } from '../bookings/bookings.repository.js';
+import type { Untranslated } from '../bookings/bookings.texts.js';
 import { hoursOf } from '../doctor-schedule/doctor-schedule.repository.js';
 import { slotPolicy } from '../doctors/doctors.repository.js';
 import { newPublicCode } from './exam-bookings.code.js';
@@ -47,6 +50,7 @@ interface NewExam extends Offer {
   startsAt: Date;
   endsAt: Date;
   notes: string | null;
+  notesSourceLocale: Locale | null;
   now: Date;
 }
 
@@ -159,7 +163,7 @@ export class ExamBookingsRepository {
     return row;
   }
 
-  find(id: string, patientId: string, now: Date): Promise<ExamBooking | undefined> {
+  find(id: string, patientId: string, now: Date): Promise<Untranslated<ExamBooking> | undefined> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({
@@ -169,6 +173,7 @@ export class ExamBookingsRepository {
           startsAt: bookings.startsAt,
           endsAt: bookings.endsAt,
           notes: bookings.notes,
+          notesLocale: bookings.notesSourceLocale,
           examType: {
             id: examTypes.id,
             name: examTypes.name,
@@ -180,18 +185,21 @@ export class ExamBookingsRepository {
           cancellation: cancellationColumns,
           createdAt: bookings.createdAt,
           rescheduleCount: bookings.rescheduleCount,
+          patientName: users.fullName,
         })
         .from(bookings)
         .innerJoin(units, eq(units.id, bookings.unitId))
         .innerJoin(examTypes, eq(examTypes.id, bookings.examTypeId))
+        .innerJoin(users, eq(users.id, bookings.patientId))
         .where(examWith(id, patientId));
       if (!row) return undefined;
-      const { view, actions } = splitActions(row, 'exam', await actionsAt(tx, now));
+      const { patientName, ...exam } = row;
+      const { view, actions } = splitActions(exam, 'exam', await actionsAt(tx, now));
+      const { booking, locales } = viewOf(view);
       return {
-        ...viewOf(view),
-        createdAt: row.createdAt.toISOString(),
-        actions,
-        events: await eventsOf(tx, id),
+        booking: { ...booking, createdAt: row.createdAt.toISOString(), actions, events: await eventsOf(tx, id) },
+        locales,
+        names: [patientName],
       };
     }, readSnapshot);
   }

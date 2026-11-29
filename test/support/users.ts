@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { expect, vi } from 'vitest';
 import type { Database } from '@/database/pg-client.js';
+import type { ModulesDeps } from '@/modules/index.js';
 import { loginSchema, normalizeEmail } from '@/modules/users/user.model.js';
 import type { UserService } from '@/modules/users/user.service.js';
 import { buildTestApp, mailboxOf, type Mailbox } from './build-test-app.js';
@@ -15,10 +16,10 @@ export const as = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 export const anyText = expect.any(String) as unknown;
 
-export async function buildUsersApp() {
+export async function buildUsersApp(deps: Partial<ModulesDeps> = {}) {
   const db = await createTestDb();
   const clock = fixedClock(START);
-  const { app, modules, mailer, mail } = buildTestApp({}, { db, clock });
+  const { app, modules, mailer, mail } = buildTestApp({}, { db, clock, ...deps });
   return { app, db, clock, modules, mailer, mail, auth: modules.users.service };
 }
 

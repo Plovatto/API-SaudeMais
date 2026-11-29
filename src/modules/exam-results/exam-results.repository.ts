@@ -7,16 +7,22 @@ import { recordAudit, type Actor } from '../../lib/audit.js';
 import { pageOf, type Page, type Pagination } from '../../lib/pagination.js';
 import { DAY } from '../../lib/time.js';
 import { hasResult, placeColumns } from '../bookings/bookings.repository.js';
-import { aboutItem } from './exam-results.glossary.js';
 import type { ExamResult, ExamResultVersion, ResultItemView } from './exam-results.model.js';
 import { parseReferenceRange } from './reference-range.js';
 
 const REVIEW_WINDOW = 30 * DAY;
 
-const describeItem = (item: ResultPayloadItem): ResultItemView => ({
+export type StoredItem = Omit<ResultItemView, 'about'>;
+export type StoredVersion = Omit<ExamResultVersion, 'items'> & { items: StoredItem[] | null };
+export type StoredResult = Omit<ExamResult, 'current' | 'previous'> & {
+  resultId: string;
+  current: StoredVersion;
+  previous: StoredVersion[];
+};
+
+const describeItem = (item: ResultPayloadItem): StoredItem => ({
   ...item,
   range: parseReferenceRange(item.referenceRange),
-  about: aboutItem(item.name),
 });
 
 const resultColumns = {
@@ -66,7 +72,7 @@ async function versionsOf(tx: Transaction, resultIds: string[]) {
     .from(examResultVersions)
     .where(inArray(examResultVersions.resultId, resultIds))
     .orderBy(desc(examResultVersions.version));
-  const byResult = new Map<string, ExamResultVersion[]>();
+  const byResult = new Map<string, StoredVersion[]>();
   for (const { resultId, issuedAt, receivedAt, payload, ...version } of rows) {
     const { items, report = null } = payload;
     const versions = byResult.get(resultId) ?? [];
@@ -82,13 +88,13 @@ async function versionsOf(tx: Transaction, resultIds: string[]) {
   return byResult;
 }
 
-async function readResults(tx: Transaction, rows: ResultRow[], actor: Actor): Promise<ExamResult[]> {
+async function readResults(tx: Transaction, rows: ResultRow[], actor: Actor): Promise<StoredResult[]> {
   if (rows.length === 0) return [];
   const versions = await versionsOf(
     tx,
     rows.map((row) => row.resultId),
   );
-  const results: ExamResult[] = [];
+  const results: StoredResult[] = [];
   for (const { resultId, startsAt, ...booking } of rows) {
     const [current, ...previous] = versions.get(resultId) ?? [];
     if (!current) throw new Error(`Exam result ${resultId} has no version`);
@@ -99,7 +105,7 @@ async function readResults(tx: Transaction, rows: ResultRow[], actor: Actor): Pr
       entityId: resultId,
       metadata: { bookingId: booking.id, version: current.version },
     });
-    results.push({ booking: { ...booking, startsAt: startsAt.toISOString() }, current, previous });
+    results.push({ resultId, booking: { ...booking, startsAt: startsAt.toISOString() }, current, previous });
   }
   return results;
 }
@@ -109,7 +115,7 @@ async function resultsPage(
   ofPatient: SQL,
   pagination: Pagination,
   actor: Actor,
-): Promise<Page<ExamResult>> {
+): Promise<Page<StoredResult>> {
   const page = await pageOf(resultsQuery(tx, ofPatient), pagination, () =>
     tx.$count(bookings, and(ofPatient, hasResult)),
   );
@@ -119,7 +125,7 @@ async function resultsPage(
 export class ExamResultsRepository {
   constructor(private readonly db: Database) {}
 
-  patientResult(bookingId: string, actor: Actor): Promise<ExamResult | undefined> {
+  patientResult(bookingId: string, actor: Actor): Promise<StoredResult | undefined> {
     return this.db.transaction(async (tx) => {
       const rows = await resultsQuery(tx, and(eq(bookings.id, bookingId), eq(bookings.patientId, actor.actorId)));
       const [result] = await readResults(tx, rows, actor);
@@ -127,7 +133,7 @@ export class ExamResultsRepository {
     });
   }
 
-  patientResults(pagination: Pagination, actor: Actor): Promise<Page<ExamResult>> {
+  patientResults(pagination: Pagination, actor: Actor): Promise<Page<StoredResult>> {
     return this.db.transaction(async (tx) => {
       return resultsPage(tx, eq(bookings.patientId, actor.actorId), pagination, actor);
     });
@@ -138,7 +144,7 @@ export class ExamResultsRepository {
     pagination: Pagination,
     actor: Actor,
     now: Date,
-  ): Promise<Page<ExamResult> | undefined> {
+  ): Promise<Page<StoredResult> | undefined> {
     return this.db.transaction(async (tx) => {
       if ((await tx.$count(bookings, examReviewWith(actor.actorId, patientId, now))) === 0) return undefined;
       return resultsPage(tx, eq(bookings.patientId, patientId), pagination, actor);

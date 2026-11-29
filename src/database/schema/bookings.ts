@@ -3,6 +3,7 @@ import { boolean, check, foreignKey, index, pgTable, smallint, text, unique, uui
 import { settings, specialties, unitExamOffers, units } from './catalog.js';
 import { isOneOf, timestamps, timestamptz, uuidv7Id } from './columns.js';
 import { doctorProfiles } from './doctor-profiles.js';
+import { detectedLocaleColumn, sourceLocaleCheck } from './locales.js';
 import { users } from './users.js';
 
 export const bookingKinds = ['appointment', 'exam'] as const;
@@ -38,9 +39,11 @@ export const bookings = pgTable(
     endsAt: timestamptz('ends_at').notNull(),
     status: text('status', { enum: bookingStatuses }).notNull(),
     notes: text('notes'),
+    notesSourceLocale: detectedLocaleColumn('notes_source_locale'),
     rescheduleCount: smallint('reschedule_count').notNull().default(0),
     lateCancellation: boolean('late_cancellation').notNull().default(false),
     cancelReason: text('cancel_reason'),
+    cancelReasonSourceLocale: detectedLocaleColumn('cancel_reason_source_locale'),
     cancelledByRole: text('cancelled_by_role', { enum: cancellerRoles }),
     cancelledBy: uuid('cancelled_by'),
     cancelledAt: timestamptz('cancelled_at'),
@@ -93,6 +96,12 @@ export const bookings = pgTable(
     check('bookings_cancelled_by_role_check', isOneOf('cancelled_by_role', cancellerRoles)),
     check('bookings_notes_check', sql`char_length(notes) <= 500`),
     check('bookings_cancel_reason_check', sql`char_length(cancel_reason) <= 500`),
+    sourceLocaleCheck('bookings', 'notes_source_locale'),
+    sourceLocaleCheck('bookings', 'cancel_reason_source_locale'),
+    check(
+      'bookings_source_locales_check',
+      sql`(notes is not null or notes_source_locale is null) and (cancel_reason is not null or cancel_reason_source_locale is null)`,
+    ),
     check('bookings_reschedule_count_check', sql`reschedule_count between 0 and 10`),
     check('bookings_public_code_check', sql`public_code ~ '^EX-[0-9A-HJKMNP-TV-Z]{6}$'`),
     check('bookings_lane_check', sql`lane between 1 and 50`),

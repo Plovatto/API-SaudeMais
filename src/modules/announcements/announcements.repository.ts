@@ -4,7 +4,7 @@ import { announcements } from '../../database/schema/announcements.js';
 import type { Role } from '../../database/schema/users.js';
 import type { Locale } from '../../lib/locale.js';
 import { pageOf, type Page } from '../../lib/pagination.js';
-import { localizeRows, withTranslationDetails } from '../content-translations/content-translations.repository.js';
+import { withTranslationDetails } from '../content-translations/content-translations.repository.js';
 import {
   MAX_VISIBLE_ANNOUNCEMENTS,
   type Announcement,
@@ -79,7 +79,7 @@ export class AnnouncementsRepository {
     return { ...result, items: await withTranslationDetails(this.db, 'announcement', items, locale) };
   }
 
-  async visible(role: Role, now: Date, locale: Locale): Promise<VisibleAnnouncement[]> {
+  async visible(role: Role, now: Date): Promise<(VisibleAnnouncement & Pick<Row, 'sourceLocale'>)[]> {
     const rows = await this.db
       .select({
         id: announcements.id,
@@ -98,8 +98,7 @@ export class AnnouncementsRepository {
         desc(announcements.id),
       )
       .limit(MAX_VISIBLE_ANNOUNCEMENTS);
-    const localized = await localizeRows(this.db, 'announcement', rows, locale);
-    return localized.map((row) => ({
+    return rows.map((row) => ({
       ...row,
       startsAt: row.startsAt.toISOString(),
       endsAt: row.endsAt?.toISOString() ?? null,

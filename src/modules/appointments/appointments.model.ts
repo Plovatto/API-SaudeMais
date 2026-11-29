@@ -8,6 +8,7 @@ import {
   visitTypes,
 } from '../../database/schema/bookings.js';
 import { nullableRef } from '../../docs/common-schemas.js';
+import { translatedOnRead } from '../content-translations/content-translations.model.js';
 import { registry } from '../../docs/registry.js';
 import { localized, translate, type Message } from '../../lib/messages.js';
 import { uuidParam } from '../../lib/params.js';
@@ -170,7 +171,10 @@ export const cancellationSchema = z
       description: 'Quem cancelou: paciente, médico, administrador (desativação) ou sistema.',
       example: 'patient',
     }),
-    reason: z.string().nullable().openapi({ description: 'Motivo informado; obrigatório quando o médico cancela.' }),
+    reason: z
+      .string()
+      .nullable()
+      .openapi({ description: `Motivo informado; obrigatório quando o médico cancela.${translatedOnRead}` }),
     late: z.boolean().openapi({ description: 'Se o paciente cancelou uma confirmada dentro da janela da política.' }),
     cancelledAt: z.iso.datetime(),
   })
@@ -270,7 +274,10 @@ export const appointmentSchema = registry.register(
     visitType,
     startsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:00:00.000Z' }),
     endsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:30:00.000Z' }),
-    notes: z.string().nullable().openapi({ description: 'Observações do paciente; só ele e o médico veem.' }),
+    notes: z
+      .string()
+      .nullable()
+      .openapi({ description: `Observações do paciente; só ele e o médico veem.${translatedOnRead}` }),
     patient: person,
     doctor: person.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', fullName: 'Dr. Carlos Mendes' } }),
     specialty: doctorSchema.shape.specialty,

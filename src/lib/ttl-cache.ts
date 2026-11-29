@@ -23,6 +23,15 @@ export class TtlCache<V> {
     return value;
   }
 
+  has(key: string): boolean {
+    const cached = this.entries.get(key);
+    return cached !== undefined && cached.expiresAt > this.clock.now().getTime();
+  }
+
+  set(key: string, value: V): void {
+    this.store(key, value);
+  }
+
   delete(key: string): void {
     this.version += 1;
     this.entries.delete(key);

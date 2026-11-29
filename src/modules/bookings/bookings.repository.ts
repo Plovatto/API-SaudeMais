@@ -15,18 +15,25 @@ import {
 import { settings, specialties, units } from '../../database/schema/catalog.js';
 import { examResults } from '../../database/schema/exam-results.js';
 import { users } from '../../database/schema/users.js';
+import type { Locale } from '../../lib/locale.js';
 import { readSettings } from '../../lib/settings.js';
 import { HOUR, isoOrNull, type DayRange } from '../../lib/time.js';
+import type { TextLocales } from './bookings.texts.js';
 import { bookingActions, type BookingActions, type PolicySettings, type PolicySubject } from './booking-policy.js';
 
 export type BookingSide = 'patient' | 'doctor';
 
 export type Outcome = Extract<BookingStatus, 'completed' | 'no_show'>;
 
+export interface CancelReason {
+  text: string;
+  locale: Locale;
+}
+
 export interface Canceller {
   role: CancellerRole;
   userId: string | null;
-  reason?: string | null;
+  reason?: CancelReason | null;
 }
 
 export interface ChangedBooking {
@@ -72,6 +79,7 @@ export const placeColumns = {
 export const cancellationColumns = {
   byRole: bookings.cancelledByRole,
   reason: bookings.cancelReason,
+  reasonLocale: bookings.cancelReasonSourceLocale,
   late: bookings.lateCancellation,
   cancelledAt: bookings.cancelledAt,
 };
@@ -82,6 +90,7 @@ export const bookingColumns = (now: Date) => ({
   startsAt: bookings.startsAt,
   endsAt: bookings.endsAt,
   notes: bookings.notes,
+  notesLocale: bookings.notesSourceLocale,
   ...placeColumns,
   cancellation: cancellationColumns,
 });
@@ -89,6 +98,7 @@ export const bookingColumns = (now: Date) => ({
 interface CancellationRow {
   byRole: CancellerRole | null;
   reason: string | null;
+  reasonLocale: Locale | null;
   late: boolean;
   cancelledAt: Date | null;
 }
@@ -97,13 +107,19 @@ function cancellationOf({ byRole, reason, late, cancelledAt }: CancellationRow) 
   return byRole && cancelledAt ? { byRole, reason, late, cancelledAt: cancelledAt.toISOString() } : null;
 }
 
-export function viewOf<T extends { startsAt: Date; endsAt: Date; cancellation: CancellationRow }>(row: T) {
-  const { startsAt, endsAt, cancellation, ...rest } = row;
+export function viewOf<
+  T extends { startsAt: Date; endsAt: Date; notesLocale: Locale | null; cancellation: CancellationRow },
+>(row: T) {
+  const { startsAt, endsAt, notesLocale, cancellation, ...rest } = row;
+  const locales: TextLocales = { notes: notesLocale, cancelReason: cancellation.reasonLocale };
   return {
-    ...rest,
-    startsAt: startsAt.toISOString(),
-    endsAt: endsAt.toISOString(),
-    cancellation: cancellationOf(cancellation),
+    booking: {
+      ...rest,
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      cancellation: cancellationOf(cancellation),
+    },
+    locales,
   };
 }
 
@@ -306,7 +322,8 @@ export function cancelActiveFuture(
       cancelledByRole: role,
       cancelledBy: userId,
       cancelledAt: now,
-      cancelReason: reason,
+      cancelReason: reason?.text ?? null,
+      cancelReasonSourceLocale: reason?.locale ?? null,
       lateCancellation: role === 'patient' ? isLateCancellation(now) : false,
     },
     where: and(isActiveFuture(now), scope),

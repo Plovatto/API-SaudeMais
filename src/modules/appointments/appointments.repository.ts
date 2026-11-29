@@ -6,6 +6,7 @@ import { specialties, units } from '../../database/schema/catalog.js';
 import { doctorProfiles } from '../../database/schema/doctor-profiles.js';
 import { healthMetrics } from '../../database/schema/health-metrics.js';
 import { users, type Role } from '../../database/schema/users.js';
+import type { Locale } from '../../lib/locale.js';
 import { doctorActions } from '../bookings/booking-policy.js';
 import {
   actionsAt,
@@ -17,6 +18,7 @@ import {
   viewOf,
   type BookingSide,
 } from '../bookings/bookings.repository.js';
+import type { Untranslated } from '../bookings/bookings.texts.js';
 import { slotContext, type SlotContext } from '../doctors/doctors.repository.js';
 import type { Appointment, HealthMetricsInput } from './appointments.model.js';
 
@@ -27,6 +29,7 @@ interface NewAppointment {
   startsAt: Date;
   endsAt: Date;
   notes: string | null;
+  notesSourceLocale: Locale | null;
   now: Date;
 }
 
@@ -140,7 +143,7 @@ export class AppointmentsRepository {
     return { ...place, side: patientId === viewer.userId ? 'patient' : 'doctor' };
   }
 
-  find(id: string, viewer: Viewer, now: Date): Promise<Appointment | undefined> {
+  find(id: string, viewer: Viewer, now: Date): Promise<Untranslated<Appointment> | undefined> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({
@@ -160,13 +163,18 @@ export class AppointmentsRepository {
       if (!row) return undefined;
       const isPatient = row.patient.id === viewer.userId;
       const { view, actions } = splitActions(row, 'appointment', isPatient ? await actionsAt(tx, now) : () => null);
+      const { booking, locales } = viewOf(view);
       return {
-        ...viewOf(view),
-        createdAt: row.createdAt.toISOString(),
-        patientActions: actions,
-        doctorActions: isPatient ? null : doctorActions(row, now),
-        metrics: await latestMetrics(tx, eq(healthMetrics.bookingId, id)),
-        events: await eventsOf(tx, id),
+        booking: {
+          ...booking,
+          createdAt: row.createdAt.toISOString(),
+          patientActions: actions,
+          doctorActions: isPatient ? null : doctorActions(row, now),
+          metrics: await latestMetrics(tx, eq(healthMetrics.bookingId, id)),
+          events: await eventsOf(tx, id),
+        },
+        locales,
+        names: [row.patient.fullName, row.doctor.fullName],
       };
     }, readSnapshot);
   }

@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/database/migrate.js';
 import { createDb } from '@/database/pg-client.js';
 import { WEEKDAYS } from '@/lib/week.js';
+import { FreeTextTranslator } from '@/modules/content-translations/content-translations.free-text.js';
 import { DoctorScheduleRepository } from '@/modules/doctor-schedule/doctor-schedule.repository.js';
 import { DoctorScheduleService } from '@/modules/doctor-schedule/doctor-schedule.service.js';
 import { EXAMPLE_DOCTOR } from '@/modules/seed/seed.data.js';
+import { noneTranslator, TranslationService } from '@/translation/index.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
 import { fixedClock } from '../test/support/fixed-clock.js';
 import { createCleanPool } from './support/pg-test-pool.js';
@@ -74,9 +76,12 @@ describe('doctor schedule on PostgreSQL', () => {
   });
 
   it('blocks a day once when two requests race, answering TIME_OFF_EXISTS to the other', async () => {
+    const db = createDb(pool);
+    const clock = fixedClock(new Date('2026-11-20T12:00:00.000Z'));
     const service = new DoctorScheduleService(
-      new DoctorScheduleRepository(createDb(pool)),
-      fixedClock(new Date('2026-11-20T12:00:00.000Z')),
+      new DoctorScheduleRepository(db),
+      new FreeTextTranslator(db, new TranslationService(noneTranslator), clock),
+      clock,
     );
     const actor = { actorId: doctorId, ip: null };
 

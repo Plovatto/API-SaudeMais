@@ -8,4 +8,7 @@ export const DEFAULT_LOCALE: Locale = 'pt';
 
 export const sourceLocaleColumn = () => text('source_locale', { enum: locales }).notNull().default(DEFAULT_LOCALE);
 
-export const sourceLocaleCheck = (table: string) => check(`${table}_source_locale_check`, isOneOf('source_locale', locales));
+export const sourceLocaleCheck = (table: string, column = 'source_locale') =>
+  check(`${table}_${column}_check`, isOneOf(column, locales));
+
+export const detectedLocaleColumn = (name: string) => text(name, { enum: locales });

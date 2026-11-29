@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
-import type { createModules } from '@/modules/index.js';
+import type { createModules, ModulesDeps } from '@/modules/index.js';
 import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
 import { as, buildUsersApp, login, registerAndLogin, signUp } from './users.js';
 
@@ -28,8 +28,8 @@ export async function seedWithoutSampleBookings(modules: Pick<ReturnType<typeof 
   await modules.seed.service.seed();
 }
 
-export async function setupClinic() {
-  const context = await buildUsersApp();
+export async function setupClinic(deps: Partial<ModulesDeps> = {}) {
+  const context = await buildUsersApp(deps);
   await seedWithoutSampleBookings(context.modules);
   const patient = await registerAndLogin(context.app);
   const exampleLogin = await login(context.app, {
