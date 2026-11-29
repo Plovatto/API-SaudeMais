@@ -232,6 +232,13 @@
       "when": 1795962705054,
       "tag": "0032_attendance_confirmation",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795968233974,
+      "tag": "0033_targeted_announcements",
+      "breakpoints": true
     }
   ]
 }
