@@ -96,6 +96,16 @@ Códigos comuns a todas as rotas. Cada rota lista também os códigos específic
 | \`NOT_ELIGIBLE\` | 422 | O exame foi cancelado ou ainda não começou, então não recebe resultado |
 | \`ISSUED_IN_FUTURE\` | 422 | A data de emissão do resultado passa de 5 minutos à frente do relógio da API |
 | \`WRONG_RESULT_FORMAT\` | 422 | Exame laboratorial recebe \`items\`; exame de imagem, \`report\` |
+| \`INVALID_CERTIFICATE\` | 422 | O certificado da assinatura não foi emitido pela AC fixada, está malformado ou vale por mais de 1 dia |
+| \`SIGNER_MISMATCH\` | 422 | O titular do certificado não é o médico que emitiu o documento |
+| \`SIGNED_AT_OUT_OF_RANGE\` | 422 | O horário da assinatura está fora da validade do certificado, antes do pedido ou no futuro |
+| \`INVALID_SIGNATURE\` | 422 | A assinatura não confere com o resumo do documento |
+| \`ALREADY_SIGNED\` | 409 | O documento já foi assinado com outra assinatura |
+| \`CERTIFICATE_REUSED\` | 409 | O certificado já foi usado em outra assinatura |
+| \`DOCUMENT_REVOKED\` | 409 | O documento foi revogado e não pode mais ser assinado |
+| \`DOCUMENT_ALTERED\` | 409 | O conteúdo do documento não confere com o resumo pedido para assinatura |
+| \`SIGNATURE_PENDING\` | 409 | A receita de controle especial só pode ser baixada pelo paciente depois de assinada |
+| \`SIGNING_NOT_CONFIGURED\` | 503 | A API não tem a chave pública da AC de assinatura configurada |
 | \`ROUTE_NOT_FOUND\` | 404 | A rota ou o método não existe |
 | \`PAYLOAD_TOO_LARGE\` | 413 | O corpo passou de 100 KB |
 | \`TOO_MANY_REQUESTS\` | 429 | Muitas requisições do mesmo IP (300 por minuto) ou limite próprio da rota |
@@ -123,6 +133,10 @@ X-Api-Key: slab_<prefixo>_<segredo>
 \`\`\`
 
 \`GET /api/integrations/lab/worklist\` lista, só pelo código público, os exames do dia que aguardam resultado, e \`POST /api/integrations/lab/results\` publica o resultado de um deles. Reenviar o mesmo conteúdo não muda nada, e uma correção (\`amended\`) cria uma nova versão. Cada chave tem um limite próprio de 60 requisições por minuto.
+
+## Assinatura digital
+
+Receitas e atestados nascem com um pedido de assinatura. Um provedor de nuvem, simulado em demonstração pela AC Demonstração Saúde+ (\`npm run sign:simulate\`), usa uma chave de escopo \`signature\` (\`ssig_<prefixo>_<segredo>\`) para ler a fila em \`GET /api/integrations/signature/requests\` e enviar cada assinatura Ed25519 com o certificado em \`POST /api/integrations/signature/signatures\`. A API só aceita certificados assinados por uma das chaves públicas de \`SIGNATURE_CA_PUBLIC_KEYS\`; a chave privada da AC fica só com o provedor. A verificação pública recalcula o resumo SHA-256 do documento e confere a assinatura a cada consulta, então qualquer alteração no conteúdo aparece como assinatura inválida.
 
 ## Contas de exemplo
 

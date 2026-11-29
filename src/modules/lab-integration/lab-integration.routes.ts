@@ -4,6 +4,7 @@ import {
   errorResponse,
   exampleRestrictedResponse,
   forbiddenResponse,
+  invalidKeyResponse,
   notFoundResponse,
 } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
@@ -12,7 +13,7 @@ import { tags } from '../../docs/tags.js';
 import { paginationQuery } from '../../lib/pagination.js';
 import { idParams } from '../../lib/params.js';
 import { MINUTE } from '../../lib/time.js';
-import { clientOf, INVALID_API_KEY_MESSAGE } from '../../middleware/api-key.js';
+import { clientOf, INTEGRATION_LIMIT } from '../../middleware/api-key.js';
 import { noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { LabIntegrationController } from './lab-integration.controller.js';
@@ -35,15 +36,9 @@ import {
   worklistSchema,
 } from './lab-integration.model.js';
 
-const LAB_LIMIT = 60;
 const clientsPath = '/api/admin/integration-clients';
 const labPath = '/api/integrations/lab';
-const labLimitNote = `Limite: ${LAB_LIMIT} requisições por minuto por chave.`;
-
-const invalidKeyResponse = errorResponse('Chave de API ausente, inválida ou revogada (`INVALID_API_KEY`).', {
-  message: INVALID_API_KEY_MESSAGE,
-  code: 'INVALID_API_KEY',
-});
+const labLimitNote = `Limite: ${INTEGRATION_LIMIT} requisições por minuto por chave.`;
 
 documentOperation({
   method: 'get',
@@ -65,7 +60,7 @@ documentOperation({
   tag: tags.administration.name,
   summary: 'Criar integração',
   description:
-    'Cria um cliente de integração e gera a chave de API (`slab_`, 8 letras ou números do prefixo, `_` e 43 caracteres do segredo de 32 bytes). A chave completa aparece só nesta resposta: a API guarda apenas o hash SHA-256. A criação fica na auditoria. Limite: 120 requisições por minuto por IP.',
+    'Cria um cliente de integração e gera a chave de API do escopo `scope` (`slab_` para laboratório ou `ssig_` para assinatura, 8 letras ou números do prefixo, `_` e 43 caracteres do segredo de 32 bytes). A chave completa aparece só nesta resposta: a API guarda apenas o hash SHA-256. A criação fica na auditoria. Limite: 120 requisições por minuto por IP.',
   body: createClientSchema,
   success: { status: 201, description: 'Integração criada, com a chave.', schema: createdClientSchema },
   errors: { 403: exampleRestrictedResponse, 409: conflictResponse(clientConflicts.integration_clients_name_key) },
@@ -143,7 +138,7 @@ export function createLabIntegrationRouter({
   requireApiKey,
 }: LabIntegrationRouterDeps): Router {
   const adminLimit = limitRequests(120);
-  const labLimit = limitRequests(LAB_LIMIT, MINUTE, {
+  const labLimit = limitRequests(INTEGRATION_LIMIT, MINUTE, {
     keyGenerator: (req) => clientOf(req),
   });
   const adminOnly = [adminLimit, noStore, requireAuth, requireAdmin];

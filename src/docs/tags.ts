@@ -39,7 +39,7 @@ export const tags = {
   integrations: {
     name: 'Integrações',
     description:
-      'Rotas do laboratório parceiro, autenticadas pela chave de API no cabeçalho `X-Api-Key`: lista de exames que aguardam resultado e publicação de resultados. Não usam sessão nem devolvem dados pessoais.',
+      'Rotas do laboratório parceiro, autenticadas pela chave de API no cabeçalho `X-Api-Key`: lista de exames que aguardam resultado e publicação de resultados; e do provedor de assinatura digital: fila de documentos a assinar e envio das assinaturas. Não usam sessão nem devolvem dados pessoais.',
   },
   attendance: {
     name: 'Presença',
