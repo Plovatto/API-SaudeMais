@@ -15,6 +15,7 @@ import { createBookingsModule } from './bookings/index.js';
 import { createCatalogModule } from './catalog/index.js';
 import { createContentTranslationsModule } from './content-translations/index.js';
 import { createDoctorAgendaModule } from './doctor-agenda/index.js';
+import { createDoctorInsightsModule } from './doctor-insights/index.js';
 import { createDoctorScheduleModule } from './doctor-schedule/index.js';
 import { createDoctorsModule } from './doctors/index.js';
 import { createEmailNotificationsModule } from './email-notifications/index.js';
@@ -24,6 +25,7 @@ import { createLabIntegrationModule } from './lab-integration/index.js';
 import { createNotificationsModule } from './notifications/index.js';
 import { createPasswordResetModule } from './password-reset/index.js';
 import { createPatientBookingsModule } from './patient-bookings/index.js';
+import { createPatientChartModule } from './patient-chart/index.js';
 import { createSeedModule } from './seed/index.js';
 import { createSignUpModule } from './sign-up/index.js';
 import { createTranslationGlossaryModule } from './translation-glossary/index.js';
@@ -131,6 +133,13 @@ export function createModules(deps: ModulesDeps) {
     requireAuth: users.requireAuth,
     freeText,
   });
+  const patientChart = createPatientChartModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    freeText,
+  });
+  const doctorInsights = createDoctorInsightsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const adminHome = createAdminHomeModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const announcements = createAnnouncementsModule({
     db: deps.db,
@@ -194,6 +203,8 @@ export function createModules(deps: ModulesDeps) {
       doctorAgenda.router,
       labIntegration.router,
       examResults.router,
+      patientChart.router,
+      doctorInsights.router,
       notifications.routerFor(users.requireAuth),
       email.routerFor(users.requireAuth),
     ],

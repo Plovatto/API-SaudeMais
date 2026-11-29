@@ -104,7 +104,7 @@ interface CancellationRow {
   cancelledAt: Date | null;
 }
 
-function cancellationOf({ byRole, reason, late, cancelledAt }: CancellationRow) {
+export function cancellationOf({ byRole, reason, late, cancelledAt }: CancellationRow) {
   return byRole && cancelledAt ? { byRole, reason, late, cancelledAt: cancelledAt.toISOString() } : null;
 }
 
