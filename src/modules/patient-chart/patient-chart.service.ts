@@ -7,7 +7,7 @@ import type { FreeTextTranslator } from '../content-translations/content-transla
 import { invalidCursor, noCareLink } from './patient-chart.messages.js';
 import type { PatientSummary, TimelinePage, TimelineQuery } from './patient-chart.model.js';
 import type { PatientChartRepository } from './patient-chart.repository.js';
-import { decodeCursor, type TimelineRow } from './patient-chart.timeline.js';
+import { decodeCursor, type TimelineRow } from './patient-chart.keyset.js';
 
 const forbidden = () => new AppError(403, noCareLink.code, noCareLink.message);
 
@@ -41,9 +41,13 @@ export class PatientChartService {
   }
 
   private async translate(rows: readonly TimelineRow[]) {
-    const pending = rows.flatMap((row) => (row.text ? [row.text] : []));
-    const texts = await this.freeText.translate(pending.map(({ source }) => source));
-    const translated = new Map(pending.map((text, index) => [text, texts[index] ?? null]));
-    return rows.map(({ entry, text }) => (text ? text.apply(translated.get(text) ?? null) : entry));
+    const translated = await this.freeText.translate(rows.flatMap((row) => row.texts?.sources ?? []));
+    let offset = 0;
+    return rows.map(({ entry, texts }) => {
+      if (!texts) return entry;
+      const slice = translated.slice(offset, offset + texts.sources.length);
+      offset += texts.sources.length;
+      return texts.apply(slice);
+    });
   }
 }

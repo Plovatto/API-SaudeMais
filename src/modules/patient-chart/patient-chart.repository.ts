@@ -10,7 +10,8 @@ import { metricColumns } from '../appointments/appointments.repository.js';
 import { countWhere } from '../bookings/bookings.repository.js';
 import { patientMetrics } from '../patient-bookings/patient-bookings.repository.js';
 import { CARE_LINK_DAYS, METRIC_SERIES } from './patient-chart.model.js';
-import { readTimeline, type TimelineCursor } from './patient-chart.timeline.js';
+import type { TimelineCursor } from './patient-chart.keyset.js';
+import { readTimeline } from './patient-chart.timeline.js';
 import { shownName } from '../users/user.repository.js';
 
 type ChartSection = 'summary' | 'timeline';

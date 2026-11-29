@@ -1,99 +1,27 @@
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
-import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
-import type { Transaction } from '../../database/pg-client.js';
+import { and, eq, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { bookings, effectiveStatus, type VisitType } from '../../database/schema/bookings.js';
 import { examTypes, specialties, units } from '../../database/schema/catalog.js';
 import { examResults, examResultVersions } from '../../database/schema/exam-results.js';
 import { healthMetrics } from '../../database/schema/health-metrics.js';
 import { users } from '../../database/schema/users.js';
-import type { Locale } from '../../lib/locale.js';
 import { isoOrNull } from '../../lib/time.js';
 import { metricColumns } from '../appointments/appointments.repository.js';
 import { cancellationColumns, cancellationOf, hasResult } from '../bookings/bookings.repository.js';
 import { catalogName } from '../catalog/catalog.names.js';
-import type { FreeText } from '../content-translations/content-translations.free-text.js';
-import { timelineTypes, type EntryOf, type TimelineEntry, type TimelineType } from './patient-chart.model.js';
-
-export interface TimelineCursor {
-  at: string;
-  type: TimelineType;
-  key: string;
-}
-
-export interface TimelineScope {
-  tx: Transaction;
-  patientId: string;
-  doctorId: string;
-  now: Date;
-  locale: Locale;
-  after: TimelineCursor | undefined;
-  limit: number;
-}
-
-export interface TimelineRow<E extends TimelineEntry = TimelineEntry> {
-  entry: E;
-  cursor: TimelineCursor;
-  text?: { source: FreeText; apply: (text: string | null) => E };
-}
-
-export interface TimelineProvider<T extends TimelineType = TimelineType> {
-  type: T;
-  read(scope: TimelineScope): Promise<TimelineRow<EntryOf<T>>[]>;
-}
-
-const AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
-const KEY_PATTERN = /^[0-9a-z.-]{1,80}$/;
-
-const rankOf = (type: TimelineType) => timelineTypes.indexOf(type);
-
-const isType = (value: unknown): value is TimelineType => timelineTypes.some((type) => type === value);
-
-export function encodeCursor({ at, type, key }: TimelineCursor): string {
-  return Buffer.from(JSON.stringify([at, type, key])).toString('base64url');
-}
-
-export function decodeCursor(value: string): TimelineCursor | undefined {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
-  } catch {
-    return undefined;
-  }
-  if (!Array.isArray(parsed) || parsed.length !== 3) return undefined;
-  const [at, type, key] = parsed as unknown[];
-  if (typeof at !== 'string' || !AT_PATTERN.test(at) || Number.isNaN(Date.parse(at))) return undefined;
-  if (!isType(type) || typeof key !== 'string' || !KEY_PATTERN.test(key)) return undefined;
-  return { at, type, key };
-}
-
-const atKeyOf = (at: AnyPgColumn) =>
-  sql<string>`to_char(${at} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
-
-function afterCursor(type: TimelineType, at: AnyPgColumn, key: SQL, cursor: TimelineCursor | undefined) {
-  if (!cursor) return undefined;
-  const cursorAt = sql`${cursor.at}::timestamptz`;
-  const rank = rankOf(type);
-  const cursorRank = rankOf(cursor.type);
-  if (rank > cursorRank) return sql`${at} <= ${cursorAt}`;
-  if (rank < cursorRank) return sql`${at} < ${cursorAt}`;
-  return sql`(${at}, ${key}) < (${cursorAt}, ${cursor.key} collate "C")`;
-}
-
-function ordered(type: TimelineType, at: AnyPgColumn, key: SQL, cursor: TimelineCursor | undefined) {
-  return {
-    sortColumns: { atKey: atKeyOf(at), key: sql<string>`${key}` },
-    after: afterCursor(type, at, key, cursor),
-    orderBy: [desc(at), sql`${key} desc`] as const,
-  };
-}
-
-const idKey = (column: AnyPgColumn) => sql`${column}::text collate "C"`;
-
-const cursorOf = (type: TimelineType, row: { atKey: string; key: string }): TimelineCursor => ({
-  at: row.atKey,
-  type,
-  key: row.key,
-});
+import { careRecordProviders } from './patient-chart.care-records.js';
+import type { EntryOf } from './patient-chart.model.js';
+import {
+  compare,
+  cursorOf,
+  encodeCursor,
+  idKey,
+  ordered,
+  type AnyProvider,
+  type TimelineProvider,
+  type TimelineRow,
+  type TimelineScope,
+} from './patient-chart.keyset.js';
 
 const timelineDoctors = alias(users, 'timeline_doctors');
 
@@ -133,16 +61,18 @@ const appointmentProvider: TimelineProvider<'appointment'> = {
         entry,
         cursor: cursorOf('appointment', { atKey, key }),
         ...(entry.cancellation?.reason && {
-          text: {
-            source: {
+          texts: {
+            sources: [
+              {
               entity: 'booking' as const,
               id: row.id,
               field: 'cancel_reason',
               text: entry.cancellation.reason,
               sourceLocale: cancellation.reasonLocale,
-              protectedTerms: [row.doctor.fullName],
-            },
-            apply: (reason: string | null): EntryOf<'appointment'> => ({
+                protectedTerms: [row.doctor.fullName],
+              },
+            ],
+            apply: ([reason = null]: readonly (string | null)[]): EntryOf<'appointment'> => ({
               ...entry,
               cancellation: entry.cancellation && { ...entry.cancellation, reason },
             }),
@@ -238,16 +168,13 @@ const metricProvider: TimelineProvider<'metric'> = {
   },
 };
 
-type AnyProvider = { [T in TimelineType]: TimelineProvider<T> }[TimelineType];
-
-export const timelineProviders: readonly AnyProvider[] = [appointmentProvider, examProvider, resultProvider, metricProvider];
-
-function compare(a: TimelineCursor, b: TimelineCursor): number {
-  if (a.at !== b.at) return a.at < b.at ? 1 : -1;
-  const rank = rankOf(a.type) - rankOf(b.type);
-  if (rank !== 0) return rank;
-  return a.key < b.key ? 1 : a.key > b.key ? -1 : 0;
-}
+export const timelineProviders: readonly AnyProvider[] = [
+  appointmentProvider,
+  examProvider,
+  resultProvider,
+  metricProvider,
+  ...careRecordProviders,
+];
 
 export async function readTimeline(scope: Omit<TimelineScope, 'limit'>, limit: number) {
   const found: TimelineRow[] = [];

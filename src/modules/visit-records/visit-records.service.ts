@@ -15,20 +15,14 @@ import {
   fulfilExamRequest,
   fulfilFollowUp,
   insertRecord,
+  NOTE_FIELDS,
+  noteFreeTexts,
+  notesFrom,
   patientInstructionsOf,
   type NoteTexts,
   type RecordLocales,
   type VisitRecordsRepository,
 } from './visit-records.repository.js';
-
-const NOTE_FIELDS = {
-  chiefComplaint: 'chief_complaint',
-  findings: 'findings',
-  plan: 'plan',
-  patientInstructions: 'patient_instructions',
-} as const satisfies Record<keyof NoteTexts, string>;
-
-const noteKeys = Object.keys(NOTE_FIELDS) as (keyof NoteTexts)[];
 
 const joined = (texts: { [K in keyof NoteTexts]?: string | null | undefined }) =>
   Object.values(texts)
@@ -99,15 +93,7 @@ export class VisitRecordsService {
     if (!stored) throw notFound(appointmentNotFound);
     const { note, requests, followUp, completed, isAuthor } = stored;
     const until = editableUntil(completed);
-    const noteTexts: FreeText[] = note
-      ? noteKeys.map((key) => ({
-          entity: 'clinical_note',
-          id: bookingId,
-          field: NOTE_FIELDS[key],
-          text: note[key],
-          sourceLocale: note.sourceLocale,
-        }))
-      : [];
+    const noteTexts: FreeText[] = note ? noteFreeTexts(bookingId, note, note.sourceLocale) : [];
     const translated = await this.freeText.translate([
       ...noteTexts,
       ...requests.map((item) => ({
@@ -129,10 +115,7 @@ export class VisitRecordsService {
     return {
       note: note
         ? {
-            chiefComplaint: textAt(0),
-            findings: textAt(1),
-            plan: textAt(2),
-            patientInstructions: textAt(3),
+            ...notesFrom(translated),
             createdAt: note.createdAt.toISOString(),
             updatedAt: note.updatedAt.toISOString(),
           }

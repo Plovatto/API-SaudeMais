@@ -122,7 +122,7 @@ export const visitRecordInput = registry.register(
 
 export const requestStatuses = ['requested', 'scheduled', 'done'] as const;
 
-const requestStatus = z.enum(requestStatuses).openapi({
+export const requestStatus = z.enum(requestStatuses).openapi({
   description:
     'Situação, calculada pelo agendamento ligado: em aberto (`requested`, também quando o agendamento foi cancelado, expirou ou teve falta), agendado (`scheduled`) ou realizado (`done`).',
   example: 'requested',
@@ -130,7 +130,7 @@ const requestStatus = z.enum(requestStatuses).openapi({
 
 const named = z.object({ id: z.uuid(), name: z.string().openapi({ example: 'Hemograma completo' }) });
 const doctorRef = z.object({ id: z.uuid(), fullName: z.string().openapi({ example: 'Dr. Carlos Mendes' }) });
-const freeNote = (description: string) =>
+export const freeNote = (description: string) =>
   z.string().nullable().openapi({ description: `${description}${translatedOnRead}` });
 
 const clinicalNoteSchema = registry.register(
