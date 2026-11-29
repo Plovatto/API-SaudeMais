@@ -1,4 +1,5 @@
 import type { Clock } from '../../lib/clock.js';
+import type { Locale } from '../../lib/locale.js';
 import { civilDate, civilDateIn, civilPeriodIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
 import { noStatusTotals } from '../bookings/bookings.repository.js';
 import { reportFileName } from './admin-reports.export.js';
@@ -98,12 +99,12 @@ export class AdminReportsService {
     };
   }
 
-  async export({ format, ...query }: ReportExportQuery) {
+  async export({ format, ...query }: ReportExportQuery, locale: Locale) {
     const now = this.clock.now();
     const [report, insights] = await Promise.all([this.report(query, now), this.insights(query, now)]);
     return {
-      fileName: reportFileName(report, format),
-      content: await rendererFor(format)(report, insights, now),
+      fileName: reportFileName(report, format, locale),
+      content: await rendererFor(format)(report, insights, now, locale),
     };
   }
 }

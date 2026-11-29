@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '@/config/logger.js';
+import type { Locale } from '@/lib/locale.js';
 import { registerSchema } from '@/modules/users/user.model.js';
 import { TERMS_VERSION } from '@/modules/users/user.service.js';
 import {
@@ -24,8 +25,13 @@ const register = (app: Context['app'], overrides: Record<string, unknown> = {}) 
 
 const verify = (app: Context['app'], token: string) => request(app).post('/api/users/verify-email').send({ token });
 
-async function registerDirectly(context: Context, overrides: Record<string, unknown> = {}, network = HOME) {
-  await context.modules.signUp.service.register(registerSchema.parse(registration(overrides)), network, 'pt');
+async function registerDirectly(
+  context: Context,
+  overrides: Record<string, unknown> = {},
+  network = HOME,
+  locale: Locale = 'pt',
+) {
+  await context.modules.signUp.service.register(registerSchema.parse(registration(overrides)), network, locale);
   await context.mail.drain();
   return context.mailer.sent.length;
 }
@@ -150,11 +156,45 @@ describe('POST /api/users/register', () => {
     await login(context.app, { password: INTRUDER.password }).expect(401);
   });
 
+  it('writes the confirmation in the language of the request', async () => {
+    const context = await buildUsersApp();
+
+    await register(context.app).set('Accept-Language', 'en').expect(202);
+
+    const message = await vi.waitFor(async () => {
+      await context.mail.drain();
+      const [sent] = context.mailer.sent;
+      if (!sent) throw new Error('No confirmation was sent');
+      return sent;
+    });
+    expect(message).toMatchObject({ to: 'ana.silva@email.com', subject: 'Confirm your e-mail on Saúde+' });
+    expect(message.text).toContain('within 24 hours');
+    expect(message.text).toContain('Confirm my e-mail: https://app.saudemais.test/confirmar-email#token=');
+    expect(message.html).toContain('lang="en"');
+  });
+
+  it('writes the notice in the language the owner chose, else in portuguese, never in the language of the request', async () => {
+    const chosen = await buildUsersApp();
+    await registerAndVerify(chosen.app);
+    await chosen.db.execute(sql`update users set locale = 'en'`);
+    const unchosen = await buildUsersApp();
+    await registerAndVerify(unchosen.app);
+    await unchosen.db.execute(sql`update users set locale = null`);
+
+    await registerDirectly(chosen, INTRUDER, HOME, 'pt');
+    await registerDirectly(unchosen, INTRUDER, HOME, 'en');
+
+    expect(chosen.mailer.sent[0]?.subject).toBe('You already have a Saúde+ account');
+    expect(chosen.mailer.sent[0]?.text).toContain('https://app.saudemais.test/esqueci-senha');
+    expect(unchosen.mailer.sent[0]?.subject).toBe('Você já tem conta no Saúde+');
+
+  });
+
   it('keeps the open password reset link of the owner when the notice is sent', async () => {
     const context = await buildUsersApp();
     await registerAndVerify(context.app);
     const resetToken = await nextResetToken(context, () =>
-      context.modules.passwordReset.service.request({ email: 'ana.silva@email.com' }),
+      context.modules.passwordReset.service.request({ email: 'ana.silva@email.com' }, 'pt'),
     );
 
     await registerDirectly(context, INTRUDER);

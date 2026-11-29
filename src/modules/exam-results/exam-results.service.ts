@@ -1,6 +1,7 @@
 import { AppError, notFound } from '../../lib/app-error.js';
 import type { Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
+import type { Locale } from '../../lib/locale.js';
 import type { Page, Pagination } from '../../lib/pagination.js';
 import { noExamReview, resultNotFound } from './exam-results.messages.js';
 import type { ExamResult, ExamResultSummary } from './exam-results.model.js';
@@ -36,9 +37,12 @@ export class ExamResultsService {
     return { ...page, items: page.items.map(summaryOf) };
   }
 
-  async patientPdf(bookingId: string, actor: Actor, patientName: string) {
+  async patientPdf(bookingId: string, actor: Actor, patientName: string, locale: Locale) {
     const result = await this.patientResult(bookingId, actor);
-    return { fileName: resultFileName(result), pdf: await renderResultPdf(result, patientName, this.clock.now()) };
+    return {
+      fileName: resultFileName(result, locale),
+      pdf: await renderResultPdf(result, patientName, this.clock.now(), locale),
+    };
   }
 
   async doctorResults(patientId: string, pagination: Pagination, actor: Actor): Promise<Page<ExamResult>> {

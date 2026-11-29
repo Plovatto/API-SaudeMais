@@ -1,59 +1,60 @@
+import { perLocale, type Locale } from '../../lib/locale.js';
+import { translate, type Message } from '../../lib/messages.js';
+import { formatCivilDay } from '../../lib/time.js';
+import { periodRange, reportFileStem, reportText as text } from './admin-reports.messages.js';
 import type { AdminInsights, AdminReport, ReportFormat } from './admin-reports.model.js';
 
 type KindTotals = AdminReport['appointments'] | AdminReport['exams'];
 type StatusKey = Exclude<keyof AdminReport['series'][number], 'start'>;
 
 interface SummaryLine {
-  label: string;
+  label: Message;
   value: (totals: KindTotals) => number | null;
   percent?: boolean;
 }
 
-export const REPORT_TITLE = 'Relatório de agendamentos';
-export const EMPTY_REPORT = 'Nenhum agendamento no período.';
-
 export const SUMMARY_KINDS = [
-  { label: 'Consultas', of: (report: AdminReport): KindTotals => report.appointments },
-  { label: 'Exames', of: (report: AdminReport): KindTotals => report.exams },
+  { label: text.appointments, of: (report: AdminReport): KindTotals => report.appointments },
+  { label: text.exams, of: (report: AdminReport): KindTotals => report.exams },
 ] as const;
 
 export const SUMMARY_LINES: SummaryLine[] = [
-  { label: 'Total', value: ({ total }) => total },
-  { label: 'A confirmar', value: ({ pending }) => pending },
-  { label: 'Confirmados', value: ({ confirmed }) => confirmed },
-  { label: 'Aguardando registro', value: ({ awaitingRecord }) => awaitingRecord },
-  { label: 'Realizados', value: ({ completed }) => completed },
-  { label: 'Faltas', value: ({ noShow }) => noShow },
-  { label: 'Taxa de faltas', value: (totals) => ('noShowRate' in totals ? totals.noShowRate : null), percent: true },
-  { label: 'Expirados', value: ({ expired }) => expired },
-  { label: 'Cancelados', value: ({ cancelled }) => cancelled },
-  { label: 'Cancelamentos tardios', value: ({ lateCancellations }) => lateCancellations },
-  { label: 'Cancelados pelo paciente', value: ({ cancelledBy }) => cancelledBy.patient },
-  { label: 'Cancelados pelo médico', value: ({ cancelledBy }) => cancelledBy.doctor },
-  { label: 'Cancelados por administrador', value: ({ cancelledBy }) => cancelledBy.admin },
-  { label: 'Cancelados pelo sistema', value: ({ cancelledBy }) => cancelledBy.system },
+  { label: text.total, value: ({ total }) => total },
+  { label: text.pending, value: ({ pending }) => pending },
+  { label: text.confirmed, value: ({ confirmed }) => confirmed },
+  { label: text.awaitingRecord, value: ({ awaitingRecord }) => awaitingRecord },
+  { label: text.completed, value: ({ completed }) => completed },
+  { label: text.noShow, value: ({ noShow }) => noShow },
+  { label: text.noShowRate, value: (totals) => ('noShowRate' in totals ? totals.noShowRate : null), percent: true },
+  { label: text.expired, value: ({ expired }) => expired },
+  { label: text.cancelled, value: ({ cancelled }) => cancelled },
+  { label: text.lateCancellations, value: ({ lateCancellations }) => lateCancellations },
+  { label: text.cancelledByPatient, value: ({ cancelledBy }) => cancelledBy.patient },
+  { label: text.cancelledByDoctor, value: ({ cancelledBy }) => cancelledBy.doctor },
+  { label: text.cancelledByAdmin, value: ({ cancelledBy }) => cancelledBy.admin },
+  { label: text.cancelledBySystem, value: ({ cancelledBy }) => cancelledBy.system },
 ];
 
-export const SERIES_COLUMNS: { key: StatusKey; label: string }[] = [
-  { key: 'total', label: 'Total' },
-  { key: 'completed', label: 'Realizados' },
-  { key: 'noShow', label: 'Faltas' },
-  { key: 'cancelled', label: 'Cancelados' },
-  { key: 'confirmed', label: 'Confirmados' },
-  { key: 'pending', label: 'A confirmar' },
-  { key: 'awaitingRecord', label: 'Aguardando registro' },
-  { key: 'expired', label: 'Expirados' },
+export const SERIES_COLUMNS: { key: StatusKey; label: Message }[] = [
+  { key: 'total', label: text.total },
+  { key: 'completed', label: text.completed },
+  { key: 'noShow', label: text.noShow },
+  { key: 'cancelled', label: text.cancelled },
+  { key: 'confirmed', label: text.confirmed },
+  { key: 'pending', label: text.pending },
+  { key: 'awaitingRecord', label: text.awaitingRecord },
+  { key: 'expired', label: text.expired },
 ];
 
 export const RANKINGS = [
   {
-    heading: 'Especialidades mais procuradas',
-    label: 'Especialidade',
+    heading: text.topSpecialties,
+    label: text.specialty,
     of: (report: AdminReport) => report.topSpecialties,
   },
   {
-    heading: 'Exames mais procurados',
-    label: 'Tipo de exame',
+    heading: text.topExamTypes,
+    label: text.examType,
     of: (report: AdminReport) => report.topExamTypes,
   },
 ] as const;
@@ -61,7 +62,7 @@ export const RANKINGS = [
 export type ExportInsights = Pick<AdminInsights, 'doctors' | 'units'>;
 
 interface BreakdownColumn<Row> {
-  label: string;
+  label: Message;
   of: (row: Row) => number;
 }
 
@@ -73,17 +74,17 @@ interface Outcomes {
 }
 
 const outcomeColumns = <Row extends Outcomes>(...kinds: BreakdownColumn<Row>[]): BreakdownColumn<Row>[] => [
-  { label: 'Total', of: ({ total }) => total },
+  { label: text.total, of: ({ total }) => total },
   ...kinds,
-  { label: 'Realizados', of: ({ completed }) => completed },
-  { label: 'Faltas', of: ({ noShow }) => noShow },
-  { label: 'Cancelados', of: ({ cancelled }) => cancelled },
+  { label: text.completed, of: ({ completed }) => completed },
+  { label: text.noShow, of: ({ noShow }) => noShow },
+  { label: text.cancelled, of: ({ cancelled }) => cancelled },
 ];
 
 function breakdown<Row extends Outcomes & { name: string }>(
   complete: boolean,
-  heading: string,
-  label: string,
+  heading: Message,
+  label: Message,
   rowsOf: (insights: ExportInsights) => Row[],
   columns: BreakdownColumn<Row>[],
 ) {
@@ -100,19 +101,19 @@ function breakdown<Row extends Outcomes & { name: string }>(
 export const BREAKDOWNS = [
   breakdown<ExportInsights['doctors'][number]>(
     false,
-    'Médicos com mais consultas',
-    'Médico',
+    text.topDoctors,
+    text.doctor,
     ({ doctors }) => doctors,
     outcomeColumns(),
   ),
   breakdown<ExportInsights['units'][number]>(
     true,
-    'Agendamentos por unidade',
-    'Unidade',
+    text.byUnit,
+    text.unit,
     ({ units }) => units,
     outcomeColumns(
-      { label: 'Consultas', of: ({ appointments }) => appointments },
-      { label: 'Exames', of: ({ exams }) => exams },
+      { label: text.appointments, of: ({ appointments }) => appointments },
+      { label: text.exams, of: ({ exams }) => exams },
     ),
   ),
 ];
@@ -123,19 +124,20 @@ export const seriesTotal = ({ series }: AdminReport, key: StatusKey) =>
 export const columnTotals = (rows: readonly { values: readonly number[] }[]) =>
   rows.reduce<number[]>((sums, { values }) => values.map((value, index) => (sums[index] ?? 0) + value), []);
 
-export const percentFormat = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+export const percentFormat = perLocale(
+  (tag) => new Intl.NumberFormat(tag, { style: 'percent', maximumFractionDigits: 1 }),
+);
 
-export const civilDayLabel = (date: string) => date.split('-').reverse().join('/');
+export const periodLabel = ({ period }: AdminReport, locale: Locale) =>
+  translate(periodRange(formatCivilDay(period.from, locale), formatCivilDay(period.to, locale)), locale);
 
-export const periodLabel = ({ period }: AdminReport) => `${civilDayLabel(period.from)} a ${civilDayLabel(period.to)}`;
+export const seriesStartLabel = ({ period }: AdminReport): Message =>
+  period.granularity === 'day' ? text.day : text.weekStart;
 
-export const seriesStartLabel = ({ period }: AdminReport) =>
-  period.granularity === 'day' ? 'Dia' : 'Início da semana';
-
-export const seriesTitle = ({ period }: AdminReport) =>
-  period.granularity === 'day' ? 'Agendamentos por dia' : 'Agendamentos por semana';
+export const seriesTitle = ({ period }: AdminReport): Message =>
+  period.granularity === 'day' ? text.perDay : text.perWeek;
 
 export const isEmptyReport = ({ appointments, exams }: AdminReport) => appointments.total + exams.total === 0;
 
-export const reportFileName = ({ period }: AdminReport, format: ReportFormat) =>
-  `relatorio_${period.from}_a_${period.to}.${format}`;
+export const reportFileName = ({ period }: AdminReport, format: ReportFormat, locale: Locale) =>
+  `${translate(reportFileStem(period.from, period.to), locale)}.${format}`;

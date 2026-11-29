@@ -4,6 +4,7 @@ import { AppError } from '../../lib/app-error.js';
 import type { Message } from '../../lib/messages.js';
 import type { Clock } from '../../lib/clock.js';
 import { EXAMPLE_ACCOUNT_ID } from '../../lib/example-account.js';
+import { recipientLocale, type Locale } from '../../lib/locale.js';
 import { HOUR, MINUTE } from '../../lib/time.js';
 import type { MailQueue } from '../../mail/index.js';
 import { hashPassword } from '../users/user.password.js';
@@ -21,6 +22,12 @@ export const INVALID_RESET_TOKEN_MESSAGE: Message = {
 };
 export const WELCOME_TOKEN_HOURS = 72;
 
+interface MailedUser {
+  id: string;
+  email: string;
+  locale: Locale | null;
+}
+
 function invalidResetToken(): AppError {
   return new AppError(400, 'INVALID_RESET_TOKEN', INVALID_RESET_TOKEN_MESSAGE, { token: INVALID_RESET_TOKEN_MESSAGE });
 }
@@ -35,31 +42,34 @@ export class PasswordResetService {
     private readonly appUrl: string,
   ) {}
 
-  async request({ email }: ResetRequestInput): Promise<void> {
+  async request({ email }: ResetRequestInput, requesterLocale: Locale): Promise<void> {
     const user = await this.users.findLoginCandidate(email);
-    if (user && !user.deactivatedAt) await this.sendLink(user, null);
+    if (user && !user.deactivatedAt) await this.sendLink(user, null, undefined, requesterLocale);
   }
 
   async sendLink(
-    user: { id: string; email: string },
+    user: MailedUser,
     requestedBy: string | null,
     audit?: AuditEntry,
+    requesterLocale?: Locale,
   ): Promise<boolean> {
     if (user.id === EXAMPLE_ACCOUNT_ID) return true;
     const { link, ...token } = this.newToken(RESET_TOKEN_MINUTES * MINUTE);
     const issued = await this.resets.issue({ userId: user.id, requestedBy, ...token, audit });
-    if (issued) this.mail.enqueue(resetEmail(user.email, link, RESET_TOKEN_MINUTES));
+    const locale = recipientLocale(user.locale, requesterLocale);
+    if (issued) this.mail.enqueue(resetEmail(user.email, link, RESET_TOKEN_MINUTES, locale));
     return issued;
   }
 
   async issueWelcome(
     tx: Pick<Database, 'insert'>,
-    user: { id: string; email: string },
+    user: MailedUser,
     requestedBy: string,
   ): Promise<AfterCommit> {
     const { link, ...token } = this.newToken(WELCOME_TOKEN_HOURS * HOUR);
     await this.resets.store(tx, { userId: user.id, requestedBy, purpose: 'welcome', ...token });
-    return () => this.mail.enqueue(welcomeEmail(user.email, link, WELCOME_TOKEN_HOURS));
+    const mail = welcomeEmail(user.email, link, WELCOME_TOKEN_HOURS, recipientLocale(user.locale));
+    return () => this.mail.enqueue(mail);
   }
 
   private newToken(lifetimeMs: number) {
