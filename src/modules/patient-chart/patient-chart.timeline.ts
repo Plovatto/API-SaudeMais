@@ -7,6 +7,7 @@ import { examResults, examResultVersions } from '../../database/schema/exam-resu
 import { healthMetrics } from '../../database/schema/health-metrics.js';
 import { users } from '../../database/schema/users.js';
 import type { Locale } from '../../lib/locale.js';
+import { isoOrNull } from '../../lib/time.js';
 import { metricColumns } from '../appointments/appointments.repository.js';
 import { cancellationColumns, cancellationOf, hasResult } from '../bookings/bookings.repository.js';
 import { catalogName } from '../catalog/catalog.names.js';
@@ -110,6 +111,7 @@ const appointmentProvider: TimelineProvider<'appointment'> = {
         specialty: { id: specialties.id, name: catalogName('specialty', locale) },
         doctor: { id: timelineDoctors.id, fullName: timelineDoctors.fullName },
         cancellation: cancellationColumns,
+        attendanceConfirmedAt: bookings.attendanceConfirmedAt,
       })
       .from(bookings)
       .innerJoin(specialties, eq(specialties.id, bookings.specialtyId))
@@ -117,13 +119,14 @@ const appointmentProvider: TimelineProvider<'appointment'> = {
       .where(and(eq(bookings.patientId, patientId), eq(bookings.kind, 'appointment'), afterWhere))
       .orderBy(...orderBy)
       .limit(limit);
-    return rows.map(({ atKey, key, at, cancellation, ...row }) => {
+    return rows.map(({ atKey, key, at, cancellation, attendanceConfirmedAt, ...row }) => {
       const own = row.doctor.id === doctorId;
       const entry: EntryOf<'appointment'> = {
         type: 'appointment',
         ...row,
         at: at.toISOString(),
         own,
+        attendanceConfirmedAt: isoOrNull(attendanceConfirmedAt),
         cancellation: own ? cancellationOf(cancellation) : null,
       };
       return {

@@ -67,6 +67,9 @@ beforeAll(async () => {
   ownCancelled = await appointment('2026-11-12T13:00:00Z', 'cancelled', { doctor: DOCTOR, role: 'doctor' });
   await appointment('2026-11-14T13:00:00Z', 'no_show', { doctor: OTHER });
   upcoming = await appointment('2026-11-25T13:00:00Z', 'confirmed', { doctor: DOCTOR });
+  await context.db.execute(
+    sql`update bookings set attendance_confirmed_at = '2026-11-19T10:00:00Z' where id = ${upcoming}`,
+  );
   await appointment('2026-09-01T13:00:00Z', 'completed', { doctor: 'Dra. Vínculo Antigo' });
   await appointment('2026-11-26T13:00:00Z', 'cancelled', { doctor: 'Dra. Vínculo Antigo', role: 'patient' });
   await recordMetrics(otherVisit, '2026-10-01T13:20:00Z', { systolic: 130, diastolic: 85, kg: '74.50' });
@@ -189,6 +192,7 @@ describe('GET /api/doctor/patients/:patientId/timeline', () => {
       status: 'confirmed',
       visitType: 'routine',
       own: true,
+      attendanceConfirmedAt: '2026-11-19T10:00:00.000Z',
       doctor: { id: doctor.id, fullName: DOCTOR },
       specialty: { name: expect.any(String) as unknown },
       cancellation: null,

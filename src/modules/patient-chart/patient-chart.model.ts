@@ -3,7 +3,13 @@ import { z } from 'zod';
 import { bookingStatuses } from '../../database/schema/bookings.js';
 import { countSchema, nullableRef } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
-import { appointmentSchema, cancellationSchema, metricFields, person } from '../appointments/appointments.model.js';
+import {
+  appointmentSchema,
+  attendanceConfirmedAt,
+  cancellationSchema,
+  metricFields,
+  person,
+} from '../appointments/appointments.model.js';
 import { readerExamType, readerName } from '../catalog/catalog.model.js';
 import { bloodPressureSchema, weightSchema } from '../patient-bookings/patient-bookings.model.js';
 
@@ -88,6 +94,7 @@ const appointmentEntry = entryBase('appointment', 'Consulta com qualquer médico
   specialty: z.object({ id: z.uuid(), name: readerName('Cardiologia') }),
   doctor: person.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', fullName: 'Dr. Carlos Mendes' } }),
   own: z.boolean().openapi({ description: 'Se a consulta é com o médico logado.', example: true }),
+  attendanceConfirmedAt,
   cancellation: cancellationSchema.openapi({
     description: 'Dados do cancelamento, só nas consultas do médico logado; nulo nas demais e enquanto não foi cancelada.',
   }),
