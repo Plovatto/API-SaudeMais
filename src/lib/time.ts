@@ -58,6 +58,10 @@ export function civilDate(wallClock: number): string {
   return new Date(wallClock).toISOString().slice(0, 10);
 }
 
+export function addCivilDays(day: string, days: number): string {
+  return civilDate(Date.parse(day) + days * DAY);
+}
+
 export function civilDateIn(timeZone: string, instant: Date): string {
   return civilDate(wallClockIn(timeZone, instant));
 }
