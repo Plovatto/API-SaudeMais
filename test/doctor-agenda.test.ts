@@ -121,6 +121,7 @@ describe('GET /api/doctor/appointments', () => {
       patient: { id: patientId, fullName: 'Ana Maria Silva', phone: '+5511987654321' },
       specialty: owner.specialty,
       unit: owner.unit,
+      attendanceConfirmedAt: null,
       cancellation: null,
       actions: { canConfirm: true, canCancel: true, canComplete: false, canNoShow: false },
     });
