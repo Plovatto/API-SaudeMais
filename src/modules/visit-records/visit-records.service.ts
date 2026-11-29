@@ -93,7 +93,7 @@ export class VisitRecordsService {
     return this.notifications.notify(tx, deliveries);
   }
 
-  async record(bookingId: string, actor: Actor): Promise<VisitRecord> {
+  async record(bookingId: string, actor: Actor, { audited = true } = {}): Promise<VisitRecord> {
     const now = this.clock.now();
     const stored = await this.repository.find(bookingId, actor.actorId, now, currentLocale());
     if (!stored) throw notFound(appointmentNotFound);
@@ -122,7 +122,7 @@ export class VisitRecordsService {
         : []),
     ]);
     const textAt = (index: number) => translated[index] ?? null;
-    if (note) {
+    if (note && audited) {
       await recordAudit(this.db, { ...actor, action: 'clinical_note.read', entityType: 'clinical_note', entityId: bookingId });
     }
     const offset = noteTexts.length;
@@ -184,7 +184,7 @@ export class VisitRecordsService {
         entityId: bookingId,
       });
     });
-    return this.record(bookingId, actor);
+    return this.record(bookingId, actor, { audited: false });
   }
 
   async carePlan(patientId: string): Promise<CarePlan> {

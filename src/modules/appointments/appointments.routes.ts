@@ -1,5 +1,11 @@
 import { Router, type RequestHandler } from 'express';
-import { conflictResponse, errorResponse, forbiddenResponse, notFoundResponse } from '../../docs/common-schemas.js';
+import {
+  conflictResponse,
+  errorResponse,
+  fieldErrorExample,
+  forbiddenResponse,
+  notFoundResponse,
+} from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import { idParams } from '../../lib/params.js';
@@ -8,6 +14,7 @@ import { limitRequests } from '../../middleware/rate-limit.js';
 import { notStarted, patientConflict, rescheduleConflicts, sameSlotResponse } from '../bookings/bookings.messages.js';
 import { doctorNotFound } from '../doctors/doctors.messages.js';
 import type { AppointmentsController } from './appointments.controller.js';
+import { visitRecordRules } from '../visit-records/visit-records.messages.js';
 import { appointmentConflicts, appointmentNotFound, appointmentRules } from './appointments.messages.js';
 import {
   appointmentSchema,
@@ -117,6 +124,12 @@ const outcomes = [
     body: completeAppointmentSchema,
     extra:
       ' Em `metrics`, o médico pode registrar a pressão (sistólica e diastólica juntas), o peso ou os dois, gravados na mesma transação da conclusão; se a conclusão é recusada, nada é gravado. As medidas aparecem no detalhe da consulta e nos cartões do início do paciente, e nunca vão para logs, auditoria ou notificações. Em `record`, o médico pode gravar, na mesma transação, o registro do atendimento: a evolução clínica (queixa, achados e conduta, privados aos médicos, e orientações, que o paciente vê no detalhe da consulta), até 10 exames pedidos, um por tipo de exame ativo (`EXAM_TYPE_UNAVAILABLE`), e um retorno sugerido em 7 a 365 dias na mesma especialidade. O paciente recebe `exam_requested` e `follow_up_suggested` depois do commit. A evolução pode ser editada por 24 horas em `PATCH /api/appointments/{id}/record/note`.',
+    unprocessable: {
+      422: errorResponse(
+        'Um dos exames pedidos não está ativo no catálogo (`EXAM_TYPE_UNAVAILABLE`); nada é gravado.',
+        fieldErrorExample(visitRecordRules.examTypeUnavailable),
+      ),
+    },
   },
   {
     action: 'no-show',
@@ -126,17 +139,18 @@ const outcomes = [
     done: 'Falta registrada.',
     body: recordAppointmentSchema,
     extra: '',
+    unprocessable: {},
   },
 ] as const;
 
-for (const { action, operationId, summary, status, done, body, extra } of outcomes) {
+for (const { action, operationId, summary, status, done, body, extra, unprocessable } of outcomes) {
   documentOperation({
     method: 'post',
     path: `${path}/{id}/${action}`,
     operationId,
     tag: tags.doctor.name,
     summary,
-    description: `Muda uma consulta confirmada (\`confirmed\`) que já começou para \`${status}\` e registra o evento \`${status}\` com o médico como autor; ninguém é avisado. Só o médico que atende a consulta registra, e só a partir do horário de início. Envie em \`startsAt\` o início que a tela mostrava: se a consulta está confirmada com esse horário, mas ainda não começou, a resposta é \`NOT_STARTED\`; se o horário mudou, se ela não está confirmada ou se já foi concluída ou marcada como falta, a resposta é \`INVALID_STATE\`. Nos dois casos nada muda. Conclusão e falta disputam a mesma consulta, e só a primeira vale.${extra} Responde o detalhe atualizado; para os demais médicos, responde como inexistente. Limite: 60 requisições por minuto por IP.`,
+    description: `Muda uma consulta confirmada (\`confirmed\`) que já começou para \`${status}\` e registra o evento \`${status}\` com o médico como autor; ninguém é avisado sobre a mudança de situação. Só o médico que atende a consulta registra, e só a partir do horário de início. Envie em \`startsAt\` o início que a tela mostrava: se a consulta está confirmada com esse horário, mas ainda não começou, a resposta é \`NOT_STARTED\`; se o horário mudou, se ela não está confirmada ou se já foi concluída ou marcada como falta, a resposta é \`INVALID_STATE\`. Nos dois casos nada muda. Conclusão e falta disputam a mesma consulta, e só a primeira vale.${extra} Responde o detalhe atualizado; para os demais médicos, responde como inexistente. Limite: 60 requisições por minuto por IP.`,
     params: idParams,
     body,
     success: { status: 200, description: done, schema: appointmentSchema },
@@ -148,6 +162,7 @@ for (const { action, operationId, summary, status, done, body, extra } of outcom
         description:
           'O `startsAt` enviado está desatualizado, a consulta não está confirmada ou já foi registrada (`INVALID_STATE`), ou ela ainda não começou (`NOT_STARTED`).',
       },
+      ...unprocessable,
     },
   });
 }

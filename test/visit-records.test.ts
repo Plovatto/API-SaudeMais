@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { agendaHelpers, UNKNOWN_ID, type Attending, type Item } from './support/agenda.js';
+import { clinicalNotesOfPatient } from '@/modules/visit-records/visit-records.repository.js';
 import { slot } from './support/bookings.js';
 import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
 import { offerOf, type Offer } from './support/exams.js';
@@ -280,5 +281,44 @@ describe('privacy of the clinical note', () => {
   it('answers patientInstructions null without a note', async () => {
     const open = await book(party.patient, party.owner, slot('2026-12-29', '11:00'));
     expect((await detail(party.patient, open.id).expect(200)).body).toMatchObject({ patientInstructions: null });
+  });
+});
+
+describe('linked bookings that do not happen', () => {
+  it('reopens a follow-up whose appointment expired and shows done once it happens', async () => {
+    const patient = await signUp(context.app, 'registro.expira@email.com');
+    const attending = { ...party, patient };
+    const visit = await completed({ record: { followUp: { inDays: 30 } } }, attending);
+    const booked = await bookFollowUp(patient, { followUpId: visit.id, startsAt: slot('2026-12-30', '11:00') }).expect(201);
+    const followUp = booked.body as Item;
+    expect((await carePlan(patient).expect(200)).body).toMatchObject({ followUps: [] });
+
+    await context.db.execute(sql`update bookings set status = 'expired' where id = ${followUp.id}`);
+    expect((await carePlan(patient).expect(200)).body).toMatchObject({ followUps: [{ id: visit.id }] });
+
+    await context.db.execute(sql`update bookings set status = 'completed' where id = ${followUp.id}`);
+    expect((await visitRecord(party.doctor, visit.id).expect(200)).body).toMatchObject({
+      followUp: { status: 'done' },
+    });
+  });
+});
+
+describe('clinicalNotesOfPatient', () => {
+  it('reads the notes of a patient only for a doctor who recently saw the patient', async () => {
+    const patient = await signUp(context.app, 'registro.historico@email.com');
+    const attending = { ...party, patient };
+    const visit = await completed({ record: { note: { plan: 'Plano do histórico' } } }, attending);
+    const patientId = (
+      await context.db.execute<{ patient_id: string }>(sql`select patient_id from bookings where id = ${visit.id}`)
+    ).rows[0]?.patient_id ?? '';
+    const read = (doctorId: string) =>
+      clinicalNotesOfPatient(
+        context.db,
+        { doctorId, patientId, now: context.clock.now(), locale: 'pt' },
+        { page: 1, pageSize: 10 },
+      );
+
+    expect(await read(party.owner.id)).toMatchObject({ total: 1, items: [{ bookingId: visit.id, plan: 'Plano do histórico' }] });
+    expect(await read(colleague.owner.id)).toBeUndefined();
   });
 });

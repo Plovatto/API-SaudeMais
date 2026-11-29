@@ -4,6 +4,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { readSnapshot, type Database, type Transaction } from '../../database/pg-client.js';
 import { bookingEvents, bookings, type BookingStatus } from '../../database/schema/bookings.js';
 import { examTypes, specialties } from '../../database/schema/catalog.js';
+import { contentTranslations } from '../../database/schema/content-translations.js';
 import { users } from '../../database/schema/users.js';
 import { clinicalNotes, examRequests, followUpRecommendations } from '../../database/schema/visit-records.js';
 import type { Locale } from '../../lib/locale.js';
@@ -276,7 +277,7 @@ export class VisitRecordsRepository {
       .select({ status: bookings.status })
       .from(bookings)
       .where(and(appointmentWith(bookingId), eq(bookings.doctorId, doctorId)))
-      .for('share');
+      .for('no key update');
     if (!booking) return undefined;
     const completed = booking.status === 'completed' ? await completedAt(tx, bookingId) : null;
     const [note] = await tx
@@ -292,6 +293,9 @@ export class VisitRecordsRepository {
       .insert(clinicalNotes)
       .values({ bookingId, ...texts, sourceLocale, createdAt: now, updatedAt: now })
       .onConflictDoUpdate({ target: clinicalNotes.bookingId, set: { ...texts, sourceLocale, updatedAt: now } });
+    await tx
+      .delete(contentTranslations)
+      .where(and(eq(contentTranslations.entityType, 'clinical_note'), eq(contentTranslations.entityId, bookingId)));
   }
 
   carePlan(patientId: string, now: Date, locale: Locale) {
@@ -345,6 +349,3 @@ export class VisitRecordsRepository {
   }
 }
 
-export type StoredRecord = NonNullable<Awaited<ReturnType<VisitRecordsRepository['find']>>>;
-export type StoredCarePlan = Awaited<ReturnType<VisitRecordsRepository['carePlan']>>;
-export type PatientNote = PatientNotesPage['items'][number];
