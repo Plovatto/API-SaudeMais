@@ -1,7 +1,7 @@
 import type { Request, RequestHandler } from 'express';
 import type { z } from 'zod';
 import { idParams } from '../../lib/params.js';
-import { authOf } from '../../middleware/auth.js';
+import { actorOf, authOf } from '../../middleware/auth.js';
 import type { Outcome } from '../bookings/bookings.repository.js';
 import {
   bookAppointmentSchema,
@@ -24,7 +24,7 @@ export function createAppointmentsController(service: AppointmentsService) {
   const record = (outcome: Outcome, schema: z.ZodType<CompleteAppointmentInput>) =>
     (async (req, res) => {
       const { id } = idParams.parse(req.params);
-      res.json(await service.record(id, authOf(req).user.id, outcome, schema.parse(req.body)));
+      res.json(await service.record(id, actorOf(req), outcome, schema.parse(req.body)));
     }) satisfies RequestHandler;
   return {
     book: (async (req, res) => {

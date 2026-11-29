@@ -43,6 +43,7 @@ const firstName = (fullName: string) => fullName.trim().split(/\s+/)[0] ?? '';
 
 const agenda = () => '/medico/agenda';
 const bookingsPage = () => '/paciente/agendamentos';
+const carePlan = () => '/paciente';
 
 const NOTICE_PATHS: Record<NotificationType, (bookingId: string | null, role: Role) => string> = {
   appointment_requested: agenda,
@@ -54,6 +55,8 @@ const NOTICE_PATHS: Record<NotificationType, (bookingId: string | null, role: Ro
   exam_result_available: (bookingId) => (bookingId ? `/paciente/exames/${bookingId}/resultado` : bookingsPage()),
   user_registered: () => '/admin/usuarios',
   document_issued: (bookingId) => (bookingId ? `${bookingsPage()}?aba=realizados&id=${bookingId}` : bookingsPage()),
+  exam_requested: carePlan,
+  follow_up_suggested: carePlan,
 };
 
 const footerFor = (appUrl: string, role: Role, locale: Locale) =>

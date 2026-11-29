@@ -19,3 +19,4 @@ export * from './translation-glossary.js';
 export * from './unit-closures.js';
 export * from './users.js';
 export * from './visit-ratings.js';
+export * from './visit-records.js';

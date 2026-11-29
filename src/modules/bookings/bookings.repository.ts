@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, gte, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, gt, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../../database/pg-client.js';
 import {
@@ -208,6 +208,16 @@ export function splitActions<T extends Omit<PolicySubject, 'kind'>, A = BookingA
   const { rescheduleCount: _rescheduleCount, ...view } = row;
   return { view, actions: actionsOf({ ...row, kind }) };
 }
+
+export const attendedWithin = (doctorId: string, patientId: string, now: Date, windowMs: number): SQL | undefined =>
+  and(
+    eq(bookings.kind, 'appointment'),
+    eq(bookings.doctorId, doctorId),
+    eq(bookings.patientId, patientId),
+    inArray(bookings.status, ['confirmed', 'completed']),
+    lte(bookings.startsAt, now),
+    gte(bookings.startsAt, new Date(now.getTime() - windowMs)),
+  );
 
 export function exceptOwn(patientId: string, id: string | undefined): SQL | undefined {
   return id === undefined ? undefined : sql`not (${eq(bookings.id, id)} and ${eq(bookings.patientId, patientId)})`;

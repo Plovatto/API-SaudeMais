@@ -69,7 +69,9 @@ describe('e-mail preferences', () => {
     const response = await preferences(context.patient).expect(200);
 
     expect(response.headers['cache-control']).toBe('no-store');
-    expect(response.body).toEqual(PATIENT_TOPICS.map((topic) => ({ topic, role: 'patient', enabled: true })));
+    expect(response.body).toEqual(
+      [...PATIENT_TOPICS, 'care_plan'].map((topic) => ({ topic, role: 'patient', enabled: true })),
+    );
   });
 
   it('saves the topics sent and keeps the others', async () => {
@@ -88,6 +90,7 @@ describe('e-mail preferences', () => {
       { topic: 'booking_decision', role: 'patient', enabled: true },
       { topic: 'exam_result', role: 'patient', enabled: false },
       { topic: 'clinical_document', role: 'patient', enabled: true },
+      { topic: 'care_plan', role: 'patient', enabled: true },
     ]);
     expect((await preferences(context.patient)).body).toEqual(back.body);
   });
@@ -104,6 +107,7 @@ describe('e-mail preferences', () => {
       'appointment_request',
       'appointment_cancellation',
       'clinical_document',
+      'care_plan',
     ]);
   });
 

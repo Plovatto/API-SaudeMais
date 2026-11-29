@@ -16,6 +16,7 @@ import {
 import { examTypeSchema, inReaderLanguage, readerExamType } from '../catalog/catalog.model.js';
 import { doctorSchema, periodShape, reschedulingShape, slotSchema, withPeriodRules } from '../doctors/doctors.model.js';
 import { ratingStateShape } from '../visit-ratings/visit-ratings.model.js';
+import { examRequestIdField } from '../visit-records/visit-records.model.js';
 
 const examStatuses = ['confirmed', 'cancelled', 'completed'] as const satisfies readonly BookingStatus[];
 
@@ -64,6 +65,7 @@ export const bookExamSchema = registry.register(
     notes: boundedText({ pt: 'O texto das observações', en: 'The notes' }, 0, 500, { multiline: true })
       .optional()
       .openapi({ description: 'Observações para a unidade.', example: 'Tenho dificuldade de locomoção.' }),
+    examRequestId: examRequestIdField,
   }),
 );
 

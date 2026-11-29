@@ -146,7 +146,7 @@ export class AppointmentsRepository {
     return { ...place, side: patientId === viewer.userId ? 'patient' : 'doctor' };
   }
 
-  find(id: string, viewer: Viewer, now: Date, locale: Locale): Promise<Rated<Appointment> | undefined> {
+  find(id: string, viewer: Viewer, now: Date, locale: Locale): Promise<Rated<Omit<Appointment, 'patientInstructions'>> | undefined> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({

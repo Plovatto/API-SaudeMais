@@ -40,6 +40,7 @@ import { createTranslationGlossaryModule } from './translation-glossary/index.js
 import { accountDataExport, sessionsDataExport } from './users/user.data-export.js';
 import { createUnitClosuresModule } from './unit-closures/index.js';
 import { createUsersModule, type SessionPolicy } from './users/index.js';
+import { createVisitRecordsModule } from './visit-records/index.js';
 import { SessionCache } from './users/user.session-cache.js';
 import { createVisitRatingsModule } from './visit-ratings/index.js';
 import { visitRatingsDataExport } from './visit-ratings/visit-ratings.data-export.js';
@@ -110,6 +111,13 @@ export function createModules(deps: ModulesDeps) {
     sessions,
   });
   const doctors = createDoctorsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const visitRecords = createVisitRecordsModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    notifications: notifications.service,
+    freeText,
+  });
   const appointments = createAppointmentsModule({
     db: deps.db,
     clock: deps.clock,
@@ -117,6 +125,7 @@ export function createModules(deps: ModulesDeps) {
     notifications: notifications.service,
     bookings: bookings.service,
     freeText,
+    visitRecords: visitRecords.service,
   });
   const examBookings = createExamBookingsModule({
     db: deps.db,
@@ -124,6 +133,7 @@ export function createModules(deps: ModulesDeps) {
     requireAuth: users.requireAuth,
     bookings: bookings.service,
     freeText,
+    visitRecords: visitRecords.service,
   });
   const patientBookings = createPatientBookingsModule({
     db: deps.db,
@@ -275,6 +285,7 @@ export function createModules(deps: ModulesDeps) {
       attendance.router,
       unitClosures.router,
       visitRatings.router,
+      visitRecords.router,
     ],
   };
 }

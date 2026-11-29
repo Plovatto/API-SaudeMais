@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
 import { bookings } from '../../database/schema/bookings.js';
 import { examTypes, units } from '../../database/schema/catalog.js';
@@ -7,7 +7,7 @@ import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { Locale } from '../../lib/locale.js';
 import { pageOf, type Page, type Pagination } from '../../lib/pagination.js';
 import { DAY } from '../../lib/time.js';
-import { hasResult, placeColumns } from '../bookings/bookings.repository.js';
+import { attendedWithin, hasResult, placeColumns } from '../bookings/bookings.repository.js';
 import { catalogName } from '../catalog/catalog.names.js';
 import type { ExamResult, ExamResultVersion, ResultItemView } from './exam-results.model.js';
 import { parseReferenceRange } from './reference-range.js';
@@ -37,15 +37,7 @@ const resultColumns = (locale: Locale) => ({
 });
 
 const examReviewWith = (doctorId: string, patientId: string, now: Date): SQL | undefined =>
-  and(
-    eq(bookings.kind, 'appointment'),
-    eq(bookings.doctorId, doctorId),
-    eq(bookings.patientId, patientId),
-    eq(bookings.visitType, 'exam_review'),
-    inArray(bookings.status, ['confirmed', 'completed']),
-    lte(bookings.startsAt, now),
-    gte(bookings.startsAt, new Date(now.getTime() - REVIEW_WINDOW)),
-  );
+  and(attendedWithin(doctorId, patientId, now, REVIEW_WINDOW), eq(bookings.visitType, 'exam_review'));
 
 function resultsQuery(tx: Transaction, where: SQL | undefined, locale: Locale) {
   return tx

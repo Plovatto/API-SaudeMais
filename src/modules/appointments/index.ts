@@ -5,6 +5,7 @@ import { createRequireRole } from '../../middleware/auth.js';
 import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
+import type { VisitRecordsService } from '../visit-records/visit-records.service.js';
 import { createAppointmentsController } from './appointments.controller.js';
 import { AppointmentsRepository } from './appointments.repository.js';
 import { createAppointmentsRouter } from './appointments.routes.js';
@@ -17,6 +18,7 @@ interface AppointmentsModuleDeps {
   notifications: NotificationsService;
   bookings: BookingsService;
   freeText: FreeTextTranslator;
+  visitRecords: VisitRecordsService;
 }
 
 export function createAppointmentsModule({
@@ -26,8 +28,16 @@ export function createAppointmentsModule({
   notifications,
   bookings,
   freeText,
+  visitRecords,
 }: AppointmentsModuleDeps) {
-  const service = new AppointmentsService(new AppointmentsRepository(db), notifications, bookings, freeText, clock);
+  const service = new AppointmentsService(
+    new AppointmentsRepository(db),
+    notifications,
+    bookings,
+    freeText,
+    visitRecords,
+    clock,
+  );
   const router = createAppointmentsRouter({
     controller: createAppointmentsController(service),
     requireAuth,

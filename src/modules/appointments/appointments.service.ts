@@ -1,5 +1,6 @@
 import { runAfterCommit, type AfterCommit, type Transaction } from '../../database/pg-client.js';
 import { conflictError, notFound, unprocessableField, type FieldConflict } from '../../lib/app-error.js';
+import type { Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
 import type { Locale } from '../../lib/locale.js';
 import { currentLocale } from '../../lib/locale-context.js';
@@ -15,6 +16,8 @@ import type { SlotContext } from '../doctors/doctors.repository.js';
 import { doctorNotFound } from '../doctors/doctors.messages.js';
 import { ensureOpen } from '../unit-closures/unit-closures.availability.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
+import { visitRecordRules } from '../visit-records/visit-records.messages.js';
+import type { VisitRecordsService } from '../visit-records/visit-records.service.js';
 import { appointmentConflicts, appointmentNotFound, appointmentRules } from './appointments.messages.js';
 import type {
   Appointment,
@@ -52,11 +55,13 @@ export class AppointmentsService {
     private readonly notifications: NotificationsService,
     private readonly bookings: BookingsService,
     private readonly freeText: FreeTextTranslator,
+    private readonly visitRecords: VisitRecordsService,
     private readonly clock: Clock,
   ) {}
 
   async book(patientId: string, input: BookAppointmentInput): Promise<Appointment> {
     if (input.doctorId === patientId) throw unprocessableField(appointmentRules.selfBooking);
+    if (input.followUpId && input.visitType !== 'follow_up') throw unprocessableField(visitRecordRules.followUpVisitType);
     const notesSourceLocale = await detectSourceLocale(input.notes);
     const { id, afterCommit } = await this.bookings.writeAsPatient(patientId, exclusionConflicts, (tx) =>
       this.create(tx, patientId, input, notesSourceLocale),
@@ -86,17 +91,25 @@ export class AppointmentsService {
     );
   }
 
-  record(
+  async record(
     id: string,
-    doctorId: string,
+    actor: Actor,
     outcome: Outcome,
-    { metrics, ...input }: CompleteAppointmentInput,
+    { metrics, record, ...input }: CompleteAppointmentInput,
   ): Promise<Appointment> {
+    const doctorId = actor.actorId;
+    const locales = await this.visitRecords.detectLocales(record);
     return this.changeAsDoctor(id, doctorId, input, appointmentConflicts.notRecordable, async (tx, seen) => {
       const now = this.clock.now();
       const afterCommit = await this.bookings.recordSeen(tx, seen, doctorId, outcome, now);
-      if (afterCommit && metrics) await insertMetrics(tx, id, metrics, now);
-      return afterCommit;
+      if (!afterCommit) return afterCommit;
+      if (metrics) await insertMetrics(tx, id, metrics, now);
+      if (!record || !locales) return afterCommit;
+      const notified = await this.visitRecords.saveAtCompletion(tx, id, actor, record, locales, now);
+      return () => {
+        afterCommit();
+        notified();
+      };
     });
   }
 
@@ -157,13 +170,14 @@ export class AppointmentsService {
     if (!appointment) throw notFound(appointmentNotFound);
     const [translated] = await translateRatedBookings(this.freeText, [appointment]);
     if (!translated) throw notFound(appointmentNotFound);
-    return translated;
+    const names = [translated.patient.fullName, translated.doctor.fullName];
+    return { ...translated, patientInstructions: await this.visitRecords.patientInstructions(id, names) };
   }
 
   private async create(
     tx: Transaction,
     patientId: string,
-    { doctorId, specialtyId, visitType, notes, ...input }: BookAppointmentInput,
+    { doctorId, specialtyId, visitType, notes, followUpId, ...input }: BookAppointmentInput,
     notesSourceLocale: Locale | null,
   ) {
     const now = this.clock.now();
@@ -183,6 +197,7 @@ export class AppointmentsService {
       notesSourceLocale: notes ? notesSourceLocale : null,
       now,
     });
+    if (followUpId) await this.visitRecords.fulfilFollowUp(tx, followUpId, specialtyId, { bookingId: id, patientId, now });
     const afterCommit = await this.notifications.notify(tx, [
       {
         userId: doctorId,

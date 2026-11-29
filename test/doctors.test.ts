@@ -84,6 +84,14 @@ describe('GET /api/doctors', () => {
     expect(namesOf(response)).toEqual(['Dr. Carlos Mendes']);
   });
 
+  it('finds one doctor by id', async () => {
+    const carlos = await doctorNamed(context, 'Dr. Carlos Mendes');
+
+    const response = await listDoctors(context, context.patient, { id: carlos.id }).expect(200);
+
+    expect(namesOf(response)).toEqual(['Dr. Carlos Mendes']);
+  });
+
   it('searches the name ignoring accents and case, with wildcards escaped', async () => {
     expect(namesOf(await listDoctors(context, context.patient, { search: 'BEATRIZ' }).expect(200))).toEqual([
       'Dra. Beatriz Lima',
@@ -110,7 +118,7 @@ describe('GET /api/doctors', () => {
   });
 
   it('rejects invalid filters', async () => {
-    for (const query of [{ specialtyId: 'abc' }, { pageSize: 51 }, { search: 'a'.repeat(121) }, { role: 'doctor' }]) {
+    for (const query of [{ specialtyId: 'abc' }, { id: 'abc' }, { pageSize: 51 }, { search: 'a'.repeat(121) }, { role: 'doctor' }]) {
       const response = await listDoctors(context, context.patient, query);
       expect(response.status).toBe(400);
       expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });

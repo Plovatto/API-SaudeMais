@@ -12,6 +12,7 @@ export const MAX_AVAILABILITY_DAYS = 31;
 
 export const doctorsQuery = paginationQuery.extend({
   specialtyId: uuidParam.optional().openapi({ description: 'Só médicos desta especialidade.' }),
+  id: uuidParam.optional().openapi({ description: 'Só este médico, por exemplo o do retorno sugerido.' }),
   search: searchText.openapi({ description: 'Parte do nome do médico, sem distinguir acentos nem maiúsculas.' }),
 });
 

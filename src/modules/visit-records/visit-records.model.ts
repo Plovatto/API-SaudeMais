@@ -1,0 +1,217 @@
+import '../../docs/zod-extend.js';
+import { z } from 'zod';
+import { examKinds } from '../../database/schema/catalog.js';
+import { NOTE_LIMITS, REQUEST_NOTE_LIMIT } from '../../database/schema/visit-records.js';
+import { nullableRef } from '../../docs/common-schemas.js';
+import { registry } from '../../docs/registry.js';
+import { localized, translate, type Message } from '../../lib/messages.js';
+import { uuidParam } from '../../lib/params.js';
+import { boundedText } from '../../lib/text.js';
+import { translatedOnRead } from '../content-translations/content-translations.model.js';
+import { noteRequired } from './visit-records.messages.js';
+
+export const MAX_EXAM_REQUESTS = 10;
+export const FOLLOW_UP_DAYS = { min: 7, max: 365 } as const;
+export const EDIT_WINDOW_HOURS = 24;
+
+const noteText = (label: Message, max: number, description: string, example: string) =>
+  boundedText(label, 0, max, { multiline: true }).optional().openapi({ description, example });
+
+const noteFields = {
+  chiefComplaint: noteText(
+    { pt: 'A queixa principal', en: 'The chief complaint' },
+    NOTE_LIMITS.chiefComplaint,
+    'Queixa principal, nas palavras do médico. Privada: só médicos veem.',
+    'Dor de cabeça há três dias.',
+  ),
+  findings: noteText(
+    { pt: 'Os achados', en: 'The findings' },
+    NOTE_LIMITS.findings,
+    'Achados do exame clínico. Privados: só médicos veem.',
+    'Pressão elevada, sem outros achados.',
+  ),
+  plan: noteText(
+    { pt: 'A conduta', en: 'The plan' },
+    NOTE_LIMITS.plan,
+    'Conduta e raciocínio clínico. Privada: só médicos veem.',
+    'Pedir hemograma e reavaliar em 30 dias.',
+  ),
+  patientInstructions: noteText(
+    { pt: 'As orientações', en: 'The instructions' },
+    NOTE_LIMITS.patientInstructions,
+    'Orientações ao paciente; é o único campo da evolução que o paciente vê.',
+    'Beber bastante água e evitar sal.',
+  ),
+};
+
+const hasAnyText = (note: Record<string, string | undefined>) => Object.values(note).some((value) => Boolean(value));
+
+export const clinicalNoteInput = registry.register(
+  'ClinicalNoteInput',
+  z
+    .strictObject(noteFields)
+    .refine(hasAnyText, localized(noteRequired))
+    .openapi({ description: 'Evolução clínica da consulta. Campos vazios ficam sem texto.' }),
+);
+
+export const updateClinicalNoteSchema = registry.register(
+  'UpdateClinicalNoteRequest',
+  z.strictObject(noteFields).openapi({
+    description:
+      'Campos da evolução a mudar. Campo ausente fica como está; texto vazio apaga o campo. A evolução precisa continuar com pelo menos um campo preenchido.',
+  }),
+);
+
+const requestNote = (description: string, example: string) =>
+  boundedText({ pt: 'A observação', en: 'The note' }, 0, REQUEST_NOTE_LIMIT, { multiline: true })
+    .optional()
+    .openapi({ description, example });
+
+const examRequestInput = z.strictObject({
+  examTypeId: uuidParam.openapi({ description: 'Tipo de exame ativo do catálogo.' }),
+  note: requestNote('Observação para o paciente sobre este exame.', 'Fazer em jejum de 8 horas.'),
+});
+
+const followUpInput = z.strictObject({
+  inDays: z
+    .int(localized({ pt: 'Informe o prazo em dias inteiros.', en: 'Enter the time frame in whole days.' }))
+    .min(FOLLOW_UP_DAYS.min, localized({ pt: 'O retorno é de 7 a 365 dias.', en: 'The follow-up is 7 to 365 days away.' }))
+    .max(FOLLOW_UP_DAYS.max, localized({ pt: 'O retorno é de 7 a 365 dias.', en: 'The follow-up is 7 to 365 days away.' }))
+    .openapi({ description: 'Em quantos dias, contados da conclusão, o paciente deve voltar.', example: 30 }),
+  note: requestNote('Observação para o paciente sobre o retorno.', 'Trazer os resultados dos exames.'),
+});
+
+export const visitRecordInput = registry.register(
+  'VisitRecordInput',
+  z
+    .strictObject({
+      note: clinicalNoteInput.optional(),
+      examRequests: z
+        .array(examRequestInput)
+        .max(
+          MAX_EXAM_REQUESTS,
+          localized({
+            pt: `Peça no máximo ${MAX_EXAM_REQUESTS} exames por consulta.`,
+            en: `Request at most ${MAX_EXAM_REQUESTS} exams per appointment.`,
+          }),
+        )
+        .refine(
+          (items) => new Set(items.map((item) => item.examTypeId)).size === items.length,
+          localized({ pt: 'Peça cada tipo de exame uma vez.', en: 'Request each exam type only once.' }),
+        )
+        .optional()
+        .openapi({ description: 'Exames pedidos ao paciente, um por tipo de exame.' }),
+      followUp: followUpInput.optional().openapi({ description: 'Retorno sugerido ao paciente.' }),
+    })
+    .superRefine((record, ctx) => {
+      if (!record.note && !record.examRequests?.length && !record.followUp) {
+        ctx.addIssue({
+          code: 'custom',
+          message: translate({
+            pt: 'Envie a evolução, os exames ou o retorno.',
+            en: 'Send the clinical note, the exams or the follow-up.',
+          }),
+        });
+      }
+    })
+    .openapi({
+      description:
+        'Registro do atendimento: evolução clínica, pedidos de exame e retorno sugerido, gravados na mesma transação da conclusão.',
+    }),
+);
+
+export const requestStatuses = ['requested', 'scheduled', 'done'] as const;
+
+const requestStatus = z.enum(requestStatuses).openapi({
+  description:
+    'Situação, calculada pelo agendamento ligado: em aberto (`requested`, também quando o agendamento foi cancelado, expirou ou teve falta), agendado (`scheduled`) ou realizado (`done`).',
+  example: 'requested',
+});
+
+const named = z.object({ id: z.uuid(), name: z.string().openapi({ example: 'Hemograma completo' }) });
+const doctorRef = z.object({ id: z.uuid(), fullName: z.string().openapi({ example: 'Dr. Carlos Mendes' }) });
+const freeNote = (description: string) =>
+  z.string().nullable().openapi({ description: `${description}${translatedOnRead}` });
+
+const clinicalNoteSchema = registry.register(
+  'ClinicalNote',
+  z
+    .object({
+      chiefComplaint: freeNote('Queixa principal.'),
+      findings: freeNote('Achados.'),
+      plan: freeNote('Conduta.'),
+      patientInstructions: freeNote('Orientações ao paciente.'),
+      createdAt: z.iso.datetime(),
+      updatedAt: z.iso.datetime(),
+    })
+    .openapi({ description: 'Evolução clínica; só médicos veem os campos privados.' }),
+);
+
+const recordedExamRequest = z.object({
+  id: z.uuid(),
+  examType: named,
+  note: freeNote('Observação do médico.'),
+  status: requestStatus,
+});
+
+const recordedFollowUp = z.object({
+  dueOn: z.iso.date().openapi({ description: 'Data limite sugerida para o retorno.', example: '2026-12-20' }),
+  specialty: named.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', name: 'Cardiologia' } }),
+  note: freeNote('Observação do médico.'),
+  status: requestStatus,
+});
+
+export const visitRecordSchema = registry.register(
+  'VisitRecord',
+  z.object({
+    note: nullableRef(clinicalNoteSchema).openapi({ description: 'Evolução; nula quando não foi registrada.' }),
+    examRequests: z.array(recordedExamRequest).openapi({ description: 'Exames pedidos na consulta.' }),
+    followUp: recordedFollowUp.nullable().openapi({ description: 'Retorno sugerido; nulo quando não houve.' }),
+    editableUntil: z.iso.datetime().nullable().openapi({
+      description: `Até quando o médico que atendeu pode editar a evolução: ${EDIT_WINDOW_HOURS} horas depois da conclusão. Nulo se a consulta não foi concluída.`,
+    }),
+    canEdit: z.boolean().openapi({ description: 'Se quem vê pode editar a evolução agora.' }),
+  }),
+);
+
+export const carePlanSchema = registry.register(
+  'CarePlan',
+  z.object({
+    examRequests: z
+      .array(
+        z.object({
+          id: z.uuid().openapi({ description: 'Envie como `examRequestId` ao agendar o exame.' }),
+          examType: named.extend({ kind: z.enum(examKinds).openapi({ example: 'lab' }) }),
+          doctor: doctorRef,
+          requestedAt: z.iso.datetime().openapi({ description: 'Início da consulta em que o exame foi pedido.' }),
+          note: freeNote('Observação do médico.'),
+        }),
+      )
+      .openapi({ description: 'Exames pedidos e ainda não agendados, do mais novo para o mais antigo.' }),
+    followUps: z
+      .array(
+        z.object({
+          id: z.uuid().openapi({ description: 'Envie como `followUpId` ao pedir a consulta de retorno.' }),
+          doctor: doctorRef,
+          specialty: named.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', name: 'Cardiologia' } }),
+          dueOn: z.iso.date().openapi({ example: '2026-12-20' }),
+          note: freeNote('Observação do médico.'),
+        }),
+      )
+      .openapi({ description: 'Retornos sugeridos ainda não agendados, do prazo mais próximo para o mais distante.' }),
+  }),
+);
+
+export const examRequestIdField = uuidParam.optional().openapi({
+  description: 'Pedido de exame em aberto que este agendamento atende; o tipo de exame precisa ser o do pedido.',
+});
+
+export const followUpIdField = uuidParam.optional().openapi({
+  description: 'Retorno sugerido em aberto que esta consulta atende; exige `visitType` `follow_up` e a especialidade do retorno.',
+});
+
+export type VisitRecordInput = z.infer<typeof visitRecordInput>;
+export type ClinicalNoteInput = z.infer<typeof updateClinicalNoteSchema>;
+export type VisitRecord = z.infer<typeof visitRecordSchema>;
+export type CarePlan = z.infer<typeof carePlanSchema>;
+export type RequestStatus = (typeof requestStatuses)[number];

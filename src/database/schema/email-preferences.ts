@@ -10,6 +10,7 @@ export const emailTopics = [
   'appointment_cancellation',
   'user_registration',
   'clinical_document',
+  'care_plan',
 ] as const;
 export type EmailTopic = (typeof emailTopics)[number];
 

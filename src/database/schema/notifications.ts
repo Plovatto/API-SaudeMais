@@ -14,6 +14,8 @@ export const notificationTypes = [
   'exam_result_available',
   'user_registered',
   'document_issued',
+  'exam_requested',
+  'follow_up_suggested',
 ] as const;
 export type NotificationType = (typeof notificationTypes)[number];
 
