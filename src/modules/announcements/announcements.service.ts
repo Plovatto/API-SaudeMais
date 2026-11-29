@@ -15,11 +15,12 @@ import {
   unknownSpecialties,
   unknownUnits,
 } from './announcements.messages.js';
-import type {
-  AnnouncementAudience,
-  AnnouncementsQuery,
-  CreateAnnouncementInput,
-  UpdateAnnouncementInput,
+import {
+  reportedCount,
+  type AnnouncementAudience,
+  type AnnouncementsQuery,
+  type CreateAnnouncementInput,
+  type UpdateAnnouncementInput,
 } from './announcements.model.js';
 import type { AnnouncementChanges, AnnouncementsRepository, AudienceTargets } from './announcements.repository.js';
 
@@ -43,7 +44,7 @@ export class AnnouncementsService {
   }
 
   async reach(audience: AnnouncementAudience) {
-    return { users: await this.repository.reach(audience, this.clock.now()) };
+    return { users: reportedCount(await this.repository.reach(audience, this.clock.now()), audience) };
   }
 
   async visible(userId: string, role: Role) {
@@ -70,9 +71,7 @@ export class AnnouncementsService {
   }
 
   async dismiss(userId: string, roles: readonly Role[], id: string): Promise<void> {
-    const now = this.clock.now();
-    if (!(await this.repository.isVisibleTo(userId, roles, id, now))) throw notFound(announcementNotFound);
-    await this.repository.dismiss(userId, id, now);
+    if (!(await this.repository.dismiss(userId, roles, id, this.clock.now()))) throw notFound(announcementNotFound);
   }
 
   create(actor: Actor, input: CreateAnnouncementInput) {
@@ -144,11 +143,18 @@ export class AnnouncementsService {
       if (nextEnd && nextEnd <= nextStart) {
         throw invalidData({ [endsAt !== undefined ? 'endsAt' : 'startsAt']: endNotAfterStart });
       }
-      const nextTargets = { ...(await this.repository.targetsOf(tx, id)), ...sentTargets };
-      await this.ensureAudience(tx, changes.audienceRoles ?? current.audienceRoles, nextTargets, {
-        unitIds: sentTargets.unitIds ?? [],
-        specialtyIds: sentTargets.specialtyIds ?? [],
-      });
+      const storedTargets = await this.repository.targetsOf(tx, id);
+      const added = (sent: readonly string[] | undefined, stored: readonly string[]) =>
+        (sent ?? []).filter((targetId) => !stored.includes(targetId));
+      await this.ensureAudience(
+        tx,
+        changes.audienceRoles ?? current.audienceRoles,
+        { ...storedTargets, ...sentTargets },
+        {
+          unitIds: added(sentTargets.unitIds, storedTargets.unitIds),
+          specialtyIds: added(sentTargets.specialtyIds, storedTargets.specialtyIds),
+        },
+      );
       await this.repository.update(tx, id, { ...changes, updatedBy: actor.actorId } satisfies AnnouncementChanges);
       await this.repository.replaceTargets(tx, id, sentTargets);
       const updated = await this.repository.find(tx, id, now);

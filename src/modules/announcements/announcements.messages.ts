@@ -8,13 +8,13 @@ export const endNotAfterStart: Message = {
 };
 
 export const unknownUnits: Message = {
-  pt: 'Escolha unidades cadastradas.',
-  en: 'Choose registered units.',
+  pt: 'Escolha unidades ativas.',
+  en: 'Choose active units.',
 };
 
 export const unknownSpecialties: Message = {
-  pt: 'Escolha especialidades cadastradas.',
-  en: 'Choose registered specialties.',
+  pt: 'Escolha especialidades ativas.',
+  en: 'Choose active specialties.',
 };
 
 export const targetsNeedPeople: Message = {

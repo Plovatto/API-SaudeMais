@@ -15,6 +15,7 @@ import { withTranslationDetails } from '../content-translations/content-translat
 import { draftTargets, reaches, storedTargets } from './announcements.audience.js';
 import {
   MAX_VISIBLE_ANNOUNCEMENTS,
+  reportedCount,
   type Announcement,
   type AnnouncementAudience,
   type AnnouncementsQuery,
@@ -79,6 +80,8 @@ function toAnnouncement(row: Stored, now: Date): StoredAnnouncement {
     startsAt: row.startsAt.toISOString(),
     endsAt: row.endsAt?.toISOString() ?? null,
     status: statusAt(row, now),
+    seenCount: reportedCount(row.seenCount, row),
+    dismissedCount: reportedCount(row.dismissedCount, row),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -141,19 +144,18 @@ export class AnnouncementsRepository {
       .onConflictDoNothing();
   }
 
-  async isVisibleTo(userId: string, roles: readonly Role[], id: string, now: Date): Promise<boolean> {
-    if (roles.length === 0) return false;
-    const rows = await this.db
-      .select({ id: announcements.id })
-      .from(announcements)
-      .where(and(eq(announcements.id, id), or(...roles.map((role) => this.reachable(userId, role, now)))));
-    return rows.length > 0;
-  }
-
-  async dismiss(userId: string, announcementId: string, now: Date): Promise<void> {
-    await this.db.transaction(async (tx) => {
+  dismiss(userId: string, roles: readonly Role[], announcementId: string, now: Date): Promise<boolean> {
+    if (roles.length === 0) return Promise.resolve(false);
+    return this.db.transaction(async (tx) => {
+      const visible = await tx
+        .select({ id: announcements.id })
+        .from(announcements)
+        .where(and(eq(announcements.id, announcementId), or(...roles.map((role) => this.reachable(userId, role, now)))))
+        .for('share');
+      if (visible.length === 0) return false;
       await tx.insert(announcementViews).values({ userId, announcementId, at: now }).onConflictDoNothing();
       await tx.insert(announcementDismissals).values({ userId, announcementId, at: now }).onConflictDoNothing();
+      return true;
     });
   }
 
@@ -172,8 +174,10 @@ export class AnnouncementsRepository {
 
   async missingTargets(tx: Transaction, { unitIds, specialtyIds }: AudienceTargets) {
     const [unitCount, specialtyCount] = await Promise.all([
-      unitIds.length ? tx.$count(units, inArray(units.id, [...unitIds])) : 0,
-      specialtyIds.length ? tx.$count(specialties, inArray(specialties.id, [...specialtyIds])) : 0,
+      unitIds.length ? tx.$count(units, and(inArray(units.id, [...unitIds]), eq(units.isActive, true))) : 0,
+      specialtyIds.length
+        ? tx.$count(specialties, and(inArray(specialties.id, [...specialtyIds]), eq(specialties.isActive, true)))
+        : 0,
     ]);
     return { units: unitCount < unitIds.length, specialties: specialtyCount < specialtyIds.length };
   }

@@ -47,7 +47,7 @@ const visibleIds = async (token: string, role = 'patient') =>
   );
 
 const reach = async (body: object) =>
-  ((await call('post', '/api/admin/announcements/reach', admin, body).expect(200)).body as { users: number }).users;
+  ((await call('post', '/api/admin/announcements/reach', admin, body).expect(200)).body as { users: number | null }).users;
 
 const listed = async (id: string) => {
   const page = (await call('get', '/api/admin/announcements?pageSize=50', admin).expect(200)).body as {
@@ -130,6 +130,27 @@ describe('announcement audience', () => {
     expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR', fields: { [field]: anyText } });
   });
 
+  it('accepts only active units for new targets but keeps a target that became inactive', async () => {
+    const created = await create({ audienceUnitIds: [central] });
+    await context.db.execute(sql`update units set is_active = false where id = ${central}`);
+    try {
+      const refused = await call('post', '/api/admin/announcements', admin, {
+        title: 'Aviso',
+        body: 'Texto.',
+        audienceRoles: ['patient'],
+        audienceUnitIds: [central],
+      });
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({ fields: { audienceUnitIds: 'Escolha unidades ativas.' } });
+
+      await call('patch', `/api/admin/announcements/${created.id}`, admin, {
+        audienceUnitIds: [central, south],
+      }).expect(200);
+    } finally {
+      await context.db.execute(sql`update units set is_active = true where id = ${central}`);
+    }
+  });
+
   it('refuses an update that leaves targets on an administrators-only audience', async () => {
     const created = await create({ audienceUnitIds: [central] });
 
@@ -175,11 +196,14 @@ describe('announcement audience', () => {
   });
 
   it('estimates the reach of a draft audience without counting a person twice', async () => {
-    const before = await reach({ audienceRoles: ['patient'], audienceUnitIds: [south] });
-    await patientWith(iso(-DAY), 'completed', 'Dra. Beatriz Lima');
-    await patientWith(iso(-DAY), 'cancelled', 'Dra. Beatriz Lima');
-
-    expect(await reach({ audienceRoles: ['patient'], audienceUnitIds: [south] })).toBe(before + 1);
+    const psychology = await idOf('specialties', 'Psicologia');
+    const inPsychology = () => reach({ audienceRoles: ['patient'], audienceSpecialtyIds: [psychology] });
+    expect(await inPsychology()).toBe(0);
+    await patientWith(iso(-DAY), 'completed', 'Dr. Rafael Costa');
+    await patientWith(iso(-DAY), 'cancelled', 'Dr. Rafael Costa');
+    expect(await inPsychology()).toBeNull();
+    await Promise.all(Array.from({ length: 4 }, (_, index) => patientWith(iso(DAY + index * HOUR), 'pending', 'Dr. Rafael Costa')));
+    expect(await inPsychology()).toBe(5);
 
     const [counts] = (
       await context.db.execute<{ everyone: number; south_doctors: number }>(sql`
@@ -217,6 +241,16 @@ describe('announcement dismissals and reach metrics', () => {
 
     expect(await visibleIds(otherDevice)).toEqual([]);
     expect(await listed(announcement.id)).toMatchObject({ seenCount: 1, dismissedCount: 1 });
+  });
+
+  it('hides small view and dismissal counts of announcements narrowed to patients of a unit or specialty', async () => {
+    await clear();
+    const targeted = await create({ audienceUnitIds: [central] });
+    const patient = await patientWith(iso(-DAY));
+
+    await call('put', `/api/announcements/${targeted.id}/dismissal`, patient).expect(204);
+
+    expect(await listed(targeted.id)).toMatchObject({ seenCount: null, dismissedCount: null });
   });
 
   it('counts a dismissal as a view even when the list was never loaded', async () => {

@@ -20,6 +20,25 @@ import { endNotAfterStart } from './announcements.messages.js';
 
 export const MAX_VISIBLE_ANNOUNCEMENTS = 5;
 
+export const MIN_REPORTED_PATIENTS = 5;
+
+interface CountedAudience {
+  audienceRoles: readonly string[];
+  audienceUnitIds: readonly string[];
+  audienceSpecialtyIds: readonly string[];
+}
+
+const narrowsPatients = ({ audienceRoles, audienceUnitIds, audienceSpecialtyIds }: CountedAudience) =>
+  audienceRoles.includes('patient') && audienceUnitIds.length + audienceSpecialtyIds.length > 0;
+
+export const reportedCount = (count: number, audience: CountedAudience): number | null =>
+  count > 0 && count < MIN_REPORTED_PATIENTS && narrowsPatients(audience) ? null : count;
+
+const smallCountNote = ` Quando o público inclui pacientes e tem unidades ou especialidades, contagens de 1 a ${MIN_REPORTED_PATIENTS - 1} vêm como \`null\` para não expor quem se consultou ali.`;
+
+const reportedCountSchema = (description: string, example: number) =>
+  countSchema(`${description}${smallCountNote}`, example).nullable();
+
 export const announcementStatuses = ['scheduled', 'active', 'ended'] as const;
 export type AnnouncementStatus = (typeof announcementStatuses)[number];
 
@@ -156,7 +175,7 @@ export const announcementReachSchema = registry.register(
 export const announcementReachResultSchema = registry.register(
   'AnnouncementReach',
   z.object({
-    users: countSchema('Contas ativas que veriam o comunicado agora, sem contar a mesma pessoa duas vezes.', 42),
+    users: reportedCountSchema('Contas ativas que veriam o comunicado agora, sem contar a mesma pessoa duas vezes.', 42),
   }),
 );
 
@@ -178,8 +197,8 @@ export const announcementSchema = registry.register(
     audienceRoles: z.array(z.enum(roles)),
     audienceUnitIds: z.array(z.uuid()).openapi({ description: 'Unidades do público; vazio é todas.' }),
     audienceSpecialtyIds: z.array(z.uuid()).openapi({ description: 'Especialidades do público; vazio é todas.' }),
-    seenCount: countSchema('Pessoas que já receberam o comunicado na tela.', 120),
-    dismissedCount: countSchema('Pessoas que dispensaram o comunicado.', 35),
+    seenCount: reportedCountSchema('Pessoas que já receberam o comunicado na tela.', 120),
+    dismissedCount: reportedCountSchema('Pessoas que dispensaram o comunicado.', 35),
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime().nullable(),
     status: z.enum(announcementStatuses).openapi({
