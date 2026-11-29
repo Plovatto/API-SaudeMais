@@ -4,10 +4,11 @@ import type { Database } from '../../database/pg-client.js';
 import { bookings } from '../../database/schema/bookings.js';
 import { settings, units } from '../../database/schema/catalog.js';
 import { emailPreferences, type EmailTopic } from '../../database/schema/email-preferences.js';
-import type { Locale } from '../../database/schema/locales.js';
+import { DEFAULT_LOCALE, type Locale } from '../../database/schema/locales.js';
 import { users } from '../../database/schema/users.js';
 import { EXAMPLE_ACCOUNT_ID } from '../../lib/example-account.js';
 import { readSettings } from '../../lib/settings.js';
+import { catalogName } from '../catalog/catalog.names.js';
 
 const doctorUsers = alias(users, 'doctor_users');
 
@@ -18,6 +19,8 @@ const wantsEmail = (topic: EmailTopic) => and(
 );
 
 const recipientColumns = { userId: users.id, email: users.email, fullName: users.fullName, locale: users.locale };
+
+const recipientLocale = sql<Locale>`coalesce(${users.locale}, ${DEFAULT_LOCALE})`;
 
 export type Recipient = { userId: string; email: string; fullName: string; locale: Locale | null };
 
@@ -90,7 +93,7 @@ export class EmailNotificationsRepository {
           bookingId: bookings.id,
           kind: bookings.kind,
           startsAt: bookings.startsAt,
-          unitName: units.name,
+          unitName: catalogName('unit', recipientLocale),
           unitAddress: units.address,
           doctorName: doctorUsers.fullName,
         })

@@ -4,9 +4,11 @@ import { bookings } from '../../database/schema/bookings.js';
 import { examTypes, units } from '../../database/schema/catalog.js';
 import { examResults, examResultVersions, type ResultPayloadItem } from '../../database/schema/exam-results.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
+import type { Locale } from '../../lib/locale.js';
 import { pageOf, type Page, type Pagination } from '../../lib/pagination.js';
 import { DAY } from '../../lib/time.js';
 import { hasResult, placeColumns } from '../bookings/bookings.repository.js';
+import { catalogName } from '../catalog/catalog.names.js';
 import type { ExamResult, ExamResultVersion, ResultItemView } from './exam-results.model.js';
 import { parseReferenceRange } from './reference-range.js';
 
@@ -25,14 +27,14 @@ const describeItem = (item: ResultPayloadItem): StoredItem => ({
   range: parseReferenceRange(item.referenceRange),
 });
 
-const resultColumns = {
+const resultColumns = (locale: Locale) => ({
   resultId: examResults.id,
   id: bookings.id,
   publicCode: sql<string>`${bookings.publicCode}`,
-  examType: { id: examTypes.id, name: examTypes.name, kind: examTypes.kind },
-  unit: placeColumns.unit,
+  examType: { id: examTypes.id, name: catalogName('exam_type', locale), kind: examTypes.kind },
+  unit: placeColumns(locale).unit,
   startsAt: bookings.startsAt,
-};
+});
 
 const examReviewWith = (doctorId: string, patientId: string, now: Date): SQL | undefined =>
   and(
@@ -45,9 +47,9 @@ const examReviewWith = (doctorId: string, patientId: string, now: Date): SQL | u
     gte(bookings.startsAt, new Date(now.getTime() - REVIEW_WINDOW)),
   );
 
-function resultsQuery(tx: Transaction, where: SQL | undefined) {
+function resultsQuery(tx: Transaction, where: SQL | undefined, locale: Locale) {
   return tx
-    .select(resultColumns)
+    .select(resultColumns(locale))
     .from(examResults)
     .innerJoin(bookings, eq(bookings.id, examResults.bookingId))
     .innerJoin(examTypes, eq(examTypes.id, bookings.examTypeId))
@@ -115,8 +117,9 @@ async function resultsPage(
   ofPatient: SQL,
   pagination: Pagination,
   actor: Actor,
+  locale: Locale,
 ): Promise<Page<StoredResult>> {
-  const page = await pageOf(resultsQuery(tx, ofPatient), pagination, () =>
+  const page = await pageOf(resultsQuery(tx, ofPatient, locale), pagination, () =>
     tx.$count(bookings, and(ofPatient, hasResult)),
   );
   return { ...page, items: await readResults(tx, page.items, actor) };
@@ -125,17 +128,18 @@ async function resultsPage(
 export class ExamResultsRepository {
   constructor(private readonly db: Database) {}
 
-  patientResult(bookingId: string, actor: Actor): Promise<StoredResult | undefined> {
+  patientResult(bookingId: string, actor: Actor, locale: Locale): Promise<StoredResult | undefined> {
     return this.db.transaction(async (tx) => {
-      const rows = await resultsQuery(tx, and(eq(bookings.id, bookingId), eq(bookings.patientId, actor.actorId)));
+      const ofBooking = and(eq(bookings.id, bookingId), eq(bookings.patientId, actor.actorId));
+      const rows = await resultsQuery(tx, ofBooking, locale);
       const [result] = await readResults(tx, rows, actor);
       return result;
     });
   }
 
-  patientResults(pagination: Pagination, actor: Actor): Promise<Page<StoredResult>> {
+  patientResults(pagination: Pagination, actor: Actor, locale: Locale): Promise<Page<StoredResult>> {
     return this.db.transaction(async (tx) => {
-      return resultsPage(tx, eq(bookings.patientId, actor.actorId), pagination, actor);
+      return resultsPage(tx, eq(bookings.patientId, actor.actorId), pagination, actor, locale);
     });
   }
 
@@ -144,10 +148,11 @@ export class ExamResultsRepository {
     pagination: Pagination,
     actor: Actor,
     now: Date,
+    locale: Locale,
   ): Promise<Page<StoredResult> | undefined> {
     return this.db.transaction(async (tx) => {
       if ((await tx.$count(bookings, examReviewWith(actor.actorId, patientId, now))) === 0) return undefined;
-      return resultsPage(tx, eq(bookings.patientId, patientId), pagination, actor);
+      return resultsPage(tx, eq(bookings.patientId, patientId), pagination, actor, locale);
     });
   }
 }

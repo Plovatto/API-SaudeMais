@@ -1,4 +1,5 @@
 import type { Clock } from '../../lib/clock.js';
+import { currentLocale } from '../../lib/locale-context.js';
 import { translateBookingTexts } from '../bookings/bookings.texts.js';
 import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
@@ -16,7 +17,7 @@ export class PatientBookingsService {
   ) {}
 
   async page(patientId: string, query: PatientBookingsQuery): Promise<PatientBookingPage> {
-    const page = await this.repository.page(patientId, query, this.clock.now());
+    const page = await this.repository.page(patientId, query, this.clock.now(), currentLocale());
     return { ...page, items: await translateBookingTexts(this.freeText, page.items) };
   }
 

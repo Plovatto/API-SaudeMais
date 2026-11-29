@@ -13,6 +13,7 @@ import {
   person,
   visitType,
 } from '../appointments/appointments.model.js';
+import { readerName } from '../catalog/catalog.model.js';
 import { doctorSchema } from '../doctors/doctors.model.js';
 import { notificationSchema } from '../notifications/notifications.model.js';
 
@@ -56,7 +57,7 @@ const patientBookingSchema = registry.register(
     doctor: person.nullable().openapi({ description: 'Médico da consulta; nulo em exames.' }),
     specialty: doctorSchema.shape.specialty.nullable().openapi({ description: 'Especialidade; nula em exames.' }),
     examType: z
-      .object({ id: z.uuid(), name: z.string().openapi({ example: 'Hemograma completo' }) })
+      .object({ id: z.uuid(), name: readerName('Hemograma completo') })
       .nullable()
       .openapi({ description: 'Tipo de exame; nulo em consultas.' }),
     publicCode: z

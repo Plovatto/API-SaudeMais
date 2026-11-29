@@ -9,6 +9,7 @@ import {
 } from '../../database/schema/bookings.js';
 import { specialties, units } from '../../database/schema/catalog.js';
 import { users } from '../../database/schema/users.js';
+import type { Locale } from '../../lib/locale.js';
 import { pageOf } from '../../lib/pagination.js';
 import { unaccentMatch } from '../../lib/search.js';
 import { civilDayStartIn, CLINIC_TIME_ZONE, type DayRange } from '../../lib/time.js';
@@ -48,9 +49,10 @@ const patientNamed = (tx: Transaction, search: string) =>
 interface Listing extends DoctorAppointmentsQuery {
   doctorId: string;
   now: Date;
+  locale: Locale;
 }
 
-async function list(tx: Transaction, { doctorId, tab, from, to, search, now, ...pagination }: Listing) {
+async function list(tx: Transaction, { doctorId, tab, from, to, search, now, locale, ...pagination }: Listing) {
   const { where: inTab, order } = tabs[tab](now);
   const where = and(
     ofDoctor(doctorId),
@@ -61,7 +63,7 @@ async function list(tx: Transaction, { doctorId, tab, from, to, search, now, ...
   );
   const select = tx
     .select({
-      ...bookingColumns(now),
+      ...bookingColumns(now, locale),
       visitType: sql<VisitType>`${bookings.visitType}`,
       patient: { id: users.id, fullName: users.fullName, phone: reachablePhone(now) },
     })
@@ -106,19 +108,24 @@ async function todayOf(tx: Transaction, doctorId: string, day: DayRange, now: Da
 export class DoctorAgendaRepository {
   constructor(private readonly db: Database) {}
 
-  page(doctorId: string, query: DoctorAppointmentsQuery, now: Date): Promise<UntranslatedPage<DoctorAppointmentPage>> {
+  page(
+    doctorId: string,
+    query: DoctorAppointmentsQuery,
+    now: Date,
+    locale: Locale,
+  ): Promise<UntranslatedPage<DoctorAppointmentPage>> {
     return this.db.transaction(
       async (tx) => ({
-        ...(await list(tx, { doctorId, now, ...query })),
+        ...(await list(tx, { doctorId, now, locale, ...query })),
         counts: await countsOf(tx, doctorId, now),
       }),
       readSnapshot,
     );
   }
 
-  home(doctorId: string, day: DayRange, now: Date) {
+  home(doctorId: string, day: DayRange, now: Date, locale: Locale) {
     const first = (tab: AgendaTab, tx: Transaction) =>
-      list(tx, { doctorId, tab, now, page: 1, pageSize: HOME_ITEMS }).then((page) => page.items);
+      list(tx, { doctorId, tab, now, locale, page: 1, pageSize: HOME_ITEMS }).then((page) => page.items);
     return this.db.transaction(
       async (tx) => ({
         today: await todayOf(tx, doctorId, day, now),

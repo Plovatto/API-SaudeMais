@@ -11,6 +11,7 @@ import {
 import { examTypes, specialties, units } from '../../database/schema/catalog.js';
 import { healthMetrics } from '../../database/schema/health-metrics.js';
 import { users } from '../../database/schema/users.js';
+import type { Locale } from '../../lib/locale.js';
 import { pageOf } from '../../lib/pagination.js';
 import { latestMetrics } from '../appointments/appointments.repository.js';
 import type { UntranslatedPage } from '../bookings/bookings.texts.js';
@@ -22,6 +23,7 @@ import {
   splitActions,
   viewOf,
 } from '../bookings/bookings.repository.js';
+import { catalogName } from '../catalog/catalog.names.js';
 import type {
   BookingScope,
   PatientBookingPage,
@@ -47,7 +49,12 @@ async function countsOf(tx: Transaction, patientId: string, now: Date) {
 export class PatientBookingsRepository {
   constructor(private readonly db: Database) {}
 
-  page(patientId: string, query: PatientBookingsQuery, now: Date): Promise<UntranslatedPage<PatientBookingPage>> {
+  page(
+    patientId: string,
+    query: PatientBookingsQuery,
+    now: Date,
+    locale: Locale,
+  ): Promise<UntranslatedPage<PatientBookingPage>> {
     const { scope, kind, status, ...pagination } = query;
     const { where: inScope, order } = scopes[scope](now);
     const where = and(
@@ -59,11 +66,11 @@ export class PatientBookingsRepository {
     return this.db.transaction(async (tx) => {
       const select = tx
         .select({
-          ...bookingColumns(now),
+          ...bookingColumns(now, locale),
           kind: bookings.kind,
           visitType: sql<VisitType | null>`${bookings.visitType}`,
           doctor: { id: doctorUsers.id, fullName: doctorUsers.fullName },
-          examType: { id: examTypes.id, name: examTypes.name },
+          examType: { id: examTypes.id, name: catalogName('exam_type', locale) },
           publicCode: bookings.publicCode,
           hasResult,
           rescheduleCount: bookings.rescheduleCount,

@@ -37,6 +37,7 @@ import {
   examOfferSchema,
   examTypePageSchema,
   examTypeSchema,
+  inReaderLanguage,
   offerParams,
   policyInputSchema,
   policySchema,
@@ -88,8 +89,7 @@ function document({ admin = true, entity = 'unit', conflict, restricted, limited
   });
 }
 
-const localeNote =
-  ' Nomes e orientações vêm no idioma da requisição (`Accept-Language`): a tradução revisada quando existe, senão o texto original.';
+const localeNote = ` Nomes e orientações vêm ${inReaderLanguage}.`;
 const pageNote = `Lista paginada, em ordem alfabética no idioma da requisição, incluindo os inativos. \`search\` procura no nome original e nas traduções revisadas. Cada item traz \`sourceLocale\`, os textos em cada idioma (\`translations\`) e as traduções desatualizadas (\`staleTranslations\`).${localeNote}`;
 const writeNote =
   ' Os textos traduzíveis enviados nos campos principais valem para o idioma da requisição; `translations` traz os revisados dos demais idiomas. Num cadastro criado em outro idioma, os campos principais gravam a tradução revisada do idioma da requisição, e o original só muda por `translations`. Ao mudar o original, as traduções revisadas continuam valendo, mas aparecem em `staleTranslations` até serem salvas de novo.';

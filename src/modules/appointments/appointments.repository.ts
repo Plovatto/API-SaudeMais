@@ -143,11 +143,11 @@ export class AppointmentsRepository {
     return { ...place, side: patientId === viewer.userId ? 'patient' : 'doctor' };
   }
 
-  find(id: string, viewer: Viewer, now: Date): Promise<Untranslated<Appointment> | undefined> {
+  find(id: string, viewer: Viewer, now: Date, locale: Locale): Promise<Untranslated<Appointment> | undefined> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({
-          ...bookingColumns(now),
+          ...bookingColumns(now, locale),
           visitType: sql<VisitType>`${bookings.visitType}`,
           patient: { id: users.id, fullName: users.fullName },
           doctor: { id: doctorUsers.id, fullName: doctorUsers.fullName },

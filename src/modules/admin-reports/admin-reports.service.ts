@@ -1,5 +1,6 @@
 import type { Clock } from '../../lib/clock.js';
 import type { Locale } from '../../lib/locale.js';
+import { currentLocale } from '../../lib/locale-context.js';
 import { civilDate, civilDateIn, civilPeriodIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
 import { noStatusTotals } from '../bookings/bookings.repository.js';
 import { reportFileName } from './admin-reports.export.js';
@@ -66,9 +67,9 @@ export class AdminReportsService {
     };
   }
 
-  async report(query: ReportsQuery, now = this.clock.now()): Promise<AdminReport> {
+  async report(query: ReportsQuery, now = this.clock.now(), locale = currentLocale()): Promise<AdminReport> {
     const { range, buckets, period, starts } = this.periodOf(query, now);
-    const { kinds, series, topSpecialties, topExamTypes } = await this.repository.report(range, buckets, now);
+    const { kinds, series, topSpecialties, topExamTypes } = await this.repository.report(range, buckets, now, locale);
     const byKind = new Map(kinds.map(({ kind, ...totals }) => [kind, totals]));
     const byBucket = new Map(series.map(({ bucket, ...totals }) => [bucket, totals]));
     const appointments = byKind.get('appointment') ?? noKindTotals;
@@ -82,9 +83,9 @@ export class AdminReportsService {
     };
   }
 
-  async insights(query: ReportsQuery, now = this.clock.now()): Promise<AdminInsights> {
+  async insights(query: ReportsQuery, now = this.clock.now(), locale = currentLocale()): Promise<AdminInsights> {
     const { range, buckets, period, starts } = this.periodOf(query, now);
-    const { signups, leadTime, ...rest } = await this.repository.insights(range, buckets, now);
+    const { signups, leadTime, ...rest } = await this.repository.insights(range, buckets, now, locale);
     const { rescheduledBookings, reschedules, ...lead } = leadTime[0] ?? noLeadTime;
     const byBucket = new Map(signups.map(({ bucket, total }) => [bucket, total]));
     return {
@@ -101,7 +102,7 @@ export class AdminReportsService {
 
   async export({ format, ...query }: ReportExportQuery, locale: Locale) {
     const now = this.clock.now();
-    const [report, insights] = await Promise.all([this.report(query, now), this.insights(query, now)]);
+    const [report, insights] = await Promise.all([this.report(query, now, locale), this.insights(query, now, locale)]);
     return {
       fileName: reportFileName(report, format, locale),
       content: await rendererFor(format)(report, insights, now, locale),

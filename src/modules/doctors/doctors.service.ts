@@ -1,5 +1,6 @@
 import { notFound } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
+import { currentLocale } from '../../lib/locale-context.js';
 import type { Page } from '../../lib/pagination.js';
 import { civilPeriodIn, CLINIC_TIME_ZONE } from '../../lib/time.js';
 import { slotDays } from '../../lib/time-slots.js';
@@ -16,7 +17,7 @@ export class DoctorsService {
   ) {}
 
   page(query: DoctorsQuery): Promise<Page<Doctor>> {
-    return this.repository.page(query);
+    return this.repository.page(query, currentLocale());
   }
 
   async availability(

@@ -6,6 +6,7 @@ import { settings, specialties, units } from '../../database/schema/catalog.js';
 import { appointmentDuration, doctorProfiles } from '../../database/schema/doctor-profiles.js';
 import { doctorScheduleDays, doctorScheduleRanges } from '../../database/schema/doctor-schedule.js';
 import { users } from '../../database/schema/users.js';
+import type { Locale } from '../../lib/locale.js';
 import { pageOf, type Page } from '../../lib/pagination.js';
 import { unaccentMatch } from '../../lib/search.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
@@ -26,12 +27,12 @@ interface Period {
   now: Date;
 }
 
-const doctorColumns = {
+const doctorColumns = (locale: Locale) => ({
   id: users.id,
   fullName: users.fullName,
-  ...placeColumns,
+  ...placeColumns(locale),
   registry: { number: doctorProfiles.registryNumber, uf: doctorProfiles.registryUf },
-};
+});
 
 function joinProfile<Q extends PgSelect>(query: Q) {
   return query
@@ -50,13 +51,13 @@ const bookable = and(
 export class DoctorsRepository {
   constructor(private readonly db: Database) {}
 
-  page({ specialtyId, search, page, pageSize }: DoctorsQuery): Promise<Page<Doctor>> {
+  page({ specialtyId, search, page, pageSize }: DoctorsQuery, locale: Locale): Promise<Page<Doctor>> {
     const where = and(
       bookable,
       specialtyId ? eq(doctorProfiles.specialtyId, specialtyId) : undefined,
       search ? unaccentMatch(users.fullName, search) : undefined,
     );
-    const query = joinProfile(this.db.select(doctorColumns).from(users).$dynamic())
+    const query = joinProfile(this.db.select(doctorColumns(locale)).from(users).$dynamic())
       .where(where)
       .orderBy(asc(users.fullName), asc(users.id))
       .$dynamic();

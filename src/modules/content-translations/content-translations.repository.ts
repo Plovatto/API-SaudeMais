@@ -44,14 +44,19 @@ interface LocalizedColumn<E extends TranslatableEntity> {
   sourceLocale: AnyPgColumn;
 }
 
+export type ReaderLocale = Locale | SQL<Locale>;
+
 export function localizedText<E extends TranslatableEntity>(
   { entity, field, id, source, sourceLocale }: LocalizedColumn<E>,
-  locale: Locale,
+  locale: ReaderLocale,
 ): SQL<string> {
   return sql<string>`coalesce((select ${ct.text} from ${ct} where ${ct.entityType} = ${entity} and ${ct.entityId} = ${id} and ${ct.field} = ${dbField(entity, field)} and ${ct.locale} = ${locale} and ${ct.origin} = 'human' and ${sourceLocale} <> ${locale} and ${source} is not null), ${source}::text)`;
 }
 
-export function localizedOrder<E extends TranslatableEntity>(column: LocalizedColumn<E>, locale: Locale): SQL {
+export function localizedOrder<E extends TranslatableEntity>(
+  column: LocalizedColumn<E>,
+  locale: ReaderLocale,
+): SQL {
   return sql`lower(${localizedText(column, locale)})`;
 }
 

@@ -5,10 +5,12 @@ import { doctorProfiles } from '../../database/schema/doctor-profiles.js';
 import { sessions } from '../../database/schema/sessions.js';
 import { userRoles, users, type Role } from '../../database/schema/users.js';
 import { recordAudit, type AuditEntry } from '../../lib/audit.js';
+import type { Locale } from '../../lib/locale.js';
 import { pageOf, type Page } from '../../lib/pagination.js';
 import { likePattern, unaccentMatch } from '../../lib/search.js';
 import { isoOrNull } from '../../lib/time.js';
 import { futureBookingCounts } from '../bookings/bookings.repository.js';
+import { catalogName } from '../catalog/catalog.names.js';
 import { hasOnlyRole, hasRole, publicUserColumns } from '../users/user.repository.js';
 import type { AdminUser, AdminUserDetail, DoctorProfile, UsersQuery } from './admin-users.model.js';
 
@@ -69,10 +71,10 @@ export class AdminUserRepository {
     return { ...result, items: result.items.map(toAdminUser) };
   }
 
-  async detail(id: string): Promise<AdminUserDetail | undefined> {
+  async detail(id: string, locale: Locale): Promise<AdminUserDetail | undefined> {
     const [row] = await this.db.select(adminUserColumns).from(users).where(eq(users.id, id));
     if (!row) return undefined;
-    const doctorProfile = row.roles.includes('doctor') ? await this.profileOf(this.db, id) : undefined;
+    const doctorProfile = row.roles.includes('doctor') ? await this.profileOf(this.db, id, locale) : undefined;
     return { ...toAdminUser(row), doctorProfile: doctorProfile ?? null };
   }
 
@@ -167,14 +169,18 @@ export class AdminUserRepository {
     return recordAudit(db, entry);
   }
 
-  private async profileOf(db: Pick<Database, 'select'>, userId: string): Promise<DoctorProfile | undefined> {
+  private async profileOf(
+    db: Pick<Database, 'select'>,
+    userId: string,
+    locale: Locale,
+  ): Promise<DoctorProfile | undefined> {
     const [row] = await db
       .select({
         specialtyId: doctorProfiles.specialtyId,
-        specialtyName: specialties.name,
+        specialtyName: catalogName('specialty', locale),
         council: doctorProfiles.council,
         unitId: doctorProfiles.unitId,
-        unitName: units.name,
+        unitName: catalogName('unit', locale),
         registryNumber: doctorProfiles.registryNumber,
         registryUf: doctorProfiles.registryUf,
       })
