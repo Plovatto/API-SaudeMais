@@ -1,9 +1,10 @@
 import { conflictError, notFound, unprocessable, type AppError } from '../../lib/app-error.js';
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
 import { refuseExampleEscalation } from '../../lib/example-account.js';
-import type { Pagination } from '../../lib/pagination.js';
+import { currentLocale } from '../../lib/locale-context.js';
 import { EXAMPLE_MULTI_PROFILE } from '../seed/seed.data.js';
 import type {
+  CatalogPageQuery,
   CreateExamTypeInput,
   CreateSpecialtyInput,
   CreateUnitInput,
@@ -52,12 +53,8 @@ async function translated<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
-function keepExamplePlace(
-  actor: Actor,
-  { name, isActive }: { name?: string | undefined; isActive?: boolean | undefined },
-  reservedName: string,
-): CurrentNameGuard {
-  return (currentName) => {
+function keepExamplePlace(actor: Actor, reservedName: string): CurrentNameGuard {
+  return (currentName, { name, isActive }) => {
     const renames = name !== undefined && name !== currentName;
     if (currentName === reservedName && (renames || isActive === false)) refuseExampleEscalation(actor.actorId);
   };
@@ -72,58 +69,61 @@ export class CatalogService {
   constructor(private readonly repository: CatalogRepository) {}
 
   activeSpecialties() {
-    return this.repository.activeSpecialties();
+    return this.repository.activeSpecialties(currentLocale());
   }
 
   activeExamTypes() {
-    return this.repository.activeExamTypes();
+    return this.repository.activeExamTypes(currentLocale());
   }
 
   activeUnits(examTypeId: string | undefined) {
-    return this.repository.activeUnits(examTypeId);
+    return this.repository.activeUnits(examTypeId, currentLocale());
   }
 
-  specialtyPage(pagination: Pagination) {
-    return this.repository.specialtyPage(pagination);
+  specialtyPage(query: CatalogPageQuery) {
+    return this.repository.specialtyPage(query, currentLocale());
   }
 
-  unitPage(pagination: Pagination) {
-    return this.repository.unitPage(pagination);
+  unitPage(query: CatalogPageQuery) {
+    return this.repository.unitPage(query, currentLocale());
   }
 
-  examTypePage(pagination: Pagination) {
-    return this.repository.examTypePage(pagination);
+  examTypePage(query: CatalogPageQuery) {
+    return this.repository.examTypePage(query, currentLocale());
   }
 
   createSpecialty(input: CreateSpecialtyInput, actor: Actor) {
-    return translated(() => this.repository.createSpecialty(input, actor));
+    return translated(() => this.repository.createSpecialty(input, actor, currentLocale()));
   }
 
   async updateSpecialty(id: string, changes: UpdateSpecialtyInput, actor: Actor) {
-    const guard = keepExamplePlace(actor, changes, EXAMPLE_MULTI_PROFILE.specialty);
-    return found('specialty', await translated(() => this.repository.updateSpecialty(id, changes, actor, guard)));
+    const guard = keepExamplePlace(actor, EXAMPLE_MULTI_PROFILE.specialty);
+    return found(
+      'specialty',
+      await translated(() => this.repository.updateSpecialty(id, changes, actor, currentLocale(), guard)),
+    );
   }
 
   createUnit(input: CreateUnitInput, actor: Actor) {
-    return translated(() => this.repository.createUnit(input, actor));
+    return translated(() => this.repository.createUnit(input, actor, currentLocale()));
   }
 
   async updateUnit(id: string, changes: UpdateUnitInput, actor: Actor) {
-    const guard = keepExamplePlace(actor, changes, EXAMPLE_MULTI_PROFILE.unit);
-    return found('unit', await translated(() => this.repository.updateUnit(id, changes, actor, guard)));
+    const guard = keepExamplePlace(actor, EXAMPLE_MULTI_PROFILE.unit);
+    return found('unit', await translated(() => this.repository.updateUnit(id, changes, actor, currentLocale(), guard)));
   }
 
   createExamType(input: CreateExamTypeInput, actor: Actor) {
-    return translated(() => this.repository.createExamType(input, actor));
+    return translated(() => this.repository.createExamType(input, actor, currentLocale()));
   }
 
   async updateExamType(id: string, changes: UpdateExamTypeInput, actor: Actor) {
-    return found('exam_type', await translated(() => this.repository.updateExamType(id, changes, actor)));
+    return found('exam_type', await translated(() => this.repository.updateExamType(id, changes, actor, currentLocale())));
   }
 
   async offersOf(unitId: string) {
     if (!(await this.repository.unitExists(unitId))) throw missing('unit');
-    return this.repository.offersOf(unitId);
+    return this.repository.offersOf(unitId, currentLocale());
   }
 
   async saveOffer(unitId: string, examTypeId: string, input: SaveOfferInput, actor: Actor) {
@@ -132,7 +132,7 @@ export class CatalogService {
     if (status === 'missing') throw missing('exam_type');
     if (status === 'inactive' && input.isActive) throw conflictError(examTypeInactive);
     await translated(() => this.repository.saveOffer(unitId, examTypeId, input, actor));
-    return this.repository.offersOf(unitId);
+    return this.repository.offersOf(unitId, currentLocale());
   }
 
   policy() {

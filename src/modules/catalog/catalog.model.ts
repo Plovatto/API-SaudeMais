@@ -3,10 +3,12 @@ import { uuidParam } from '../../lib/params.js';
 import { z } from 'zod';
 import { DEFAULT_ACTIVE_LIMIT, examKinds, MAX_ACTIVE_LIMIT } from '../../database/schema/catalog.js';
 import { registry } from '../../docs/registry.js';
-import { paginatedSchema } from '../../lib/pagination.js';
+import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
+import { searchText } from '../../lib/search.js';
 import { localized } from '../../lib/messages.js';
 import { boundedText } from '../../lib/text.js';
 import { endMinute, endsAfterStart, startMinute, weekday, weekList } from '../../lib/week.js';
+import { translationDetails, translationsInput } from '../content-translations/content-translations.model.js';
 import { phoneNumber } from '../users/user.model.js';
 
 export const MAX_BOOKING_HORIZON_DAYS = 365;
@@ -53,9 +55,15 @@ const specialtyFields = {
   appointmentDurationMin: duration(10, 240).openapi({ description: 'Duração padrão da consulta.', example: 30 }),
 };
 
+const specialtyTranslations = translationsInput({ name: specialtyFields.name }, { name: 'Cardiology' });
+
 export const createSpecialtySchema = registry.register(
   'CreateSpecialtyRequest',
-  z.strictObject({ ...specialtyFields, appointmentDurationMin: specialtyFields.appointmentDurationMin.default(30) }),
+  z.strictObject({
+    ...specialtyFields,
+    appointmentDurationMin: specialtyFields.appointmentDurationMin.default(30),
+    translations: specialtyTranslations,
+  }),
 );
 
 export const updateSpecialtySchema = registry.register(
@@ -66,6 +74,7 @@ export const updateSpecialtySchema = registry.register(
       council: specialtyFields.council.optional(),
       appointmentDurationMin: specialtyFields.appointmentDurationMin.optional(),
       isActive: z.boolean().optional(),
+      translations: specialtyTranslations,
     })
     .refine(nonEmpty, nonEmptyIssue),
 );
@@ -73,6 +82,11 @@ export const updateSpecialtySchema = registry.register(
 export const specialtySchema = registry.register(
   'Specialty',
   z.object({ id: z.uuid(), ...specialtyFields, isActive: z.boolean() }),
+);
+
+export const adminSpecialtySchema = registry.register(
+  'AdminSpecialty',
+  specialtySchema.extend(translationDetails(['name'], { name: 'Cardiology' })),
 );
 
 const unitHourSchema = endsAfterStart(
@@ -97,9 +111,11 @@ const unitFields = {
   hours: unitHours,
 };
 
+const unitTranslations = translationsInput({ name: unitFields.name }, { name: 'Central Unit' });
+
 export const createUnitSchema = registry.register(
   'CreateUnitRequest',
-  z.strictObject({ ...unitFields, hours: unitFields.hours.default([]) }),
+  z.strictObject({ ...unitFields, hours: unitFields.hours.default([]), translations: unitTranslations }),
 );
 
 export const updateUnitSchema = registry.register(
@@ -111,6 +127,7 @@ export const updateUnitSchema = registry.register(
       phone: unitFields.phone.optional(),
       hours: unitFields.hours.optional(),
       isActive: z.boolean().optional(),
+      translations: unitTranslations,
     })
     .refine(nonEmpty, nonEmptyIssue),
 );
@@ -125,6 +142,11 @@ export const unitSchema = registry.register(
     isActive: z.boolean(),
     hours: z.array(z.object({ weekday: z.int(), openMin: z.int(), closeMin: z.int() })),
   }),
+);
+
+export const adminUnitSchema = registry.register(
+  'AdminUnit',
+  unitSchema.extend(translationDetails(['name'], { name: 'Central Unit' })),
 );
 
 const examTypeFields = {
@@ -147,9 +169,18 @@ const examTypeFields = {
     .openapi({ example: 'Jejum de 8 horas.' }),
 };
 
+const examTypeTranslations = translationsInput(
+  { name: examTypeFields.name, preparationNotes: examTypeFields.preparationNotes },
+  { name: 'Blood glucose', preparationNotes: '8-hour fast.' },
+);
+
 export const createExamTypeSchema = registry.register(
   'CreateExamTypeRequest',
-  z.strictObject({ ...examTypeFields, preparationNotes: examTypeFields.preparationNotes.default(null) }),
+  z.strictObject({
+    ...examTypeFields,
+    preparationNotes: examTypeFields.preparationNotes.default(null),
+    translations: examTypeTranslations,
+  }),
 );
 
 export const updateExamTypeSchema = registry.register(
@@ -162,6 +193,7 @@ export const updateExamTypeSchema = registry.register(
       durationMin: examTypeFields.durationMin.optional(),
       preparationNotes: examTypeFields.preparationNotes.optional(),
       isActive: z.boolean().optional(),
+      translations: examTypeTranslations,
     })
     .refine(nonEmpty, nonEmptyIssue),
 );
@@ -169,6 +201,13 @@ export const updateExamTypeSchema = registry.register(
 export const examTypeSchema = registry.register(
   'ExamType',
   z.object({ id: z.uuid(), ...examTypeFields, isActive: z.boolean() }),
+);
+
+export const adminExamTypeSchema = registry.register(
+  'AdminExamType',
+  examTypeSchema.extend(
+    translationDetails(['name', 'preparationNotes'], { name: 'Blood glucose', preparationNotes: '8-hour fast.' }),
+  ),
 );
 
 export const saveOfferSchema = registry.register(
@@ -260,19 +299,30 @@ export const unitsQuery = z.strictObject({
   examTypeId: uuidParam.optional().openapi({ description: 'Só unidades que oferecem o exame.' }),
 });
 
-export const specialtyPageSchema = paginatedSchema(specialtySchema);
-export const unitPageSchema = paginatedSchema(unitSchema);
-export const examTypePageSchema = paginatedSchema(examTypeSchema);
+export const catalogPageQuery = paginationQuery.extend({
+  search: searchText.openapi({
+    description: 'Parte do nome em qualquer idioma (original ou tradução revisada), sem distinguir acentos nem maiúsculas.',
+    example: 'cardio',
+  }),
+});
+
+export const specialtyPageSchema = paginatedSchema(adminSpecialtySchema);
+export const unitPageSchema = paginatedSchema(adminUnitSchema);
+export const examTypePageSchema = paginatedSchema(adminExamTypeSchema);
 
 export type CreateSpecialtyInput = z.infer<typeof createSpecialtySchema>;
 export type UpdateSpecialtyInput = z.infer<typeof updateSpecialtySchema>;
 export type Specialty = z.infer<typeof specialtySchema>;
+export type AdminSpecialty = z.infer<typeof adminSpecialtySchema>;
 export type CreateUnitInput = z.infer<typeof createUnitSchema>;
 export type UpdateUnitInput = z.infer<typeof updateUnitSchema>;
 export type Unit = z.infer<typeof unitSchema>;
+export type AdminUnit = z.infer<typeof adminUnitSchema>;
 export type CreateExamTypeInput = z.infer<typeof createExamTypeSchema>;
 export type UpdateExamTypeInput = z.infer<typeof updateExamTypeSchema>;
 export type ExamType = z.infer<typeof examTypeSchema>;
+export type AdminExamType = z.infer<typeof adminExamTypeSchema>;
+export type CatalogPageQuery = z.infer<typeof catalogPageQuery>;
 export type SaveOfferInput = z.infer<typeof saveOfferSchema>;
 export type ExamOffer = z.infer<typeof examOfferSchema>;
 export type PolicyInput = z.infer<typeof policyInputSchema>;

@@ -3,6 +3,9 @@ import { invalidData, notFound } from '../../lib/app-error.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
 import { definedFields } from '../../lib/defined.js';
+import { currentLocale } from '../../lib/locale-context.js';
+import { saveTranslations } from '../content-translations/content-translations.repository.js';
+import { hasTexts, sourceTexts, splitTexts, textsByLocale } from '../content-translations/content-translations.texts.js';
 import { announcementNotFound, endNotAfterStart } from './announcements.messages.js';
 import type {
   AnnouncementsQuery,
@@ -11,7 +14,7 @@ import type {
 } from './announcements.model.js';
 import type { AnnouncementChanges, AnnouncementsRepository } from './announcements.repository.js';
 
-const entity = 'announcement';
+const entity = 'announcement' as const;
 
 const dateOrNull = (value: string | null | undefined) => (value ? new Date(value) : null);
 
@@ -22,15 +25,16 @@ export class AnnouncementsService {
   ) {}
 
   page(query: AnnouncementsQuery) {
-    return this.repository.page(query, this.clock.now());
+    return this.repository.page(query, this.clock.now(), currentLocale());
   }
 
   async visible(role: Role) {
-    return { items: await this.repository.visible(role, this.clock.now()) };
+    return { items: await this.repository.visible(role, this.clock.now(), currentLocale()) };
   }
 
   create(actor: Actor, input: CreateAnnouncementInput) {
     const now = this.clock.now();
+    const locale = currentLocale();
     const startsAt = input.startsAt ? new Date(input.startsAt) : now;
     const endsAt = dateOrNull(input.endsAt);
     if (endsAt && endsAt <= startsAt) throw invalidData({ endsAt: endNotAfterStart });
@@ -46,9 +50,17 @@ export class AnnouncementsService {
           endsAt,
           createdBy: actor.actorId,
           updatedBy: actor.actorId,
+          sourceLocale: locale,
         },
         now,
       );
+      await saveTranslations(tx, {
+        entity,
+        id: created.id,
+        sourceLocale: locale,
+        source: sourceTexts(entity, created),
+        texts: input.translations ?? {},
+      });
       await recordAudit(tx, {
         ...actor,
         action: 'announcement.created',
@@ -62,21 +74,25 @@ export class AnnouncementsService {
           endsAt: created.endsAt,
         },
       });
-      return created;
+      return this.repository.describe(tx, created, locale);
     });
   }
 
   update(actor: Actor, id: string, input: UpdateAnnouncementInput) {
     const now = this.clock.now();
-    const { startsAt, endsAt, ...rest } = input;
-    const changes = definedFields({
-      ...rest,
-      ...(startsAt && { startsAt: new Date(startsAt) }),
-      ...(endsAt !== undefined && { endsAt: dateOrNull(endsAt) }),
-    });
+    const locale = currentLocale();
+    const { startsAt, endsAt, title, body, translations, ...rest } = input;
     return this.repository.transaction(async (tx) => {
       const current = await this.repository.lock(tx, id);
       if (!current) throw notFound(announcementNotFound);
+      const { source, others } = splitTexts(entity, current.sourceLocale, textsByLocale(locale, { title, body }, translations));
+      const changes = definedFields({
+        ...rest,
+        ...(source.title && { title: source.title }),
+        ...(source.body && { body: source.body }),
+        ...(startsAt && { startsAt: new Date(startsAt) }),
+        ...(endsAt !== undefined && { endsAt: dateOrNull(endsAt) }),
+      });
       const nextStart = changes.startsAt ?? current.startsAt;
       const nextEnd = changes.endsAt === undefined ? current.endsAt : changes.endsAt;
       if (nextEnd && nextEnd <= nextStart) {
@@ -88,14 +104,23 @@ export class AnnouncementsService {
         { ...changes, updatedBy: actor.actorId } satisfies AnnouncementChanges,
         now,
       );
+      await saveTranslations(tx, {
+        entity,
+        id,
+        sourceLocale: current.sourceLocale,
+        previous: sourceTexts(entity, current),
+        source: sourceTexts(entity, updated),
+        texts: others,
+      });
+      const fields = [...Object.keys(changes), ...(hasTexts(others) ? ['translations'] : [])];
       await recordAudit(tx, {
         ...actor,
         action: 'announcement.updated',
         entityType: entity,
         entityId: id,
-        metadata: { fields: Object.keys(changes) },
+        metadata: { fields },
       });
-      return updated;
+      return this.repository.describe(tx, updated, locale);
     });
   }
 

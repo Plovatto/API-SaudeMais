@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { isOneOf, timestamps, timestamptz, uuidv7Id } from './columns.js';
+import { sourceLocaleCheck, sourceLocaleColumn } from './locales.js';
 import { roles, users } from './users.js';
 
 export const announcementSeverities = ['info', 'warning', 'critical'] as const;
@@ -23,9 +24,11 @@ export const announcements = pgTable(
     endsAt: timestamptz('ends_at'),
     createdBy: uuid('created_by'),
     updatedBy: uuid('updated_by'),
+    sourceLocale: sourceLocaleColumn(),
     ...timestamps(),
   },
   (table) => [
+    sourceLocaleCheck('announcements'),
     foreignKey({ name: 'announcements_created_by_fkey', columns: [table.createdBy], foreignColumns: [users.id] }).onDelete(
       'set null',
     ),

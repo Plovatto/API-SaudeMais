@@ -2,14 +2,18 @@ import { and, count, eq, isNull, ne, notInArray } from 'drizzle-orm';
 import type { Database } from '../../database/pg-client.js';
 import { bookingEvents, bookings } from '../../database/schema/bookings.js';
 import { examTypes, specialties, unitExamOffers, unitHours, units } from '../../database/schema/catalog.js';
+import type { TranslatableEntity, TranslatableField } from '../../database/schema/content-translations.js';
 import { doctorProfiles } from '../../database/schema/doctor-profiles.js';
 import { doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { integrationClients } from '../../database/schema/integration-clients.js';
 import { emailPreferences } from '../../database/schema/email-preferences.js';
 import { sessions } from '../../database/schema/sessions.js';
 import { userRoles, users, type Role } from '../../database/schema/users.js';
+import type { Locale } from '../../lib/locale.js';
 import type { HealthMetricsInput } from '../appointments/appointments.model.js';
+import { saveTranslations } from '../content-translations/content-translations.repository.js';
 import { insertMetrics } from '../appointments/appointments.repository.js';
+import type { FieldTexts, SourceTexts } from '../content-translations/content-translations.texts.js';
 import { freeLanes, lanesInUse } from '../exam-bookings/exam-bookings.repository.js';
 import type { ExamTypeSeed, SampleResultSeed, SpecialtySeed, UnitSeed } from './seed.data.js';
 
@@ -59,32 +63,61 @@ export interface SampleBooking {
 export class SeedRepository {
   constructor(private readonly db: Database) {}
 
-  async ensureSpecialty(seed: SpecialtySeed): Promise<SpecialtyRef | undefined> {
+  async ensureSpecialty({ en, ...seed }: SpecialtySeed): Promise<SpecialtyRef | undefined> {
     await this.db.insert(specialties).values(seed).onConflictDoNothing();
     const [row] = await this.db
-      .select({ id: specialties.id, council: specialties.council, isActive: specialties.isActive })
+      .select({
+        id: specialties.id,
+        council: specialties.council,
+        isActive: specialties.isActive,
+        name: specialties.name,
+        sourceLocale: specialties.sourceLocale,
+      })
       .from(specialties)
       .where(eq(specialties.name, seed.name));
-    return row;
+    if (!row) return undefined;
+    const { name, sourceLocale, ...ref } = row;
+    await this.ensureEnglish('specialty', row.id, sourceLocale, { name }, en);
+    return ref;
   }
 
-  async ensureUnit({ hours, ...seed }: UnitSeed): Promise<UnitRef | undefined> {
+  async ensureUnit({ hours, en, ...seed }: UnitSeed): Promise<UnitRef | undefined> {
     const [created] = await this.db.insert(units).values(seed).onConflictDoNothing().returning({ id: units.id });
-    if (created) {
-      await this.db.insert(unitHours).values(hours.map((hour) => ({ ...hour, unitId: created.id })));
-      return { id: created.id, isActive: true };
-    }
+    if (created) await this.db.insert(unitHours).values(hours.map((hour) => ({ ...hour, unitId: created.id })));
     const [row] = await this.db
-      .select({ id: units.id, isActive: units.isActive })
+      .select({ id: units.id, isActive: units.isActive, name: units.name, sourceLocale: units.sourceLocale })
       .from(units)
       .where(eq(units.name, seed.name));
-    return row;
+    if (!row) return undefined;
+    await this.ensureEnglish('unit', row.id, row.sourceLocale, { name: row.name }, en);
+    return { id: row.id, isActive: row.isActive };
   }
 
-  async ensureExamType(seed: ExamTypeSeed): Promise<string | undefined> {
+  async ensureExamType({ en, ...seed }: ExamTypeSeed): Promise<string | undefined> {
     await this.db.insert(examTypes).values(seed).onConflictDoNothing();
-    const [row] = await this.db.select({ id: examTypes.id }).from(examTypes).where(eq(examTypes.code, seed.code));
-    return row?.id;
+    const [row] = await this.db
+      .select({
+        id: examTypes.id,
+        name: examTypes.name,
+        preparationNotes: examTypes.preparationNotes,
+        sourceLocale: examTypes.sourceLocale,
+      })
+      .from(examTypes)
+      .where(eq(examTypes.code, seed.code));
+    if (!row) return undefined;
+    const { id, sourceLocale, ...source } = row;
+    await this.ensureEnglish('exam_type', id, sourceLocale, source, en);
+    return id;
+  }
+
+  private ensureEnglish<E extends TranslatableEntity>(
+    entity: E,
+    id: string,
+    sourceLocale: Locale,
+    source: SourceTexts<TranslatableField<E>>,
+    en: FieldTexts<TranslatableField<E>>,
+  ): Promise<void> {
+    return saveTranslations(this.db, { entity, id, sourceLocale, source, texts: { en }, keepHuman: true });
   }
 
   async ensureOffer(unitId: string, examTypeId: string, capacityPerSlot: number): Promise<void> {

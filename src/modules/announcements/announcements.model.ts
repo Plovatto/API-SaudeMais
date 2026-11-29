@@ -10,6 +10,7 @@ import { registry } from '../../docs/registry.js';
 import { localized } from '../../lib/messages.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { boundedText } from '../../lib/text.js';
+import { translationDetails, translationsInput } from '../content-translations/content-translations.model.js';
 import { areaQuery } from '../notifications/notifications.model.js';
 import { endNotAfterStart } from './announcements.messages.js';
 
@@ -55,6 +56,9 @@ const fields = {
   endsAt: instant('Quando deixa de aparecer; precisa ser depois do início.', '2026-11-29T12:00:00.000Z'),
 };
 
+const translationExample = { title: 'Scheduled maintenance', body: 'The system will be down on Saturday from 2 to 4 a.m.' };
+const translations = translationsInput({ title: fields.title, body: fields.body }, translationExample);
+
 const closesAfterOpening = ({ startsAt, endsAt }: { startsAt?: string | undefined; endsAt?: string | null | undefined }) =>
   !startsAt || !endsAt || Date.parse(endsAt) > Date.parse(startsAt);
 
@@ -68,6 +72,7 @@ export const createAnnouncementSchema = registry.register(
       audienceRoles: fields.audienceRoles,
       startsAt: fields.startsAt.optional(),
       endsAt: fields.endsAt.nullable().optional(),
+      translations,
     })
     .refine(closesAfterOpening, endBeforeStart)
     .openapi({
@@ -94,6 +99,7 @@ export const updateAnnouncementSchema = registry.register(
       endsAt: fields.endsAt.nullable().optional().openapi({
         description: 'Quando deixa de aparecer; `null` remove o fim. Precisa ser depois do início.',
       }),
+      translations,
     })
     .refine((data) => Object.values(data).some((value) => value !== undefined), {
       ...localized({ pt: 'Envie pelo menos um campo para alterar.', en: 'Send at least one field to update.' }),
@@ -125,6 +131,7 @@ export const announcementSchema = registry.register(
     }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
+    ...translationDetails(['title', 'body'], translationExample),
   }),
 );
 

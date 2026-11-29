@@ -18,6 +18,9 @@ interface Announcement {
   status: string;
   createdAt: string;
   updatedAt: string;
+  sourceLocale: string;
+  translations: Record<string, Record<string, string>>;
+  staleTranslations: { locale: string; field: string }[];
 }
 
 interface AdminPage {
@@ -105,6 +108,11 @@ describe('announcement administration', () => {
       status: 'active',
       createdAt: anyText,
       updatedAt: anyText,
+      sourceLocale: 'pt',
+      translations: {
+        pt: { title: 'Manutenção programada', body: 'O sistema ficará fora do ar no sábado, das 2h às 4h.' },
+      },
+      staleTranslations: [],
     });
     expect(await audited('announcement.created')).toEqual([
       {
@@ -333,5 +341,107 @@ describe('announcements shown to people', () => {
     const response = await call('get', '/api/announcements?role=patient', undefined, context.patient);
 
     expect(response.headers['cache-control']).toBe('no-store');
+  });
+});
+
+describe('announcement translations', () => {
+  beforeAll(async () => {
+    context = await setup();
+  }, 60_000);
+
+  const callIn = (locale: string, method: 'get' | 'post' | 'patch', path: string, body?: object, token = context.admin) => {
+    const pending = request(context.app)[method](path).set(as(token)).set('Accept-Language', locale);
+    return body ? pending.send(body) : pending;
+  };
+  const english = { title: 'Scheduled maintenance', body: 'The system will be down on Saturday.' };
+  const shownIn = async (locale: string) =>
+    ((await callIn(locale, 'get', '/api/announcements?role=patient', undefined, context.patient).expect(200)).body as {
+      items: { title: string; body: string }[];
+    }).items;
+  const rows = async (id: string) =>
+    (
+      await context.db.execute<{ field: string; locale: string; origin: string }>(
+        sql`select field, locale, origin from content_translations where entity_id = ${id} order by field`,
+      )
+    ).rows;
+
+  it('shows the reviewed translation in the language of the request and the original otherwise', async () => {
+    await clear();
+    const created = await create({ audienceRoles: ['patient'], translations: { en: english } });
+
+    expect(created.translations).toEqual({ pt: { title: draft().title, body: draft().body }, en: english });
+    expect(await shownIn('en')).toEqual([expect.objectContaining(english)]);
+    expect(await shownIn('pt-BR')).toEqual([expect.objectContaining({ title: draft().title, body: draft().body })]);
+    expect(await rows(created.id)).toEqual([
+      { field: 'body', locale: 'en', origin: 'human' },
+      { field: 'title', locale: 'en', origin: 'human' },
+    ]);
+  });
+
+  it('flags a reviewed translation as stale when the original changes, and keeps showing it', async () => {
+    await clear();
+    const created = await create({ audienceRoles: ['patient'], translations: { en: english } });
+
+    const changed = (await call('patch', `/api/admin/announcements/${created.id}`, { title: 'Manutenção adiada' }).expect(200))
+      .body as Announcement;
+
+    expect(changed.staleTranslations).toEqual([{ locale: 'en', field: 'title' }]);
+    expect((await shownIn('en'))[0]?.title).toBe(english.title);
+
+    const reviewed = (
+      await call('patch', `/api/admin/announcements/${created.id}`, {
+        translations: { en: { title: 'Maintenance postponed' } },
+      }).expect(200)
+    ).body as Announcement;
+
+    expect(reviewed.staleTranslations).toEqual([]);
+    expect((await shownIn('en'))[0]?.title).toBe('Maintenance postponed');
+  });
+
+  it('saves the main fields as the translation when the admin works in another language', async () => {
+    await clear();
+    const created = await create({ audienceRoles: ['patient'] });
+
+    const updated = (
+      await callIn('en', 'patch', `/api/admin/announcements/${created.id}`, { title: english.title }).expect(200)
+    ).body as Announcement;
+
+    expect(updated).toMatchObject({ title: english.title, sourceLocale: 'pt' });
+    expect((await shownIn('pt'))[0]?.title).toBe(draft().title);
+    expect((await shownIn('en'))[0]?.title).toBe(english.title);
+    expect((await audited('announcement.updated')).at(-1)?.metadata).toEqual({ fields: ['translations'] });
+  });
+
+  it('creates in English as the original language', async () => {
+    await clear();
+    const created = (
+      await callIn('en', 'post', '/api/admin/announcements', { ...english, audienceRoles: ['patient'] }).expect(201)
+    ).body as Announcement;
+
+    expect(created.sourceLocale).toBe('en');
+    expect((await shownIn('pt'))[0]?.title).toBe(english.title);
+  });
+
+  it('refuses a translation in the language of the request and an empty original', async () => {
+    await clear();
+    const created = await create({ audienceRoles: ['patient'] });
+
+    const own = await call('patch', `/api/admin/announcements/${created.id}`, { translations: { pt: { title: 'x' } } });
+    const emptied = await callIn('en', 'patch', `/api/admin/announcements/${created.id}`, {
+      translations: { pt: { title: null } },
+    });
+
+    expect(own.status).toBe(400);
+    expect(emptied.status).toBe(400);
+    expect(emptied.body).toMatchObject({ fields: { 'translations.pt.title': 'The original text cannot be empty.' } });
+  });
+
+  it('deletes the translations together with the announcement', async () => {
+    await clear();
+    const created = await create({ translations: { en: english } });
+
+    await call('delete', `/api/admin/announcements/${created.id}`).expect(204);
+
+    expect(await rows(created.id)).toEqual([]);
   });
 });

@@ -1,8 +1,8 @@
 import type { RequestHandler } from 'express';
 import { idParams } from '../../lib/params.js';
-import { paginationQuery } from '../../lib/pagination.js';
 import { actorOf } from '../../middleware/auth.js';
 import {
+  catalogPageQuery,
   createExamTypeSchema,
   createSpecialtySchema,
   createUnitSchema,
@@ -28,13 +28,13 @@ export function createCatalogController(service: CatalogService) {
       res.json(await service.activeUnits(unitsQuery.parse(req.query).examTypeId));
     }) satisfies RequestHandler,
     specialtyPage: (async (req, res) => {
-      res.json(await service.specialtyPage(paginationQuery.parse(req.query)));
+      res.json(await service.specialtyPage(catalogPageQuery.parse(req.query)));
     }) satisfies RequestHandler,
     unitPage: (async (req, res) => {
-      res.json(await service.unitPage(paginationQuery.parse(req.query)));
+      res.json(await service.unitPage(catalogPageQuery.parse(req.query)));
     }) satisfies RequestHandler,
     examTypePage: (async (req, res) => {
-      res.json(await service.examTypePage(paginationQuery.parse(req.query)));
+      res.json(await service.examTypePage(catalogPageQuery.parse(req.query)));
     }) satisfies RequestHandler,
     createSpecialty: (async (req, res) => {
       res.status(201).json(await service.createSpecialty(createSpecialtySchema.parse(req.body), actorOf(req)));

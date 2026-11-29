@@ -1,0 +1,21 @@
+import type { RequestHandler } from 'express';
+import { createRequireRole } from '../../middleware/auth.js';
+import type { TranslationService } from '../../translation/index.js';
+import { createContentTranslationsController } from './content-translations.controller.js';
+import { createContentTranslationsRouter } from './content-translations.routes.js';
+import { ContentTranslationsService } from './content-translations.service.js';
+
+interface ContentTranslationsModuleDeps {
+  translation: TranslationService;
+  requireAuth: RequestHandler;
+}
+
+export function createContentTranslationsModule({ translation, requireAuth }: ContentTranslationsModuleDeps) {
+  const service = new ContentTranslationsService(translation);
+  const router = createContentTranslationsRouter({
+    controller: createContentTranslationsController(service),
+    requireAuth,
+    requireAdmin: createRequireRole('admin'),
+  });
+  return { router, service };
+}
