@@ -38,7 +38,24 @@ describe('parseEnv', () => {
       MAIL_DRIVER: 'console',
       SMTP_HOST: 'smtp.gmail.com',
       SMTP_PORT: 465,
+      TRANSLATION_PROVIDER: 'auto',
+      TRANSLATION_MODELS_DIR: 'translation-models',
+      TRANSLATION_IDLE_UNLOAD_MINUTES: 15,
     });
+  });
+
+  it('configures the translation provider, models folder and idle unload', () => {
+    const parsed = parseEnv({
+      ...dev,
+      TRANSLATION_PROVIDER: 'bergamot',
+      TRANSLATION_MODELS_DIR: '/app/translation-models',
+      TRANSLATION_IDLE_UNLOAD_MINUTES: '30',
+    });
+    expect(parsed.TRANSLATION_PROVIDER).toBe('bergamot');
+    expect(parsed.TRANSLATION_MODELS_DIR).toBe('/app/translation-models');
+    expect(parsed.TRANSLATION_IDLE_UNLOAD_MINUTES).toBe(30);
+    expect(() => parseEnv({ ...dev, TRANSLATION_PROVIDER: 'google' })).toThrow(/TRANSLATION_PROVIDER/);
+    expect(() => parseEnv({ ...dev, TRANSLATION_IDLE_UNLOAD_MINUTES: '0' })).toThrow(/TRANSLATION_IDLE_UNLOAD_MINUTES/);
   });
 
   it('requires TRUST_PROXY_HOPS in production, so rate limits never see only the proxy address', () => {
@@ -91,6 +108,9 @@ describe('parseEnv', () => {
       SMTP_USER: 'saudemais.app@gmail.com',
       SMTP_PASS: 'app-password',
       MAIL_FROM: 'Saúde+ <saudemais.app@gmail.com>',
+      TRANSLATION_PROVIDER: 'auto',
+      TRANSLATION_MODELS_DIR: 'translation-models',
+      TRANSLATION_IDLE_UNLOAD_MINUTES: 15,
     });
   });
 

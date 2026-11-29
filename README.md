@@ -120,6 +120,9 @@ MAIL_FROM=
 APP_PUBLIC_URL=http://localhost:5173
 LAB_API_URL=http://localhost:3001
 LAB_API_KEY=
+TRANSLATION_PROVIDER=auto
+TRANSLATION_MODELS_DIR=translation-models
+TRANSLATION_IDLE_UNLOAD_MINUTES=15
 ```
 
 `ADMIN_EMAIL` e `ADMIN_PASSWORD` criam o primeiro administrador ao iniciar (senha com 12 ou mais caracteres).
@@ -129,6 +132,24 @@ LAB_API_KEY=
 `MAIL_DRIVER=console` escreve os e-mails no log; em produção, use `smtp` com `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM`. A porta 465 usa TLS implícito; as demais exigem STARTTLS (TLS 1.2 ou superior) e a conexão falha se o servidor não oferecer. O driver `console` só registra destinatário e corpo com `NODE_ENV=development`. O job de manutenção usa o mesmo driver configurado.
 
 `LAB_API_URL` e `LAB_API_KEY` são usadas só pelo simulador do laboratório. A chave é criada em Configurações → Integrações, na área do administrador, e aparece uma única vez.
+
+## Tradução de Conteúdo
+
+A API tem um motor de tradução próprio em `src/translation/`, que roda no servidor e sem serviço externo. Ele está disponível na injeção de dependências dos módulos e ainda não é usado por nenhuma rota.
+
+- **Provedor** (`TRANSLATION_PROVIDER`): `auto` (padrão) usa o Bergamot quando todos os modelos fixados no manifesto estão em `TRANSLATION_MODELS_DIR` com o tamanho esperado e, se faltar algum, desliga a tradução; `bergamot` força o [Bergamot](https://browser.mt/) (WebAssembly, `@mkljczk/bergamot-translator`, modelos do Firefox Translations, num `worker_thread` separado); `none` devolve sempre o texto original (padrão dos testes). O SHA-256 de cada arquivo é conferido ao carregar o modelo; se não bater, o texto fica no original.
+- **Pares**: pt↔en e es↔en; pt↔es passa pelo inglês. Cada direção é carregada no primeiro uso e liberada depois de `TRANSLATION_IDLE_UNLOAD_MINUTES` minutos sem uso (padrão 15); sem nenhuma em uso, o worker é encerrado e a memória volta ao sistema. Textos longos vão em lotes de frases (até 400 caracteres por chamada) e textos acima de 5.000 caracteres não são traduzidos. Erros e demoras (10 s por chamada, com o worker reiniciado depois, e 15 s no total por pedido) vão para o log e o texto inteiro fica no idioma original, nunca meio traduzido.
+- **Memória**: a imagem Docker já traz os modelos e, com `auto`, traduz desde o primeiro deploy. A detecção de idioma, o worker e o primeiro modelo somam cerca de 420 MB ao processo; cada direção a mais soma de 140 a 210 MB (medido com `npm run translation:evaluate`: ≈ 1 GB de RSS com as 4 direções carregadas). Reserve pelo menos 1,5 GB para o serviço ou use `TRANSLATION_PROVIDER=none`.
+- **Pipeline**: detecta o idioma por frase (votação entre o idioma do autor, [eld](https://github.com/nitotm/efficient-language-detector-js), fastText `lid.176.ftz`, listas de palavras de saúde e pares de palavras comuns em `src/translation/lexicon/`); normaliza abreviações e acentos (`vc`, `tô`, `pq`, `nao`, `HAS`...); protege só o que não muda entre idiomas (medidas com unidade, datas e horários, com a preposição do horário já no idioma de destino, códigos, e-mails, URLs, nomes passados pelo chamador junto com o título e marcas de remédio); traduz e só então usa o glossário médico de `src/translation/glossary/` como correção: se nenhuma tradução aceita de um termo aparece, troca o termo copiado sem tradução ou traduz de novo com ele protegido, ajustando o artigo; remove frase repetida pelo motor e guarda o resultado num cache em memória.
+
+Os modelos (cerca de 37 MB por direção, 141 MB no total) não ficam no repositório. Para baixá-los e conferir o SHA-256 de cada arquivo contra `src/translation/bergamot/translation-models.manifest.json`:
+
+```bash
+npm run translation:models
+npm run translation:evaluate
+```
+
+O primeiro comando grava em `TRANSLATION_MODELS_DIR` (padrão `translation-models/`, ignorada pelo git); o segundo mede a detecção e a tradução (chrF contra referências e termos obrigatórios) nos corpora de `test/translation-corpus/` (o de desenvolvimento e o `heldout.json`, escrito à parte e nunca usado para ajustar regras) e sai com erro se o pipeline ficar abaixo do motor puro em alguma direção ou faltar algum termo. A imagem Docker baixa os modelos no estágio `models` (use `--build-arg TRANSLATION_MODELS=false` para uma imagem sem eles, que com `auto` fica sem tradução).
 
 ## Documentação da API
 
@@ -143,7 +164,7 @@ http://localhost:3001/docs/openapi.json (OpenAPI 3.1)
 
 A API roda em Docker na [Northflank](https://northflank.com/), com o banco no [Neon](https://neon.tech/) (PostgreSQL 18, conexão direta).
 
-O `Dockerfile` tem dois estágios e usuário sem privilégios. A imagem já define `NODE_ENV=production` e escuta na porta `8080`. Em produção, `TRUST_PROXY_HOPS`, `CORS_ORIGIN` (só a origem do front, ex.: `https://saudemais.plovatto.dev`), `APP_PUBLIC_URL` (endereço do front usado nos links dos e-mails), `DATABASE_URL` e `MAIL_DRIVER=smtp` com `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` são obrigatórias. `SMTP_HOST` e `SMTP_PORT` têm padrão `smtp.gmail.com` e `465`.
+O `Dockerfile` tem três estágios (build, modelos de tradução e runtime) e usuário sem privilégios. A imagem já define `NODE_ENV=production` e escuta na porta `8080`. Em produção, `TRUST_PROXY_HOPS`, `CORS_ORIGIN` (só a origem do front, ex.: `https://saudemais.plovatto.dev`), `APP_PUBLIC_URL` (endereço do front usado nos links dos e-mails), `DATABASE_URL` e `MAIL_DRIVER=smtp` com `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` são obrigatórias. `SMTP_HOST` e `SMTP_PORT` têm padrão `smtp.gmail.com` e `465`.
 
 A manutenção (pedidos expirados, conclusões automáticas, lembretes e limpeza, inclusive dos pedidos de cadastro vencidos) roda dentro da própria API. O simulador do laboratório é um job agendado com a mesma imagem, comando `node dist/scripts/lab-simulator.js`, frequência `0 9 * * *` (UTC, 06:00 em São Paulo) e as variáveis `LAB_API_URL` e `LAB_API_KEY`. Para rodar a manutenção como job em vez de dentro da API, use o comando `node dist/jobs/run.js maintenance` e defina `MAINTENANCE_SCHEDULER=false` no serviço.
 
@@ -171,6 +192,8 @@ A suíte em `test-pg/` (`npm run test:pg`) roda em PostgreSQL real e cobre exclu
 | `npm run db:seed`              | Cria o catálogo e as contas de exemplo que faltam        |
 | `npm run jobs:run maintenance` | Executa a manutenção uma vez (usa `dist`)                |
 | `npm run lab:simulate`         | Publica resultados simulados do laboratório (usa `dist`) |
+| `npm run translation:models`   | Baixa e confere os modelos de tradução                   |
+| `npm run translation:evaluate` | Mede detecção e tradução no corpus (precisa dos modelos) |
 
 ## Estrutura do Projeto
 
@@ -188,9 +211,11 @@ src/
 ├── modules/           # Um módulo por domínio (users, appointments, exam-bookings, admin-users...)
 ├── routes/            # /health e /docs
 ├── scripts/           # Entrada do simulador do laboratório
+├── translation/       # Detecção de idioma, glossário médico e motor de tradução
 └── server.ts          # Ponto de entrada: migrations, contas iniciais e servidor
 
 drizzle/               # Migrations SQL versionadas
+scripts/               # Download dos modelos de tradução e avaliação
 test/                  # Testes em PGlite
 test-pg/               # Testes em PostgreSQL real
 ```

@@ -88,7 +88,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build -t api-saudemais:ci .
+      - run: docker build --build-arg TRANSLATION_MODELS=false -t api-saudemais:ci .
       - name: Run the image against PostgreSQL
         run: |
           docker run -d --name api --network host \

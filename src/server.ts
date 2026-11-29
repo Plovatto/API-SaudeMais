@@ -24,6 +24,7 @@ const shutdown = createShutdown({
   flush: async () => {
     await scheduler?.settled();
     await mail.drain();
+    await translation.close();
   },
   timeoutMs: 8_000,
 });
@@ -59,7 +60,7 @@ process.on('unhandledRejection', (err) => {
   process.exit(1);
 });
 
-const { users, maintenance, routers } = createModulesFromEnv(env, createDb(pool), mail);
+const { users, maintenance, translation, routers } = createModulesFromEnv(env, createDb(pool), mail);
 
 try {
   await runMigrations(pool);

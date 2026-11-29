@@ -34,6 +34,9 @@ const envSchema = z.object({
   SMTP_USER: z.string().min(1).optional(),
   SMTP_PASS: z.string().min(1).optional(),
   MAIL_FROM: z.string().min(3).optional(),
+  TRANSLATION_PROVIDER: z.enum(['auto', 'none', 'bergamot']).default('auto'),
+  TRANSLATION_MODELS_DIR: z.string().min(1).default('translation-models'),
+  TRANSLATION_IDLE_UNLOAD_MINUTES: integer(1, 1440, 15),
 });
 
 export interface Env {
@@ -56,6 +59,9 @@ export interface Env {
   SMTP_USER?: string | undefined;
   SMTP_PASS?: string | undefined;
   MAIL_FROM?: string | undefined;
+  TRANSLATION_PROVIDER: 'auto' | 'none' | 'bergamot';
+  TRANSLATION_MODELS_DIR: string;
+  TRANSLATION_IDLE_UNLOAD_MINUTES: number;
 }
 
 const DEV_CORS_ORIGIN = 'http://localhost:5173';

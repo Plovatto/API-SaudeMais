@@ -1,0 +1,16 @@
+export const brandMedicationNames = [
+  'advil',
+  'buscopan',
+  'dorflex',
+  'dramin',
+  'glifage',
+  'neosaldina',
+  'novalgina',
+  'ozempic',
+  'plasil',
+  'puran t4',
+  'rivotril',
+  'synthroid',
+  'tylenol',
+  'xarelto',
+] as const;
