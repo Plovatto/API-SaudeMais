@@ -69,7 +69,9 @@ describe('e-mail preferences', () => {
     const response = await preferences(context.patient).expect(200);
 
     expect(response.headers['cache-control']).toBe('no-store');
-    expect(response.body).toEqual(PATIENT_TOPICS.map((topic) => ({ topic, role: 'patient', enabled: true })));
+    expect(response.body).toEqual(
+      [...PATIENT_TOPICS, 'care_plan'].map((topic) => ({ topic, role: 'patient', enabled: true })),
+    );
   });
 
   it('saves the topics sent and keeps the others', async () => {
@@ -87,6 +89,7 @@ describe('e-mail preferences', () => {
       { topic: 'booking_reminder', role: 'patient', enabled: true },
       { topic: 'booking_decision', role: 'patient', enabled: true },
       { topic: 'exam_result', role: 'patient', enabled: false },
+      { topic: 'care_plan', role: 'patient', enabled: true },
     ]);
     expect((await preferences(context.patient)).body).toEqual(back.body);
   });
@@ -96,7 +99,7 @@ describe('e-mail preferences', () => {
 
     const topics = ((await preferences(token).expect(200)).body as { topic: string }[]).map(({ topic }) => topic);
 
-    expect(topics).toEqual([...PATIENT_TOPICS, 'appointment_request', 'appointment_cancellation']);
+    expect(topics).toEqual([...PATIENT_TOPICS, 'appointment_request', 'appointment_cancellation', 'care_plan']);
   });
 
   it('refuses a topic of a role the account does not have', async () => {

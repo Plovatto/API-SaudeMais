@@ -28,7 +28,7 @@ documentOperation({
   operationId: 'bookAppointment',
   tag: tags.scheduling.name,
   summary: 'Pedir uma consulta',
-  description: `Cria o pedido de consulta do paciente logado, que nasce pendente (\`pending\`) até o médico confirmar, e avisa o médico. \`startsAt\` precisa ser o início de uma vaga devolvida por \`GET /api/doctors/{id}/availability\`; o fim vem da duração atual da especialidade. A unidade e a especialidade gravadas são as do perfil do médico. Os limites de agendamentos ativos futuros da política valem para todo paciente, sem exceção: no máximo \`maxActiveAppointments\` consultas e \`maxActiveBookings\` agendamentos somando consultas e exames (\`ACTIVE_LIMIT\`). Se duas pessoas pedem a mesma vaga ao mesmo tempo, só uma consegue; a outra recebe \`SLOT_TAKEN\`. Limite: 60 requisições por minuto por IP.`,
+  description: `Cria o pedido de consulta do paciente logado, que nasce pendente (\`pending\`) até o médico confirmar, e avisa o médico. \`startsAt\` precisa ser o início de uma vaga devolvida por \`GET /api/doctors/{id}/availability\`; o fim vem da duração atual da especialidade. A unidade e a especialidade gravadas são as do perfil do médico. Os limites de agendamentos ativos futuros da política valem para todo paciente, sem exceção: no máximo \`maxActiveAppointments\` consultas e \`maxActiveBookings\` agendamentos somando consultas e exames (\`ACTIVE_LIMIT\`). Se duas pessoas pedem a mesma vaga ao mesmo tempo, só uma consegue; a outra recebe \`SLOT_TAKEN\`. Com \`followUpId\`, a consulta atende, na mesma transação, um retorno sugerido em aberto do paciente (veja \`GET /api/patient/care-plan\`): o tipo precisa ser \`follow_up\` (\`FOLLOW_UP_VISIT_TYPE\`) e a especialidade a do retorno; retorno de outra pessoa, já agendado ou de outra especialidade responde \`FOLLOW_UP_UNAVAILABLE\` e nada é gravado. Limite: 60 requisições por minuto por IP.`,
   body: bookAppointmentSchema,
   success: { status: 201, description: 'Pedido criado.', schema: appointmentSchema },
   errors: {
@@ -36,7 +36,7 @@ documentOperation({
     404: notFoundResponse(doctorNotFound),
     409: conflictResponse(appointmentConflicts.slotTaken, patientConflict),
     422: errorResponse(
-      'Vaga inexistente (`OUTSIDE_AVAILABILITY`), limite de agendamentos ativos (`ACTIVE_LIMIT`), especialidade que o médico não atende (`SPECIALTY_MISMATCH`) ou consulta consigo mesmo (`SELF_BOOKING`).',
+      'Vaga inexistente (`OUTSIDE_AVAILABILITY`), limite de agendamentos ativos (`ACTIVE_LIMIT`), especialidade que o médico não atende (`SPECIALTY_MISMATCH`), consulta consigo mesmo (`SELF_BOOKING`), retorno sugerido que não está em aberto (`FOLLOW_UP_UNAVAILABLE`) ou consulta de retorno com outro tipo (`FOLLOW_UP_VISIT_TYPE`).',
       {
         message: outsideAvailability.message,
         code: outsideAvailability.code,
@@ -116,7 +116,7 @@ const outcomes = [
     done: 'Consulta concluída.',
     body: completeAppointmentSchema,
     extra:
-      ' Em `metrics`, o médico pode registrar a pressão (sistólica e diastólica juntas), o peso ou os dois, gravados na mesma transação da conclusão; se a conclusão é recusada, nada é gravado. As medidas aparecem no detalhe da consulta e nos cartões do início do paciente, e nunca vão para logs, auditoria ou notificações.',
+      ' Em `metrics`, o médico pode registrar a pressão (sistólica e diastólica juntas), o peso ou os dois, gravados na mesma transação da conclusão; se a conclusão é recusada, nada é gravado. As medidas aparecem no detalhe da consulta e nos cartões do início do paciente, e nunca vão para logs, auditoria ou notificações. Em `record`, o médico pode gravar, na mesma transação, o registro do atendimento: a evolução clínica (queixa, achados e conduta, privados aos médicos, e orientações, que o paciente vê no detalhe da consulta), até 10 exames pedidos, um por tipo de exame ativo (`EXAM_TYPE_UNAVAILABLE`), e um retorno sugerido em 7 a 365 dias na mesma especialidade. O paciente recebe `exam_requested` e `follow_up_suggested` depois do commit. A evolução pode ser editada por 24 horas em `PATCH /api/appointments/{id}/record/note`.',
   },
   {
     action: 'no-show',

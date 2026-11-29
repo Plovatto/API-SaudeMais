@@ -15,6 +15,7 @@ import { uuidParam } from '../../lib/params.js';
 import { boundedText } from '../../lib/text.js';
 import { cancelBlockedReasons, rescheduleBlockedReasons } from '../bookings/booking-policy.js';
 import { doctorSchema } from '../doctors/doctors.model.js';
+import { followUpIdField, visitRecordInput } from '../visit-records/visit-records.model.js';
 
 export const visitType = z.enum(visitTypes, localized({
   pt: 'Escolha o tipo de consulta.',
@@ -41,6 +42,7 @@ export const bookAppointmentSchema = registry.register(
     notes: boundedText({ pt: 'O texto das observações', en: 'The notes' }, 0, 500, { multiline: true })
       .optional()
       .openapi({ description: 'Observações para o médico.', example: 'Tenho alergia a dipirona.' }),
+    followUpId: followUpIdField,
   }),
 );
 
@@ -138,7 +140,7 @@ const healthMetricsInput = registry.register(
 
 export const completeAppointmentSchema = registry.register(
   'CompleteAppointmentRequest',
-  z.strictObject({ startsAt: seenStartsAt, metrics: healthMetricsInput.optional() }),
+  z.strictObject({ startsAt: seenStartsAt, metrics: healthMetricsInput.optional(), record: visitRecordInput.optional() }),
 );
 
 export const cancelAppointmentSchema = registry.register(
@@ -278,6 +280,10 @@ export const appointmentSchema = registry.register(
       .string()
       .nullable()
       .openapi({ description: `Observações do paciente; só ele e o médico veem.${translatedOnRead}` }),
+    patientInstructions: z.string().nullable().openapi({
+      description: `Orientações do médico ao paciente, registradas na evolução da consulta; nulas quando não há. É o único campo da evolução que aparece aqui.${translatedOnRead}`,
+      example: 'Beber bastante água e evitar sal.',
+    }),
     patient: person,
     doctor: person.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', fullName: 'Dr. Carlos Mendes' } }),
     specialty: doctorSchema.shape.specialty,

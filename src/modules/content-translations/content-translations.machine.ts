@@ -11,6 +11,12 @@ import {
 } from '../../database/schema/content-translations.js';
 import { doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { examResults, examResultVersions } from '../../database/schema/exam-results.js';
+import {
+  clinicalNotes,
+  examRequests,
+  followUpRecommendations,
+  MAX_CLINICAL_TRANSLATION,
+} from '../../database/schema/visit-records.js';
 import type { Locale } from '../../lib/locale.js';
 import { contentHash } from './content-translations.texts.js';
 
@@ -20,6 +26,7 @@ interface MachineSource {
   table: PgTable;
   id: AnyPgColumn;
   bound(field: string, text: string): SQL | undefined;
+  maxText?: number;
 }
 
 export interface StoredText {
@@ -47,10 +54,16 @@ const ct = contentTranslations;
 
 export const itemField = (name: string) => `item:${contentHash(name)}`;
 
-function columnSource(table: PgTable, id: AnyPgColumn, columns: Record<string, AnyPgColumn>): MachineSource {
+function columnSource(
+  table: PgTable,
+  id: AnyPgColumn,
+  columns: Record<string, AnyPgColumn>,
+  maxText = MAX_MACHINE_TEXT,
+): MachineSource {
   return {
     table,
     id,
+    maxText,
     bound: (field, text) => {
       const column = columns[field];
       return column ? sql`${column}::text = ${text}` : undefined;
@@ -62,6 +75,21 @@ const machineSources: Record<FreeTextEntity, MachineSource> = {
   booking: columnSource(bookings, bookings.id, { notes: bookings.notes, cancel_reason: bookings.cancelReason }),
   doctor_time_off: columnSource(doctorTimeOff, doctorTimeOff.id, { reason: doctorTimeOff.reason }),
   announcement: columnSource(announcements, announcements.id, { title: announcements.title, body: announcements.body }),
+  clinical_note: columnSource(
+    clinicalNotes,
+    clinicalNotes.bookingId,
+    {
+      chief_complaint: clinicalNotes.chiefComplaint,
+      findings: clinicalNotes.findings,
+      plan: clinicalNotes.plan,
+      patient_instructions: clinicalNotes.patientInstructions,
+    },
+    MAX_CLINICAL_TRANSLATION,
+  ),
+  exam_request: columnSource(examRequests, examRequests.id, { note: examRequests.note }),
+  follow_up: columnSource(followUpRecommendations, followUpRecommendations.bookingId, {
+    note: followUpRecommendations.note,
+  }),
   exam_result: {
     table: examResults,
     id: examResults.id,
@@ -103,7 +131,7 @@ export async function saveMachineTranslation(db: Pick<Database, 'execute'>, tran
   const { entity, id, field, locale, source, sourceLocale, text, glossaryHash } = translation;
   const origin = machineSources[entity];
   const bound = origin.bound(field, source);
-  if (!bound || text.length > MAX_MACHINE_TEXT) return;
+  if (!bound || text.length > (origin.maxText ?? MAX_MACHINE_TEXT)) return;
   await db.execute(sql`
     insert into ${ct} (entity_type, entity_id, field, locale, text, origin, source_locale, source_hash, glossary_hash)
     select ${entity}, ${origin.id}, ${field}, ${locale}, ${text}, 'machine', ${sourceLocale}, ${contentHash(source)}, ${glossaryHash}

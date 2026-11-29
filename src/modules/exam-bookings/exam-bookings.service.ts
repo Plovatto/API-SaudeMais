@@ -24,6 +24,7 @@ import type {
   ExamBooking,
 } from './exam-bookings.model.js';
 import type { RescheduleInput } from '../appointments/appointments.model.js';
+import type { VisitRecordsService } from '../visit-records/visit-records.service.js';
 import {
   freeLanes,
   lanesInUse,
@@ -43,6 +44,7 @@ export class ExamBookingsService {
     private readonly repository: ExamBookingsRepository,
     private readonly bookings: BookingsService,
     private readonly freeText: FreeTextTranslator,
+    private readonly visitRecords: VisitRecordsService,
     private readonly clock: Clock,
   ) {}
 
@@ -120,7 +122,7 @@ export class ExamBookingsService {
   private async create(
     tx: Transaction,
     patientId: string,
-    { unitId, examTypeId, notes, ...input }: BookExamInput,
+    { unitId, examTypeId, notes, examRequestId, ...input }: BookExamInput,
     notesSourceLocale: Locale | null,
   ) {
     const now = this.clock.now();
@@ -130,7 +132,7 @@ export class ExamBookingsService {
     if (!context) throw notFound(examOfferNotFound);
     const startsAt = new Date(input.startsAt);
     const seat = await this.seat(tx, context, offer, { startsAt, now });
-    return this.repository.create(tx, {
+    const id = await this.repository.create(tx, {
       ...offer,
       ...seat,
       patientId,
@@ -139,6 +141,8 @@ export class ExamBookingsService {
       notesSourceLocale: notes ? notesSourceLocale : null,
       now,
     });
+    if (examRequestId) await this.visitRecords.fulfilExam(tx, examRequestId, examTypeId, { bookingId: id, patientId, now });
+    return id;
   }
 
   private async seat(

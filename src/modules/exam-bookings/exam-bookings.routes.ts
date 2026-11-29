@@ -43,14 +43,14 @@ documentOperation({
   operationId: 'bookExam',
   tag: tags.scheduling.name,
   summary: 'Agendar um exame',
-  description: `Agenda o exame do paciente logado, que já nasce confirmado (\`confirmed\`) e recebe um código público (\`EX-\` e seis letras ou números) para apresentar na unidade. \`startsAt\` precisa ser o início de uma vaga devolvida por \`GET /api/exam-availability\`; o fim vem da duração atual do tipo de exame. O exame ocupa o menor lugar livre da vaga, até a capacidade da oferta. Os limites de agendamentos ativos futuros da política valem para todo paciente, sem exceção: no máximo \`maxActiveExams\` exames e \`maxActiveBookings\` agendamentos somando consultas e exames (\`ACTIVE_LIMIT\`). Se o último lugar é disputado ao mesmo tempo, só um paciente consegue; os outros recebem \`NO_CAPACITY\`. Limite: 60 requisições por minuto por IP.`,
+  description: `Agenda o exame do paciente logado, que já nasce confirmado (\`confirmed\`) e recebe um código público (\`EX-\` e seis letras ou números) para apresentar na unidade. \`startsAt\` precisa ser o início de uma vaga devolvida por \`GET /api/exam-availability\`; o fim vem da duração atual do tipo de exame. O exame ocupa o menor lugar livre da vaga, até a capacidade da oferta. Os limites de agendamentos ativos futuros da política valem para todo paciente, sem exceção: no máximo \`maxActiveExams\` exames e \`maxActiveBookings\` agendamentos somando consultas e exames (\`ACTIVE_LIMIT\`). Se o último lugar é disputado ao mesmo tempo, só um paciente consegue; os outros recebem \`NO_CAPACITY\`. Com \`examRequestId\`, o exame atende, na mesma transação, um pedido de exame em aberto do paciente (veja \`GET /api/patient/care-plan\`), que precisa ser do mesmo tipo de exame; pedido de outra pessoa, já agendado ou de outro tipo responde \`EXAM_REQUEST_UNAVAILABLE\` e nada é gravado. Dois agendamentos simultâneos para o mesmo pedido: só um consegue. Limite: 60 requisições por minuto por IP.`,
   body: bookExamSchema,
   success: { status: 201, description: 'Exame agendado.', schema: examBookingSchema },
   errors: {
     403: forbiddenResponse,
     404: notFoundResponse(examOfferNotFound),
     409: conflictResponse(examConflicts.noCapacity, patientConflict),
-    422: errorResponse('Vaga inexistente (`OUTSIDE_AVAILABILITY`) ou limite de agendamentos ativos (`ACTIVE_LIMIT`).', {
+    422: errorResponse('Vaga inexistente (`OUTSIDE_AVAILABILITY`), limite de agendamentos ativos (`ACTIVE_LIMIT`) ou pedido de exame que não está em aberto (`EXAM_REQUEST_UNAVAILABLE`).', {
       message: outsideExamAvailability.message,
       code: outsideExamAvailability.code,
       fields: { [outsideExamAvailability.field]: outsideExamAvailability.message },

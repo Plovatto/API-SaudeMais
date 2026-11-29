@@ -89,6 +89,7 @@ describe('POST /api/appointments', () => {
       startsAt: MONDAY_FIRST_SLOT,
       endsAt: '2026-11-23T11:30:00.000Z',
       notes: 'Dor no peito\nao subir escadas.',
+      patientInstructions: null,
       patient: { id: anyText, fullName: 'Ana Maria Silva' },
       doctor: { id: carlos.id, fullName: 'Dr. Carlos Mendes' },
       specialty: carlos.specialty,

@@ -85,6 +85,7 @@ export const bookings = pgTable(
     }).onDelete('restrict'),
     unique('bookings_public_code_key').on(table.publicCode),
     unique('bookings_id_kind_key').on(table.id, table.kind),
+    unique('bookings_id_kind_patient_id_key').on(table.id, table.kind, table.patientId),
     index('bookings_patient_id_starts_at_idx').on(table.patientId, table.startsAt.desc()),
     index('bookings_doctor_id_starts_at_idx')
       .on(table.doctorId, table.startsAt)

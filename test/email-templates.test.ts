@@ -110,6 +110,28 @@ describe('notification topics', () => {
     expect(mail.text).toContain(`${APP}/medico/perfil`);
     expect(mail.html).toContain('Olá, Helena.');
   });
+
+  it('sends the care plan notices to the patient home in the recipient language', () => {
+    const visit = { startsAt: '2026-11-23T13:00:00.000Z' };
+    const exams = noticeEmail('exam_requested', { ...visit, count: 2 }, 'b1', 'patient', recipient, APP);
+    const one = noticeEmail('exam_requested', { ...visit, count: 1 }, 'b1', 'patient', recipient, APP);
+    const followUp = noticeEmail(
+      'follow_up_suggested',
+      { ...visit, dueOn: '2026-12-23' },
+      'b1',
+      'patient',
+      { ...recipient, locale: 'en' },
+      APP,
+    );
+
+    expect(topicOf('exam_requested', 'patient')).toBe('care_plan');
+    expect(topicOf('follow_up_suggested', 'patient')).toBe('care_plan');
+    expect(exams.text).toContain('Na consulta de 23/11/2026, 10:00, o médico pediu 2 exames. Agende quando puder.');
+    expect(exams.text).toContain(`Ver os cuidados pendentes: ${APP}/paciente`);
+    expect(one.text).toContain('o médico pediu um exame.');
+    expect(followUp.subject).toBe('Follow-up suggested by your doctor · Saúde+');
+    expect(followUp.text).toContain('the doctor suggested a follow-up by 12/23/2026.');
+  });
 });
 
 describe('mail language', () => {

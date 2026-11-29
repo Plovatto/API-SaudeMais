@@ -1,6 +1,8 @@
 import type { NotificationParams, NotificationType } from '../../database/schema/notifications.js';
 import type { Role } from '../../database/schema/users.js';
+import type { Locale } from '../../lib/locale.js';
 import type { Message } from '../../lib/messages.js';
+import { formatCivilDay } from '../../lib/time.js';
 
 export interface NoticeContext {
   at: Message;
@@ -95,6 +97,31 @@ export const NOTICE_COPY: Record<NotificationType, NoticeCopy> = {
       en: `The result of your exam${at.en} is now available.`,
     }),
     label: { pt: 'Ver o resultado', en: 'See the result' },
+  },
+  exam_requested: {
+    subject: { pt: 'Exames pedidos pelo médico', en: 'Exams requested by your doctor' },
+    body: ({ at, params }) =>
+      params.count === 1
+        ? {
+            pt: `Na consulta${at.pt}, o médico pediu um exame. Agende quando puder.`,
+            en: `At your appointment${at.en}, the doctor requested an exam. Book it when you can.`,
+          }
+        : {
+            pt: `Na consulta${at.pt}, o médico pediu ${String(params.count)} exames. Agende quando puder.`,
+            en: `At your appointment${at.en}, the doctor requested ${String(params.count)} exams. Book them when you can.`,
+          },
+    label: { pt: 'Ver os cuidados pendentes', en: 'See pending care' },
+  },
+  follow_up_suggested: {
+    subject: { pt: 'Retorno sugerido pelo médico', en: 'Follow-up suggested by your doctor' },
+    body: ({ at, params }) => {
+      const due = (locale: Locale) => (typeof params.dueOn === 'string' ? formatCivilDay(params.dueOn, locale) : '');
+      return {
+        pt: `Na consulta${at.pt}, o médico sugeriu um retorno até ${due('pt')}. Agende quando puder.`,
+        en: `At your appointment${at.en}, the doctor suggested a follow-up by ${due('en')}. Book it when you can.`,
+      };
+    },
+    label: { pt: 'Agendar o retorno', en: 'Book the follow-up' },
   },
   user_registered: {
     subject: { pt: 'Nova conta no Saúde+', en: 'New account on Saúde+' },

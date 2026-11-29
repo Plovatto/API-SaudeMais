@@ -28,6 +28,7 @@ import { createSeedModule } from './seed/index.js';
 import { createSignUpModule } from './sign-up/index.js';
 import { createTranslationGlossaryModule } from './translation-glossary/index.js';
 import { createUsersModule, type SessionPolicy } from './users/index.js';
+import { createVisitRecordsModule } from './visit-records/index.js';
 import { SessionCache } from './users/user.session-cache.js';
 
 export interface ModulesDeps {
@@ -96,6 +97,13 @@ export function createModules(deps: ModulesDeps) {
     sessions,
   });
   const doctors = createDoctorsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const visitRecords = createVisitRecordsModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    notifications: notifications.service,
+    freeText,
+  });
   const appointments = createAppointmentsModule({
     db: deps.db,
     clock: deps.clock,
@@ -103,6 +111,7 @@ export function createModules(deps: ModulesDeps) {
     notifications: notifications.service,
     bookings: bookings.service,
     freeText,
+    visitRecords: visitRecords.service,
   });
   const examBookings = createExamBookingsModule({
     db: deps.db,
@@ -110,6 +119,7 @@ export function createModules(deps: ModulesDeps) {
     requireAuth: users.requireAuth,
     bookings: bookings.service,
     freeText,
+    visitRecords: visitRecords.service,
   });
   const patientBookings = createPatientBookingsModule({
     db: deps.db,
@@ -196,6 +206,7 @@ export function createModules(deps: ModulesDeps) {
       examResults.router,
       notifications.routerFor(users.requireAuth),
       email.routerFor(users.requireAuth),
+      visitRecords.router,
     ],
   };
 }
