@@ -6,6 +6,7 @@ import { runWithLocale } from '@/lib/locale-context.js';
 import { ANONYMIZED_NAME } from '@/modules/privacy/privacy.repository.js';
 import { shownName } from '@/modules/users/user.repository.js';
 import { EXAMPLE_MULTI } from '@/modules/seed/seed.data.js';
+import { insertAppointment } from './support/report-bookings.js';
 import { createDoctor, doctorNamed, setupClinic, type Clinic, type Doctor } from './support/doctors.js';
 import { as, createAdmin, login, registerAndLogin, signUp } from './support/users.js';
 
@@ -57,6 +58,8 @@ interface ExportDocument {
   healthMetrics: unknown[];
   examResults: unknown[];
   notifications: unknown[];
+  visitRatings: Record<string, unknown>[];
+  clinicalDocuments: Record<string, unknown>[];
 }
 
 describe('GET /api/me/data-export', () => {
@@ -217,6 +220,50 @@ describe('POST /api/me/deletion', () => {
     );
     const late = await context.db.execute(sql`select 1 from notifications where user_id = ${id}`);
     expect(late.rows).toHaveLength(0);
+  });
+
+  it('exports and keeps the ratings and clinical documents of the account', async () => {
+    const email = 'registros.privacidade@email.com';
+    const token = await signUp(context.app, email, 'Davi Registros');
+    const id = await userIdOf(email);
+    await insertAppointment(context.db, '2026-11-16T13:00:00Z', 'completed', { email });
+    const booked = await context.db.execute<{ id: string }>(sql`select id from bookings where patient_id = ${id}`);
+    const bookingId = booked.rows[0]?.id ?? '';
+    const certificate = { startDate: '2026-11-16', days: 2, includeCid: false, cid: null, note: null };
+    await context.db.execute(sql`
+      insert into visit_ratings (booking_id, score, tags, comment, comment_source_locale)
+      values (${bookingId}, 5, array['clarity']::text[], 'Explicou tudo com calma', 'pt')
+    `);
+    await context.db.execute(sql`
+      insert into clinical_documents (booking_id, doctor_id, patient_id, kind, payload, verification_code, locale, issued_at)
+      values (${bookingId}, ${carlos.id}, ${id}, 'certificate', ${JSON.stringify(certificate)}::jsonb, 'DOC-PRV7K2', 'pt',
+        '2026-11-16T13:30:00Z')
+    `);
+
+    const exported = (await exportData(token).expect(200)).body as ExportDocument;
+
+    expect(exported.visitRatings).toEqual([
+      expect.objectContaining({ bookingId, score: 5, tags: ['clarity'], comment: 'Explicou tudo com calma' }),
+    ]);
+    expect(exported.clinicalDocuments).toEqual([
+      expect.objectContaining({
+        bookingId,
+        kind: 'certificate',
+        payload: certificate,
+        verificationCode: 'DOC-PRV7K2',
+        revokedAt: null,
+        doctor: expect.objectContaining({ fullName: 'Dr. Carlos Mendes' }) as unknown,
+      }),
+    ]);
+
+    await deleteAccount(token).expect(204);
+
+    const kept = await context.db.execute<{ documents: number; ratings: number }>(sql`
+      select (select count(*) from clinical_documents where patient_id = ${id} and payload = ${JSON.stringify(certificate)}::jsonb) as documents,
+        (select count(*) from visit_ratings where booking_id = ${bookingId}) as ratings
+    `);
+    expect(Number(kept.rows[0]?.documents)).toBe(1);
+    expect(Number(kept.rows[0]?.ratings)).toBe(1);
   });
 
   it('lets the same e-mail sign up again and keeps the deleted account locked for admins', async () => {

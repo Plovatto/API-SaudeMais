@@ -77,7 +77,7 @@ function documentsQuery<T extends SelectedFields>(db: Pick<Database, 'select'>, 
     .$dynamic();
 }
 
-const plainQuery = (db: Pick<Database, 'select'>, where: SQL | undefined) => documentsQuery(db, {}, where);
+export const plainQuery = (db: Pick<Database, 'select'>, where: SQL | undefined) => documentsQuery(db, {}, where);
 
 type DocumentRow = Awaited<ReturnType<typeof plainQuery>>[number];
 

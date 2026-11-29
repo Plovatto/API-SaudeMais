@@ -15,6 +15,7 @@ import { createAttendanceModule } from './attendance/index.js';
 import { bookingsDataExport, healthMetricsDataExport } from './bookings/bookings.data-export.js';
 import { createBookingsModule } from './bookings/index.js';
 import { createCatalogModule } from './catalog/index.js';
+import { clinicalDocumentsDataExport } from './clinical-documents/clinical-documents.data-export.js';
 import { createClinicalDocumentsModule } from './clinical-documents/index.js';
 import { createContentTranslationsModule } from './content-translations/index.js';
 import { createDoctorAgendaModule } from './doctor-agenda/index.js';
@@ -41,6 +42,7 @@ import { createUnitClosuresModule } from './unit-closures/index.js';
 import { createUsersModule, type SessionPolicy } from './users/index.js';
 import { SessionCache } from './users/user.session-cache.js';
 import { createVisitRatingsModule } from './visit-ratings/index.js';
+import { visitRatingsDataExport } from './visit-ratings/visit-ratings.data-export.js';
 
 export interface ModulesDeps {
   db: Database;
@@ -203,6 +205,8 @@ export function createModules(deps: ModulesDeps) {
       healthMetricsDataExport,
       examResultsDataExport,
       notificationsDataExport,
+      visitRatingsDataExport,
+      clinicalDocumentsDataExport,
     ],
   });
   const maintenance = createMaintenance({
