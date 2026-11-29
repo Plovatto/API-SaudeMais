@@ -1,5 +1,5 @@
 {
-  "id": "7a320c33-1763-4360-b0cb-dc663b540434",
+  "id": "dd270eb3-629b-4afb-8ade-b01dd9a02790",
   "prevId": "c0ada027-040b-4a36-9a62-c2be5708474f",
   "version": "7",
   "dialect": "postgresql",
@@ -1164,6 +1164,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "bookings_unit_id_starts_at_idx": {
+          "name": "bookings_unit_id_starts_at_idx",
+          "columns": [
+            {
+              "expression": "unit_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starts_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "status in ('pending', 'confirmed')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1263,15 +1285,6 @@
           "columns": [
             "id",
             "kind"
-          ]
-        },
-        "bookings_id_kind_patient_id_key": {
-          "name": "bookings_id_kind_patient_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "kind",
-            "patient_id"
           ]
         }
       },
@@ -2108,11 +2121,11 @@
       "checkConstraints": {
         "content_translations_entity_type_check": {
           "name": "content_translations_entity_type_check",
-          "value": "entity_type in ('specialty', 'unit', 'exam_type', 'announcement', 'booking', 'doctor_time_off', 'exam_result', 'clinical_note', 'exam_request', 'follow_up')"
+          "value": "entity_type in ('specialty', 'unit', 'exam_type', 'announcement', 'booking', 'doctor_time_off', 'exam_result', 'unit_closure')"
         },
         "content_translations_field_check": {
           "name": "content_translations_field_check",
-          "value": "(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'exam_type' and field = 'preparation_notes' and (char_length(text) <= 1000 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'title' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'body' and (char_length(text) <= 500 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'booking' and field in ('notes', 'cancel_reason') and char_length(text) <= 2000) or (entity_type = 'doctor_time_off' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and char_length(text) <= 2000) or (entity_type = 'clinical_note' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions') and char_length(text) <= 8000) or (entity_type in ('exam_request', 'follow_up') and field = 'note' and char_length(text) <= 2000)"
+          "value": "(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'exam_type' and field = 'preparation_notes' and (char_length(text) <= 1000 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'title' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'body' and (char_length(text) <= 500 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'booking' and field in ('notes', 'cancel_reason') and char_length(text) <= 2000) or (entity_type = 'doctor_time_off' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and char_length(text) <= 2000) or (entity_type = 'unit_closure' and field = 'reason' and char_length(text) <= 2000)"
         },
         "content_translations_locale_check": {
           "name": "content_translations_locale_check",
@@ -2132,7 +2145,7 @@
         },
         "content_translations_machine_only_check": {
           "name": "content_translations_machine_only_check",
-          "value": "not (entity_type in ('booking', 'doctor_time_off', 'exam_result', 'clinical_note', 'exam_request', 'follow_up')) or origin = 'machine'"
+          "value": "not (entity_type in ('booking', 'doctor_time_off', 'exam_result', 'unit_closure')) or origin = 'machine'"
         },
         "content_translations_text_check": {
           "name": "content_translations_text_check",
@@ -2595,7 +2608,7 @@
       "checkConstraints": {
         "email_preferences_topic_check": {
           "name": "email_preferences_topic_check",
-          "value": "topic in ('booking_reminder', 'booking_decision', 'exam_result', 'appointment_request', 'appointment_cancellation', 'user_registration', 'care_plan')"
+          "value": "topic in ('booking_reminder', 'booking_decision', 'exam_result', 'appointment_request', 'appointment_cancellation', 'user_registration')"
         }
       },
       "isRLSEnabled": false
@@ -3148,7 +3161,7 @@
         },
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "type in ('appointment_requested', 'appointment_rescheduled', 'appointment_cancelled_by_patient', 'appointment_confirmed', 'appointment_cancelled', 'appointment_expired', 'exam_result_available', 'user_registered', 'exam_requested', 'follow_up_suggested')"
+          "value": "type in ('appointment_requested', 'appointment_rescheduled', 'appointment_cancelled_by_patient', 'appointment_confirmed', 'appointment_cancelled', 'appointment_expired', 'exam_result_available', 'user_registered')"
         },
         "notifications_params_check": {
           "name": "notifications_params_check",
@@ -3904,6 +3917,129 @@
       },
       "isRLSEnabled": false
     },
+    "public.unit_closures": {
+      "name": "unit_closures",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "unit_id": {
+          "name": "unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "starts_on": {
+          "name": "starts_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_on": {
+          "name": "ends_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_locale": {
+          "name": "source_locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "unit_closures_unit_id_fkey": {
+          "name": "unit_closures_unit_id_fkey",
+          "tableFrom": "unit_closures",
+          "tableTo": "units",
+          "columnsFrom": [
+            "unit_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "unit_closures_created_by_fkey": {
+          "name": "unit_closures_created_by_fkey",
+          "tableFrom": "unit_closures",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "unit_closures_unit_period_key": {
+          "name": "unit_closures_unit_period_key",
+          "nullsNotDistinct": true,
+          "columns": [
+            "unit_id",
+            "starts_on",
+            "ends_on"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "unit_closures_period_check": {
+          "name": "unit_closures_period_check",
+          "value": "ends_on >= starts_on and ends_on - starts_on < 60"
+        },
+        "unit_closures_kind_check": {
+          "name": "unit_closures_kind_check",
+          "value": "kind in ('holiday', 'maintenance', 'other')"
+        },
+        "unit_closures_reason_check": {
+          "name": "unit_closures_reason_check",
+          "value": "char_length(reason) between 1 and 200 and reason ~ '\\S'"
+        },
+        "unit_closures_source_locale_check": {
+          "name": "unit_closures_source_locale_check",
+          "value": "source_locale in ('pt', 'en')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.terms_acceptances": {
       "name": "terms_acceptances",
       "schema": "",
@@ -4152,499 +4288,6 @@
         "users_locale_check": {
           "name": "users_locale_check",
           "value": "locale in ('pt', 'en')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.clinical_notes": {
-      "name": "clinical_notes",
-      "schema": "",
-      "columns": {
-        "booking_id": {
-          "name": "booking_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "booking_kind": {
-          "name": "booking_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'appointment'"
-        },
-        "chief_complaint": {
-          "name": "chief_complaint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "findings": {
-          "name": "findings",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "plan": {
-          "name": "plan",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "patient_instructions": {
-          "name": "patient_instructions",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_locale": {
-          "name": "source_locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pt'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "clinical_notes_booking_kind_fkey": {
-          "name": "clinical_notes_booking_kind_fkey",
-          "tableFrom": "clinical_notes",
-          "tableTo": "bookings",
-          "columnsFrom": [
-            "booking_id",
-            "booking_kind"
-          ],
-          "columnsTo": [
-            "id",
-            "kind"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "clinical_notes_booking_kind_check": {
-          "name": "clinical_notes_booking_kind_check",
-          "value": "booking_kind = 'appointment'"
-        },
-        "clinical_notes_chief_complaint_check": {
-          "name": "clinical_notes_chief_complaint_check",
-          "value": "chief_complaint is null or (char_length(chief_complaint) <= 2000 and chief_complaint ~ '\\S')"
-        },
-        "clinical_notes_findings_check": {
-          "name": "clinical_notes_findings_check",
-          "value": "findings is null or (char_length(findings) <= 4000 and findings ~ '\\S')"
-        },
-        "clinical_notes_plan_check": {
-          "name": "clinical_notes_plan_check",
-          "value": "plan is null or (char_length(plan) <= 4000 and plan ~ '\\S')"
-        },
-        "clinical_notes_patient_instructions_check": {
-          "name": "clinical_notes_patient_instructions_check",
-          "value": "patient_instructions is null or (char_length(patient_instructions) <= 2000 and patient_instructions ~ '\\S')"
-        },
-        "clinical_notes_present_check": {
-          "name": "clinical_notes_present_check",
-          "value": "coalesce(chief_complaint, findings, plan, patient_instructions) is not null"
-        },
-        "clinical_notes_source_locale_check": {
-          "name": "clinical_notes_source_locale_check",
-          "value": "source_locale in ('pt', 'en')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.exam_requests": {
-      "name": "exam_requests",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "booking_id": {
-          "name": "booking_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "booking_kind": {
-          "name": "booking_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'appointment'"
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "exam_type_id": {
-          "name": "exam_type_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note_source_locale": {
-          "name": "note_source_locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fulfilled_booking_id": {
-          "name": "fulfilled_booking_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fulfilled_booking_kind": {
-          "name": "fulfilled_booking_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'exam'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "exam_requests_patient_id_created_at_idx": {
-          "name": "exam_requests_patient_id_created_at_idx",
-          "columns": [
-            {
-              "expression": "patient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "exam_requests_booking_fkey": {
-          "name": "exam_requests_booking_fkey",
-          "tableFrom": "exam_requests",
-          "tableTo": "bookings",
-          "columnsFrom": [
-            "booking_id",
-            "booking_kind",
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id",
-            "kind",
-            "patient_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "exam_requests_fulfilled_booking_fkey": {
-          "name": "exam_requests_fulfilled_booking_fkey",
-          "tableFrom": "exam_requests",
-          "tableTo": "bookings",
-          "columnsFrom": [
-            "fulfilled_booking_id",
-            "fulfilled_booking_kind",
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id",
-            "kind",
-            "patient_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "exam_requests_exam_type_id_fkey": {
-          "name": "exam_requests_exam_type_id_fkey",
-          "tableFrom": "exam_requests",
-          "tableTo": "exam_types",
-          "columnsFrom": [
-            "exam_type_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "exam_requests_fulfilled_booking_id_key": {
-          "name": "exam_requests_fulfilled_booking_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "fulfilled_booking_id"
-          ]
-        },
-        "exam_requests_booking_exam_type_key": {
-          "name": "exam_requests_booking_exam_type_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "booking_id",
-            "exam_type_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "exam_requests_booking_kind_check": {
-          "name": "exam_requests_booking_kind_check",
-          "value": "booking_kind = 'appointment'"
-        },
-        "exam_requests_fulfilled_booking_kind_check": {
-          "name": "exam_requests_fulfilled_booking_kind_check",
-          "value": "fulfilled_booking_kind = 'exam'"
-        },
-        "exam_requests_note_check": {
-          "name": "exam_requests_note_check",
-          "value": "note is null or (char_length(note) <= 500 and note ~ '\\S')"
-        },
-        "exam_requests_note_source_locale_check": {
-          "name": "exam_requests_note_source_locale_check",
-          "value": "note_source_locale in ('pt', 'en')"
-        },
-        "exam_requests_source_locales_check": {
-          "name": "exam_requests_source_locales_check",
-          "value": "note is not null or note_source_locale is null"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.follow_up_recommendations": {
-      "name": "follow_up_recommendations",
-      "schema": "",
-      "columns": {
-        "booking_id": {
-          "name": "booking_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "booking_kind": {
-          "name": "booking_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'appointment'"
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "specialty_id": {
-          "name": "specialty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "due_on": {
-          "name": "due_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note_source_locale": {
-          "name": "note_source_locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fulfilled_booking_id": {
-          "name": "fulfilled_booking_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fulfilled_booking_kind": {
-          "name": "fulfilled_booking_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'appointment'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "follow_up_recommendations_patient_id_due_on_idx": {
-          "name": "follow_up_recommendations_patient_id_due_on_idx",
-          "columns": [
-            {
-              "expression": "patient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "due_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "follow_up_recommendations_booking_fkey": {
-          "name": "follow_up_recommendations_booking_fkey",
-          "tableFrom": "follow_up_recommendations",
-          "tableTo": "bookings",
-          "columnsFrom": [
-            "booking_id",
-            "booking_kind",
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id",
-            "kind",
-            "patient_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "follow_up_recommendations_fulfilled_booking_fkey": {
-          "name": "follow_up_recommendations_fulfilled_booking_fkey",
-          "tableFrom": "follow_up_recommendations",
-          "tableTo": "bookings",
-          "columnsFrom": [
-            "fulfilled_booking_id",
-            "fulfilled_booking_kind",
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id",
-            "kind",
-            "patient_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "follow_up_recommendations_specialty_id_fkey": {
-          "name": "follow_up_recommendations_specialty_id_fkey",
-          "tableFrom": "follow_up_recommendations",
-          "tableTo": "specialties",
-          "columnsFrom": [
-            "specialty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "follow_up_recommendations_fulfilled_booking_id_key": {
-          "name": "follow_up_recommendations_fulfilled_booking_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "fulfilled_booking_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "follow_up_recommendations_booking_kind_check": {
-          "name": "follow_up_recommendations_booking_kind_check",
-          "value": "booking_kind = 'appointment'"
-        },
-        "follow_up_recommendations_fulfilled_booking_kind_check": {
-          "name": "follow_up_recommendations_fulfilled_booking_kind_check",
-          "value": "fulfilled_booking_kind = 'appointment'"
-        },
-        "follow_up_recommendations_not_self_check": {
-          "name": "follow_up_recommendations_not_self_check",
-          "value": "fulfilled_booking_id <> booking_id"
-        },
-        "follow_up_recommendations_note_check": {
-          "name": "follow_up_recommendations_note_check",
-          "value": "note is null or (char_length(note) <= 500 and note ~ '\\S')"
-        },
-        "follow_up_recommendations_note_source_locale_check": {
-          "name": "follow_up_recommendations_note_source_locale_check",
-          "value": "note_source_locale in ('pt', 'en')"
-        },
-        "follow_up_recommendations_source_locales_check": {
-          "name": "follow_up_recommendations_source_locales_check",
-          "value": "note is not null or note_source_locale is null"
         }
       },
       "isRLSEnabled": false

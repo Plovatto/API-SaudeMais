@@ -14,6 +14,7 @@ import { cancelReasonOf, translateBookingTexts } from '../bookings/bookings.text
 import { detectSourceLocale, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { SlotContext } from '../doctors/doctors.repository.js';
 import { doctorNotFound } from '../doctors/doctors.messages.js';
+import { ensureOpen } from '../unit-closures/unit-closures.availability.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import { visitRecordRules } from '../visit-records/visit-records.messages.js';
 import type { VisitRecordsService } from '../visit-records/visit-records.service.js';
@@ -41,6 +42,7 @@ function ensureParty({ roles }: Viewer): void {
 const patientViewer = (userId: string): Viewer => ({ userId, roles: ['patient'] });
 
 function slotEnd(context: SlotContext, startsAt: Date, now: Date): Date {
+  ensureOpen(context.closedDates, startsAt);
   const slot = slotAt({ ...context, now, timeZone: CLINIC_TIME_ZONE }, startsAt);
   if (!slot) throw unprocessableField(appointmentRules.outsideAvailability);
   return new Date(slot.endsAt);

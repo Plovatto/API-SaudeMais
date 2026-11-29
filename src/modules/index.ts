@@ -30,6 +30,7 @@ import { createPatientChartModule } from './patient-chart/index.js';
 import { createSeedModule } from './seed/index.js';
 import { createSignUpModule } from './sign-up/index.js';
 import { createTranslationGlossaryModule } from './translation-glossary/index.js';
+import { createUnitClosuresModule } from './unit-closures/index.js';
 import { createUsersModule, type SessionPolicy } from './users/index.js';
 import { createVisitRecordsModule } from './visit-records/index.js';
 import { SessionCache } from './users/user.session-cache.js';
@@ -165,6 +166,13 @@ export function createModules(deps: ModulesDeps) {
     freeText,
     prefill,
   });
+  const unitClosures = createUnitClosuresModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    bookings: bookings.service,
+    freeText,
+  });
   const adminAudit = createAdminAuditModule({ db: deps.db, requireAuth: users.requireAuth });
   const adminReports = createAdminReportsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const maintenance = createMaintenance({
@@ -202,6 +210,7 @@ export function createModules(deps: ModulesDeps) {
     glossary,
     freeText,
     prefill,
+    unitClosures,
     routers: [
       users.router,
       signUp.router,
@@ -227,6 +236,7 @@ export function createModules(deps: ModulesDeps) {
       notifications.routerFor(users.requireAuth),
       email.routerFor(users.requireAuth),
       attendance.router,
+      unitClosures.router,
       visitRecords.router,
     ],
   };

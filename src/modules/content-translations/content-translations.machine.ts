@@ -13,6 +13,7 @@ import {
 } from '../../database/schema/content-translations.js';
 import { doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { examResults, examResultVersions } from '../../database/schema/exam-results.js';
+import { unitClosures } from '../../database/schema/unit-closures.js';
 import {
   clinicalNotes,
   examRequests,
@@ -115,6 +116,7 @@ const machineSources: Record<FreeTextEntity, MachineSource> = {
   unit: translatableSource('unit'),
   exam_type: translatableSource('exam_type'),
   announcement: translatableSource('announcement'),
+  unit_closure: columnSource(unitClosures, unitClosures.id, { reason: unitClosures.reason }),
   clinical_note: columnSource(
     clinicalNotes,
     clinicalNotes.bookingId,

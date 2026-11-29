@@ -10,6 +10,7 @@ import { exceptOwn } from '../bookings/bookings.repository.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
 import { translateBookingTexts } from '../bookings/bookings.texts.js';
 import { detectSourceLocale, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
+import { ensureOpen } from '../unit-closures/unit-closures.availability.js';
 import {
   examBookingNotFound,
   examConflicts,
@@ -56,7 +57,7 @@ export class ExamBookingsService {
     const { start: from, end: to } = civilPeriodIn(CLINIC_TIME_ZONE, period);
     const context = await this.repository.availabilityContext(
       { unitId, examTypeId },
-      { from, to },
+      { from, to, now },
       exceptOwn(patientId, rescheduling),
     );
     if (!context) throw notFound(examOfferNotFound);
@@ -107,7 +108,7 @@ export class ExamBookingsService {
     const target = new Date(newStartsAt);
     await this.bookings.rescheduleAsPatient(patientId, exclusionConflicts, async (tx) => {
       const now = this.clock.now();
-      const context = await this.repository.lockOffer(tx, offer);
+      const context = await this.repository.lockOffer(tx, offer, now);
       if (!context) throw conflictError(examConflicts.notReschedulable);
       return this.bookings.moveSeen(
         tx,
@@ -128,7 +129,7 @@ export class ExamBookingsService {
     const now = this.clock.now();
     await this.bookings.ensureActiveLimit(tx, patientId, 'exam', now);
     const offer = { unitId, examTypeId };
-    const context = await this.repository.lockOffer(tx, offer);
+    const context = await this.repository.lockOffer(tx, offer, now);
     if (!context) throw notFound(examOfferNotFound);
     const startsAt = new Date(input.startsAt);
     const seat = await this.seat(tx, context, offer, { startsAt, now });
@@ -152,6 +153,7 @@ export class ExamBookingsService {
     { startsAt, now }: { startsAt: Date; now: Date },
     current?: { id: string; patientId: string; lane: number | null },
   ) {
+    ensureOpen(context.closedDates, startsAt);
     const slot = slotAt({ ...context, now, timeZone: CLINIC_TIME_ZONE }, startsAt);
     if (!slot) throw unprocessableField(outsideExamAvailability);
     const endsAt = new Date(slot.endsAt);
