@@ -260,6 +260,13 @@
       "when": 1795974346002,
       "tag": "0036_visit_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795975576365,
+      "tag": "0037_account_anonymization",
+      "breakpoints": true
     }
   ]
 }

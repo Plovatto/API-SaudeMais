@@ -4,7 +4,9 @@ import { sessions } from '../../database/schema/sessions.js';
 import { pendingSignUps } from '../../database/schema/sign-ups.js';
 import type { Locale } from '../../database/schema/locales.js';
 import { termsAcceptances, userRoles, users, type Role } from '../../database/schema/users.js';
+import { translate } from '../../lib/messages.js';
 import { isoOrNull } from '../../lib/time.js';
+import { deletedAccountName } from './user.messages.js';
 import type { Profile, PublicUser } from './user.model.js';
 
 const userColumns = {
@@ -21,6 +23,12 @@ export const publicUserColumns = {
     Role[]
   >`array(select ${userRoles.role} from ${userRoles} where ${userRoles.userId} = ${users.id} order by ${userRoles.role})`,
 };
+
+type NamedUser = Pick<typeof users, 'fullName' | 'anonymizedAt'>;
+
+export function shownName(person: NamedUser = users): SQL<string> {
+  return sql<string>`case when ${person.anonymizedAt} is null then ${person.fullName} else ${translate(deletedAccountName)} end`;
+}
 
 export function hasRole(role: Role): SQL<boolean> {
   return sql<boolean>`exists (select 1 from ${userRoles} where ${userRoles.userId} = ${users.id} and ${userRoles.role} = ${role})`;
@@ -84,6 +92,7 @@ export async function insertAccount(
 interface LoginCandidate extends PublicUser {
   passwordHash: string;
   deactivatedAt: Date | null;
+  anonymizedAt: Date | null;
 }
 
 interface NewSession {
@@ -145,6 +154,7 @@ export class UserRepository {
         ...publicUserColumns,
         passwordHash: users.passwordHash,
         deactivatedAt: users.deactivatedAt,
+        anonymizedAt: users.anonymizedAt,
       })
       .from(users)
       .where(eq(users.email, email));

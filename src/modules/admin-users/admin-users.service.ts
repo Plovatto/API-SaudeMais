@@ -129,6 +129,7 @@ export class AdminUserService {
 
   async sendPasswordReset(actor: Actor, id: string): Promise<void> {
     const user = await this.detail(id);
+    if (user.anonymizedAt) throw conflictError(adminConflicts.anonymized);
     if (user.deactivatedAt) throw conflictError(adminConflicts.inactive);
     if (!(await this.repository.isActiveAdmin(this.repository.reader, actor.actorId))) throw forbidden();
     const audit: AuditEntry = { ...actor, action: 'user.password_reset_sent', entityType: 'user', entityId: id };
@@ -226,6 +227,7 @@ export class AdminUserService {
           id,
           async (tx, user) => {
             if (!(await this.repository.isActiveAdmin(tx, actor.actorId))) throw forbidden();
+            if (user.anonymizedAt) throw conflictError(adminConflicts.anonymized);
             const metadata = await work(tx, user, (afterCommit) => afterCommits.push(afterCommit));
             if (metadata)
               await this.repository.audit({ ...actor, action, entityType: 'user', entityId: id, metadata }, tx);

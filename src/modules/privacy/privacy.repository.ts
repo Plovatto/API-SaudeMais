@@ -1,0 +1,73 @@
+import { desc, eq, inArray, sql } from 'drizzle-orm';
+import type { Database, Transaction } from '../../database/pg-client.js';
+import { attendanceTokens } from '../../database/schema/attendance-tokens.js';
+import { bookings } from '../../database/schema/bookings.js';
+import { emailPreferences } from '../../database/schema/email-preferences.js';
+import { notifications } from '../../database/schema/notifications.js';
+import { passwordResetTokens } from '../../database/schema/password-reset-tokens.js';
+import { sessions } from '../../database/schema/sessions.js';
+import { pendingSignUps, signUpMails } from '../../database/schema/sign-ups.js';
+import { termsAcceptances, users } from '../../database/schema/users.js';
+import { publicUserColumns } from '../users/user.repository.js';
+
+export const ANONYMIZED_NAME = '— —';
+
+export const anonymizedEmail = sql<string>`'deleted-' || ${users.id}::text || '@anonymized.invalid'`;
+
+export class PrivacyRepository {
+  constructor(private readonly db: Database) {}
+
+  snapshot<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
+    return this.db.transaction(work, { isolationLevel: 'repeatable read' });
+  }
+
+  transaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
+    return this.db.transaction(work);
+  }
+
+  async acceptances(userId: string) {
+    return this.db
+      .select({ version: termsAcceptances.termsVersion, acceptedAt: termsAcceptances.acceptedAt })
+      .from(termsAcceptances)
+      .where(eq(termsAcceptances.userId, userId))
+      .orderBy(desc(termsAcceptances.acceptedAt));
+  }
+
+  async lockAccount(tx: Transaction, userId: string) {
+    const [account] = await tx
+      .select({ ...publicUserColumns, anonymizedAt: users.anonymizedAt })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
+    return account;
+  }
+
+  async anonymize(tx: Transaction, { id, email }: { id: string; email: string }, passwordHash: string, now: Date) {
+    await tx.delete(sessions).where(eq(sessions.userId, id));
+    await tx.delete(emailPreferences).where(eq(emailPreferences.userId, id));
+    await tx.delete(notifications).where(eq(notifications.userId, id));
+    await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, id));
+    await tx
+      .delete(attendanceTokens)
+      .where(
+        inArray(attendanceTokens.bookingId, tx.select({ id: bookings.id }).from(bookings).where(eq(bookings.patientId, id))),
+      );
+    await tx.delete(pendingSignUps).where(eq(pendingSignUps.email, email));
+    await tx.delete(signUpMails).where(eq(signUpMails.email, email));
+    await tx
+      .update(users)
+      .set({
+        fullName: ANONYMIZED_NAME,
+        email: anonymizedEmail,
+        phone: null,
+        birthDate: null,
+        locale: null,
+        passwordHash,
+        passwordChangedAt: now,
+        deactivatedAt: now,
+        anonymizedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(users.id, id));
+  }
+}

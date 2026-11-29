@@ -20,6 +20,7 @@ import {
 } from '../bookings/bookings.repository.js';
 import { slotContext, type SlotContext } from '../doctors/doctors.repository.js';
 import type { Appointment, HealthMetricsInput } from './appointments.model.js';
+import { shownName } from '../users/user.repository.js';
 import { visitRatings } from '../../database/schema/visit-ratings.js';
 import { notRated, ratedColumns, splitRating } from '../visit-ratings/visit-ratings.repository.js';
 import type { Rated } from '../visit-ratings/visit-ratings.texts.js';
@@ -151,7 +152,7 @@ export class AppointmentsRepository {
         .select({
           ...bookingColumns(now, locale),
           visitType: sql<VisitType>`${bookings.visitType}`,
-          patient: { id: users.id, fullName: users.fullName },
+          patient: { id: users.id, fullName: shownName() },
           doctor: { id: doctorUsers.id, fullName: doctorUsers.fullName },
           createdAt: bookings.createdAt,
           rescheduleCount: bookings.rescheduleCount,

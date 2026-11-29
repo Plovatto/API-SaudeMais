@@ -89,9 +89,11 @@ export class UserService {
   async login({ email, password, remember }: LoginInput, client: ClientInfo): Promise<LoginResponse> {
     const candidate = await this.repository.findLoginCandidate(email);
     const valid = await verifyPassword(password, candidate?.passwordHash ?? (await placeholderPasswordHash()));
-    if (!candidate || !valid) throw new AppError(401, invalidCredentials.code, invalidCredentials.message);
+    if (!candidate || !valid || candidate.anonymizedAt) {
+      throw new AppError(401, invalidCredentials.code, invalidCredentials.message);
+    }
     if (candidate.deactivatedAt) throw new AppError(403, userInactive.code, userInactive.message);
-    const { passwordHash: _hash, deactivatedAt: _deactivated, ...user } = candidate;
+    const { passwordHash: _hash, deactivatedAt: _deactivated, anonymizedAt: _anonymized, ...user } = candidate;
     return this.startSession(user, remember, client);
   }
 
@@ -184,13 +186,16 @@ export class UserService {
 
   async changePassword({ sessionId, user }: AuthContext, { currentPassword, password }: ChangePasswordInput) {
     refuseExampleEscalation(user.id);
-    const now = this.clock.now();
-    const stored = await this.repository.findPasswordHash(user.id);
+    await this.ensureCurrentPassword(user.id, currentPassword);
+    await this.repository.replacePassword(user.id, await hashPassword(password), sessionId, this.clock.now());
+    this.sessions.invalidateUser(user.id);
+  }
+
+  async ensureCurrentPassword(userId: string, currentPassword: string): Promise<void> {
+    const stored = await this.repository.findPasswordHash(userId);
     if (!stored || !(await verifyPassword(currentPassword, stored))) {
       throw unprocessableField(invalidCurrentPassword);
     }
-    await this.repository.replacePassword(user.id, await hashPassword(password), sessionId, now);
-    this.sessions.invalidateUser(user.id);
   }
 
   async listSessions({ sessionId, user }: AuthContext): Promise<SessionView[]> {

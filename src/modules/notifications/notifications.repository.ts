@@ -1,10 +1,10 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
 import { notifications } from '../../database/schema/notifications.js';
 import { users, type Role } from '../../database/schema/users.js';
 import { pageOf, type Page, type Pagination } from '../../lib/pagination.js';
 import { isoOrNull } from '../../lib/time.js';
-import { hasRole } from '../users/user.repository.js';
+import { hasRole, shownName } from '../users/user.repository.js';
 import type { Area, NotificationView } from './notifications.model.js';
 
 export type NewNotification = typeof notifications.$inferInsert;
@@ -22,7 +22,7 @@ function selectIn(db: Pick<Database, 'select'>, area: Area) {
       createdAt: notifications.createdAt,
       fullName: sql<
         string | null
-      >`case when ${notifications.type} = 'user_registered' then (select ${users.fullName} from ${users} where ${users.id} = (${notifications.params}->>'userId')::uuid) end`,
+      >`case when ${notifications.type} = 'user_registered' then (select ${shownName()} from ${users} where ${users.id} = (${notifications.params}->>'userId')::uuid) end`,
     })
     .from(notifications)
     .where(ofArea(area))
@@ -45,7 +45,13 @@ export class NotificationsRepository {
   constructor(private readonly db: Database) {}
 
   async insert(tx: Transaction, rows: NewNotification[]): Promise<void> {
-    await tx.insert(notifications).values(rows);
+    const anonymized = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(inArray(users.id, [...new Set(rows.map(({ userId }) => userId))]), isNotNull(users.anonymizedAt)));
+    const gone = new Set(anonymized.map(({ id }) => id));
+    const kept = rows.filter(({ userId }) => !gone.has(userId));
+    if (kept.length > 0) await tx.insert(notifications).values(kept);
   }
 
   async activeAdminIds(tx: Transaction): Promise<string[]> {

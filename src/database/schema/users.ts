@@ -22,6 +22,7 @@ export const users = pgTable(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
     deactivatedAt: timestamptz('deactivated_at'),
+    anonymizedAt: timestamptz('anonymized_at'),
   },
   (table) => [
     unique('users_email_key').on(table.email),
@@ -31,6 +32,10 @@ export const users = pgTable(
     check('users_birth_date_check', sql.raw(`birth_date >= '${EARLIEST_BIRTH_DATE}'`)),
     check('users_password_hash_check', sql`char_length(password_hash) between 1 and 512`),
     check('users_locale_check', isOneOf('locale', locales)),
+    check(
+      'users_anonymized_check',
+      sql`anonymized_at is null or (deactivated_at is not null and password_changed_at is not null and phone is null and birth_date is null and locale is null and email = 'deleted-' || id::text || '@anonymized.invalid')`,
+    ),
   ],
 );
 

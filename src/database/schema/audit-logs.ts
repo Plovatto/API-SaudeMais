@@ -41,6 +41,8 @@ export const auditActions = [
   'translation_glossary.created',
   'translation_glossary.updated',
   'translation_glossary.deleted',
+  'user.data_exported',
+  'user.anonymized',
   'patient_chart.read',
   'unit_closure.created',
   'unit_closure.deleted',

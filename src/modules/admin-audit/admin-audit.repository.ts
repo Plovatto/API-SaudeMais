@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, lt } from 'drizzle-orm';
 import type { Database } from '../../database/pg-client.js';
 import { auditLogs } from '../../database/schema/audit-logs.js';
 import { users } from '../../database/schema/users.js';
@@ -53,7 +53,7 @@ export class AdminAuditRepository {
         ip: auditLogs.ip,
       })
       .from(auditLogs)
-      .leftJoin(users, eq(users.id, auditLogs.actorId))
+      .leftJoin(users, and(eq(users.id, auditLogs.actorId), isNull(users.anonymizedAt)))
       .where(where)
       .orderBy(desc(auditLogs.id))
       .limit(limit + 1);
