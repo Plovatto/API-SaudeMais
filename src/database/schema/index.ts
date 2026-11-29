@@ -15,4 +15,5 @@ export * from './password-reset-tokens.js';
 export * from './sessions.js';
 export * from './sign-ups.js';
 export * from './translation-glossary.js';
+export * from './unit-closures.js';
 export * from './users.js';
