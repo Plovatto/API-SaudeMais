@@ -15,7 +15,6 @@ import { idParams } from '../../lib/params.js';
 import { noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { WELCOME_TOKEN_HOURS } from '../password-reset/password-reset.service.js';
-import { updateProfileSchema } from '../users/user.model.js';
 import { emailConflicts } from '../users/user.messages.js';
 import type { AdminUserController } from './admin-users.controller.js';
 import {
@@ -33,6 +32,7 @@ import {
   doctorProfileInputSchema,
   roleParams,
   updateDoctorProfileSchema,
+  updateUserSchema,
   usersQuery,
 } from './admin-users.model.js';
 
@@ -106,7 +106,7 @@ document({
   summary: 'Alterar nome ou telefone',
   description: 'Altera só os campos enviados. O e-mail não muda, e o administrador nunca vê nem define senhas.',
   params: idParams,
-  body: updateProfileSchema,
+  body: updateUserSchema,
   conflict: conflictResponse(adminConflicts.anonymized),
   success: { status: 200, description: 'Usuário atualizado.', ...detail },
 });

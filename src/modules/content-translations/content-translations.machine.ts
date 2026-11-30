@@ -4,6 +4,7 @@ import type { Database } from '../../database/pg-client.js';
 import { announcements } from '../../database/schema/announcements.js';
 import { bookings } from '../../database/schema/bookings.js';
 import { examTypes, specialties, units } from '../../database/schema/catalog.js';
+import { allergies, medications } from '../../database/schema/clinical-lists.js';
 import {
   contentTranslations,
   MAX_MACHINE_TEXT,
@@ -150,6 +151,8 @@ const machineSources: Record<FreeTextEntity, MachineSource> = {
         : undefined,
   },
   visit_rating: columnSource(visitRatings, visitRatings.bookingId, { comment: visitRatings.comment }),
+  allergy: columnSource(allergies, allergies.id, { substance: allergies.substance, reaction: allergies.reaction }),
+  medication: columnSource(medications, medications.id, { instructions: medications.instructions }),
 };
 
 export function sameSource(row: StoredText | undefined, text: string): row is StoredText {

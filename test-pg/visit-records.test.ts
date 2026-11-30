@@ -226,6 +226,7 @@ describe('visit records on PostgreSQL', () => {
           authorId: doctorId,
           version,
           texts: { ...notesFrom([]), plan },
+          diagnoses: [],
           sourceLocale: 'pt',
           now: new Date(),
         });

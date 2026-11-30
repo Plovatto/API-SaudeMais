@@ -1,4 +1,8 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import type { Database } from '@/database/pg-client.js';
+import { bookings } from '@/database/schema/bookings.js';
+import { clinicalNotes, clinicalNoteVersions } from '@/database/schema/visit-records.js';
+import type { NoteTexts } from '@/modules/visit-records/visit-records.repository.js';
 import request from 'supertest';
 import { expect } from 'vitest';
 import { agendaHelpers, type Attending, type Item } from './agenda.js';
@@ -56,4 +60,18 @@ export function visitRecordsHelpers(getContext: () => Clinic) {
         )
       ).rows[0]?.total,
   };
+}
+
+export async function insertNote(
+  db: Database,
+  bookingId: string,
+  texts: Partial<NoteTexts>,
+  { createdAt = new Date(), updatedAt = createdAt }: { createdAt?: Date; updatedAt?: Date } = {},
+) {
+  const [booking] = await db.select({ doctorId: bookings.doctorId }).from(bookings).where(eq(bookings.id, bookingId));
+  if (!booking?.doctorId) throw new Error('The appointment has no doctor');
+  await db
+    .insert(clinicalNoteVersions)
+    .values({ bookingId, version: 1, authorId: booking.doctorId, ...texts, createdAt: updatedAt });
+  await db.insert(clinicalNotes).values({ bookingId, version: 1, createdAt, updatedAt });
 }

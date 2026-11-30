@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMaintenance } from '@/jobs/maintenance.js';
 import type { BookingsService } from '@/modules/bookings/bookings.service.js';
 import type { NotificationsService } from '@/modules/notifications/notifications.service.js';
-import { EXAMPLE_MULTI, EXAMPLE_MULTI_ID, EXAMPLE_MULTI_PROFILE } from '@/modules/seed/seed.data.js';
+import { EXAMPLE_MULTI, EXAMPLE_MULTI_ID, EXAMPLE_MULTI_IDENTITY, EXAMPLE_MULTI_PROFILE } from '@/modules/seed/seed.data.js';
 import { createTestDb } from './support/create-test-db.js';
 import { fixedClock } from './support/fixed-clock.js';
 import { as, buildUsersApp, createAdmin, createPatient, login, START } from './support/users.js';
@@ -52,7 +52,7 @@ describe('example account', () => {
     const { db } = context;
     await db.execute(sql`
       update users set full_name = 'Visitante', email = 'outra@pessoa.com', phone = '+5511999999999',
-        birth_date = '1990-01-01', locale = 'en', password_hash = 'x', deactivated_at = now() where id = ${EXAMPLE_MULTI_ID}
+        birth_date = '1990-01-01', sex = 'female', locale = 'en', password_hash = 'x', deactivated_at = now() where id = ${EXAMPLE_MULTI_ID}
     `);
     await db.execute(sql`delete from user_roles where user_id = ${EXAMPLE_MULTI_ID} and role = 'admin'`);
     await db.execute(sql`update doctor_profiles set appointment_duration_min = 45 where user_id = ${EXAMPLE_MULTI_ID}`);
@@ -68,14 +68,18 @@ describe('example account', () => {
       email: string;
       phone: string | null;
       birth_date: string | null;
+      cpf: string | null;
+      sex: string | null;
       locale: string | null;
       deactivated_at: string | null;
-    }>(sql`select full_name, email, phone, birth_date, locale, deactivated_at from users where id = ${EXAMPLE_MULTI_ID}`);
+    }>(sql`select full_name, email, phone, birth_date, cpf, sex, locale, deactivated_at from users where id = ${EXAMPLE_MULTI_ID}`);
     expect(row.rows[0]).toEqual({
       full_name: EXAMPLE_MULTI.fullName,
       email: EXAMPLE_MULTI.email,
       phone: null,
-      birth_date: null,
+      birth_date: EXAMPLE_MULTI_IDENTITY.birthDate,
+      cpf: EXAMPLE_MULTI_IDENTITY.cpf,
+      sex: EXAMPLE_MULTI_IDENTITY.sex,
       locale: null,
       deactivated_at: null,
     });

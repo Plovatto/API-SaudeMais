@@ -7,7 +7,7 @@ import type { NotificationsService } from '../notifications/notifications.servic
 import { createVisitRecordsController } from './visit-records.controller.js';
 import { VisitRecordsRepository } from './visit-records.repository.js';
 import { createVisitRecordsRouter } from './visit-records.routes.js';
-import { VisitRecordsService } from './visit-records.service.js';
+import { VisitRecordsService, type ProblemRecorder } from './visit-records.service.js';
 
 interface VisitRecordsModuleDeps {
   db: Database;
@@ -15,10 +15,18 @@ interface VisitRecordsModuleDeps {
   requireAuth: RequestHandler;
   notifications: NotificationsService;
   freeText: FreeTextTranslator;
+  problems: ProblemRecorder;
 }
 
-export function createVisitRecordsModule({ db, clock, requireAuth, notifications, freeText }: VisitRecordsModuleDeps) {
-  const service = new VisitRecordsService(db, new VisitRecordsRepository(db), notifications, freeText, clock);
+export function createVisitRecordsModule({
+  db,
+  clock,
+  requireAuth,
+  notifications,
+  freeText,
+  problems,
+}: VisitRecordsModuleDeps) {
+  const service = new VisitRecordsService(db, new VisitRecordsRepository(db), notifications, freeText, clock, problems);
   const router = createVisitRecordsRouter({
     controller: createVisitRecordsController(service),
     requireAuth,

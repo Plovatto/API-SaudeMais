@@ -20,6 +20,7 @@ import type { Locale } from '../../lib/locale.js';
 import { readSettings } from '../../lib/settings.js';
 import { HOUR, isoOrNull, type DayRange } from '../../lib/time.js';
 import { catalogName } from '../catalog/catalog.names.js';
+import { identityComplete } from '../users/user.repository.js';
 import { authorLocales } from '../content-translations/content-translations.authors.js';
 import type { TextLocales } from './bookings.texts.js';
 import { bookingActions, type BookingActions, type PolicySettings, type PolicySubject } from './booking-policy.js';
@@ -242,18 +243,22 @@ export async function futureBookingCounts(db: Pick<Database, 'select'>, userId: 
   return row ?? { futureAppointmentsAsPatient: 0, futureAppointmentsAsDoctor: 0 };
 }
 
+export interface PatientState {
+  identityComplete: boolean;
+}
+
 export function asPatient<T>(
   db: Database,
   patientId: string,
-  work: (tx: Transaction) => Promise<T>,
+  work: (tx: Transaction, patient: PatientState) => Promise<T>,
 ): Promise<T | undefined> {
   return db.transaction(async (tx) => {
     const [patient] = await tx
-      .select({ id: users.id })
+      .select({ identityComplete })
       .from(users)
       .where(and(eq(users.id, patientId), isNull(users.deactivatedAt)))
       .for('no key update');
-    return patient ? work(tx) : undefined;
+    return patient ? work(tx, patient) : undefined;
   });
 }
 

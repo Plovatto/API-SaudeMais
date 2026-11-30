@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { expect, vi } from 'vitest';
 import type { Database } from '@/database/pg-client.js';
+import { formatCpf, withCheckDigits } from '@/lib/cpf.js';
 import type { ModulesDeps } from '@/modules/index.js';
 import { loginSchema, normalizeEmail } from '@/modules/users/user.model.js';
+import type { PatientIdentity } from '@/modules/users/user.repository.js';
 import type { UserService } from '@/modules/users/user.service.js';
 import { buildTestApp, mailboxOf, type Mailbox } from './build-test-app.js';
 import { createTestDb } from './create-test-db.js';
@@ -23,11 +26,26 @@ export async function buildUsersApp(deps: Partial<ModulesDeps> = {}) {
   return { app, db, clock, modules, mailer, mail, auth: modules.users.service };
 }
 
+export function cpfFor(seed: string): string {
+  const base = BigInt(`0x${createHash('sha256').update(normalizeEmail(seed)).digest('hex').slice(0, 15)}`);
+  return withCheckDigits(String(base % 900_000_000n + 100_000_000n));
+}
+
+export const identityFor = (email: string): PatientIdentity => ({
+  cpf: cpfFor(email),
+  sex: 'female',
+  birthDate: '1986-03-12',
+});
+
 export function registration(overrides: Record<string, unknown> = {}) {
+  const email = typeof overrides.email === 'string' ? overrides.email : 'ana.silva@email.com';
   return {
     fullName: 'Ana Maria Silva',
     email: 'ana.silva@email.com',
     phone: '(11) 98765-4321',
+    cpf: formatCpf(cpfFor(email)),
+    sex: 'female',
+    birthDate: '1986-03-12',
     password: 'senha-segura-123',
     passwordConfirmation: 'senha-segura-123',
     acceptTerms: true,
@@ -98,7 +116,13 @@ export function signUp(app: App, email: string, fullName = 'Paciente de Teste') 
 }
 
 export async function createPatient({ auth }: { auth: UserService }, email: string) {
-  await auth.ensureAccount({ fullName: registration().fullName, email, password: registration().password, roles: ['patient'] });
+  await auth.ensureAccount({
+    fullName: registration().fullName,
+    email,
+    password: registration().password,
+    roles: ['patient'],
+    identity: identityFor(email),
+  });
   const credentials = loginSchema.parse({ email, password: registration().password });
   return (await auth.login(credentials, { ip: null, userAgent: null })).token;
 }

@@ -5,8 +5,10 @@ import { readSnapshot, type Database, type Transaction } from '../../database/pg
 import { bookingEvents, bookings, type BookingStatus } from '../../database/schema/bookings.js';
 import { examTypes, specialties } from '../../database/schema/catalog.js';
 import { users } from '../../database/schema/users.js';
+import { icdCodes, type DiagnosisVerification } from '../../database/schema/icd-codes.js';
 import {
   clinicalNoteAddenda,
+  clinicalNoteDiagnoses,
   clinicalNotes,
   clinicalNoteVersions,
   examRequests,
@@ -18,6 +20,7 @@ import { pageOf, type Pagination } from '../../lib/pagination.js';
 import { DAY, HOUR } from '../../lib/time.js';
 import { attendedWithin } from '../bookings/bookings.repository.js';
 import { catalogName } from '../catalog/catalog.names.js';
+import { icdCodeColumns } from '../icd-codes/icd-codes.repository.js';
 import { EDIT_WINDOW_HOURS, type ClinicalNoteInput, type RequestStatus, type VisitRecordInput } from './visit-records.model.js';
 
 export const CARE_WINDOW = 30 * DAY;
@@ -144,22 +147,60 @@ const noteColumns = {
 
 const authorUsers = alias(users, 'author_users');
 
+export interface NoteDiagnosisInput {
+  icdCodeId: string;
+  verification: DiagnosisVerification;
+}
+
 export interface NewNoteVersion {
   bookingId: string;
   authorId: string;
   version: number;
   texts: NoteTexts;
+  diagnoses: readonly NoteDiagnosisInput[];
   sourceLocale: Locale;
   now: Date;
 }
 
-async function insertNoteVersion(tx: Transaction, { bookingId, authorId, version, texts, sourceLocale, now }: NewNoteVersion) {
+async function insertNoteVersion(tx: Transaction, version: NewNoteVersion) {
+  const { bookingId, authorId, texts, sourceLocale, diagnoses, now } = version;
   const [row] = await tx
     .insert(clinicalNoteVersions)
-    .values({ bookingId, authorId, version, ...texts, sourceLocale, createdAt: now })
+    .values({ bookingId, authorId, version: version.version, ...texts, sourceLocale, createdAt: now })
     .returning({ id: clinicalNoteVersions.id });
+  if (diagnoses.length > 0) {
+    await tx.insert(clinicalNoteDiagnoses).values(
+      diagnoses.map(({ icdCodeId, verification }, index) => ({
+        bookingId,
+        version: version.version,
+        position: index + 1,
+        icdCodeId,
+        verification,
+      })),
+    );
+  }
   return row?.id;
 }
+
+export async function diagnosesOf(tx: Pick<Database, 'select'>, bookingId: string, version?: number) {
+  return tx
+    .select({
+      version: clinicalNoteDiagnoses.version,
+      icd: icdCodeColumns,
+      verification: clinicalNoteDiagnoses.verification,
+    })
+    .from(clinicalNoteDiagnoses)
+    .innerJoin(icdCodes, eq(icdCodes.id, clinicalNoteDiagnoses.icdCodeId))
+    .where(
+      and(
+        eq(clinicalNoteDiagnoses.bookingId, bookingId),
+        version === undefined ? undefined : eq(clinicalNoteDiagnoses.version, version),
+      ),
+    )
+    .orderBy(asc(clinicalNoteDiagnoses.version), asc(clinicalNoteDiagnoses.position));
+}
+
+export type StoredDiagnosis = Awaited<ReturnType<typeof diagnosesOf>>[number];
 
 const appointmentWith = (id: string) => and(eq(bookings.id, id), eq(bookings.kind, 'appointment'));
 
@@ -198,7 +239,8 @@ export async function insertRecord(tx: Transaction, input: NewRecord) {
   const stamps = { createdAt: now, updatedAt: now };
   if (record.note) {
     const texts = noteValues(record.note);
-    await insertNoteVersion(tx, { bookingId, authorId, version: 1, texts, sourceLocale: locales.note, now });
+    const diagnoses = record.note.diagnoses ?? [];
+    await insertNoteVersion(tx, { bookingId, authorId, version: 1, texts, diagnoses, sourceLocale: locales.note, now });
     await tx.insert(clinicalNotes).values({ bookingId, version: 1, ...stamps });
   }
   const requests = record.examRequests ?? [];
@@ -349,6 +391,7 @@ export class VisitRecordsRepository {
         .innerJoin(clinicalNoteVersions, currentNoteVersion)
         .where(eq(clinicalNotes.bookingId, bookingId));
       const addenda = await addendaOf(tx, bookingId);
+      const diagnoses = note ? await diagnosesOf(tx, bookingId, note.version) : [];
       const requests = await tx
         .select({
           id: examRequests.id,
@@ -372,13 +415,13 @@ export class VisitRecordsRepository {
         .from(followUpRecommendations)
         .innerJoin(specialties, eq(specialties.id, followUpRecommendations.specialtyId))
         .where(eq(followUpRecommendations.bookingId, bookingId));
-      return { isAuthor, completed, note, addenda, requests, followUp };
+      return { isAuthor, completed, note, diagnoses, addenda, requests, followUp };
     }, readSnapshot);
   }
 
   async lockForNote(tx: Transaction, bookingId: string, doctorId: string) {
     const [booking] = await tx
-      .select({ status: bookings.status })
+      .select({ status: bookings.status, patientId: bookings.patientId })
       .from(bookings)
       .where(and(appointmentWith(bookingId), eq(bookings.doctorId, doctorId)))
       .for('no key update');
@@ -391,7 +434,8 @@ export class VisitRecordsRepository {
       .where(eq(clinicalNotes.bookingId, bookingId))
       .for('update', { of: clinicalNotes });
     const addenda = await tx.$count(clinicalNoteAddenda, eq(clinicalNoteAddenda.bookingId, bookingId));
-    return { completed, note, addenda };
+    const diagnoses = note ? await diagnosesOf(tx, bookingId, note.version) : [];
+    return { patientId: booking.patientId, completed, note, diagnoses, addenda };
   }
 
   async saveNoteVersion(tx: Transaction, version: NewNoteVersion) {
@@ -432,7 +476,7 @@ export class VisitRecordsRepository {
         .innerJoin(authorUsers, eq(authorUsers.id, clinicalNoteVersions.authorId))
         .where(eq(clinicalNoteVersions.bookingId, bookingId))
         .orderBy(desc(clinicalNoteVersions.version));
-      return { versions, addenda: await addendaOf(tx, bookingId) };
+      return { versions, diagnoses: await diagnosesOf(tx, bookingId), addenda: await addendaOf(tx, bookingId) };
     }, readSnapshot);
   }
 

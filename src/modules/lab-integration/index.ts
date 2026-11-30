@@ -22,7 +22,7 @@ export function createLabIntegrationModule({ db, clock, requireAuth, notificatio
     controller: createLabIntegrationController(service),
     requireAuth,
     requireAdmin: createRequireRole('admin'),
-    requireApiKey: createRequireApiKey((apiKey) => service.authenticate(apiKey)),
+    requireApiKey: createRequireApiKey((apiKey) => service.authenticate(apiKey, 'lab')),
   });
   return { router, service };
 }

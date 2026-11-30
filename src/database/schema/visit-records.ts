@@ -2,7 +2,8 @@ import { sql } from 'drizzle-orm';
 import { check, date, foreignKey, index, integer, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { bookingKinds, bookings } from './bookings.js';
 import { examTypes, specialties } from './catalog.js';
-import { timestamps, timestamptz, uuidv7Id } from './columns.js';
+import { hasText, isOneOf, timestamps, timestamptz, uuidv7Id } from './columns.js';
+import { diagnosisVerifications, icdCodes } from './icd-codes.js';
 import { detectedLocaleColumn, sourceLocaleCheck, sourceLocaleColumn } from './locales.js';
 import { users } from './users.js';
 
@@ -16,14 +17,12 @@ export const NOTE_LIMITS = {
 export const MAX_NOTE_VERSIONS = 20;
 export const MAX_ADDENDA = 20;
 export const ADDENDUM_LIMIT = 2000;
+export const MAX_DIAGNOSES = 3;
 export const REQUEST_NOTE_LIMIT = 500;
 export const MAX_CLINICAL_TRANSLATION = 8000;
 
-const appointmentKind = (column: string) =>
+export const appointmentKind = (column: string) =>
   text(column, { enum: bookingKinds }).notNull().default('appointment');
-
-const hasText = (column: string, limit: number) =>
-  sql.raw(`${column} is null or (char_length(${column}) <= ${limit} and ${column} ~ '\\S')`);
 
 const noteTextColumns = () => ({
   chiefComplaint: text('chief_complaint'),
@@ -102,6 +101,38 @@ export const clinicalNotes = pgTable(
       foreignColumns: [clinicalNoteVersions.bookingId, clinicalNoteVersions.version],
     }).onDelete('restrict'),
     check('clinical_notes_booking_kind_check', sql`booking_kind = 'appointment'`),
+  ],
+);
+
+export const clinicalNoteDiagnoses = pgTable(
+  'clinical_note_diagnoses',
+  {
+    bookingId: uuid('booking_id').notNull(),
+    version: integer('version').notNull(),
+    position: integer('position').notNull(),
+    icdCodeId: uuid('icd_code_id').notNull(),
+    verification: text('verification', { enum: diagnosisVerifications }).notNull(),
+  },
+  (table) => [
+    primaryKey({ name: 'clinical_note_diagnoses_pkey', columns: [table.bookingId, table.version, table.position] }),
+    unique('clinical_note_diagnoses_booking_id_version_icd_code_id_key').on(
+      table.bookingId,
+      table.version,
+      table.icdCodeId,
+    ),
+    foreignKey({
+      name: 'clinical_note_diagnoses_booking_id_version_fkey',
+      columns: [table.bookingId, table.version],
+      foreignColumns: [clinicalNoteVersions.bookingId, clinicalNoteVersions.version],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'clinical_note_diagnoses_icd_code_id_fkey',
+      columns: [table.icdCodeId],
+      foreignColumns: [icdCodes.id],
+    }).onDelete('restrict'),
+    index('clinical_note_diagnoses_icd_code_id_idx').on(table.icdCodeId),
+    check('clinical_note_diagnoses_position_check', sql.raw(`position between 1 and ${MAX_DIAGNOSES}`)),
+    check('clinical_note_diagnoses_verification_check', isOneOf('verification', diagnosisVerifications)),
   ],
 );
 

@@ -16,6 +16,14 @@ export const visitRecordRules = {
       en: 'One of the requested exams is no longer in the catalog. Refresh the list and try again.',
     },
   },
+  icdUnavailable: {
+    code: 'ICD_CODE_UNAVAILABLE',
+    field: 'diagnoses',
+    message: {
+      pt: 'Um dos códigos CID-10 não foi encontrado. Busque o código de novo.',
+      en: 'One of the ICD-10 codes was not found. Search for the code again.',
+    },
+  },
   examRequestUnavailable: {
     code: 'EXAM_REQUEST_UNAVAILABLE',
     field: 'examRequestId',

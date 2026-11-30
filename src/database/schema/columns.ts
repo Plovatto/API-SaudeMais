@@ -14,10 +14,16 @@ export const uuidv7Id = () =>
 
 export const isE164 = (column: string) => sql.raw(`${column} ~ '^\\+[1-9][0-9]{9,14}$'`);
 
+export const isCpf = (column: string) =>
+  sql.raw(`${column} ~ '^[0-9]{11}$' and ltrim(${column}, left(${column}, 1)) <> ''`);
+
 export const timestamps = () => ({
   createdAt: timestamptz('created_at').notNull().defaultNow(),
   updatedAt: timestamptz('updated_at').notNull().defaultNow(),
 });
+
+export const hasText = (column: string, limit: number) =>
+  sql.raw(`${column} is null or (char_length(${column}) <= ${limit} and ${column} ~ '\\S')`);
 
 export const quotedList = (values: readonly string[]) => values.map((value) => `'${value}'`).join(', ');
 

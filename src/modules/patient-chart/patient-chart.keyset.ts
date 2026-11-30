@@ -3,95 +3,94 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Transaction } from '../../database/pg-client.js';
 import type { Locale } from '../../lib/locale.js';
 import type { FreeText } from '../content-translations/content-translations.free-text.js';
-import { timelineTypes, type EntryOf, type TimelineEntry, type TimelineType } from './patient-chart.model.js';
 
-export interface TimelineCursor {
+export interface ChartCursor {
   at: string;
-  type: TimelineType;
   key: string;
 }
 
-export interface TimelineScope {
+export interface ChartScope {
   tx: Transaction;
   patientId: string;
   doctorId: string;
   now: Date;
   locale: Locale;
-  after: TimelineCursor | undefined;
+  after: ChartCursor | undefined;
   mayReadRecords: boolean;
   limit: number;
 }
 
-export interface TimelineRow<E extends TimelineEntry = TimelineEntry> {
+export interface ChartRow<E> {
   entry: E;
-  cursor: TimelineCursor;
+  cursor: ChartCursor;
   texts?: { sources: FreeText[]; apply: (texts: readonly (string | null)[]) => E };
 }
-
-export interface TimelineProvider<T extends TimelineType = TimelineType> {
-  type: T;
-  read(scope: TimelineScope): Promise<TimelineRow<EntryOf<T>>[]>;
-}
-
-export type AnyProvider = { [T in TimelineType]: TimelineProvider<T> }[TimelineType];
 
 const AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 const KEY_PATTERN = /^[0-9a-z.-]{1,80}$/;
 
-export const rankOf = (type: TimelineType) => timelineTypes.indexOf(type);
-
-const isType = (value: unknown): value is TimelineType => timelineTypes.some((type) => type === value);
-
-export function encodeCursor({ at, type, key }: TimelineCursor): string {
-  return Buffer.from(JSON.stringify([at, type, key])).toString('base64url');
+export function encodeCursor({ at, key }: ChartCursor): string {
+  return Buffer.from(JSON.stringify([at, key])).toString('base64url');
 }
 
-export function decodeCursor(value: string): TimelineCursor | undefined {
+export function decodeCursor(value: string): ChartCursor | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
   } catch {
     return undefined;
   }
-  if (!Array.isArray(parsed) || parsed.length !== 3) return undefined;
-  const [at, type, key] = parsed as unknown[];
+  if (!Array.isArray(parsed) || parsed.length !== 2) return undefined;
+  const [at, key] = parsed as unknown[];
   if (typeof at !== 'string' || !AT_PATTERN.test(at) || Number.isNaN(Date.parse(at))) return undefined;
-  if (!isType(type) || typeof key !== 'string' || !KEY_PATTERN.test(key)) return undefined;
-  return { at, type, key };
+  if (typeof key !== 'string' || !KEY_PATTERN.test(key)) return undefined;
+  return { at, key };
 }
 
 const atKeyOf = (at: AnyPgColumn) =>
   sql<string>`to_char(${at} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
-function afterCursor(type: TimelineType, at: AnyPgColumn, key: SQL, cursor: TimelineCursor | undefined) {
-  if (!cursor) return undefined;
-  const cursorAt = sql`${cursor.at}::timestamptz`;
-  const rank = rankOf(type);
-  const cursorRank = rankOf(cursor.type);
-  if (rank > cursorRank) return sql`${at} <= ${cursorAt}`;
-  if (rank < cursorRank) return sql`${at} < ${cursorAt}`;
-  return sql`(${at}, ${key}) < (${cursorAt}, ${cursor.key} collate "C")`;
-}
+export const idKey = (column: AnyPgColumn, prefix = '') => sql`(${prefix} || ${column}::text) collate "C"`;
 
-export function ordered(type: TimelineType, at: AnyPgColumn, key: SQL, cursor: TimelineCursor | undefined) {
+export function ordered(at: AnyPgColumn, key: SQL, cursor: ChartCursor | undefined) {
   return {
     sortColumns: { atKey: atKeyOf(at), key: sql<string>`${key}` },
-    after: afterCursor(type, at, key, cursor),
+    after: cursor && sql`(${at}, ${key}) < (${cursor.at}::timestamptz, ${cursor.key} collate "C")`,
     orderBy: [desc(at), sql`${key} desc`] as const,
   };
 }
 
-export const idKey = (column: AnyPgColumn) => sql`${column}::text collate "C"`;
+export const cursorOf = (row: { atKey: string; key: string }): ChartCursor => ({ at: row.atKey, key: row.key });
 
-export const cursorOf = (type: TimelineType, row: { atKey: string; key: string }): TimelineCursor => ({
-  at: row.atKey,
-  type,
-  key: row.key,
-});
-
-export function compare(a: TimelineCursor, b: TimelineCursor): number {
+function compare(a: ChartCursor, b: ChartCursor): number {
   if (a.at !== b.at) return a.at < b.at ? 1 : -1;
-  const rank = rankOf(a.type) - rankOf(b.type);
-  if (rank !== 0) return rank;
   return a.key < b.key ? 1 : a.key > b.key ? -1 : 0;
+}
+
+export function pageOf<R extends { cursor: ChartCursor }>(found: readonly R[], limit: number) {
+  const merged = [...found].sort((a, b) => compare(a.cursor, b.cursor));
+  const rows = merged.slice(0, limit);
+  const last = rows.at(-1);
+  return { rows, nextCursor: merged.length > limit && last ? encodeCursor(last.cursor) : null };
+}
+
+export interface TextPart<E> {
+  sources: FreeText[];
+  put: (entry: E, texts: readonly (string | null)[]) => E;
+}
+
+export function withTexts<E>(entry: E, parts: readonly TextPart<E>[]): ChartRow<E>['texts'] {
+  const sources = parts.flatMap((part) => part.sources);
+  if (sources.length === 0) return undefined;
+  return {
+    sources,
+    apply: (texts) => {
+      let offset = 0;
+      return parts.reduce((current, part) => {
+        const slice = texts.slice(offset, offset + part.sources.length);
+        offset += part.sources.length;
+        return part.put(current, slice);
+      }, entry);
+    },
+  };
 }

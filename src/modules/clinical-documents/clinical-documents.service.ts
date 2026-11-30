@@ -1,13 +1,19 @@
 import { and, type SQL } from 'drizzle-orm';
 import { runAfterCommit } from '../../database/pg-client.js';
 import type { ClinicalDocumentPayload } from '../../database/schema/clinical-documents.js';
+import { signableDocumentKinds } from '../../database/schema/document-signatures.js';
 import { conflictError, invalidData, notFound } from '../../lib/app-error.js';
+import { maskedCpfOrNull } from '../../lib/cpf.js';
 import type { Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
 import type { Locale } from '../../lib/locale.js';
 import type { Page, Pagination } from '../../lib/pagination.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
 import { appointmentNotFound } from '../appointments/appointments.messages.js';
+import { documentDigest } from '../document-signing/document-signing.crypto.js';
+import { requestSignature } from '../document-signing/document-signing.repository.js';
+import { deliveredOnSignature } from '../document-signing/document-signing.service.js';
+import type { SignatureVerifier } from '../document-signing/document-signing.verifier.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import { documentConflicts, documentNotFound, documentRules } from './clinical-documents.messages.js';
 import {
@@ -26,6 +32,13 @@ import {
   type ClinicalDocumentsRepository,
   type IssuableAppointment,
 } from './clinical-documents.repository.js';
+
+const withheldUntilSigned = (document: ClinicalDocument): ClinicalDocument =>
+  document.kind === 'prescription' &&
+  deliveredOnSignature(document.kind, document.content) &&
+  document.signature.status !== 'signed'
+    ? { ...document, content: { type: document.content.type, items: [] } }
+    : document;
 
 const issuable = ({ status, startsAt }: IssuableAppointment, now: Date) =>
   status === 'completed' || (status === 'confirmed' && startsAt <= now);
@@ -59,6 +72,7 @@ export class ClinicalDocumentsService {
     private readonly notifications: NotificationsService,
     private readonly clock: Clock,
     private readonly appUrl: string,
+    private readonly verifier: SignatureVerifier,
   ) {}
 
   async issue(bookingId: string, actor: Actor, input: IssueDocumentInput, locale: Locale): Promise<ClinicalDocument> {
@@ -70,7 +84,7 @@ export class ClinicalDocumentsService {
       if ((await this.repository.countFor(tx, bookingId)) >= MAX_DOCUMENTS_PER_APPOINTMENT) {
         throw conflictError(documentConflicts.limit);
       }
-      const id = await this.repository.insert(
+      const facts = await this.repository.insert(
         tx,
         {
           bookingId,
@@ -83,16 +97,27 @@ export class ClinicalDocumentsService {
         },
         actor,
       );
-      const afterCommit = await this.notifications.notify(tx, [
-        {
-          userId: appointment.patientId,
-          audienceRole: 'patient',
-          type: 'document_issued',
-          bookingId,
-          params: { kind: input.kind, startsAt: appointment.startsAt.toISOString() },
-        },
-      ]);
-      return { id, afterCommit };
+      if ((signableDocumentKinds as readonly string[]).includes(facts.kind)) {
+        const signer = await this.repository.signer(tx, actor.actorId);
+        await requestSignature(tx, {
+          documentId: facts.id,
+          digest: documentDigest({ ...facts, signer }),
+          signer,
+          requestedAt: now,
+        });
+      }
+      const afterCommit = deliveredOnSignature(facts.kind, facts.payload)
+        ? undefined
+        : await this.notifications.notify(tx, [
+            {
+              userId: appointment.patientId,
+              audienceRole: 'patient',
+              type: 'document_issued',
+              bookingId,
+              params: { kind: input.kind, startsAt: appointment.startsAt.toISOString() },
+            },
+          ]);
+      return { id: facts.id, afterCommit };
     });
     runAfterCommit(afterCommit);
     return this.doctorDocument(id, actor.actorId);
@@ -103,8 +128,15 @@ export class ClinicalDocumentsService {
     return this.repository.page(and(ofBooking(bookingId), ofDoctor(doctorId)), pagination);
   }
 
-  patientDocuments(patientId: string, { bookingId, ...pagination }: Pagination & { bookingId?: string | undefined }) {
-    return this.repository.page(and(ofPatient(patientId), bookingId ? ofBooking(bookingId) : undefined), pagination);
+  async patientDocuments(
+    patientId: string,
+    { bookingId, ...pagination }: Pagination & { bookingId?: string | undefined },
+  ): Promise<Page<ClinicalDocument>> {
+    const page = await this.repository.page(
+      and(ofPatient(patientId), bookingId ? ofBooking(bookingId) : undefined),
+      pagination,
+    );
+    return { ...page, items: page.items.map(withheldUntilSigned) };
   }
 
   async revoke(id: string, actor: Actor, reason: string): Promise<ClinicalDocument> {
@@ -119,37 +151,43 @@ export class ClinicalDocumentsService {
   }
 
   doctorPdf(id: string, actor: Actor, locale: Locale) {
-    return this.pdf(and(withId(id), ofDoctor(actor.actorId)), actor, locale);
+    return this.pdf(and(withId(id), ofDoctor(actor.actorId)), actor, locale, false);
   }
 
   patientPdf(id: string, actor: Actor, locale: Locale) {
-    return this.pdf(and(withId(id), ofPatient(actor.actorId)), actor, locale);
+    return this.pdf(and(withId(id), ofPatient(actor.actorId)), actor, locale, true);
   }
 
   async verify(code: string): Promise<DocumentVerification> {
     const document = await this.repository.verification(code);
     if (!document) throw notFound(documentNotFound);
-    const { kind, issuedAt, revokedAt, doctor } = document;
+    const { kind, issuedAt, revokedAt, doctor, patientCpf, facts, record } = document;
     return {
       status: revokedAt ? 'revoked' : 'valid',
       kind,
       issuedOn: civilDateIn(CLINIC_TIME_ZONE, issuedAt),
       doctor,
+      patientCpf: maskedCpfOrNull(patientCpf),
+      signature: this.verifier.check(record, facts),
     };
   }
 
   private async doctorDocument(id: string, doctorId: string): Promise<ClinicalDocument> {
-    const document = await this.repository.find(and(withId(id), ofDoctor(doctorId)));
-    if (!document) throw notFound(documentNotFound);
-    return document;
+    const found = await this.repository.find(and(withId(id), ofDoctor(doctorId)));
+    if (!found) throw notFound(documentNotFound);
+    return found.document;
   }
 
-  private async pdf(where: SQL | undefined, actor: Actor, locale: Locale) {
+  private async pdf(where: SQL | undefined, actor: Actor, locale: Locale, delivery: boolean) {
     const printable = await this.repository.printable(where, actor, locale);
     if (!printable) throw notFound(documentNotFound);
+    const signature = this.verifier.check(printable.record, printable.facts);
+    if (delivery && deliveredOnSignature(printable.facts.kind, printable.facts.payload) && signature.intact !== true) {
+      throw conflictError(documentConflicts.signaturePending);
+    }
     return {
       fileName: documentFileName(printable.document, locale),
-      pdf: await renderDocumentPdf(printable, locale, this.appUrl),
+      pdf: await renderDocumentPdf(printable, signature, locale, this.appUrl),
     };
   }
 }

@@ -11,7 +11,13 @@ import { tags } from '../../docs/tags.js';
 import { idParams } from '../../lib/params.js';
 import { noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
-import { notStarted, patientConflict, rescheduleConflicts, sameSlotResponse } from '../bookings/bookings.messages.js';
+import {
+  identityRequirementDoc,
+  notStarted,
+  patientConflict,
+  rescheduleConflicts,
+  sameSlotResponse,
+} from '../bookings/bookings.messages.js';
 import { doctorNotFound } from '../doctors/doctors.messages.js';
 import type { AppointmentsController } from './appointments.controller.js';
 import { visitRecordRules } from '../visit-records/visit-records.messages.js';
@@ -43,7 +49,7 @@ documentOperation({
     404: notFoundResponse(doctorNotFound),
     409: conflictResponse(appointmentConflicts.slotTaken, patientConflict),
     422: errorResponse(
-      'Vaga inexistente (`OUTSIDE_AVAILABILITY`), unidade fechada no dia (`UNIT_CLOSED`), limite de agendamentos ativos (`ACTIVE_LIMIT`), especialidade que o médico não atende (`SPECIALTY_MISMATCH`), consulta consigo mesmo (`SELF_BOOKING`), retorno sugerido que não está em aberto (`FOLLOW_UP_UNAVAILABLE`) ou consulta de retorno com outro tipo (`FOLLOW_UP_VISIT_TYPE`).',
+      'Vaga inexistente (`OUTSIDE_AVAILABILITY`), unidade fechada no dia (`UNIT_CLOSED`), limite de agendamentos ativos (`ACTIVE_LIMIT`), especialidade que o médico não atende (`SPECIALTY_MISMATCH`), consulta consigo mesmo (`SELF_BOOKING`), retorno sugerido que não está em aberto (`FOLLOW_UP_UNAVAILABLE`) ou consulta de retorno com outro tipo (`FOLLOW_UP_VISIT_TYPE`). ' + identityRequirementDoc,
       {
         message: outsideAvailability.message,
         code: outsideAvailability.code,
@@ -123,10 +129,10 @@ const outcomes = [
     done: 'Consulta concluída.',
     body: completeAppointmentSchema,
     extra:
-      ' Em `metrics`, o médico pode registrar a pressão (sistólica e diastólica juntas), o peso ou os dois, gravados na mesma transação da conclusão; se a conclusão é recusada, nada é gravado. As medidas aparecem no detalhe da consulta e nos cartões do início do paciente, e nunca vão para logs, auditoria ou notificações. Em `record`, o médico pode gravar, na mesma transação, o registro do atendimento: a evolução clínica (queixa, achados e conduta, privados aos médicos, e orientações, que o paciente vê no detalhe da consulta), até 10 exames pedidos, um por tipo de exame ativo (`EXAM_TYPE_UNAVAILABLE`), e um retorno sugerido em 7 a 365 dias na mesma especialidade. O paciente recebe `exam_requested` e `follow_up_suggested` depois do commit. A evolução pode ser editada por 24 horas em `PATCH /api/appointments/{id}/record/note`.',
+      ' Em `metrics`, o médico pode registrar a pressão (sistólica e diastólica juntas), o peso ou os dois, gravados na mesma transação da conclusão; se a conclusão é recusada, nada é gravado. As medidas aparecem no detalhe da consulta e nos cartões do início do paciente, e nunca vão para logs, auditoria ou notificações. Em `record`, o médico pode gravar, na mesma transação, o registro do atendimento: a evolução clínica (queixa, achados, avaliação com até 3 códigos CID-10 e conduta, privados aos médicos, e orientações, que o paciente vê no detalhe da consulta; cada código entra por padrão na lista de problemas do paciente, sem duplicar um problema ativo com o mesmo código, `ICD_CODE_UNAVAILABLE` se o código não existe), até 10 exames pedidos, um por tipo de exame ativo (`EXAM_TYPE_UNAVAILABLE`), e um retorno sugerido em 7 a 365 dias na mesma especialidade. O paciente recebe `exam_requested` e `follow_up_suggested` depois do commit. A evolução pode ser editada por 24 horas em `PATCH /api/appointments/{id}/record/note`.',
     unprocessable: {
       422: errorResponse(
-        'Um dos exames pedidos não está ativo no catálogo (`EXAM_TYPE_UNAVAILABLE`); nada é gravado.',
+        'Um dos exames pedidos não está ativo no catálogo (`EXAM_TYPE_UNAVAILABLE`) ou um código CID-10 não existe (`ICD_CODE_UNAVAILABLE`); nada é gravado.',
         fieldErrorExample(visitRecordRules.examTypeUnavailable),
       ),
     },

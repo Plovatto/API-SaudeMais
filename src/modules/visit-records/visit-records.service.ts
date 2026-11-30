@@ -8,6 +8,8 @@ import { currentLocale } from '../../lib/locale-context.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
 import { detectSourceLocale, type FreeText, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { appointmentNotFound } from '../appointments/appointments.messages.js';
+import { icdAvailable } from '../clinical-lists/clinical-lists.repository.js';
+import type { VisitProblems } from '../clinical-lists/clinical-lists.service.js';
 import type { Delivery, NotificationsService } from '../notifications/notifications.service.js';
 import { visitRecordConflicts, visitRecordRules } from './visit-records.messages.js';
 import type {
@@ -32,7 +34,9 @@ import {
   patientInstructionsOf,
   type NoteTexts,
   type RecordLocales,
+  type NoteDiagnosisInput,
   type StoredAddendum,
+  type StoredDiagnosis,
   type VisitRecordsRepository,
 } from './visit-records.repository.js';
 
@@ -70,9 +74,31 @@ const auditNote = (
 ) => recordAudit(db, { ...actor, action, entityType: 'clinical_note', entityId: bookingId, metadata });
 
 const joined = (texts: { [K in keyof NoteTexts]?: string | null | undefined }) =>
-  Object.values(texts)
+  noteKeys
+    .map((key) => texts[key])
     .filter((text): text is string => Boolean(text))
     .join('\n');
+
+const diagnosesOfVersion = (rows: readonly StoredDiagnosis[], version: number) =>
+  rows.filter((row) => row.version === version).map(({ icd, verification }) => ({ icd, verification }));
+
+const sameDiagnoses = (a: readonly NoteDiagnosisInput[], b: readonly NoteDiagnosisInput[]) =>
+  a.length === b.length &&
+  a.every((item, index) => item.icdCodeId === b[index]?.icdCodeId && item.verification === b[index]?.verification);
+
+type DiagnosisChoice = NonNullable<ClinicalNoteInput['diagnoses']>[number];
+
+const toProblems = (choices: readonly DiagnosisChoice[]) =>
+  choices
+    .filter((choice) => choice.addToProblems !== false)
+    .map(({ icdCodeId, verification }) => ({ icdCodeId, verification }));
+
+const chosen = (choices: readonly DiagnosisChoice[]): NoteDiagnosisInput[] =>
+  choices.map(({ icdCodeId, verification }) => ({ icdCodeId, verification }));
+
+export interface ProblemRecorder {
+  addFromVisit(tx: Transaction, actor: Actor, visit: VisitProblems): Promise<void>;
+}
 
 interface Booked {
   bookingId: string;
@@ -87,7 +113,22 @@ export class VisitRecordsService {
     private readonly notifications: NotificationsService,
     private readonly freeText: FreeTextTranslator,
     private readonly clock: Clock,
+    private readonly problems: ProblemRecorder,
   ) {}
+
+  private async recordDiagnoses(
+    tx: Transaction,
+    actor: Actor,
+    visit: { patientId: string; appointmentId: string; now: Date },
+    choices: readonly DiagnosisChoice[],
+  ) {
+    if (choices.length === 0) return;
+    if (!(await icdAvailable(tx, ...choices.map((choice) => choice.icdCodeId)))) {
+      throw unprocessableField(visitRecordRules.icdUnavailable);
+    }
+    const diagnoses = toProblems(choices);
+    if (diagnoses.length > 0) await this.problems.addFromVisit(tx, actor, { ...visit, diagnoses });
+  }
 
   async detectLocales(record: VisitRecordInput | undefined): Promise<RecordLocales | undefined> {
     if (!record) return undefined;
@@ -127,7 +168,15 @@ export class VisitRecordsService {
       locales,
       now,
     });
-    if (record.note) await auditNote(tx, actor, 'clinical_note.created', bookingId, { version: 1 });
+    if (record.note) {
+      await this.recordDiagnoses(
+        tx,
+        actor,
+        { patientId: facts.patientId, appointmentId: bookingId, now },
+        record.note.diagnoses ?? [],
+      );
+      await auditNote(tx, actor, 'clinical_note.created', bookingId, { version: 1 });
+    }
     const startsAt = facts.startsAt.toISOString();
     const recipient = { userId: facts.patientId, audienceRole: 'patient' as const, bookingId };
     const deliveries: Delivery[] = [
@@ -143,7 +192,7 @@ export class VisitRecordsService {
     const now = this.clock.now();
     const stored = await this.repository.find(bookingId, actor.actorId, now, currentLocale());
     if (!stored) throw notFound(appointmentNotFound);
-    const { note, addenda, requests, followUp, completed, isAuthor } = stored;
+    const { note, diagnoses, addenda, requests, followUp, completed, isAuthor } = stored;
     const until = editableUntil(completed);
     const noteTexts: FreeText[] = note ? noteFreeTexts(note.versionId, note, note.sourceLocale) : [];
     const translated = await this.freeText.translate([
@@ -162,6 +211,7 @@ export class VisitRecordsService {
       note: note
         ? {
             ...notesFrom(translated),
+            diagnoses: diagnosesOfVersion(diagnoses, note.version),
             version: note.version,
             edited: note.version > 1,
             createdAt: note.createdAt.toISOString(),
@@ -187,7 +237,7 @@ export class VisitRecordsService {
   async history(bookingId: string, actor: Actor): Promise<NoteHistory> {
     const stored = await this.repository.history(bookingId, actor.actorId, this.clock.now());
     if (!stored) throw notFound(appointmentNotFound);
-    const { versions, addenda } = stored;
+    const { versions, diagnoses, addenda } = stored;
     const translated = await this.freeText.translate([
       ...versions.flatMap((item) => noteFreeTexts(item.versionId, item, item.sourceLocale)),
       ...addenda.map(addendumText),
@@ -204,6 +254,7 @@ export class VisitRecordsService {
         version: item.version,
         author: item.author,
         ...notesFrom(translated.slice(index * fields, (index + 1) * fields)),
+        diagnoses: diagnosesOfVersion(diagnoses, item.version),
         createdAt: item.createdAt.toISOString(),
       })),
       addenda: addenda.map((item, index) => addendumOf(item, translated[versions.length * fields + index] ?? null)),
@@ -226,8 +277,9 @@ export class VisitRecordsService {
   }
 
   async updateNote(bookingId: string, actor: Actor, input: ClinicalNoteInput): Promise<VisitRecord> {
+    const { diagnoses: choices, ...textInput } = input;
     const changes = Object.fromEntries(
-      Object.entries(input).map(([key, value]) => [key, value || null]),
+      Object.entries(textInput).map(([key, value]) => [key, value || null]),
     ) as Partial<NoteTexts>;
     await this.db.transaction(async (tx) => {
       const now = this.clock.now();
@@ -238,11 +290,22 @@ export class VisitRecordsService {
       const current = locked.note ? pickTexts(locked.note) : EMPTY_NOTE;
       const texts: NoteTexts = { ...current, ...changes };
       if (!joined(texts)) throw unprocessableField(visitRecordRules.noteRequired);
-      if (locked.note && sameTexts(current, texts)) return;
+      const currentDiagnoses = locked.diagnoses.map(({ icd, verification }) => ({ icdCodeId: icd.id, verification }));
+      const diagnoses = choices ? chosen(choices) : currentDiagnoses;
+      await this.recordDiagnoses(tx, actor, { patientId: locked.patientId, appointmentId: bookingId, now }, choices ?? []);
+      if (locked.note && sameTexts(current, texts) && sameDiagnoses(currentDiagnoses, diagnoses)) return;
       const version = (locked.note?.version ?? 0) + 1;
       if (version > MAX_NOTE_VERSIONS) throw conflictError(visitRecordConflicts.versionLimit);
       const sourceLocale = (await detectSourceLocale(joined(texts))) ?? currentLocale();
-      await this.repository.saveNoteVersion(tx, { bookingId, authorId: actor.actorId, version, texts, sourceLocale, now });
+      await this.repository.saveNoteVersion(tx, {
+        bookingId,
+        authorId: actor.actorId,
+        version,
+        texts,
+        diagnoses,
+        sourceLocale,
+        now,
+      });
       await auditNote(tx, actor, locked.note ? 'clinical_note.updated' : 'clinical_note.created', bookingId, { version });
     });
     return this.record(bookingId, actor, { audited: false });

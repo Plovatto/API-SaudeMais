@@ -51,7 +51,7 @@ documentOperation({
   operationId: 'updateClinicalNote',
   tag: tags.doctor.name,
   summary: 'Editar a evolução de uma consulta',
-  description: `Cria a evolução de uma consulta concluída ou grava uma nova versão dela; a versão anterior nunca é sobrescrita e continua no histórico, com autor e data. Enviar os mesmos textos da versão atual não cria versão. Só o médico que a atendeu edita, até ${EDIT_WINDOW_HOURS} horas depois da conclusão; depois disso, ou se a consulta não foi concluída, a resposta é \`NOTE_LOCKED\` e nada muda (depois do prazo, use um adendo). A evolução tem no máximo ${MAX_NOTE_VERSIONS} versões (\`NOTE_VERSION_LIMIT\`). Campo ausente fica como está e texto vazio apaga o campo, mas a evolução precisa continuar com pelo menos um campo. O idioma do texto é detectado na gravação para a tradução na leitura. Pedidos de exame e retorno não mudam por aqui. Responde o registro atualizado; para os demais médicos, responde como inexistente. ${auditNote} Limite: 60 requisições por minuto por IP.`,
+  description: `Cria a evolução de uma consulta concluída ou grava uma nova versão dela; a versão anterior nunca é sobrescrita e continua no histórico, com autor e data. Enviar os mesmos textos e códigos da versão atual não cria versão. Só o médico que a atendeu edita, até ${EDIT_WINDOW_HOURS} horas depois da conclusão; depois disso, ou se a consulta não foi concluída, a resposta é \`NOTE_LOCKED\` e nada muda (depois do prazo, use um adendo). A evolução tem no máximo ${MAX_NOTE_VERSIONS} versões (\`NOTE_VERSION_LIMIT\`). Campo ausente fica como está e texto vazio apaga o campo, mas a evolução precisa continuar com pelo menos um campo. O idioma do texto é detectado na gravação para a tradução na leitura. Em \`diagnoses\`, até 3 códigos CID-10 (hipótese ou confirmado) substituem os da versão atual; cada código com \`addToProblems\` (padrão) entra na lista de problemas do paciente, sem duplicar um problema ativo com o mesmo código. Pedidos de exame e retorno não mudam por aqui. Responde o registro atualizado; para os demais médicos, responde como inexistente. ${auditNote} Limite: 60 requisições por minuto por IP.`,
   params: idParams,
   body: updateClinicalNoteSchema,
   success: { status: 200, description: 'Evolução gravada.', schema: visitRecordSchema },
@@ -60,7 +60,7 @@ documentOperation({
     404: notFoundResponse(appointmentNotFound),
     409: conflictResponse(visitRecordConflicts.noteLocked, visitRecordConflicts.versionLimit),
     422: errorResponse(
-      'A evolução ficaria sem nenhum campo (`NOTE_REQUIRED`).',
+      'A evolução ficaria sem nenhum campo (`NOTE_REQUIRED`) ou um código CID-10 não existe (`ICD_CODE_UNAVAILABLE`).',
       fieldErrorExample(visitRecordRules.noteRequired),
     ),
   },

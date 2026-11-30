@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import '../lib/zod-locale.js';
 import { z } from 'zod';
+import { ed25519PublicKey } from '../lib/ed25519.js';
 
 function integer(min: number, max: number, fallback: number) {
   return z
@@ -37,6 +38,15 @@ const envSchema = z.object({
   TRANSLATION_PROVIDER: z.enum(['auto', 'none', 'bergamot']).default('auto'),
   TRANSLATION_MODELS_DIR: z.string().min(1).default('translation-models'),
   TRANSLATION_IDLE_UNLOAD_MINUTES: integer(1, 1440, 15),
+  SIGNATURE_CA_PUBLIC_KEYS: z
+    .string()
+    .transform((value) => value.split(',').map((key) => key.trim()).filter(Boolean))
+    .refine((keys) => keys.length <= 5, 'Use at most 5 keys')
+    .refine(
+      (keys) => keys.every((key) => ed25519PublicKey(key) !== null),
+      'Use base64 Ed25519 public keys (SPKI DER), separated by commas, like the ones printed by npm run sign:simulate -- --new-ca',
+    )
+    .default([]),
 });
 
 export interface Env {
@@ -62,6 +72,7 @@ export interface Env {
   TRANSLATION_PROVIDER: 'auto' | 'none' | 'bergamot';
   TRANSLATION_MODELS_DIR: string;
   TRANSLATION_IDLE_UNLOAD_MINUTES: number;
+  SIGNATURE_CA_PUBLIC_KEYS: string[];
 }
 
 const DEV_CORS_ORIGIN = 'http://localhost:5173';

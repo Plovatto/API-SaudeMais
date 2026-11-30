@@ -6,7 +6,7 @@ import { idParams } from '../../lib/params.js';
 import { noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { rescheduleSchema } from '../appointments/appointments.model.js';
-import { patientConflict, rescheduleConflicts, sameSlotResponse } from '../bookings/bookings.messages.js';
+import { identityRequirementDoc, patientConflict, rescheduleConflicts, sameSlotResponse } from '../bookings/bookings.messages.js';
 import { MAX_AVAILABILITY_DAYS } from '../doctors/doctors.model.js';
 import type { ExamBookingsController } from './exam-bookings.controller.js';
 import {
@@ -50,7 +50,7 @@ documentOperation({
     403: forbiddenResponse,
     404: notFoundResponse(examOfferNotFound),
     409: conflictResponse(examConflicts.noCapacity, patientConflict),
-    422: errorResponse('Vaga inexistente (`OUTSIDE_AVAILABILITY`), unidade fechada no dia (`UNIT_CLOSED`), limite de agendamentos ativos (`ACTIVE_LIMIT`) ou pedido de exame que não está em aberto (`EXAM_REQUEST_UNAVAILABLE`).', {
+    422: errorResponse('Vaga inexistente (`OUTSIDE_AVAILABILITY`), unidade fechada no dia (`UNIT_CLOSED`), limite de agendamentos ativos (`ACTIVE_LIMIT`) ou pedido de exame que não está em aberto (`EXAM_REQUEST_UNAVAILABLE`). ' + identityRequirementDoc, {
       message: outsideExamAvailability.message,
       code: outsideExamAvailability.code,
       fields: { [outsideExamAvailability.field]: outsideExamAvailability.message },

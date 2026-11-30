@@ -24,6 +24,9 @@ function buildAppThatThrows(error: unknown) {
     registerSchema.parse({
       fullName: 'Ana Silva',
       email: 'ana@email.com',
+      cpf: '529.982.247-25',
+      sex: 'female',
+      birthDate: '1986-03-12',
       password: 'curta',
       passwordConfirmation: 'curta',
       acceptTerms: true,

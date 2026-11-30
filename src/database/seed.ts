@@ -3,6 +3,7 @@ import { logger } from '../config/logger.js';
 import { ConsoleMailer } from '../mail/console-mailer.js';
 import { MailQueue } from '../mail/index.js';
 import { createModulesFromEnv } from '../modules/index.js';
+import { loadIcd10Catalog } from '../modules/icd-codes/icd-codes.catalog.js';
 import { seedTarget } from '../modules/seed/seed-guard.js';
 import { runMigrations } from './migrate.js';
 import { createDb, createPool } from './pg-client.js';
@@ -20,6 +21,7 @@ const pool = createPool(env.DATABASE_URL);
 
 try {
   await runMigrations(pool);
+  await loadIcd10Catalog(createDb(pool));
   const { seed } = createModulesFromEnv(env, createDb(pool), new MailQueue(new ConsoleMailer(logger), logger));
   for (const warning of await seed.service.seed()) logger.warn(warning);
   if (env.EXAMPLE_ACCOUNT_RESET) {
