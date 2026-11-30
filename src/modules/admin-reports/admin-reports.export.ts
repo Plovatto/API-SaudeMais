@@ -250,7 +250,7 @@ export function formatCell(value: CellValue, format: CellFormat, locale: Locale)
   return format === 'decimal' ? decimalFormat(locale).format(value) : String(value);
 }
 
-export const periodLabel = ({ period }: AdminReport, locale: Locale) =>
+export const periodLabel = ({ period }: { period: { from: string; to: string } }, locale: Locale) =>
   translate(periodRange(formatCivilDay(period.from, locale), formatCivilDay(period.to, locale)), locale);
 
 export const seriesStartLabel = ({ period }: AdminReport): Message =>
