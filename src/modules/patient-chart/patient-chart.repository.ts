@@ -15,7 +15,7 @@ import type { TimelineCursor } from './patient-chart.keyset.js';
 import { readTimeline } from './patient-chart.timeline.js';
 import { shownName } from '../users/user.repository.js';
 
-type ChartSection = 'summary' | 'timeline';
+export type ChartSection = 'summary' | 'timeline' | 'clinical_summary' | 'allergies' | 'problems' | 'medications';
 
 const auditedSnapshot = { isolationLevel: 'repeatable read' } as const;
 
@@ -33,8 +33,12 @@ const careLinkWith = (doctorId: string, patientId: string, now: Date): SQL | und
     ),
   );
 
-async function openChart(tx: Transaction, patientId: string, actor: Actor, now: Date, section: ChartSection) {
-  if ((await tx.$count(bookings, careLinkWith(actor.actorId, patientId, now))) === 0) return false;
+export async function hasCareLink(tx: Pick<Transaction, '$count'>, doctorId: string, patientId: string, now: Date) {
+  return (await tx.$count(bookings, careLinkWith(doctorId, patientId, now))) > 0;
+}
+
+export async function openChart(tx: Transaction, patientId: string, actor: Actor, now: Date, section: ChartSection) {
+  if (!(await hasCareLink(tx, actor.actorId, patientId, now))) return false;
   await recordAudit(tx, {
     ...actor,
     action: 'patient_chart.read',

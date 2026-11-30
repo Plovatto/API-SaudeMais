@@ -19,6 +19,9 @@ export const timestamps = () => ({
   updatedAt: timestamptz('updated_at').notNull().defaultNow(),
 });
 
+export const hasText = (column: string, limit: number) =>
+  sql.raw(`${column} is null or (char_length(${column}) <= ${limit} and ${column} ~ '\\S')`);
+
 export const quotedList = (values: readonly string[]) => values.map((value) => `'${value}'`).join(', ');
 
 export const isOneOf = <const T extends readonly [string, ...string[]]>(column: string, values: T) =>

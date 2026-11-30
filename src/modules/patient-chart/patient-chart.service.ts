@@ -9,7 +9,7 @@ import type { PatientSummary, TimelinePage, TimelineQuery } from './patient-char
 import type { PatientChartRepository } from './patient-chart.repository.js';
 import { decodeCursor, type TimelineRow } from './patient-chart.keyset.js';
 
-const forbidden = () => new AppError(403, noCareLink.code, noCareLink.message);
+export const forbidden = () => new AppError(403, noCareLink.code, noCareLink.message);
 
 export function ageOn(birthDate: string | null, today: string): number | null {
   if (!birthDate) return null;
