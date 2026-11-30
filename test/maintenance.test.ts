@@ -2,6 +2,9 @@ import { asc, eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  assistantConversations,
+  assistantPendingActions,
+  assistantUsage,
   auditLogs,
   bookingEvents,
   bookings,
@@ -27,6 +30,9 @@ const NOTHING_PURGED = {
   pendingSignUps: 0,
   signUpMails: 0,
   attendanceTokens: 0,
+  assistantConversations: 0,
+  assistantActionsExpired: 0,
+  assistantUsage: 0,
 };
 
 let context: Clinic;
@@ -251,5 +257,49 @@ describe('maintenance', () => {
     expect((await run()).purged).toEqual({ ...NOTHING_PURGED, pendingSignUps: 1, signUpMails: 1 });
     const left = await context.db.select({ email: pendingSignUps.email }).from(pendingSignUps);
     expect(left).toEqual([{ email: 'valido.pedido@email.com' }]);
+  });
+
+  it('deletes idle assistant conversations after 30 days, expires overdue actions and drops usage after 90 days', async () => {
+    const patientId = await userId(registration().email);
+    const [, recent] = await context.db
+      .insert(assistantConversations)
+      .values([
+        { userId: patientId, mode: 'help', role: 'patient', createdAt: later(-40 * DAY), updatedAt: later(-30 * DAY - 1) },
+        { userId: patientId, mode: 'help', role: 'admin', createdAt: later(-40 * DAY), updatedAt: later(-30 * DAY) },
+      ])
+      .returning({ id: assistantConversations.id });
+    const action = (expiresAt: Date) => ({
+      conversationId: recent?.id ?? '',
+      userId: patientId,
+      role: 'admin' as const,
+      tool: 'test_action',
+      args: {},
+      createdAt: later(-20 * MINUTE),
+      expiresAt,
+    });
+    await context.db.insert(assistantPendingActions).values([action(later(-1)), action(later(MINUTE))]);
+    await context.db.insert(assistantUsage).values([
+      { userId: patientId, day: '2026-08-21', mode: 'help', count: 3 },
+      { userId: patientId, day: '2026-08-22', mode: 'help', count: 2 },
+    ]);
+
+    expect((await run()).purged).toEqual({
+      ...NOTHING_PURGED,
+      assistantConversations: 1,
+      assistantActionsExpired: 1,
+      assistantUsage: 1,
+    });
+    expect((await run()).purged).toEqual(NOTHING_PURGED);
+    const conversations = await context.db.select({ id: assistantConversations.id }).from(assistantConversations);
+    expect(conversations).toEqual([{ id: recent?.id }]);
+    const statuses = await context.db
+      .select({ status: assistantPendingActions.status, resolvedAt: assistantPendingActions.resolvedAt })
+      .from(assistantPendingActions)
+      .orderBy(assistantPendingActions.expiresAt);
+    expect(statuses).toEqual([
+      { status: 'expired', resolvedAt: context.clock.now() },
+      { status: 'pending', resolvedAt: null },
+    ]);
+    expect(await context.db.select({ day: assistantUsage.day }).from(assistantUsage)).toEqual([{ day: '2026-08-22' }]);
   });
 });
