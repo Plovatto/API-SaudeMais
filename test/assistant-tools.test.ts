@@ -134,7 +134,14 @@ describe('assistant tools for every role', () => {
     expect(names('patient')).not.toContain('open_patient_chart');
     expect(names('doctor')).toEqual(expect.arrayContaining(['doctor_agenda', 'propose_time_off', 'open_patient_chart']));
     expect(names('admin')).toEqual(expect.arrayContaining(['search_users', 'list_notifications']));
-    expect(tools().declarationsFor('admin', 'reports').map(({ name }) => name)).toEqual(['suggest_replies']);
+    expect(tools().declarationsFor('admin', 'reports').map(({ name }) => name)).toEqual([
+      'suggest_replies',
+      'compare_metric',
+      'breakdown',
+      'rank',
+      'peak_demand',
+      'overview',
+    ]);
   });
 });
 

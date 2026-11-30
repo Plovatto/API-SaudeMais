@@ -28,7 +28,7 @@ const ACTION_TTL_MINUTES = ACTION_TTL / MINUTE;
 
 type AssistantErrorKey = keyof typeof assistantErrors;
 
-function assistantErrorDoc(description: string, first: AssistantErrorKey) {
+export function assistantErrorDoc(description: string, first: AssistantErrorKey) {
   const { code, message } = assistantErrors[first];
   return errorResponse(description, { code, message });
 }
