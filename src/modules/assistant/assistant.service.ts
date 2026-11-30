@@ -26,6 +26,7 @@ import {
 } from './assistant.model.js';
 import { systemInstruction } from './assistant.prompt.js';
 import { starterSuggestions } from './knowledge/index.js';
+import { fixButtons } from './tools/cards.js';
 import type { AssistantRepository, NewAction, NewMessage, StoredAction, StoredMessage } from './assistant.repository.js';
 import {
   InvalidActionArgsError,
@@ -321,7 +322,12 @@ export class AssistantService {
       return { card, change: { status: 'confirmed', result: card } };
     } catch (error) {
       if (error instanceof AppError) {
-        const card = { ...textCard('error', actionTexts.failed.title), text: translate(error.localized) };
+        const buttons = fixButtons(error.code, context.role, context.locale);
+        const card = {
+          ...textCard('error', actionTexts.failed.title),
+          text: translate(error.localized),
+          ...(buttons.length > 0 && { buttons }),
+        };
         return { card, change: { status: 'failed', result: { error: error.code } } };
       }
       if (error instanceof InvalidActionArgsError) {

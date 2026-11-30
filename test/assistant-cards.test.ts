@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mergeCards, type AssistantCard } from '@/modules/assistant/assistant.cards.js';
+import { fixButtons } from '@/modules/assistant/tools/cards.js';
 
 const list: AssistantCard = { type: 'list', title: 'Próximos agendamentos', items: [] };
 const bookings = { label: 'Meus agendamentos', action: { type: 'navigate', screen: 'patient.bookings' } } as const;
@@ -23,5 +24,15 @@ describe('reply cards', () => {
     const cards: AssistantCard[] = [{ type: 'buttons', buttons: [agenda] }, list];
     expect(mergeCards(cards)).toEqual(cards);
     expect(mergeCards([{ type: 'buttons', buttons: [] }])).toEqual([]);
+  });
+});
+
+describe('fix buttons', () => {
+  it('maps error codes to the screen of the area that fixes them', () => {
+    expect(fixButtons('TIME_OFF_EXISTS', 'doctor', 'en')).toEqual([
+      { label: 'Office hours', action: { type: 'navigate', screen: 'doctor.availability' } },
+    ]);
+    expect(fixButtons('PATIENT_IDENTITY_INCOMPLETE', 'doctor', 'pt')).toEqual([]);
+    expect(fixButtons('SLOT_TAKEN', 'patient', 'pt')).toEqual([]);
   });
 });

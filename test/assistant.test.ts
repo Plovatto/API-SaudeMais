@@ -522,6 +522,36 @@ describe('assistant actions', () => {
     expect(await storedAction()).toEqual({ status: 'failed', result: { error: 'SLOT_TAKEN' } });
   });
 
+  it('offers the screen that fixes the failure, chosen by the error code', async () => {
+    const actionId = await proposeTest();
+    actions.outcome = () =>
+      Promise.reject(new AppError(422, 'PATIENT_IDENTITY_INCOMPLETE', { pt: 'Complete o perfil.', en: 'Complete the profile.' }));
+
+    const failed = await resolve(actionId, 'confirm').expect(200);
+
+    expect((failed.body as { messages: MessageView[] }).messages[0]?.cards).toEqual([
+      {
+        type: 'result',
+        tone: 'error',
+        title: 'Não deu para concluir',
+        text: 'Complete o perfil.',
+        buttons: [{ label: 'Meu perfil', action: { type: 'navigate', screen: 'patient.profile' } }],
+      },
+    ]);
+  });
+
+  it('offers no screen of another area for a failure', async () => {
+    const actionId = await proposeTest();
+    actions.outcome = () =>
+      Promise.reject(new AppError(409, 'TIME_OFF_EXISTS', { pt: 'Data já bloqueada.', en: 'Date already blocked.' }));
+
+    const failed = await resolve(actionId, 'confirm').expect(200);
+
+    expect((failed.body as { messages: MessageView[] }).messages[0]?.cards).toEqual([
+      { type: 'result', tone: 'error', title: 'Não deu para concluir', text: 'Data já bloqueada.' },
+    ]);
+  });
+
   it('hides actions of other accounts and unknown ids', async () => {
     const actionId = await proposeTest();
     const { token: other } = await newPatient();
