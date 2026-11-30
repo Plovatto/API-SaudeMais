@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",
+    "@google/genai": "^3.6.1",
     "@mkljczk/bergamot-translator": "0.4.16",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
