@@ -249,15 +249,18 @@ export class SeedRepository {
   }
 
   async completeIdentity(email: string, identity: PatientIdentity): Promise<void> {
+    await this.db
+      .update(users)
+      .set({
+        sex: sql`coalesce(${users.sex}, ${identity.sex})`,
+        birthDate: sql`coalesce(${users.birthDate}, ${identity.birthDate})`,
+      })
+      .where(and(eq(users.email, email), or(isNull(users.sex), isNull(users.birthDate))));
     try {
       await this.db
         .update(users)
-        .set({
-          cpf: sql`coalesce(${users.cpf}, ${identity.cpf})`,
-          sex: sql`coalesce(${users.sex}, ${identity.sex})`,
-          birthDate: sql`coalesce(${users.birthDate}, ${identity.birthDate})`,
-        })
-        .where(and(eq(users.email, email), or(isNull(users.cpf), isNull(users.sex), isNull(users.birthDate))));
+        .set({ cpf: identity.cpf })
+        .where(and(eq(users.email, email), isNull(users.cpf)));
     } catch (error) {
       if (!isUniqueViolation(error, 'users_cpf_key')) throw error;
     }
