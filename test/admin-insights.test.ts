@@ -37,6 +37,7 @@ interface Insights {
     noShow: number;
     cancelled: number;
   }[];
+  specialties: { id: string; name: string; total: number; completed: number; noShow: number; cancelled: number }[];
   signups: { total: number; series: { start: string; total: number }[] };
   reschedules: { bookings: number; total: number };
 }
@@ -155,6 +156,18 @@ describe('GET /api/admin/reports/insights', () => {
     expect(totals).toEqual([...totals].sort((a, b) => b - a));
   });
 
+  it('lists every specialty with appointments and their outcomes, leaving exams out', async () => {
+    const { specialties } = await insightsOf();
+
+    expect(
+      specialties.map(({ name, total, completed, noShow, cancelled }) => ({ name, total, completed, noShow, cancelled })),
+    ).toEqual([
+      { name: 'Cardiologia', total: 3, completed: 2, noShow: 0, cancelled: 1 },
+      { name: 'Nutrição', total: 2, completed: 0, noShow: 1, cancelled: 0 },
+      { name: 'Dermatologia', total: 1, completed: 1, noShow: 0, cancelled: 0 },
+    ]);
+  });
+
   it('counts new accounts per day and per week', async () => {
     const daily = (await insightsOf()).signups;
     const weekly = (await insightsOf({ from: '2026-09-01', to: '2026-11-20' })).signups;
@@ -192,6 +205,7 @@ describe('GET /api/admin/reports/insights', () => {
     });
     expect(report.doctors).toEqual([]);
     expect(report.units).toEqual([]);
+    expect(report.specialties).toEqual([]);
     expect(report.signups.total).toBe(0);
     expect(report.signups.series).toHaveLength(7);
     expect(report.reschedules).toEqual({ bookings: 0, total: 0 });

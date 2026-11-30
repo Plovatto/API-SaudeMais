@@ -1,5 +1,6 @@
 import {
   averageOf,
+  rateOf,
   shareOf,
   TOP_DOCTORS,
   TOP_ITEMS,
@@ -82,6 +83,7 @@ const ranked =
 
 const doctorsOf = ({ insights }: ReportsData) => insights.doctors;
 const unitsOf = ({ insights }: ReportsData) => insights.units;
+const specialtiesOf = ({ insights }: ReportsData) => insights.specialties;
 const operatingDoctors = ({ operations }: ReportsData) => operations.doctors;
 const operatingUnits = ({ operations }: ReportsData) => operations.units;
 
@@ -89,6 +91,11 @@ const topDoctors = (read: (row: AdminInsights['doctors'][number]) => number | nu
   part: 'insights',
   rows: ranked(doctorsOf, read),
   top: TOP_DOCTORS,
+});
+
+const bySpecialty = (read: (row: AdminInsights['specialties'][number]) => number | null): Breakdown => ({
+  part: 'insights',
+  rows: ranked(specialtiesOf, read),
 });
 
 const sum = (parts: readonly number[]) => parts.reduce((total, part) => total + part, 0);
@@ -128,6 +135,7 @@ export const metrics = {
     better: 'up',
     value: ({ report }) => report.appointments.completed,
     breakdowns: {
+      specialty: bySpecialty((row) => row.completed),
       doctor: topDoctors((row) => row.completed),
       unit: { part: 'operations', rows: ranked(operatingUnits, (row) => row.completed) },
     },
@@ -137,14 +145,20 @@ export const metrics = {
     format: 'count',
     better: 'down',
     value: ({ report }) => report.appointments.cancelled,
-    breakdowns: { doctor: topDoctors((row) => row.cancelled) },
+    breakdowns: {
+      specialty: bySpecialty((row) => row.cancelled),
+      doctor: topDoctors((row) => row.cancelled),
+    },
   },
   cancellation_rate: {
     part: 'report',
     format: 'percent',
     better: 'down',
     value: ({ report }) => percentOf(shareOf(report.appointments.cancelled, report.appointments.total)),
-    breakdowns: { doctor: topDoctors((row) => percentOf(shareOf(row.cancelled, row.total))) },
+    breakdowns: {
+      specialty: bySpecialty((row) => percentOf(shareOf(row.cancelled, row.total))),
+      doctor: topDoctors((row) => percentOf(shareOf(row.cancelled, row.total))),
+    },
   },
   no_show_rate: {
     part: 'report',
@@ -152,6 +166,7 @@ export const metrics = {
     better: 'down',
     value: ({ report }) => percentOf(report.appointments.noShowRate),
     breakdowns: {
+      specialty: bySpecialty((row) => percentOf(rateOf(row.noShow, row.completed))),
       doctor: { part: 'operations', rows: ranked(operatingDoctors, (row) => percentOf(row.noShowRate)) },
       unit: { part: 'operations', rows: ranked(operatingUnits, (row) => percentOf(row.noShowRate)) },
     },

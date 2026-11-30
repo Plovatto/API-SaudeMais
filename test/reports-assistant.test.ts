@@ -242,7 +242,7 @@ describe('reports conversation', () => {
     const [first] = provider.requests;
     expect(first?.options.systemInstruction).toContain('Today is 2026-11-20 in São Paulo');
     expect(first?.options.systemInstruction).toContain('use the one open on the report page: 2026-11-01 to 2026-11-20');
-    expect(first?.options.systemInstruction).toContain('no_show_rate (unit, doctor); exams_total (exam_type, unit)');
+    expect(first?.options.systemInstruction).toContain('no_show_rate (specialty, unit, doctor); exams_total (exam_type, unit)');
     expect(first?.options.tools.map(({ name }) => name)).toEqual([
       'suggest_replies',
       'compare_metric',
