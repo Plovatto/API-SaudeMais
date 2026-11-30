@@ -24,5 +24,5 @@ export function createDoctorAgendaModule({ db, clock, requireAuth, notifications
     requireAuth,
     requireDoctor: createRequireRole('doctor'),
   });
-  return { router };
+  return { router, service };
 }

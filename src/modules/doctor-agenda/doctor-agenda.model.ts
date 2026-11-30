@@ -9,7 +9,7 @@ import { appointmentSchema, doctorActionsSchema, person } from '../appointments/
 import { civilDay, endNotBeforeStart } from '../doctors/doctors.model.js';
 import { notificationSchema } from '../notifications/notifications.model.js';
 
-const agendaTabs = ['pending', 'confirmed', 'awaiting', 'history', 'all'] as const;
+export const agendaTabs = ['pending', 'confirmed', 'awaiting', 'history', 'all'] as const;
 
 export const doctorAppointmentsQuery = paginationQuery
   .extend({

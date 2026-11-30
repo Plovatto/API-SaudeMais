@@ -16,11 +16,12 @@ interface ExamResultsModuleDeps {
 }
 
 export function createExamResultsModule({ db, clock, requireAuth, freeText }: ExamResultsModuleDeps) {
+  const service = new ExamResultsService(new ExamResultsRepository(db), freeText, clock);
   const router = createExamResultsRouter({
-    controller: createExamResultsController(new ExamResultsService(new ExamResultsRepository(db), freeText, clock)),
+    controller: createExamResultsController(service),
     requireAuth,
     requirePatient: createRequireRole('patient'),
     requireDoctor: createRequireRole('doctor'),
   });
-  return { router };
+  return { router, service };
 }
