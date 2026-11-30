@@ -4,18 +4,20 @@ import { bookings, isActiveFuture } from '../../database/schema/bookings.js';
 import { healthMetrics } from '../../database/schema/health-metrics.js';
 import { users } from '../../database/schema/users.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
-import type { Locale } from '../../lib/locale.js';
 import { DAY } from '../../lib/time.js';
 import { metricColumns } from '../appointments/appointments.repository.js';
 import { countWhere } from '../bookings/bookings.repository.js';
 import { patientMetrics } from '../patient-bookings/patient-bookings.repository.js';
 import { doctorMayRead } from '../visit-records/visit-records.repository.js';
-import { CARE_LINK_DAYS, METRIC_SERIES } from './patient-chart.model.js';
-import type { TimelineCursor } from './patient-chart.keyset.js';
-import { readTimeline } from './patient-chart.timeline.js';
+import { readEncounters } from './patient-chart.encounters.js';
+import { readExams } from './patient-chart.exams.js';
+import type { ChartScope } from './patient-chart.keyset.js';
+import { CARE_LINK_DAYS, METRIC_SERIES, type EncounterFilter, type ExamFilter } from './patient-chart.model.js';
 import { shownName } from '../users/user.repository.js';
 
-type ChartSection = 'summary' | 'timeline';
+type ChartSection = 'summary' | 'encounters' | 'exams';
+
+export type ChartRead = Pick<ChartScope, 'now' | 'locale' | 'after' | 'limit'>;
 
 const auditedSnapshot = { isolationLevel: 'repeatable read' } as const;
 
@@ -101,16 +103,32 @@ export class PatientChartRepository {
     }, auditedSnapshot);
   }
 
-  timeline(patientId: string, actor: Actor, now: Date, locale: Locale, after: TimelineCursor | undefined, limit: number) {
-    return this.db.transaction(async (tx) => {
-      if (!(await openChart(tx, patientId, actor, now, 'timeline'))) return undefined;
-      const mayReadRecords = await doctorMayRead(tx, actor.actorId, patientId, now);
-      const page = await readTimeline({ tx, patientId, doctorId: actor.actorId, now, locale, after, mayReadRecords }, limit);
+  encounters(patientId: string, actor: Actor, read: ChartRead, filter: EncounterFilter) {
+    return this.read(patientId, actor, read, 'encounters', async (scope) => {
+      const page = await readEncounters(scope, filter);
       for (const { entry } of page.rows) {
-        if (entry.type !== 'clinical_note') continue;
-        await recordAudit(tx, { ...actor, action: 'clinical_note.read', entityType: 'clinical_note', entityId: entry.id });
+        if (entry.kind !== 'appointment' || !entry.note) continue;
+        await recordAudit(scope.tx, { ...actor, action: 'clinical_note.read', entityType: 'clinical_note', entityId: entry.id });
       }
       return page;
+    });
+  }
+
+  exams(patientId: string, actor: Actor, read: ChartRead, status: ExamFilter) {
+    return this.read(patientId, actor, read, 'exams', (scope) => readExams(scope, status));
+  }
+
+  private read<T>(
+    patientId: string,
+    actor: Actor,
+    { now, locale, after, limit }: ChartRead,
+    section: ChartSection,
+    load: (scope: ChartScope) => Promise<T>,
+  ) {
+    return this.db.transaction(async (tx) => {
+      if (!(await openChart(tx, patientId, actor, now, section))) return undefined;
+      const mayReadRecords = await doctorMayRead(tx, actor.actorId, patientId, now);
+      return load({ tx, patientId, doctorId: actor.actorId, now, locale, after, mayReadRecords, limit });
     }, auditedSnapshot);
   }
 }
