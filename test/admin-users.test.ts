@@ -152,6 +152,92 @@ describe('edit, deactivate and reactivate', () => {
     expect(audit.rows).toEqual([{ action: 'user.updated', metadata: { fields: ['fullName', 'phone'] } }]);
   });
 
+  it('corrects a CPF and audits only its masked old and new values', async () => {
+    const context = await withAdmin();
+    const id = await register(context);
+    const before = await context.db.execute<{ cpf: string }>(sql`select cpf from users where id = ${id}`);
+    const old = before.rows[0]?.cpf ?? '';
+
+    const response = await call(context, context.admin.token, 'patch', `/api/admin/users/${id}`, {
+      cpf: '529.982.247-25',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ cpf: '***.982.247-**' });
+    const saved = await context.db.execute<{ cpf: string }>(sql`select cpf from users where id = ${id}`);
+    expect(saved.rows).toEqual([{ cpf: '52998224725' }]);
+    const audit = await context.db.execute<{ action: string; metadata: unknown }>(
+      sql`select action, metadata from audit_logs where entity_id = ${id}`,
+    );
+    expect(audit.rows).toEqual([
+      {
+        action: 'user.updated',
+        metadata: {
+          fields: ['cpf'],
+          cpf: { from: `***.${old.slice(3, 6)}.${old.slice(6, 9)}-**`, to: '***.982.247-**' },
+        },
+      },
+    ]);
+    expect(JSON.stringify(audit.rows)).not.toContain('52998224725');
+    expect(JSON.stringify(audit.rows)).not.toContain(old);
+  });
+
+  it('sets the first CPF of an account created by an admin', async () => {
+    const context = await withAdmin();
+    const created = await call(context, context.admin.token, 'post', '/api/admin/users', {
+      fullName: 'Carla Mendes',
+      email: 'carla.mendes@email.com',
+      role: 'patient',
+    }).expect(201);
+    const { id, cpf } = created.body as { id: string; cpf: string | null };
+    expect(cpf).toBeNull();
+
+    const response = await call(context, context.admin.token, 'patch', `/api/admin/users/${id}`, {
+      cpf: '52998224725',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ cpf: '***.982.247-**' });
+    const audit = await context.db.execute<{ metadata: unknown }>(
+      sql`select metadata from audit_logs where entity_id = ${id} and action = 'user.updated'`,
+    );
+    expect(audit.rows).toEqual([{ metadata: { fields: ['cpf'], cpf: { from: null, to: '***.982.247-**' } } }]);
+  });
+
+  it('refuses an invalid CPF and one that belongs to another account', async () => {
+    const context = await withAdmin();
+    const id = await register(context);
+    await register(context, { email: 'bruno@email.com', cpf: '529.982.247-25' });
+
+    const invalid = await call(context, context.admin.token, 'patch', `/api/admin/users/${id}`, {
+      cpf: '529.982.247-24',
+    });
+    const taken = await call(context, context.admin.token, 'patch', `/api/admin/users/${id}`, {
+      cpf: '52998224725',
+    });
+
+    expect(invalid.status).toBe(400);
+    expect(invalid.body).toMatchObject({ fields: { cpf: anyText } });
+    expect(taken.status).toBe(409);
+    expect(taken.body).toMatchObject({ code: 'CPF_TAKEN', fields: { cpf: anyText } });
+    const audit = await context.db.execute(sql`select 1 from audit_logs where entity_id = ${id}`);
+    expect(audit.rows).toHaveLength(0);
+  });
+
+  it('records nothing when the CPF sent is the one already saved', async () => {
+    const context = await withAdmin();
+    const id = await register(context, { cpf: '529.982.247-25' });
+
+    const response = await call(context, context.admin.token, 'patch', `/api/admin/users/${id}`, {
+      cpf: '52998224725',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ cpf: '***.982.247-**' });
+    const audit = await context.db.execute(sql`select 1 from audit_logs where entity_id = ${id}`);
+    expect(audit.rows).toHaveLength(0);
+  });
+
   it('deactivation ends the sessions and blocks login until reactivated', async () => {
     const context = await withAdmin();
     const id = await register(context);

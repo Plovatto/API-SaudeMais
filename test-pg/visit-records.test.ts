@@ -27,7 +27,8 @@ describe('visit records on PostgreSQL', () => {
     await context.modules.seed.service.seed();
     await context.modules.maintenance.run();
     const completed = await pool.query<{ id: string; patient_id: string }>(
-      "select id, patient_id from bookings where kind = 'appointment' and status = 'completed' order by starts_at limit 1",
+      `select id, patient_id from bookings b where kind = 'appointment' and status = 'completed'
+       and not exists (select 1 from clinical_notes n where n.booking_id = b.id) order by starts_at limit 1`,
     );
     appointmentId = completed.rows[0]?.id ?? '';
     patientId = completed.rows[0]?.patient_id ?? '';

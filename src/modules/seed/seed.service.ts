@@ -4,10 +4,11 @@ import { AppError } from '../../lib/app-error.js';
 import { systemActor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
 import { isUniqueViolation } from '../../lib/pg-errors.js';
-import { civilDate, CLINIC_TIME_ZONE, DAY, HOUR, instantOfWallClock, MINUTE, wallClockIn } from '../../lib/time.js';
-import { isWorkday } from '../../lib/week.js';
+import type { IntegrationScope } from '../../database/schema/integration-clients.js';
+import { civilDate, HOUR, MINUTE } from '../../lib/time.js';
 import type { DoctorScheduleService } from '../doctor-schedule/doctor-schedule.service.js';
 import { newPublicCode } from '../exam-bookings/exam-bookings.code.js';
+import type { DemoCertificateAuthority } from '../../sign-simulator/provider.js';
 import type { LabIntegrationService } from '../lab-integration/lab-integration.service.js';
 import { hashPassword, verifyPassword } from '../users/user.password.js';
 import type { SessionCache } from '../users/user.session-cache.js';
@@ -34,24 +35,19 @@ import {
   type SampleBookingSeed,
 } from './seed.data.js';
 import type { SampleBooking, SeedRepository } from './seed.repository.js';
+import type { ClinicalDemo } from './seed.clinical.js';
+import { SAMPLE_SIGNER } from './seed.clinical-data.js';
+import { historyEvents, sampleDay, sampleStart } from './seed.schedule.js';
+
+export interface SeedOptions {
+  authority?: DemoCertificateAuthority;
+}
 
 const randomPassword = () => randomBytes(24).toString('base64url');
 
 type SampleDoctor = NonNullable<Awaited<ReturnType<SeedRepository['doctor']>>>;
 
 const SYSTEM = { actorType: 'system' as const, actorUserId: null };
-
-function sampleDay(now: Date, dayOffset: number): number {
-  const step = dayOffset < 0 ? -DAY : DAY;
-  const wallNow = wallClockIn(CLINIC_TIME_ZONE, now);
-  let day = wallNow - (wallNow % DAY) + dayOffset * DAY;
-  while (!isWorkday(new Date(day).getUTCDay())) day += step;
-  return day;
-}
-
-function sampleStart(now: Date, { dayOffset, minute }: SampleBookingSeed): Date {
-  return instantOfWallClock(CLINIC_TIME_ZONE, sampleDay(now, dayOffset) + minute * MINUTE);
-}
 
 export class SeedService {
   constructor(
@@ -61,9 +57,10 @@ export class SeedService {
     private readonly clock: Clock,
     private readonly lab: LabIntegrationService,
     private readonly sessions: SessionCache,
+    private readonly demo: ClinicalDemo,
   ) {}
 
-  async seed(): Promise<string[]> {
+  async seed({ authority }: SeedOptions = {}): Promise<string[]> {
     for (const specialty of SPECIALTIES) await this.repository.ensureSpecialty(specialty);
     for (const unit of UNITS) await this.repository.ensureUnit(unit);
     const examTypeIds = new Map<string, string>();
@@ -87,6 +84,21 @@ export class SeedService {
     }
     const examplePatient = await this.createAccount(EXAMPLE_PATIENT);
     if (examplePatient) await this.addSampleBookings(examplePatient);
+    const doctor = examplePatient ? await this.repository.doctor(EXAMPLE_DOCTOR.email) : undefined;
+    if (examplePatient && doctor) {
+      const demoWarnings = await this.demo.populate({
+        doctor,
+        examplePatientId: examplePatient,
+        examTypeIds,
+        signer: authority
+          ? async () => {
+              const clientId = await this.sampleClient(SAMPLE_SIGNER, 'signature');
+              return clientId ? { authority, clientId } : undefined;
+            }
+          : undefined,
+      });
+      warnings.push(...demoWarnings);
+    }
     return warnings;
   }
 
@@ -221,18 +233,18 @@ export class SeedService {
         : [],
     );
     if (publications.length === 0) return;
-    const clientId = await this.sampleLabClient();
+    const clientId = await this.sampleClient(SAMPLE_LAB, 'lab');
     if (!clientId) return;
     for (const publication of publications) await this.lab.publish(publication, { clientId, ip: null });
   }
 
-  private async sampleLabClient(): Promise<string | undefined> {
-    const client = await this.repository.integrationClient(SAMPLE_LAB);
-    if (!client) return (await this.lab.createClient({ name: SAMPLE_LAB, scope: 'lab' }, systemActor)).id;
-    if (!client.revokedAt && !client.createdBy) return client.id;
+  private async sampleClient(name: string, scope: IntegrationScope): Promise<string | undefined> {
+    const client = await this.repository.integrationClient(name);
+    if (!client) return (await this.lab.createClient({ name, scope }, systemActor)).id;
+    if (!client.revokedAt && !client.createdBy && client.scope === scope) return client.id;
     logger.warn(
-      { code: client.revokedAt ? 'SAMPLE_LAB_REVOKED' : 'SAMPLE_LAB_NOT_SYSTEM' },
-      'Sample exam results skipped',
+      { code: client.revokedAt ? 'SAMPLE_CLIENT_REVOKED' : 'SAMPLE_CLIENT_NOT_SYSTEM', scope },
+      'Sample integration skipped',
     );
     return undefined;
   }
@@ -266,26 +278,10 @@ export class SeedService {
       return undefined;
     }
     const actor = seed.kind === 'appointment' ? { actorType: 'doctor' as const, actorUserId: doctor.id } : SYSTEM;
-    const createdAt = Math.min(now.getTime() - HOUR, startsAt.getTime() - 7 * DAY);
     return {
       ...placement,
       metrics: seed.kind === 'appointment' ? seed.metrics : undefined,
-      events: [
-        {
-          eventType: 'created',
-          actorType: 'patient',
-          actorUserId: patientId,
-          toStatus: initial,
-          createdAt: new Date(createdAt),
-        },
-        ...transitions.map((status, index) => ({
-          ...actor,
-          eventType: status,
-          fromStatus: seed.history[index],
-          toStatus: status,
-          createdAt: status === 'completed' ? endsAt : new Date(createdAt + (index + 1) * 10 * MINUTE),
-        })),
-      ],
+      events: historyEvents(seed.history, { patientId, actor, startsAt, endsAt, now }),
     };
   }
 
@@ -295,8 +291,7 @@ export class SeedService {
   }
 
   private async place(target: DoctorProfileTarget) {
-    const specialtySeed = SPECIALTIES.find((specialty) => specialty.name === target.specialty);
-    const specialty = specialtySeed ? await this.repository.ensureSpecialty(specialtySeed) : undefined;
+    const specialty = await this.repository.specialtyNamed(target.specialty);
     const unit = await this.unit(target.unit);
     return specialty && unit ? { specialty, unit } : undefined;
   }
@@ -312,10 +307,18 @@ export class SeedService {
       return [`Doctor profile for ${email} skipped: ${target.specialty} or ${target.unit} is missing or inactive`];
     }
     const { specialty, unit } = place;
+    const specialties = [{ specialtyId: specialty.id, rqe: target.rqe ?? null }];
+    for (const other of target.otherSpecialties ?? []) {
+      const extra = await this.repository.specialtyNamed(other.specialty);
+      if (extra?.isActive && extra.council === specialty.council) {
+        specialties.push({ specialtyId: extra.id, rqe: other.rqe ?? null });
+      }
+    }
     try {
       await this.repository.grantDoctorProfile({
         userId,
         specialty,
+        specialties,
         unitId: unit.id,
         registryNumber: target.registryNumber,
         registryUf: target.registryUf,

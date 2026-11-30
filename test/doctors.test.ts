@@ -77,12 +77,12 @@ describe('GET /api/doctors', () => {
     expect(SAMPLE_NAMES).toContain(EXAMPLE_DOCTOR.fullName);
   });
 
-  it('filters by specialty', async () => {
+  it('filters by specialty, primary or not', async () => {
     const carlos = await doctorNamed(context, 'Dr. Carlos Mendes');
 
     const response = await listDoctors(context, context.patient, { specialtyId: carlos.specialty.id }).expect(200);
 
-    expect(namesOf(response)).toEqual(['Dr. Carlos Mendes']);
+    expect(namesOf(response).toSorted()).toEqual(['Dr. Carlos Mendes', 'Dr. João Silveira']);
   });
 
   it('finds one doctor by id', async () => {

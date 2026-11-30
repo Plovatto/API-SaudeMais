@@ -358,7 +358,7 @@ describe('seed identities', () => {
     expect(replaced.status).toBe(409);
   }, 60_000);
 
-  it('keeps the admin edit to name and phone', async () => {
+  it('leaves the CPF correction to the admin route', async () => {
     const context = await buildUsersApp();
     const admin = await createAdmin(context, 'admin@clinica.test');
     await registerAndLogin(context.app);
@@ -369,7 +369,8 @@ describe('seed identities', () => {
       .set(as(admin))
       .send({ cpf: OTHER_CPF });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ cpf: maskCpf(OTHER_CPF) });
   });
 
   it('uses valid, distinct fake CPFs that let the demo patients book', async () => {

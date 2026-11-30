@@ -32,11 +32,16 @@ export interface ExamTypeSeed {
   en: { name: string; preparationNotes?: string };
 }
 
-export interface DoctorProfileTarget {
+export interface SpecialtyChoice {
   specialty: string;
+  rqe?: string;
+}
+
+export interface DoctorProfileTarget extends SpecialtyChoice {
   unit: string;
   registryNumber: string;
   registryUf: string;
+  otherSpecialties?: readonly SpecialtyChoice[];
 }
 
 const weekdays = (openMin: number, closeMin: number) => WORKDAYS.map((weekday) => ({ weekday, openMin, closeMin }));
@@ -137,6 +142,8 @@ export const EXAMPLE_DOCTOR: SeedAccount = {
 
 export const EXAMPLE_DOCTOR_PROFILE: DoctorProfileTarget = {
   specialty: 'Clínica Geral',
+  rqe: '41250',
+  otherSpecialties: [{ specialty: 'Cardiologia', rqe: '41251' }],
   unit: 'Unidade Central',
   registryNumber: '999999',
   registryUf: 'SP',
@@ -183,6 +190,7 @@ export const SAMPLE_DOCTORS: readonly (DoctorProfileTarget & { fullName: string;
     fullName: 'Dra. Beatriz Lima',
     email: 'beatriz.lima@saudemais.test',
     specialty: 'Dermatologia',
+    rqe: '18842',
     unit: 'Unidade Sul',
     registryNumber: '77104',
     registryUf: 'SP',
@@ -217,6 +225,16 @@ export const SAMPLE_PATIENTS: readonly Pick<SeedAccount, 'fullName' | 'email' | 
     fullName: 'Paulo Silva',
     email: 'paulo.silva@saudemais.test',
     identity: { cpf: '97531975351', sex: 'male', birthDate: '1962-06-17' },
+  },
+  {
+    fullName: 'Helena Duarte',
+    email: 'helena.duarte@saudemais.test',
+    identity: { cpf: '41852963719', sex: 'female', birthDate: '1951-02-08' },
+  },
+  {
+    fullName: 'Marcos Pereira',
+    email: 'marcos.pereira@saudemais.test',
+    identity: { cpf: '73519628473', sex: 'male', birthDate: '1990-09-14' },
   },
 ];
 

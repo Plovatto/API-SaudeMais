@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/database/migrate.js';
 import { createDb } from '@/database/pg-client.js';
 import type { SignatureRequests } from '@/modules/document-signing/document-signing.model.js';
+import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
 import { hashToken } from '@/modules/users/user.token.js';
 import { DemoCertificateAuthority, ed25519PrivateKey, newDemoCa } from '@/sign-simulator/provider.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
@@ -35,7 +36,10 @@ describe('document_signatures on PostgreSQL', () => {
       [hashToken(API_KEY)],
     );
     const completed = await pool.query<{ id: string; doctor_id: string }>(
-      "select id, doctor_id from bookings where kind = 'appointment' and status = 'completed' order by starts_at limit 1",
+      `select b.id, b.doctor_id from bookings b join users u on u.id = b.patient_id
+       where b.kind = 'appointment' and b.status = 'completed' and u.email = $1
+       order by b.starts_at limit 1`,
+      [EXAMPLE_PATIENT.email],
     );
     appointment = completed.rows[0] ?? { id: '', doctor_id: '' };
   });
