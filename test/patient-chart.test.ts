@@ -107,6 +107,17 @@ const exams = (token: string, query: Record<string, string | number> = {}, id = 
   request(context.app).get(`/api/doctor/patients/${id}/exams`).query(query).set(as(token));
 
 describe('GET /api/doctor/patients/:patientId/summary', () => {
+  it('counts a confirmed visit whose time has passed as awaiting the record, apart from the upcoming ones', async () => {
+    const started = await appointment('2026-11-20T11:30:00Z', 'confirmed', { doctor: DOCTOR });
+    try {
+      const response = await summary(doctor.token).expect(200);
+
+      expect(response.body).toMatchObject({ counts: { completed: 3, noShow: 1, upcoming: 1, awaitingRecord: 1 } });
+    } finally {
+      await context.db.execute(sql`delete from bookings where id = ${started}`);
+    }
+  });
+
   it('shows the patient, the counts, the latest metrics and the series to a doctor with a care link', async () => {
     const response = await summary(doctor.token).expect(200);
 
@@ -121,7 +132,7 @@ describe('GET /api/doctor/patients/:patientId/summary', () => {
         phone: '+5511987654321',
         email: REPORT_PATIENT,
       },
-      counts: { completed: 3, noShow: 1, upcoming: 1 },
+      counts: { completed: 3, noShow: 1, upcoming: 1, awaitingRecord: 0 },
       metrics: {
         bloodPressure: { systolic: 121, diastolic: 79, recordedAt: '2026-11-10T13:20:00.000Z' },
         weight: { kg: 74.5, recordedAt: '2026-10-01T13:20:00.000Z' },
