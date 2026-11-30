@@ -200,7 +200,9 @@ describe('assistant conversation', () => {
     expect((response.body as { usage: unknown }).usage).toEqual({ used: 1, limit: 50 });
 
     const [first, second] = provider.requests;
-    expect(first?.options.tools.map((tool) => tool.name)).toEqual(['suggest_replies', 'propose_test']);
+    const offered = first?.options.tools.map((tool) => tool.name);
+    expect(offered).toEqual(expect.arrayContaining(['suggest_replies', 'propose_test']));
+    expect(offered).not.toContain('doctor_only');
     expect(first?.options.systemInstruction).toContain('patient.home');
     expect(first?.options.systemInstruction).toContain('Brazilian Portuguese');
     expect(second?.messages.map((message) => message.role)).toEqual(['user', 'model', 'user']);

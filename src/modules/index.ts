@@ -253,6 +253,20 @@ export function createModules(deps: ModulesDeps) {
     clock: deps.clock,
     requireAuth: users.requireAuth,
     ...(deps.assistant && { config: deps.assistant }),
+    help: {
+      notifications: notifications.service,
+      patientBookings: patientBookings.service,
+      catalog: catalog.service,
+      doctors: doctors.service,
+      appointments: appointments.service,
+      examBookings: examBookings.service,
+      attendance: attendance.service,
+      examResults: examResults.service,
+      clinicalDocuments: clinicalDocuments.service,
+      doctorAgenda: doctorAgenda.service,
+      doctorSchedule: doctorSchedule.service,
+      adminUsers: adminUsers.service,
+    },
   });
   const maintenance = createMaintenance({
     db: deps.db,
