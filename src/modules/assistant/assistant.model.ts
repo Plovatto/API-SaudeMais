@@ -17,6 +17,7 @@ export const MAX_ASSISTANT_INPUT = 1000;
 export const ASSISTANT_CONTEXT_MESSAGES = 20;
 export const ASSISTANT_STATE_MESSAGES = 50;
 export const MAX_TOOL_ROUNDS = 3;
+export const MAX_TOOL_CALLS_PER_ROUND = 5;
 export const MAX_SUGGESTIONS = 3;
 export const ACTION_TTL = 15 * MINUTE;
 export const CONVERSATION_RETENTION_DAYS = 30;

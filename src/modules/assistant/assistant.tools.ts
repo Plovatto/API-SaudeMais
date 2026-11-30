@@ -6,9 +6,9 @@ import { AppError } from '../../lib/app-error.js';
 import type { Locale } from '../../lib/locale.js';
 import { translate } from '../../lib/messages.js';
 import type { AssistantCard, AssistantConfirmCard, AssistantResultCard } from './assistant.cards.js';
-import { MAX_SUGGESTIONS } from './assistant.model.js';
+import { MAX_SUGGESTIONS, MAX_TOOL_CALLS_PER_ROUND } from './assistant.model.js';
 
-export const MAX_TOOL_RESPONSE_CHARS = 8000;
+export const MAX_TOOL_RESPONSE_BYTES = 8000;
 
 export interface ToolContext {
   userId: string;
@@ -76,7 +76,7 @@ function declarationOf<A>({ name, description, args }: AssistantTool<A>): AiTool
 }
 
 function minimized(outcome: ToolOutcome): ToolOutcome {
-  return JSON.stringify(outcome.response).length <= MAX_TOOL_RESPONSE_CHARS
+  return Buffer.byteLength(JSON.stringify(outcome.response)) <= MAX_TOOL_RESPONSE_BYTES
     ? outcome
     : { ...outcome, response: { error: 'response_too_large' } };
 }
@@ -118,7 +118,7 @@ export class ToolRegistry {
       .map(({ declaration }) => declaration);
   }
 
-  async run({ name, args }: AiToolCall, context: ToolContext): Promise<ToolOutcome> {
+  private async run({ name, args }: AiToolCall, context: ToolContext): Promise<ToolOutcome> {
     const tool = this.tools.get(name);
     if (!tool?.roles.includes(context.role) || !tool.modes.includes(context.mode)) return failure('unknown_tool');
     try {
@@ -127,6 +127,15 @@ export class ToolRegistry {
       if (!(error instanceof AppError)) throw error;
       return failure(error.code, { message: translate(error.localized, context.locale) });
     }
+  }
+
+  async runRound(calls: AiToolCall[], context: ToolContext): Promise<(ToolOutcome & { call: AiToolCall })[]> {
+    const outcomes: (ToolOutcome & { call: AiToolCall })[] = [];
+    for (const [index, call] of calls.entries()) {
+      const outcome = index < MAX_TOOL_CALLS_PER_ROUND ? await this.run(call, context) : failure('too_many_calls');
+      outcomes.push({ ...outcome, call });
+    }
+    return outcomes;
   }
 
   executorFor(tool: string, role: Role): RegisteredExecutor | undefined {
@@ -143,5 +152,5 @@ export const suggestRepliesTool: AssistantTool<{ items: string[] }> = {
   }),
   roles: allRoles,
   modes: assistantModes,
-  run: ({ items }) => Promise.resolve({ response: { ok: true }, suggestions: [...new Set(items)] }),
+  run: ({ items }) => Promise.resolve({ response: { ok: true }, suggestions: items }),
 };

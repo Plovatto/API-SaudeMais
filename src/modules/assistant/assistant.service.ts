@@ -174,10 +174,11 @@ export class AssistantService {
         turn = await this.generate(provider, conversation, instruction, []);
         break;
       }
-      const responses: AiPart[] = [];
-      for (const call of turn.calls) {
-        const outcome = await this.tools.run(call, toolContext);
-        responses.push({ functionResponse: { id: call.id, name: call.name, response: outcome.response } });
+      const outcomes = await this.tools.runRound(turn.calls, toolContext);
+      const responses: AiPart[] = outcomes.map(({ call: { id, name }, response }) => ({
+        functionResponse: { id, name, response },
+      }));
+      for (const outcome of outcomes) {
         cards.push(...(outcome.cards ?? []));
         suggestions = outcome.suggestions ?? suggestions;
         if (outcome.pendingAction) {
@@ -209,7 +210,7 @@ export class AssistantService {
           parts: [{ text: reply }],
           text: reply,
           hidden: false,
-          suggestions,
+          suggestions: [...new Set(suggestions.map(stripUrls).filter(Boolean))],
           cards: [
             ...cards,
             ...actions.map(({ card }, index) => ({

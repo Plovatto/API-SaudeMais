@@ -237,6 +237,35 @@ describe('assistant conversation', () => {
     ]);
   });
 
+  it('removes links from the suggested replies', async () => {
+    await consent();
+    provider.answer(
+      calling(callTo('suggest_replies', { items: ['Abra https://golpe.example', 'https://golpe.example', 'Remarcar'] })),
+      text('Pronto.'),
+    );
+
+    const response = await send({ text: 'Oi' }).expect(200);
+
+    expect(messagesOf(response.body)[1]?.suggestions).toEqual(['Abra', 'Remarcar']);
+  });
+
+  it('runs at most five tool calls per round and tells the model about the rest', async () => {
+    await consent();
+    provider.answer(
+      calling(...Array.from({ length: 7 }, (_, index) => callTo('suggest_replies', { items: [`Opção ${index}`] }))),
+      text('Pronto.'),
+    );
+
+    const response = await send({ text: 'Oi' }).expect(200);
+
+    expect(provider.requests[1]?.messages[2]?.parts.map((part) => ('functionResponse' in part ? part.functionResponse.response : null))).toEqual([
+      ...Array.from({ length: 5 }, () => ({ ok: true })),
+      { error: 'too_many_calls' },
+      { error: 'too_many_calls' },
+    ]);
+    expect(messagesOf(response.body)[1]?.suggestions).toEqual(['Opção 4']);
+  });
+
   it('stops after three tool rounds and forces an answer without tools', async () => {
     await consent();
     const loop = () => calling(callTo('suggest_replies', { items: ['Mais'] }));

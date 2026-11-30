@@ -13,6 +13,7 @@ import {
   ASSISTANT_CONTEXT_MESSAGES,
   ASSISTANT_DAILY_LIMITS,
   CONVERSATION_RETENTION_DAYS,
+  MAX_TOOL_CALLS_PER_ROUND,
   MAX_TOOL_ROUNDS,
   assistantActionResultSchema,
   assistantAreaQuery,
@@ -74,7 +75,7 @@ documentOperation({
   operationId: 'sendAssistantMessage',
   tag: tags.assistant.name,
   summary: 'Enviar uma mensagem ao assistente',
-  description: `Envia a mensagem e devolve a do usuário e a resposta do assistente, sem streaming. O assistente lê as últimas ${ASSISTANT_CONTEXT_MESSAGES} mensagens da conversa e pode usar até ${MAX_TOOL_ROUNDS} rodadas de ferramentas; leituras viram cartões e alterações viram um cartão de confirmação, que só é executado em \`/api/assistant/actions/{id}/confirm\` e vence em ${ACTION_TTL_MINUTES} minutos. Links são removidos do texto: telas, downloads e ações vêm como botões. Exige o aviso aceito (\`ASSISTANT_CONSENT_REQUIRED\`) e uma mensagem por vez em cada conversa (\`ASSISTANT_BUSY\`). Cada mensagem conta no limite do dia, e a contagem é devolvida quando o modelo falha ou a conversa some. ${limitsNote} Limite: ${MESSAGES_PER_MINUTE} mensagens por minuto por conta.`,
+  description: `Envia a mensagem e devolve a do usuário e a resposta do assistente, sem streaming. O assistente lê as últimas ${ASSISTANT_CONTEXT_MESSAGES} mensagens da conversa e pode usar até ${MAX_TOOL_ROUNDS} rodadas de até ${MAX_TOOL_CALLS_PER_ROUND} ferramentas; leituras viram cartões e alterações viram um cartão de confirmação, que só é executado em \`/api/assistant/actions/{id}/confirm\` e vence em ${ACTION_TTL_MINUTES} minutos. Links são removidos do texto: telas, downloads e ações vêm como botões. Exige o aviso aceito (\`ASSISTANT_CONSENT_REQUIRED\`) e uma mensagem por vez em cada conversa (\`ASSISTANT_BUSY\`). Cada mensagem conta no limite do dia, e a contagem é devolvida quando o modelo falha ou a conversa some. ${limitsNote} Limite: ${MESSAGES_PER_MINUTE} mensagens por minuto por conta.`,
   body: sendAssistantMessageSchema,
   success: { status: 200, description: 'Mensagens novas e uso do dia.', schema: assistantReplySchema },
   errors: {
