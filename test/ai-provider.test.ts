@@ -80,6 +80,17 @@ describe('GeminiModelProvider', () => {
     ]);
   });
 
+  it('flattens tool parts into text when no tools are offered', async () => {
+    const { client, requests } = clientAnswering(response([{ text: 'Final' }]));
+
+    await new GeminiModelProvider(client, AI_PRIMARY_MODEL).generate(history, { systemInstruction: '', tools: [] });
+
+    expect(requests[0]?.contents).toEqual([
+      { role: 'user', parts: [{ text: 'Oi' }] },
+      { role: 'user', parts: [{ text: 'suggest_replies: {"ok":true}' }] },
+    ]);
+  });
+
   it('retries without tools when the API refuses the request with 400', async () => {
     const { client } = clientAnswering(
       new ApiError({ message: 'bad schema', status: 400 }),
@@ -113,21 +124,21 @@ describe('AiRouter', () => {
 
   it('falls back to the next provider on any error of the first', async () => {
     const primary: AiProvider = { generate: vi.fn().mockRejectedValue(new Error('quota')) };
-    const fallback: AiProvider = { generate: vi.fn().mockResolvedValue(answer) };
+    const generate = vi.fn().mockResolvedValue(answer);
 
-    await expect(new AiRouter([primary, fallback]).generate(history, { systemInstruction: '', tools: [] })).resolves.toBe(
-      answer,
-    );
-    expect(fallback.generate).toHaveBeenCalledWith(history, { systemInstruction: '', tools: [] });
+    await expect(
+      new AiRouter([primary, { generate }]).generate(history, { systemInstruction: '', tools: [] }),
+    ).resolves.toBe(answer);
+    expect(generate).toHaveBeenCalledWith(history, { systemInstruction: '', tools: [] });
   });
 
   it('does not call the fallback when the first answers and rethrows the last error when all fail', async () => {
-    const fallback: AiProvider = { generate: vi.fn().mockResolvedValue(answer) };
-    await new AiRouter([{ generate: vi.fn().mockResolvedValue(answer) }, fallback]).generate(history, {
+    const generate = vi.fn().mockResolvedValue(answer);
+    await new AiRouter([{ generate: vi.fn().mockResolvedValue(answer) }, { generate }]).generate(history, {
       systemInstruction: '',
       tools: [],
     });
-    expect(fallback.generate).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
 
     const last = new Error('second');
     await expect(

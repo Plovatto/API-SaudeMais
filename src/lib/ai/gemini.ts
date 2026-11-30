@@ -71,7 +71,7 @@ export class GeminiModelProvider implements AiProvider {
   ) {}
 
   async generate(messages: AiMessage[], options: AiGenerateOptions): Promise<AiTurn> {
-    if (options.tools.length === 0) return this.request(messages, options);
+    if (options.tools.length === 0) return this.request(withoutToolParts(messages), options);
     try {
       return await this.request(messages, options);
     } catch (error) {
