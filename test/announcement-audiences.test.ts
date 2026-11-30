@@ -195,6 +195,20 @@ describe('announcement audience', () => {
     expect((await visibleIds(admin, 'admin')).sort()).toEqual([mine.id, other.id].sort());
   });
 
+  it('reaches doctors through any of their specialties', async () => {
+    await clear();
+    const { token, doctor } = await createDoctor(context, 'medico.duplo@saudemais.test', 'Dr. Duas Áreas', '55502');
+    const before = await create({ audienceRoles: ['doctor'], audienceSpecialtyIds: [dermatology] });
+    const hiddenBefore = await visibleIds(token, 'doctor');
+    await context.db.execute(sql`
+      insert into doctor_specialties (doctor_id, specialty_id, council, position)
+      values (${doctor.id}, ${dermatology}, 'CRM', 1)
+    `);
+
+    expect(hiddenBefore).not.toContain(before.id);
+    expect(await visibleIds(token, 'doctor')).toContain(before.id);
+  });
+
   it('estimates the reach of a draft audience without counting a person twice', async () => {
     const psychology = await idOf('specialties', 'Psicologia');
     const inPsychology = () => reach({ audienceRoles: ['patient'], audienceSpecialtyIds: [psychology] });

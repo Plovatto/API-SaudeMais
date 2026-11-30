@@ -1,5 +1,5 @@
 {
-  "id": "250b9aa2-c90f-4dcb-8983-56e9f1fa6af5",
+  "id": "8159e0a9-c221-4cbe-a886-1b5a4b4e7ff9",
   "prevId": "07cffdee-a93a-4a07-b842-7b6a60640048",
   "version": "7",
   "dialect": "postgresql",
@@ -1583,6 +1583,13 @@
           "notNull": true,
           "default": 180
         },
+        "max_doctor_specialties": {
+          "name": "max_doctor_specialties",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
+        },
         "updated_by": {
           "name": "updated_by",
           "type": "uuid",
@@ -1668,6 +1675,10 @@
         "settings_audit_retention_days_check": {
           "name": "settings_audit_retention_days_check",
           "value": "audit_retention_days between 30 and 1825"
+        },
+        "settings_max_doctor_specialties_check": {
+          "name": "settings_max_doctor_specialties_check",
+          "value": "max_doctor_specialties between 1 and 10"
         }
       },
       "isRLSEnabled": false
@@ -2446,6 +2457,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "primary_position": {
+          "name": "primary_position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2534,10 +2552,35 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "doctor_profiles_primary_specialty_fkey": {
+          "name": "doctor_profiles_primary_specialty_fkey",
+          "tableFrom": "doctor_profiles",
+          "tableTo": "doctor_specialties",
+          "columnsFrom": [
+            "user_id",
+            "specialty_id",
+            "primary_position"
+          ],
+          "columnsTo": [
+            "doctor_id",
+            "specialty_id",
+            "position"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "doctor_profiles_user_council_key": {
+          "name": "doctor_profiles_user_council_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "council"
+          ]
+        },
         "doctor_profiles_registry_key": {
           "name": "doctor_profiles_registry_key",
           "nullsNotDistinct": false,
@@ -2558,9 +2601,158 @@
           "name": "doctor_profiles_registry_uf_check",
           "value": "registry_uf ~ '^[A-Z]{2}$'"
         },
+        "doctor_profiles_primary_position_check": {
+          "name": "doctor_profiles_primary_position_check",
+          "value": "primary_position = 0"
+        },
         "doctor_profiles_appointment_duration_min_check": {
           "name": "doctor_profiles_appointment_duration_min_check",
           "value": "appointment_duration_min in (15, 20, 30, 45, 60)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.doctor_specialties": {
+      "name": "doctor_specialties",
+      "schema": "",
+      "columns": {
+        "doctor_id": {
+          "name": "doctor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "specialty_id": {
+          "name": "specialty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "council": {
+          "name": "council",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rqe": {
+          "name": "rqe",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "doctor_specialties_specialty_doctor_idx": {
+          "name": "doctor_specialties_specialty_doctor_idx",
+          "columns": [
+            {
+              "expression": "specialty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "doctor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "doctor_specialties_specialty_council_fkey": {
+          "name": "doctor_specialties_specialty_council_fkey",
+          "tableFrom": "doctor_specialties",
+          "tableTo": "specialties",
+          "columnsFrom": [
+            "specialty_id",
+            "council"
+          ],
+          "columnsTo": [
+            "id",
+            "council"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "doctor_specialties_doctor_council_fkey": {
+          "name": "doctor_specialties_doctor_council_fkey",
+          "tableFrom": "doctor_specialties",
+          "tableTo": "doctor_profiles",
+          "columnsFrom": [
+            "doctor_id",
+            "council"
+          ],
+          "columnsTo": [
+            "user_id",
+            "council"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "doctor_specialties_pkey": {
+          "name": "doctor_specialties_pkey",
+          "columns": [
+            "doctor_id",
+            "specialty_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "doctor_specialties_doctor_position_key": {
+          "name": "doctor_specialties_doctor_position_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "doctor_id",
+            "position"
+          ]
+        },
+        "doctor_specialties_doctor_specialty_position_key": {
+          "name": "doctor_specialties_doctor_specialty_position_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "doctor_id",
+            "specialty_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "doctor_specialties_position_check": {
+          "name": "doctor_specialties_position_check",
+          "value": "position between 0 and 9"
+        },
+        "doctor_specialties_rqe_check": {
+          "name": "doctor_specialties_rqe_check",
+          "value": "rqe ~ '^[1-9][0-9]{0,5}$'"
         }
       },
       "isRLSEnabled": false
@@ -3744,24 +3936,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "cpf": {
-          "name": "cpf",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sex": {
-          "name": "sex",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "birth_date": {
-          "name": "birth_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
         "password_hash": {
           "name": "password_hash",
           "type": "text",
@@ -3857,18 +4031,6 @@
         "pending_sign_ups_phone_check": {
           "name": "pending_sign_ups_phone_check",
           "value": "phone ~ '^\\+[1-9][0-9]{9,14}$'"
-        },
-        "pending_sign_ups_cpf_check": {
-          "name": "pending_sign_ups_cpf_check",
-          "value": "cpf ~ '^[0-9]{11}$' and ltrim(cpf, left(cpf, 1)) <> ''"
-        },
-        "pending_sign_ups_sex_check": {
-          "name": "pending_sign_ups_sex_check",
-          "value": "sex in ('female', 'male', 'intersex')"
-        },
-        "pending_sign_ups_birth_date_check": {
-          "name": "pending_sign_ups_birth_date_check",
-          "value": "birth_date >= '1900-01-01'"
         },
         "pending_sign_ups_password_hash_check": {
           "name": "pending_sign_ups_password_hash_check",
@@ -4476,18 +4638,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "cpf": {
-          "name": "cpf",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sex": {
-          "name": "sex",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "locale": {
           "name": "locale",
           "type": "text",
@@ -4543,13 +4693,6 @@
           "columns": [
             "email"
           ]
-        },
-        "users_cpf_key": {
-          "name": "users_cpf_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "cpf"
-          ]
         }
       },
       "policies": {},
@@ -4570,14 +4713,6 @@
           "name": "users_birth_date_check",
           "value": "birth_date >= '1900-01-01'"
         },
-        "users_cpf_check": {
-          "name": "users_cpf_check",
-          "value": "cpf ~ '^[0-9]{11}$' and ltrim(cpf, left(cpf, 1)) <> ''"
-        },
-        "users_sex_check": {
-          "name": "users_sex_check",
-          "value": "sex in ('female', 'male', 'intersex')"
-        },
         "users_password_hash_check": {
           "name": "users_password_hash_check",
           "value": "char_length(password_hash) between 1 and 512"
@@ -4588,7 +4723,7 @@
         },
         "users_anonymized_check": {
           "name": "users_anonymized_check",
-          "value": "anonymized_at is null or (deactivated_at is not null and password_changed_at is not null and phone is null and birth_date is null and cpf is null and sex is null and locale is null and email = 'deleted-' || id::text || '@anonymized.invalid')"
+          "value": "anonymized_at is null or (deactivated_at is not null and password_changed_at is not null and phone is null and birth_date is null and locale is null and email = 'deleted-' || id::text || '@anonymized.invalid')"
         }
       },
       "isRLSEnabled": false

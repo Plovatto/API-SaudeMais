@@ -55,7 +55,8 @@ async function catalog(context: { app: Context['app'] }, token: string) {
     phone: '(11) 3333-4444',
     hours: [{ weekday: 1, openMin: 480, closeMin: 1080 }],
   });
-  return { specialtyId: (specialty.body as { id: string }).id, unitId: (unit.body as { id: string }).id };
+  const specialtyId = (specialty.body as { id: string }).id;
+  return { specialties: [{ specialtyId }], unitId: (unit.body as { id: string }).id };
 }
 
 describe('access', () => {
@@ -254,10 +255,10 @@ describe('doctor profile', () => {
   it('makes someone a doctor, copying the council from the specialty', async () => {
     const context = await withAdmin();
     const id = await register(context);
-    const { specialtyId, unitId } = await catalog(context, context.admin.token);
+    const { specialties, unitId } = await catalog(context, context.admin.token);
 
     const response = await call(context, context.admin.token, 'post', `/api/admin/users/${id}/doctor-profile`, {
-      specialtyId,
+      specialties,
       unitId,
       registryNumber: '123456',
       registryUf: 'sp',
@@ -266,7 +267,12 @@ describe('doctor profile', () => {
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({
       roles: ['doctor', 'patient'],
-      doctorProfile: { council: 'CRM', registryUf: 'SP', specialtyName: 'Cardiologia', unitName: 'Unidade Central' },
+      doctorProfile: {
+        council: 'CRM',
+        registryUf: 'SP',
+        specialties: [{ name: 'Cardiologia', council: 'CRM', rqe: null }],
+        unitName: 'Unidade Central',
+      },
     });
   });
 
@@ -274,8 +280,8 @@ describe('doctor profile', () => {
     const context = await withAdmin();
     const first = await register(context);
     const second = await register(context, { email: 'bruno@email.com' });
-    const { specialtyId, unitId } = await catalog(context, context.admin.token);
-    const profile = { specialtyId, unitId, registryNumber: '123456', registryUf: 'SP' };
+    const { specialties, unitId } = await catalog(context, context.admin.token);
+    const profile = { specialties, unitId, registryNumber: '123456', registryUf: 'SP' };
     await call(context, context.admin.token, 'post', `/api/admin/users/${first}/doctor-profile`, profile).expect(201);
 
     const response = await call(
@@ -296,11 +302,11 @@ describe('doctor profile', () => {
   it('refuses an inactive specialty or unit', async () => {
     const context = await withAdmin();
     const id = await register(context);
-    const { specialtyId, unitId } = await catalog(context, context.admin.token);
+    const { specialties, unitId } = await catalog(context, context.admin.token);
     await call(context, context.admin.token, 'patch', `/api/admin/units/${unitId}`, { isActive: false }).expect(200);
 
     const response = await call(context, context.admin.token, 'post', `/api/admin/users/${id}/doctor-profile`, {
-      specialtyId,
+      specialties,
       unitId,
       registryNumber: '123456',
       registryUf: 'SP',
@@ -315,10 +321,10 @@ describe('doctor profile', () => {
     const id = await register(context);
     const session = ((await login(context.app).expect(200)).body as { token: string }).token;
     await context.auth.authenticate(session);
-    const { specialtyId, unitId } = await catalog(context, context.admin.token);
+    const { specialties, unitId } = await catalog(context, context.admin.token);
     const path = `/api/admin/users/${id}/doctor-profile`;
     await call(context, context.admin.token, 'post', path, {
-      specialtyId,
+      specialties,
       unitId,
       registryNumber: '123456',
       registryUf: 'SP',
@@ -339,8 +345,8 @@ describe('doctor profile', () => {
     const context = await withAdmin();
     const id = await register(context);
     const otherId = await register(context, { email: 'bruno@email.com' });
-    const { specialtyId, unitId } = await catalog(context, context.admin.token);
-    const profile = { specialtyId, unitId, registryNumber: '123456', registryUf: 'SP' };
+    const { specialties, unitId } = await catalog(context, context.admin.token);
+    const profile = { specialties, unitId, registryNumber: '123456', registryUf: 'SP' };
     const path = `/api/admin/users/${id}/doctor-profile`;
     await call(context, context.admin.token, 'post', path, profile).expect(201);
     await call(context, context.admin.token, 'delete', path).expect(200);
@@ -365,9 +371,10 @@ describe('doctor profile', () => {
   it('refuses changing the council of a specialty that has doctors', async () => {
     const context = await withAdmin();
     const id = await register(context);
-    const { specialtyId, unitId } = await catalog(context, context.admin.token);
+    const { specialties, unitId } = await catalog(context, context.admin.token);
+    const specialtyId = specialties[0]?.specialtyId ?? '';
     await call(context, context.admin.token, 'post', `/api/admin/users/${id}/doctor-profile`, {
-      specialtyId,
+      specialties,
       unitId,
       registryNumber: '123456',
       registryUf: 'SP',
@@ -379,6 +386,142 @@ describe('doctor profile', () => {
 
     expect(response.status).toBe(409);
     expect(response.body).toMatchObject({ code: 'COUNCIL_IN_USE' });
+  });
+});
+
+describe('doctor specialties', () => {
+  async function newSpecialty(context: Context, name: string, council = 'CRM') {
+    const response = await call(context, context.admin.token, 'post', '/api/admin/specialties', { name, council });
+    return (response.body as { id: string }).id;
+  }
+
+  async function withDoctor() {
+    const context = await withAdmin();
+    const id = await register(context);
+    const { specialties, unitId } = await catalog(context, context.admin.token);
+    const cardiology = specialties[0]?.specialtyId ?? '';
+    const pediatrics = await newSpecialty(context, 'Pediatria');
+    const path = `/api/admin/users/${id}/doctor-profile`;
+    const save = (list: { specialtyId: string; rqe?: string | null }[]) =>
+      call(context, context.admin.token, 'patch', path, { specialties: list });
+    const limit = (maxDoctorSpecialties: number) =>
+      request(context.app)
+        .get('/api/admin/policy')
+        .set(as(context.admin.token))
+        .then(({ body }) => {
+          const { updatedAt: _updatedAt, ...policy } = body as Record<string, unknown>;
+          return request(context.app)
+            .put('/api/admin/policy')
+            .set(as(context.admin.token))
+            .send({ ...policy, maxDoctorSpecialties })
+            .expect(200);
+        });
+    await call(context, context.admin.token, 'post', path, {
+      specialties: [{ specialtyId: cardiology, rqe: '4521' }],
+      unitId,
+      registryNumber: '123456',
+      registryUf: 'SP',
+    }).expect(201);
+    return { context, id, cardiology, pediatrics, save, limit };
+  }
+
+  const names = (body: unknown) =>
+    (body as { doctorProfile: { specialties: { name: string; rqe: string | null }[] } }).doctorProfile.specialties;
+
+  it('keeps the specialties in the order sent, with the first as the primary one', async () => {
+    const { context, id, cardiology, pediatrics, save } = await withDoctor();
+
+    const response = await save([{ specialtyId: pediatrics }, { specialtyId: cardiology, rqe: '4521' }]);
+
+    expect(response.status).toBe(200);
+    expect(names(response.body)).toEqual([
+      { id: pediatrics, name: 'Pediatria', council: 'CRM', rqe: null },
+      { id: cardiology, name: 'Cardiologia', council: 'CRM', rqe: '4521' },
+    ]);
+    const primary = await context.db.execute<{ specialty_id: string }>(
+      sql`select specialty_id from doctor_profiles where user_id = ${id}`,
+    );
+    expect(primary.rows).toEqual([{ specialty_id: pediatrics }]);
+  });
+
+  it('refuses specialties from different councils, repeated ones and malformed RQE numbers', async () => {
+    const { context, cardiology, save } = await withDoctor();
+    const nutrition = await newSpecialty(context, 'Nutrição', 'CRN');
+
+    const mixed = await save([{ specialtyId: cardiology }, { specialtyId: nutrition }]);
+    const repeated = await save([{ specialtyId: cardiology }, { specialtyId: cardiology }]);
+    const badRqe = await save([{ specialtyId: cardiology, rqe: '0123' }]);
+    const empty = await save([]);
+
+    expect(mixed.status).toBe(422);
+    expect(mixed.body).toMatchObject({ code: 'SPECIALTY_COUNCIL_MISMATCH', fields: { specialties: anyText } });
+    expect(repeated.status).toBe(400);
+    expect(badRqe.status).toBe(400);
+    expect(badRqe.body).toMatchObject({ fields: { 'specialties.0.rqe': anyText } });
+    expect(empty.status).toBe(400);
+  });
+
+  it('moves the whole list to another council at once', async () => {
+    const { context, save } = await withDoctor();
+    const nutrition = await newSpecialty(context, 'Nutrição', 'CRN');
+
+    const response = await save([{ specialtyId: nutrition }]);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ doctorProfile: { council: 'CRN', specialties: [{ name: 'Nutrição' }] } });
+  });
+
+  it('caps new specialties at the policy limit without removing any when the limit drops', async () => {
+    const { context, cardiology, pediatrics, save, limit } = await withDoctor();
+    const dermatology = await newSpecialty(context, 'Dermatologia');
+
+    const aboveDefault = await save([
+      { specialtyId: cardiology },
+      { specialtyId: pediatrics },
+      { specialtyId: dermatology },
+    ]);
+    await save([{ specialtyId: cardiology }, { specialtyId: pediatrics }]).expect(200);
+    await limit(1);
+    const listed = await call(context, context.admin.token, 'get', '/api/admin/users?role=doctor');
+    const reordered = await save([{ specialtyId: pediatrics }, { specialtyId: cardiology }]);
+    const swapped = await save([{ specialtyId: pediatrics }, { specialtyId: dermatology }]);
+    const trimmed = await save([{ specialtyId: cardiology }]);
+    const listedAfter = await call(context, context.admin.token, 'get', '/api/admin/users?role=doctor');
+
+    expect(aboveDefault.status).toBe(422);
+    expect(aboveDefault.body).toMatchObject({ code: 'SPECIALTY_LIMIT', fields: { specialties: anyText } });
+    expect(listed.body).toMatchObject({ items: [{ exceedsSpecialtyLimit: true }] });
+    expect(reordered.status).toBe(200);
+    expect(swapped.status).toBe(422);
+    expect(swapped.body).toMatchObject({ code: 'SPECIALTY_LIMIT' });
+    expect(trimmed.status).toBe(200);
+    expect(names(trimmed.body)).toHaveLength(1);
+    expect(listedAfter.body).toMatchObject({ items: [{ exceedsSpecialtyLimit: false }] });
+  });
+
+  it('keeps a specialty deactivated in the catalog but refuses adding one', async () => {
+    const { context, cardiology, pediatrics, save } = await withDoctor();
+    await call(context, context.admin.token, 'patch', `/api/admin/specialties/${pediatrics}`, { isActive: false });
+    const added = await save([{ specialtyId: cardiology }, { specialtyId: pediatrics }]);
+    await call(context, context.admin.token, 'patch', `/api/admin/specialties/${pediatrics}`, { isActive: true });
+    await save([{ specialtyId: cardiology }, { specialtyId: pediatrics }]).expect(200);
+    await call(context, context.admin.token, 'patch', `/api/admin/specialties/${pediatrics}`, { isActive: false });
+
+    const kept = await save([{ specialtyId: pediatrics }, { specialtyId: cardiology }]);
+
+    expect(added.status).toBe(422);
+    expect(added.body).toMatchObject({ code: 'SPECIALTY_UNAVAILABLE' });
+    expect(kept.status).toBe(200);
+  });
+
+  it('records which fields changed without touching the RQE when only the registry changes', async () => {
+    const { context, id } = await withDoctor();
+
+    const response = await call(context, context.admin.token, 'patch', `/api/admin/users/${id}/doctor-profile`, {
+      registryNumber: '654321',
+    });
+
+    expect(names(response.body)).toEqual([expect.objectContaining({ name: 'Cardiologia', rqe: '4521' })]);
   });
 });
 
@@ -489,13 +632,24 @@ describe('POST /api/admin/users', () => {
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({
       roles: ['doctor', 'patient'],
-      doctorProfile: { council: 'CRM', registryUf: 'SP', specialtyName: 'Cardiologia', unitName: 'Unidade Central' },
+      doctorProfile: {
+        council: 'CRM',
+        registryUf: 'SP',
+        specialties: [{ name: 'Cardiologia', council: 'CRM', rqe: null }],
+        unitName: 'Unidade Central',
+      },
     });
     const audit = await context.db.execute<{ metadata: unknown }>(
       sql`select metadata from audit_logs where action = 'user.created'`,
     );
     expect(audit.rows).toEqual([
-      { metadata: { role: 'doctor', specialtyId: profile.specialtyId, unitId: profile.unitId } },
+      {
+        metadata: {
+          role: 'doctor',
+          specialtyIds: profile.specialties.map(({ specialtyId }) => specialtyId),
+          unitId: profile.unitId,
+        },
+      },
     ]);
   });
 
@@ -529,7 +683,7 @@ describe('POST /api/admin/users', () => {
     const unknownSpecialty = await create(context, {
       ...person,
       role: 'doctor',
-      doctorProfile: { ...profile, specialtyId: randomUUID() },
+      doctorProfile: { ...profile, specialties: [{ specialtyId: randomUUID() }] },
     });
     await call(context, context.admin.token, 'patch', `/api/admin/units/${profile.unitId}`, { isActive: false });
 
@@ -539,7 +693,7 @@ describe('POST /api/admin/users', () => {
     expect(unknownSpecialty.status).toBe(422);
     expect(unknownSpecialty.body).toMatchObject({
       code: 'SPECIALTY_UNAVAILABLE',
-      fields: { 'doctorProfile.specialtyId': anyText },
+      fields: { 'doctorProfile.specialties': anyText },
     });
     expect(response.status).toBe(422);
     expect(response.body).toMatchObject({ code: 'UNIT_UNAVAILABLE', fields: { 'doctorProfile.unitId': anyText } });

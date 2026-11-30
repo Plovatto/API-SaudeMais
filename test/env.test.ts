@@ -41,7 +41,16 @@ describe('parseEnv', () => {
       TRANSLATION_PROVIDER: 'auto',
       TRANSLATION_MODELS_DIR: 'translation-models',
       TRANSLATION_IDLE_UNLOAD_MINUTES: 15,
+      SIGNATURE_CA_PUBLIC_KEYS: [],
     });
+  });
+
+  it('pins up to five Ed25519 CA keys for signatures', () => {
+    const first = 'MCowBQYDK2VwAyEAhLKUpINhCT58XJBHtlZ4URrTXtu0TI6yA9phrZUhQdc=';
+    const second = 'MCowBQYDK2VwAyEAgQzs3aMLwPAYUdCPRQl7JAXEbEWJGeZ1Zu14JDOKvrw=';
+    expect(parseEnv({ ...dev, SIGNATURE_CA_PUBLIC_KEYS: `${first}, ${second}` }).SIGNATURE_CA_PUBLIC_KEYS).toEqual([first, second]);
+    expect(() => parseEnv({ ...dev, SIGNATURE_CA_PUBLIC_KEYS: 'abc' })).toThrow(/SIGNATURE_CA_PUBLIC_KEYS: Use base64 Ed25519/);
+    expect(() => parseEnv({ ...dev, SIGNATURE_CA_PUBLIC_KEYS: Array(6).fill(first).join(',') })).toThrow(/at most 5/);
   });
 
   it('configures the translation provider, models folder and idle unload', () => {
@@ -111,6 +120,7 @@ describe('parseEnv', () => {
       TRANSLATION_PROVIDER: 'auto',
       TRANSLATION_MODELS_DIR: 'translation-models',
       TRANSLATION_IDLE_UNLOAD_MINUTES: 15,
+      SIGNATURE_CA_PUBLIC_KEYS: [],
     });
   });
 

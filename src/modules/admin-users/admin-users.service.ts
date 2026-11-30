@@ -10,6 +10,7 @@ import type { Clock } from '../../lib/clock.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import { forbidden } from '../../middleware/auth.js';
 import type { BookingSide } from '../bookings/bookings.repository.js';
+import type { DoctorProfileRow, DoctorSpecialtyInput } from '../doctors/doctor-specialties.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
 import type { PasswordResetService } from '../password-reset/password-reset.service.js';
 import { unusablePasswordHash } from '../users/user.password.js';
@@ -19,6 +20,7 @@ import {
   adminConflicts,
   doctorProfileNotFound,
   inDoctorProfile,
+  specialtyLimit,
   unavailable,
   userNotFound,
 } from './admin-users.messages.js';
@@ -33,6 +35,13 @@ import type {
 } from './admin-users.model.js';
 import type { AdminUserRepository, LockedUser } from './admin-users.repository.js';
 
+const normalized = ({ specialtyId, rqe }: DoctorProfileInput['specialties'][number]): DoctorSpecialtyInput => ({
+  specialtyId: specialtyId.toLowerCase(),
+  rqe: rqe ?? null,
+});
+
+const placeOf = (profile: DoctorProfileInput | undefined) =>
+  profile && { specialtyIds: profile.specialties.map(({ specialtyId }) => specialtyId), unitId: profile.unitId };
 
 function active(user: LockedUser): LockedUser {
   if (user.deactivatedAt) throw conflictError(adminConflicts.inactive);
@@ -69,8 +78,7 @@ export class AdminUserService {
           async (tx, created) => {
             if (!(await this.repository.isActiveAdmin(tx, actor.actorId))) throw forbidden();
             if (doctorProfile) await this.saveDoctorProfile(tx, created.id, doctorProfile, inDoctorProfile);
-            const { specialtyId, unitId } = doctorProfile ?? {};
-            const metadata = { role, ...definedFields({ specialtyId, unitId }) };
+            const metadata = { role, ...definedFields({ ...placeOf(doctorProfile) }) };
             await this.repository.audit(
               { ...actor, action: 'user.created', entityType: 'user', entityId: created.id, metadata },
               tx,
@@ -171,7 +179,7 @@ export class AdminUserService {
       if (user.roles.includes('doctor')) throw conflictError(adminConflicts.profileExists);
       await this.saveDoctorProfile(tx, id, input);
       await this.repository.grantRole(tx, id, 'doctor', actor.actorId, this.clock.now());
-      return { specialtyId: input.specialtyId, unitId: input.unitId };
+      return placeOf(input);
     });
   }
 
@@ -179,23 +187,23 @@ export class AdminUserService {
     refuseExampleEscalation(actor.actorId);
     return this.change(actor, id, 'doctor_profile.updated', async (tx, user) => {
       if (!user.roles.includes('doctor')) throw notFound(doctorProfileNotFound);
-      const changes = definedFields(input);
-      const council = changes.specialtyId ? await this.availableCouncil(tx, changes.specialtyId) : undefined;
+      const defined = definedFields(input);
+      const { specialties, ...changes } = defined;
       if (changes.unitId) await this.ensureUnitAvailable(tx, changes.unitId);
-      const current = await this.repository.profileRow(tx, id, true);
-      if (!current) throw notFound(doctorProfileNotFound);
-      const next = { ...current, ...changes };
-      const moves = next.specialtyId !== current.specialtyId || next.unitId !== current.unitId;
-      if (moves && (await this.hasFutureAppointments(tx, id))) throw conflictError(adminConflicts.futureAppointments);
-      const { specialtyId, unitId, registryNumber, registryUf } = next;
-      await this.repository.saveProfile(tx, id, {
-        specialtyId,
-        unitId,
-        registryNumber,
-        registryUf,
-        council: council ?? current.council,
-      });
-      return { fields: Object.keys(changes) };
+      const row = await this.repository.profileRow(tx, id, true);
+      if (!row) throw notFound(doctorProfileNotFound);
+      const { specialtyIds, ...current } = row;
+      const list = specialties?.map(normalized);
+      const council = list ? await this.councilOf(tx, list, specialtyIds) : current.council;
+      const profile: DoctorProfileRow = { ...current, ...changes, council };
+      if (profile.unitId !== current.unitId && (await this.hasFutureAppointments(tx, id)))
+        throw conflictError(adminConflicts.futureAppointments);
+      const removed = list ? specialtyIds.filter((kept) => !list.some((item) => item.specialtyId === kept)) : [];
+      if (removed.length > 0 && (await this.repository.hasFutureAppointmentsIn(tx, id, removed, this.clock.now())))
+        throw conflictError(adminConflicts.specialtyInUse);
+      if (list) await this.repository.saveProfile(tx, id, profile, list);
+      else await this.repository.updateProfile(tx, id, profile);
+      return { fields: Object.keys(defined) };
     });
   }
 
@@ -255,16 +263,32 @@ export class AdminUserService {
     input: DoctorProfileInput,
     at = sameField,
   ): Promise<void> {
-    const council = await this.availableCouncil(tx, input.specialtyId, at);
+    const { specialties, ...place } = input;
+    const list = specialties.map(normalized);
+    const council = await this.councilOf(tx, list, [], at);
     await this.ensureUnitAvailable(tx, input.unitId, at);
-    await this.repository.saveProfile(tx, id, { ...input, council });
+    await this.repository.saveProfile(tx, id, { ...place, council }, list);
   }
 
-  private async availableCouncil(tx: Transaction, specialtyId: string, at = sameField): Promise<string> {
-    return (
-      (await this.repository.activeSpecialtyCouncil(tx, specialtyId)) ??
-      Promise.reject(unprocessableField(at(unavailable.specialty)))
-    );
+  private async councilOf(
+    tx: Transaction,
+    list: DoctorSpecialtyInput[],
+    current: string[],
+    at = sameField,
+  ): Promise<string> {
+    const ids = list.map(({ specialtyId }) => specialtyId);
+    const found = new Map((await this.repository.lockSpecialties(tx, ids)).map((row) => [row.id, row]));
+    const added = ids.filter((specialtyId) => !current.includes(specialtyId));
+    if (ids.some((specialtyId) => !found.has(specialtyId)) || added.some((specialtyId) => !found.get(specialtyId)?.isActive))
+      throw unprocessableField(at(unavailable.specialty));
+    const councils = new Set([...found.values()].map(({ council }) => council));
+    const [council] = councils;
+    if (councils.size !== 1 || !council) throw unprocessableField(at(unavailable.council));
+    if (added.length > 0) {
+      const limit = await this.repository.specialtyLimit(tx);
+      if (ids.length > limit) throw unprocessableField(at(specialtyLimit(limit)));
+    }
+    return council;
   }
 
   private async ensureUnitAvailable(tx: Transaction, unitId: string, at = sameField): Promise<void> {

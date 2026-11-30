@@ -38,11 +38,10 @@ import {
 
 const userMissing = notFoundResponse(userNotFound);
 const unavailableResponse = ({ code, field, message }: FieldConflict) =>
-  errorResponse('Especialidade ou unidade inativa ou inexistente (`SPECIALTY_UNAVAILABLE`, `UNIT_UNAVAILABLE`).', {
-    message,
-    code,
-    fields: { [field]: message },
-  });
+  errorResponse(
+    'Especialidade nova ou unidade inativa ou inexistente (`SPECIALTY_UNAVAILABLE`, `UNIT_UNAVAILABLE`), especialidades de conselhos diferentes (`SPECIALTY_COUNCIL_MISMATCH`) ou especialidade nova numa lista acima do limite da política (`SPECIALTY_LIMIT`).',
+    { message, code, fields: { [field]: message } },
+  );
 
 interface Operation extends Omit<OperationDoc, 'tag' | 'errors'> {
   notFound?: Message;
@@ -182,7 +181,7 @@ document({
   operationId: 'adminCreateDoctorProfile',
   summary: 'Tornar médico',
   description:
-    'Cria o perfil médico com especialidade, unidade e registro profissional, e concede o perfil de médico. O conselho vem da especialidade.',
+    'Cria o perfil médico com as especialidades (em ordem, a primeira é a principal, cada uma com RQE opcional), unidade e registro profissional, e concede o perfil de médico. O conselho vem das especialidades, que precisam ser todas do mesmo conselho, e a lista não pode passar de `maxDoctorSpecialties` da política.',
   params: idParams,
   body: doctorProfileInputSchema,
   conflict: conflictResponse(
@@ -201,13 +200,14 @@ document({
   operationId: 'adminUpdateDoctorProfile',
   summary: 'Alterar perfil médico',
   description:
-    'Altera só os campos enviados. Trocar especialidade ou unidade é recusado enquanto o médico tiver consultas futuras.',
+    'Altera só os campos enviados. `specialties` substitui a lista inteira, na ordem enviada (a primeira passa a ser a principal); especialidades que o médico já tem continuam valendo mesmo se desativadas no catálogo, e as novas precisam estar ativas. Acrescentar especialidade é recusado quando a lista fica acima de `maxDoctorSpecialties` (um médico que já está acima do limite pode reordenar ou remover, mas não ganhar novas). Remover uma especialidade com consultas futuras dele nela é recusado (`SPECIALTY_HAS_FUTURE_APPOINTMENTS`), e trocar a unidade é recusado enquanto houver consultas futuras.',
   params: idParams,
   body: updateDoctorProfileSchema,
   notFound: doctorProfileNotFound,
   conflict: conflictResponse(
     adminConflicts.registryTaken,
     adminConflicts.futureAppointments,
+    adminConflicts.specialtyInUse,
     adminConflicts.anonymized,
   ),
   unprocessable: unavailable.specialty,

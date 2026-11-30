@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, jsonb, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { publicCodePattern } from '../../lib/public-code.js';
 import { bookingKinds, bookings } from './bookings.js';
-import { isOneOf, timestamptz, uuidv7Id } from './columns.js';
+import { isOneOf, quotedList, timestamptz, uuidv7Id } from './columns.js';
 import { doctorProfiles } from './doctor-profiles.js';
 import { locales } from './locales.js';
 import { users } from './users.js';
@@ -23,9 +23,23 @@ export interface PrescriptionItem {
   quantity: string | null;
 }
 
-export interface PrescriptionPayload {
+export const prescriptionTypes = ['simple', 'antimicrobial', 'special_control'] as const;
+export type PrescriptionType = (typeof prescriptionTypes)[number];
+export const patientSexes = ['female', 'male'] as const;
+export type PatientSex = (typeof patientSexes)[number];
+export const PATIENT_AGE = { min: 0, max: 130 } as const;
+export const PATIENT_ADDRESS = { min: 5, max: 200 } as const;
+
+interface PrescriptionBase {
   items: PrescriptionItem[];
 }
+
+export type PrescriptionPayload = PrescriptionBase &
+  (
+    | { type: 'simple' }
+    | { type: 'antimicrobial'; patientAge: number; patientSex: PatientSex }
+    | { type: 'special_control'; patientAddress: string }
+  );
 
 export interface CertificatePayload {
   startDate: string;
@@ -43,8 +57,18 @@ export interface DeclarationPayload {
 
 export type ClinicalDocumentPayload = PrescriptionPayload | CertificatePayload | DeclarationPayload;
 
+const lacks = (...keys: string[]) => `not payload ?| array[${quotedList(keys)}]`;
+
+const prescriptionTypeShape = [
+  `case payload->>'type'`,
+  `when 'simple' then ${lacks('patientAge', 'patientSex', 'patientAddress')}`,
+  `when 'antimicrobial' then case when jsonb_typeof(payload->'patientAge') = 'number' then (payload->>'patientAge')::numeric between ${PATIENT_AGE.min} and ${PATIENT_AGE.max} and (payload->>'patientAge')::numeric % 1 = 0 else false end and coalesce(payload->>'patientSex' in (${quotedList(patientSexes)}), false) and ${lacks('patientAddress')}`,
+  `when 'special_control' then case when jsonb_typeof(payload->'patientAddress') = 'string' then char_length(payload->>'patientAddress') between ${PATIENT_ADDRESS.min} and ${PATIENT_ADDRESS.max} else false end and ${lacks('patientAge', 'patientSex')}`,
+  `else false end`,
+].join(' ');
+
 const payloadShape = [
-  `(kind = 'prescription' and case when jsonb_typeof(payload->'items') = 'array' then jsonb_array_length(payload->'items') between ${PRESCRIPTION_ITEMS.min} and ${PRESCRIPTION_ITEMS.max} else false end)`,
+  `(kind = 'prescription' and case when jsonb_typeof(payload->'items') = 'array' then jsonb_array_length(payload->'items') between ${PRESCRIPTION_ITEMS.min} and ${PRESCRIPTION_ITEMS.max} else false end and ${prescriptionTypeShape})`,
   `(kind = 'certificate' and payload->>'startDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and case when jsonb_typeof(payload->'days') = 'number' then (payload->>'days')::numeric between ${CERTIFICATE_DAYS.min} and ${CERTIFICATE_DAYS.max} and (payload->>'days')::numeric % 1 = 0 else false end and payload->'includeCid' in ('true', 'false') and jsonb_typeof(payload->'cid') = case when payload->'includeCid' = 'true' then 'string' else 'null' end)`,
   `(kind = 'attendance_declaration' and jsonb_typeof(payload->'startsAt') = 'string' and jsonb_typeof(payload->'endsAt') = 'string')`,
 ].join(' or ');

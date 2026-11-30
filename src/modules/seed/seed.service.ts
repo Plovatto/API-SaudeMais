@@ -228,7 +228,7 @@ export class SeedService {
 
   private async sampleLabClient(): Promise<string | undefined> {
     const client = await this.repository.integrationClient(SAMPLE_LAB);
-    if (!client) return (await this.lab.createClient({ name: SAMPLE_LAB }, systemActor)).id;
+    if (!client) return (await this.lab.createClient({ name: SAMPLE_LAB, scope: 'lab' }, systemActor)).id;
     if (!client.revokedAt && !client.createdBy) return client.id;
     logger.warn(
       { code: client.revokedAt ? 'SAMPLE_LAB_REVOKED' : 'SAMPLE_LAB_NOT_SYSTEM' },

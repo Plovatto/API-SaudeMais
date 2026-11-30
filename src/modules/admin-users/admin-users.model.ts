@@ -1,5 +1,7 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
+import { MAX_DOCTOR_SPECIALTIES } from '../../database/schema/catalog.js';
+import { RQE_PATTERN } from '../../database/schema/doctor-profiles.js';
 import { roles } from '../../database/schema/users.js';
 import { nullableRef } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
@@ -8,6 +10,7 @@ import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { uuidParam } from '../../lib/params.js';
 import { searchText } from '../../lib/search.js';
 import { readerName } from '../catalog/catalog.model.js';
+import { doctorSpecialtySchema } from '../doctors/doctors.model.js';
 import { email, maskedCpf, optionalPhone, personName, phoneChange, publicUserSchema } from '../users/user.model.js';
 
 const ufs = [
@@ -76,9 +79,49 @@ const registryUf = z
   .pipe(z.enum(ufs, localized({ pt: 'Informe a UF do registro.', en: 'Enter the registration state.' })))
   .openapi({ example: 'SP' });
 
+const rqe = z
+  .string()
+  .trim()
+  .regex(
+    new RegExp(RQE_PATTERN),
+    localized({
+      pt: 'Informe o RQE só com dígitos (até 6), sem zeros à esquerda.',
+      en: 'Enter the RQE with digits only (up to 6), without leading zeros.',
+    }),
+  )
+  .openapi({ description: 'Registro de Qualificação de Especialista; opcional.', example: '12345' });
+
+const doctorSpecialtyInputSchema = registry.register(
+  'DoctorSpecialtyInput',
+  z.strictObject({
+    specialtyId: uuidParam,
+    rqe: rqe.nullable().optional(),
+  }),
+);
+
+const specialtiesInput = z
+  .array(doctorSpecialtyInputSchema)
+  .min(1, localized({ pt: 'Informe ao menos uma especialidade.', en: 'Enter at least one specialty.' }))
+  .max(
+    MAX_DOCTOR_SPECIALTIES,
+    localized({
+      pt: `Informe no máximo ${MAX_DOCTOR_SPECIALTIES} especialidades.`,
+      en: `Enter at most ${MAX_DOCTOR_SPECIALTIES} specialties.`,
+    }),
+  )
+  .refine(
+    (items) => new Set(items.map(({ specialtyId }) => specialtyId)).size === items.length,
+    localized({ pt: 'Não repita a mesma especialidade.', en: 'Do not repeat the same specialty.' }),
+  )
+  .openapi({
+    description:
+      'Especialidades do médico, em ordem; a primeira é a principal. Todas precisam ser do mesmo conselho, e o total não pode passar de `maxDoctorSpecialties` da política quando a lista ganha uma especialidade nova.',
+    example: [{ specialtyId: '0190f6a1-0000-7000-8000-000000000001', rqe: '12345' }],
+  });
+
 export const doctorProfileInputSchema = registry.register(
   'DoctorProfileInput',
-  z.strictObject({ specialtyId: uuidParam, unitId: uuidParam, registryNumber, registryUf }),
+  z.strictObject({ specialties: specialtiesInput, unitId: uuidParam, registryNumber, registryUf }),
 );
 
 export const createUserSchema = registry.register(
@@ -97,7 +140,7 @@ export const createUserSchema = registry.register(
         example: 'doctor',
       }),
       doctorProfile: doctorProfileInputSchema.optional().openapi({
-        description: 'Especialidade, unidade e registro. Obrigatório quando `role` é `doctor`; proibido nos outros perfis.',
+        description: 'Especialidades, unidade e registro. Obrigatório quando `role` é `doctor`; proibido nos outros perfis.',
       }),
     })
     .superRefine(({ role, doctorProfile }, context) => {
@@ -108,8 +151,8 @@ export const createUserSchema = registry.register(
         message: translate(
           role === 'doctor'
             ? {
-                pt: 'Informe especialidade, unidade e registro do médico.',
-                en: "Enter the doctor's specialty, unit and registration.",
+                pt: 'Informe especialidades, unidade e registro do médico.',
+                en: "Enter the doctor's specialties, unit and registration.",
               }
             : {
                 pt: 'Envie o perfil médico só para o perfil de médico.',
@@ -125,7 +168,7 @@ export const createUserSchema = registry.register(
         phone: '(11) 98765-4321',
         role: 'doctor',
         doctorProfile: {
-          specialtyId: '0190f6a1-0000-7000-8000-000000000001',
+          specialties: [{ specialtyId: '0190f6a1-0000-7000-8000-000000000001', rqe: '12345' }],
           unitId: '0190f6a1-0000-7000-8000-000000000002',
           registryNumber: '123456',
           registryUf: 'SP',
@@ -148,7 +191,7 @@ export const updateDoctorProfileSchema = registry.register(
   'UpdateDoctorProfileInput',
   z
     .strictObject({
-      specialtyId: uuidParam.optional(),
+      specialties: specialtiesInput.optional(),
       unitId: uuidParam.optional(),
       registryNumber: registryNumber.optional(),
       registryUf: registryUf.optional(),
@@ -162,8 +205,9 @@ export const updateDoctorProfileSchema = registry.register(
 const doctorProfileSchema = registry.register(
   'DoctorProfile',
   z.object({
-    specialtyId: z.uuid(),
-    specialtyName: readerName('Cardiologia'),
+    specialties: z
+      .array(doctorSpecialtySchema)
+      .openapi({ description: 'Todas as especialidades do médico, em ordem; a primeira é a principal.' }),
     council: z.string().openapi({ example: 'CRM' }),
     unitId: z.uuid(),
     unitName: readerName('Unidade Central'),
@@ -185,6 +229,10 @@ const adminUserSchema = registry.register(
           'Quando a pessoa excluiu a própria conta. Conta excluída fica desativada para sempre, com nome e e-mail substituídos, e não pode ser reativada nem alterada.',
       }),
     createdAt: z.iso.datetime(),
+    exceedsSpecialtyLimit: z.boolean().openapi({
+      description:
+        'Verdadeiro quando o médico tem mais especialidades que o limite atual da política (o limite foi reduzido depois); ele mantém as que tem, mas não pode ganhar novas.',
+    }),
   }),
 );
 

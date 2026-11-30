@@ -1,7 +1,8 @@
-import { and, asc, eq, ilike, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
-import { specialties, units } from '../../database/schema/catalog.js';
-import { doctorProfiles } from '../../database/schema/doctor-profiles.js';
+import { bookings } from '../../database/schema/bookings.js';
+import { settings, specialties, units } from '../../database/schema/catalog.js';
+import { doctorProfiles, doctorSpecialties } from '../../database/schema/doctor-profiles.js';
 import { sessions } from '../../database/schema/sessions.js';
 import { userRoles, users, type Role } from '../../database/schema/users.js';
 import { recordAudit, type AuditEntry } from '../../lib/audit.js';
@@ -10,8 +11,15 @@ import type { Locale } from '../../lib/locale.js';
 import { pageOf, type Page } from '../../lib/pagination.js';
 import { likePattern, unaccentMatch } from '../../lib/search.js';
 import { isoOrNull } from '../../lib/time.js';
-import { futureBookingCounts } from '../bookings/bookings.repository.js';
+import { futureBookingCounts, hasActiveFuture } from '../bookings/bookings.repository.js';
 import { catalogName } from '../catalog/catalog.names.js';
+import {
+  saveDoctorProfile,
+  specialtiesOf,
+  specialtyIdsOf,
+  type DoctorProfileRow,
+  type DoctorSpecialtyInput,
+} from '../doctors/doctor-specialties.js';
 import { hasOnlyRole, hasRole, publicUserColumns } from '../users/user.repository.js';
 import type { AdminUser, AdminUserDetail, DoctorProfile, UsersQuery } from './admin-users.model.js';
 
@@ -23,9 +31,11 @@ const adminUserColumns = {
   deactivatedAt: users.deactivatedAt,
   anonymizedAt: users.anonymizedAt,
   createdAt: users.createdAt,
+  exceedsSpecialtyLimit: sql<boolean>`(${hasRole('doctor')} and (select count(*) from ${doctorSpecialties} where ${doctorSpecialties.doctorId} = ${users.id}) > (select ${settings.maxDoctorSpecialties} from ${settings}))`,
 };
 
-type AdminUserRow = Omit<AdminUser, 'deactivatedAt' | 'anonymizedAt' | 'createdAt'> & {
+type AdminUserRow = Omit<AdminUser, 'deactivatedAt' | 'anonymizedAt' | 'createdAt' | 'exceedsSpecialtyLimit'> & {
+  exceedsSpecialtyLimit: boolean | null;
   deactivatedAt: Date | null;
   anonymizedAt: Date | null;
   createdAt: Date;
@@ -39,18 +49,21 @@ export interface LockedUser {
   anonymizedAt: Date | null;
 }
 
-interface ProfileRow {
-  specialtyId: string;
-  council: string;
-  unitId: string;
-  registryNumber: string;
-  registryUf: string;
+interface ProfileRow extends DoctorProfileRow {
+  specialtyIds: string[];
 }
 
-function toAdminUser({ cpf, deactivatedAt, anonymizedAt, createdAt, ...row }: AdminUserRow): AdminUser {
+export interface ListedSpecialty {
+  id: string;
+  council: string;
+  isActive: boolean;
+}
+
+function toAdminUser({ cpf, deactivatedAt, anonymizedAt, createdAt, exceedsSpecialtyLimit, ...row }: AdminUserRow): AdminUser {
   return {
     ...row,
     cpf: maskedCpfOrNull(cpf),
+    exceedsSpecialtyLimit: exceedsSpecialtyLimit === true,
     deactivatedAt: isoOrNull(deactivatedAt),
     anonymizedAt: isoOrNull(anonymizedAt),
     createdAt: createdAt.toISOString(),
@@ -141,13 +154,23 @@ export class AdminUserRepository {
     await tx.delete(userRoles).where(and(eq(userRoles.userId, id), eq(userRoles.role, role)));
   }
 
-  async activeSpecialtyCouncil(tx: Transaction, id: string): Promise<string | undefined> {
-    const [row] = await tx
-      .select({ council: specialties.council })
+  lockSpecialties(tx: Transaction, ids: string[]): Promise<ListedSpecialty[]> {
+    return tx
+      .select({ id: specialties.id, council: specialties.council, isActive: specialties.isActive })
       .from(specialties)
-      .where(and(eq(specialties.id, id), eq(specialties.isActive, true)))
+      .where(inArray(specialties.id, ids))
+      .orderBy(asc(specialties.id))
       .for('share');
-    return row?.council;
+  }
+
+  async specialtyLimit(tx: Transaction): Promise<number> {
+    const [row] = await tx.select({ limit: settings.maxDoctorSpecialties }).from(settings).for('share');
+    if (!row) throw new Error('Settings row is missing');
+    return row.limit;
+  }
+
+  hasFutureAppointmentsIn(tx: Transaction, doctorId: string, specialtyIds: string[], now: Date): Promise<boolean> {
+    return hasActiveFuture(tx, and(eq(bookings.doctorId, doctorId), inArray(bookings.specialtyId, specialtyIds)), now);
   }
 
   async unitIsActive(tx: Transaction, id: string): Promise<boolean> {
@@ -162,7 +185,6 @@ export class AdminUserRepository {
   async profileRow(tx: Transaction, userId: string, lock = false): Promise<ProfileRow | undefined> {
     const query = tx
       .select({
-        specialtyId: doctorProfiles.specialtyId,
         council: doctorProfiles.council,
         unitId: doctorProfiles.unitId,
         registryNumber: doctorProfiles.registryNumber,
@@ -171,14 +193,16 @@ export class AdminUserRepository {
       .from(doctorProfiles)
       .where(eq(doctorProfiles.userId, userId));
     const [row] = await (lock ? query.for('no key update') : query);
-    return row;
+    if (!row) return undefined;
+    return { ...row, specialtyIds: await specialtyIdsOf(tx, userId) };
   }
 
-  async saveProfile(tx: Transaction, userId: string, profile: ProfileRow) {
-    await tx
-      .insert(doctorProfiles)
-      .values({ userId, ...profile })
-      .onConflictDoUpdate({ target: doctorProfiles.userId, set: profile });
+  saveProfile(tx: Transaction, userId: string, profile: DoctorProfileRow, list: DoctorSpecialtyInput[]) {
+    return saveDoctorProfile(tx, userId, profile, list);
+  }
+
+  async updateProfile(tx: Transaction, userId: string, { unitId, registryNumber, registryUf }: DoctorProfileRow) {
+    await tx.update(doctorProfiles).set({ unitId, registryNumber, registryUf }).where(eq(doctorProfiles.userId, userId));
   }
 
   futureBookingCounts(userId: string, now: Date, db: Pick<Database, 'select'> = this.db) {
@@ -196,8 +220,6 @@ export class AdminUserRepository {
   ): Promise<DoctorProfile | undefined> {
     const [row] = await db
       .select({
-        specialtyId: doctorProfiles.specialtyId,
-        specialtyName: catalogName('specialty', locale),
         council: doctorProfiles.council,
         unitId: doctorProfiles.unitId,
         unitName: catalogName('unit', locale),
@@ -205,9 +227,10 @@ export class AdminUserRepository {
         registryUf: doctorProfiles.registryUf,
       })
       .from(doctorProfiles)
-      .innerJoin(specialties, eq(specialties.id, doctorProfiles.specialtyId))
       .innerJoin(units, eq(units.id, doctorProfiles.unitId))
       .where(eq(doctorProfiles.userId, userId));
-    return row;
+    if (!row) return undefined;
+    const listed = await specialtiesOf(db, [userId], locale);
+    return { ...row, specialties: listed.get(userId) ?? [] };
   }
 }

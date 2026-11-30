@@ -105,7 +105,10 @@ describe('machine translations of the catalog', () => {
   it('shows machine names in joins such as the doctors list', async () => {
     const specialty = await createSpecialty('Medicina Esportiva');
     const { doctor } = await createDoctor(context, 'esporte.maquina@email.com', 'Dr. Paulo Esporte', '880001');
-    await context.db.execute(sql`update doctor_profiles set specialty_id = ${specialty.id} where user_id = ${doctor.id}`);
+    await context.db.execute(sql`
+      with listed as (update doctor_specialties set specialty_id = ${specialty.id} where doctor_id = ${doctor.id})
+      update doctor_profiles set specialty_id = ${specialty.id} where user_id = ${doctor.id}
+    `);
 
     const page = await doctorsInEnglish({ search: 'Paulo Esporte' });
 
