@@ -6,7 +6,7 @@ import { createDb } from '@/database/pg-client.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
 import { registerSchema } from '@/modules/users/user.model.js';
 import { createSessionToken } from '@/modules/users/user.token.js';
-import { registerAndVerify, registration } from '../test/support/users.js';
+import { cpfFor, registerAndVerify, registration } from '../test/support/users.js';
 import { createCleanPool } from './support/pg-test-pool.js';
 
 describe('users on PostgreSQL', () => {
@@ -43,9 +43,9 @@ describe('users on PostgreSQL', () => {
     ];
     for (const { tokenHash, locale } of links) {
       await pool.query(
-        `insert into pending_sign_ups (email, full_name, password_hash, terms_version, token_hash, locale, expires_at)
-         values ('diana@email.com', 'Diana Prado', 'x', '2026-11-13', $1, $2, now() + interval '1 day')`,
-        [tokenHash, locale],
+        `insert into pending_sign_ups (email, full_name, password_hash, terms_version, token_hash, locale, expires_at, cpf, sex, birth_date)
+         values ('diana@email.com', 'Diana Prado', 'x', '2026-11-13', $1, $2, now() + interval '1 day', $3, 'female', '1990-01-01')`,
+        [tokenHash, locale, cpfFor('diana@email.com')],
       );
     }
 
@@ -68,9 +68,9 @@ describe('users on PostgreSQL', () => {
     const links = [createSessionToken(), createSessionToken()];
     for (const { tokenHash } of links) {
       await pool.query(
-        `insert into pending_sign_ups (email, full_name, password_hash, terms_version, token_hash, expires_at)
-         values ('bruna@email.com', 'Bruna Lima', 'x', '2026-11-13', $1, now() + interval '1 day')`,
-        [tokenHash],
+        `insert into pending_sign_ups (email, full_name, password_hash, terms_version, token_hash, expires_at, cpf, sex, birth_date)
+         values ('bruna@email.com', 'Bruna Lima', 'x', '2026-11-13', $1, now() + interval '1 day', $2, 'female', '1990-01-01')`,
+        [tokenHash, cpfFor('bruna@email.com')],
       );
     }
 

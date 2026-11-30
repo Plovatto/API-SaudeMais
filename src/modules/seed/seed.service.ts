@@ -18,6 +18,7 @@ import {
   EXAMPLE_DOCTOR_PROFILE,
   EXAMPLE_MULTI,
   EXAMPLE_MULTI_ID,
+  EXAMPLE_MULTI_IDENTITY,
   EXAMPLE_MULTI_PROFILE,
   EXAMPLE_MULTI_ROLES,
   EXAMPLE_PATIENT,
@@ -94,6 +95,10 @@ export class SeedService {
     try {
       await this.restoreExample(warnings);
     } catch (error) {
+      if (isUniqueViolation(error, 'users_cpf_key')) {
+        warnings.push('Example account not restored: its CPF belongs to another account');
+        return warnings;
+      }
       if (!isUniqueViolation(error, 'users_email_key')) throw error;
       warnings.push('Example account not restored: its e-mail belongs to another account');
     }
@@ -113,7 +118,9 @@ export class SeedService {
       state.fullName === EXAMPLE_MULTI.fullName &&
       state.email.toLowerCase() === EXAMPLE_MULTI.email &&
       state.phone === null &&
-      state.birthDate === null &&
+      state.birthDate === EXAMPLE_MULTI_IDENTITY.birthDate &&
+      state.cpf === EXAMPLE_MULTI_IDENTITY.cpf &&
+      state.sex === EXAMPLE_MULTI_IDENTITY.sex &&
       state.locale === null &&
       state.deactivatedAt === null &&
       state.roles.join() === roles.join() &&
@@ -137,6 +144,7 @@ export class SeedService {
         unitId: unit.id,
         registryNumber: EXAMPLE_MULTI_PROFILE.registryNumber,
         registryUf: EXAMPLE_MULTI_PROFILE.registryUf,
+        identity: EXAMPLE_MULTI_IDENTITY,
       },
       this.clock.now(),
     );
@@ -164,7 +172,10 @@ export class SeedService {
   }
 
   private async createAccount(account: SeedAccount): Promise<string | undefined> {
-    if (await this.repository.userIdByEmail(account.email)) return undefined;
+    if (await this.repository.userIdByEmail(account.email)) {
+      if (account.identity) await this.repository.completeIdentity(account.email, account.identity);
+      return undefined;
+    }
     if (!(await this.users.ensureAccount(account))) return undefined;
     return this.repository.userIdByEmail(account.email);
   }

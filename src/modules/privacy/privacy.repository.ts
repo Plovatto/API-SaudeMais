@@ -61,6 +61,8 @@ export class PrivacyRepository {
         email: anonymizedEmail,
         phone: null,
         birthDate: null,
+        cpf: null,
+        sex: null,
         locale: null,
         passwordHash,
         passwordChangedAt: now,

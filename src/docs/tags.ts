@@ -49,7 +49,7 @@ export const tags = {
   documents: {
     name: 'Documentos',
     description:
-      'Conferência pública de receitas, atestados e declarações pelo código de verificação impresso no PDF. Não exige login nem devolve dados do paciente.',
+      'Conferência pública de receitas, atestados e declarações pelo código de verificação impresso no PDF. Não exige login e, do paciente, devolve só o CPF mascarado.',
   },
 } as const;
 

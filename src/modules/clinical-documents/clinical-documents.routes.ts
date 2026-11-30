@@ -149,7 +149,7 @@ documentOperation({
   tag: tags.documents.name,
   summary: 'Conferir um documento pelo código',
   description:
-    'Confere o código de verificação impresso em uma receita, atestado ou declaração. Não exige login e responde só se o documento é válido ou foi revogado, o tipo, o dia da emissão, o médico com conselho, registro e UF e a assinatura digital: a API recalcula o resumo SHA-256 do documento e confere a assinatura e o certificado da AC a cada consulta, então qualquer alteração aparece como `invalid` com `intact` falso. Nunca traz dados do paciente nem o conteúdo. Código inexistente responde 404. O código aceita letras minúsculas. Limite: 10 consultas por minuto e 100 por dia por IP.',
+    'Confere o código de verificação impresso em uma receita, atestado ou declaração. Não exige login e responde só se o documento é válido ou foi revogado, o tipo, o dia da emissão, o médico com conselho, registro e UF, o CPF do paciente mascarado e a assinatura digital: a API recalcula o resumo SHA-256 do documento e confere a assinatura e o certificado da AC a cada consulta, então qualquer alteração aparece como `invalid` com `intact` falso. Nunca traz o nome, o CPF completo nem outros dados do paciente, nem o conteúdo. Código inexistente responde 404. O código aceita letras minúsculas. Limite: 10 consultas por minuto e 100 por dia por IP.',
   auth: publicSecurity,
   params: codeParams,
   success: { status: 200, description: 'Situação do documento.', schema: documentVerificationSchema },

@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, unique } from 'drizzle-orm/pg-core';
-import { citext, isE164, isOneOf, timestamptz, uuidv7Id } from './columns.js';
+import { check, date, index, pgTable, text, unique } from 'drizzle-orm/pg-core';
+import { citext, isCpf, isE164, isOneOf, timestamptz, uuidv7Id } from './columns.js';
 import { DEFAULT_LOCALE, locales } from './locales.js';
+import { isBirthDate, sexes } from './users.js';
 
 export const signUpMailKinds = ['confirmation', 'notice'] as const;
 export type SignUpMailKind = (typeof signUpMailKinds)[number];
@@ -13,6 +14,9 @@ export const pendingSignUps = pgTable(
     email: citext('email').notNull(),
     fullName: text('full_name').notNull(),
     phone: text('phone'),
+    cpf: text('cpf').notNull(),
+    sex: text('sex', { enum: sexes }).notNull(),
+    birthDate: date('birth_date', { mode: 'string' }).notNull(),
     passwordHash: text('password_hash').notNull(),
     termsVersion: text('terms_version').notNull(),
     locale: text('locale', { enum: locales }).notNull().default(DEFAULT_LOCALE),
@@ -27,6 +31,9 @@ export const pendingSignUps = pgTable(
     check('pending_sign_ups_full_name_check', sql`char_length(full_name) between 2 and 120`),
     check('pending_sign_ups_email_check', sql`char_length(email) between 3 and 254`),
     check('pending_sign_ups_phone_check', isE164('phone')),
+    check('pending_sign_ups_cpf_check', isCpf('cpf')),
+    check('pending_sign_ups_sex_check', isOneOf('sex', sexes)),
+    check('pending_sign_ups_birth_date_check', isBirthDate('birth_date')),
     check('pending_sign_ups_password_hash_check', sql`char_length(password_hash) between 1 and 512`),
     check('pending_sign_ups_terms_version_check', sql`char_length(terms_version) between 1 and 20`),
     check('pending_sign_ups_token_hash_check', sql`token_hash ~ '^[0-9a-f]{64}$'`),

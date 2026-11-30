@@ -5,7 +5,7 @@ import { runMigrations } from '@/database/migrate.js';
 import { createDb } from '@/database/pg-client.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
 import { createSessionToken } from '@/modules/users/user.token.js';
-import { as, registerAndVerify } from '../test/support/users.js';
+import { as, cpfFor, registerAndVerify } from '../test/support/users.js';
 import { createCleanPool } from './support/pg-test-pool.js';
 
 const ADMIN = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
@@ -103,9 +103,9 @@ describe('admins on PostgreSQL', () => {
     const admin = await session(ADMIN);
     const { token, tokenHash } = createSessionToken();
     await pool.query(
-      `insert into pending_sign_ups (email, full_name, password_hash, terms_version, token_hash, expires_at)
-       values ('disputa@email.com', 'Pessoa Pendente', 'x', '2026-11-13', $1, now() + interval '1 day')`,
-      [tokenHash],
+      `insert into pending_sign_ups (email, full_name, password_hash, terms_version, token_hash, expires_at, cpf, sex, birth_date)
+       values ('disputa@email.com', 'Pessoa Pendente', 'x', '2026-11-13', $1, now() + interval '1 day', $2, 'female', '1990-01-01')`,
+      [tokenHash, cpfFor('disputa@email.com')],
     );
 
     const [confirmed, created] = await Promise.all([

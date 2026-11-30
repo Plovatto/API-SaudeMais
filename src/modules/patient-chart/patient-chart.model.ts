@@ -2,6 +2,7 @@ import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { bookingStatuses } from '../../database/schema/bookings.js';
 import { clinicalDocumentKinds } from '../../database/schema/clinical-documents.js';
+import { sexes } from '../../database/schema/users.js';
 import { countSchema, nullableRef } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
 import {
@@ -12,6 +13,7 @@ import {
   person,
 } from '../appointments/appointments.model.js';
 import { readerExamType, readerName } from '../catalog/catalog.model.js';
+import { maskedCpf } from '../users/user.model.js';
 import { freeNote, requestStatus } from '../visit-records/visit-records.model.js';
 import { bloodPressureSchema, weightSchema } from '../patient-bookings/patient-bookings.model.js';
 
@@ -70,6 +72,11 @@ export const patientSummarySchema = registry.register(
         description: 'Idade em anos completos hoje, no fuso de São Paulo; nula sem data de nascimento.',
         example: 35,
       }),
+      sex: z.enum(sexes).nullable().openapi({
+        description: 'Sexo clínico: `female`, `male` ou `intersex`; nulo enquanto o paciente não informou.',
+        example: 'female',
+      }),
+      cpf: maskedCpf,
       phone: z.string().nullable().openapi({ example: '+5511987654321' }),
       email: z.string().openapi({ example: 'ana.silva@email.com' }),
     }),

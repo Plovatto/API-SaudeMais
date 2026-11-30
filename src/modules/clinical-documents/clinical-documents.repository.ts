@@ -57,6 +57,7 @@ export interface SignedFacts {
 export interface PrintableDocument extends SignedFacts {
   document: ClinicalDocument;
   patientName: string;
+  patientCpf: string | null;
   specialty: string;
   rqe: string | null;
   unit: { name: string; address: string };
@@ -218,6 +219,7 @@ export class ClinicalDocumentsRepository {
         {
           ...signedColumns,
           patientName: users.fullName,
+          patientCpf: users.cpf,
           specialty: specialty.name,
           rqe: doctorSpecialties.rqe,
           unit: { name: unit.name, address: unit.address },
@@ -235,7 +237,7 @@ export class ClinicalDocumentsRepository {
         )
         .innerJoin(units, eq(units.id, bookings.unitId));
       if (!row) return undefined;
-      const { patientName, specialty: specialtyName, rqe, unit: place, ...signed } = row;
+      const { patientName, patientCpf, specialty: specialtyName, rqe, unit: place, ...signed } = row;
       const { document, facts, record } = signedViewOf(signed);
       await recordAudit(tx, {
         ...actor,
@@ -244,7 +246,7 @@ export class ClinicalDocumentsRepository {
         entityId: document.id,
         metadata: { bookingId: document.bookingId, kind: document.kind },
       });
-      return { document, facts, record, patientName, specialty: specialtyName, rqe, unit: place };
+      return { document, facts, record, patientName, patientCpf, specialty: specialtyName, rqe, unit: place };
     });
   }
 
@@ -255,9 +257,11 @@ export class ClinicalDocumentsRepository {
         issuedAt: clinicalDocuments.issuedAt,
         revokedAt: clinicalDocuments.revokedAt,
         doctor: documentColumns.doctor,
+        patientCpf: users.cpf,
         ...signedColumns,
       })
       .from(clinicalDocuments)
+      .innerJoin(users, eq(users.id, clinicalDocuments.patientId))
       .leftJoin(documentSignatures, eq(documentSignatures.documentId, clinicalDocuments.id))
       .innerJoin(doctorUsers, eq(doctorUsers.id, clinicalDocuments.doctorId))
       .innerJoin(doctorProfiles, eq(doctorProfiles.userId, clinicalDocuments.doctorId))

@@ -13,6 +13,8 @@ export const accountDataExport: DataExportSection = {
         email: users.email,
         phone: users.phone,
         birthDate: users.birthDate,
+        cpf: users.cpf,
+        sex: users.sex,
         locale: users.locale,
         createdAt: users.createdAt,
         passwordChangedAt: users.passwordChangedAt,

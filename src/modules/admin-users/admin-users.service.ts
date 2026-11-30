@@ -13,7 +13,6 @@ import type { BookingSide } from '../bookings/bookings.repository.js';
 import type { DoctorProfileRow, DoctorSpecialtyInput } from '../doctors/doctor-specialties.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
 import type { PasswordResetService } from '../password-reset/password-reset.service.js';
-import type { UpdateProfileInput } from '../users/user.model.js';
 import { unusablePasswordHash } from '../users/user.password.js';
 import type { UserService } from '../users/user.service.js';
 import type { SessionCache } from '../users/user.session-cache.js';
@@ -31,6 +30,7 @@ import type {
   DeactivationImpact,
   DoctorProfileInput,
   UpdateDoctorProfileInput,
+  UpdateUserInput,
   UsersQuery,
 } from './admin-users.model.js';
 import type { AdminUserRepository, LockedUser } from './admin-users.repository.js';
@@ -100,7 +100,7 @@ export class AdminUserService {
     return this.repository.futureBookingCounts(id, this.clock.now());
   }
 
-  update(actor: Actor, id: string, { fullName, phone }: UpdateProfileInput) {
+  update(actor: Actor, id: string, { fullName, phone }: UpdateUserInput) {
     return this.change(actor, id, 'user.updated', async (tx) => {
       const changes = definedFields({ fullName, phone });
       await this.repository.updateUser(tx, id, changes);

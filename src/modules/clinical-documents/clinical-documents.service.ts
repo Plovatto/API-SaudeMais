@@ -3,6 +3,7 @@ import { runAfterCommit } from '../../database/pg-client.js';
 import type { ClinicalDocumentPayload } from '../../database/schema/clinical-documents.js';
 import { signableDocumentKinds } from '../../database/schema/document-signatures.js';
 import { conflictError, invalidData, notFound } from '../../lib/app-error.js';
+import { maskedCpfOrNull } from '../../lib/cpf.js';
 import type { Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
 import type { Locale } from '../../lib/locale.js';
@@ -160,12 +161,13 @@ export class ClinicalDocumentsService {
   async verify(code: string): Promise<DocumentVerification> {
     const document = await this.repository.verification(code);
     if (!document) throw notFound(documentNotFound);
-    const { kind, issuedAt, revokedAt, doctor, facts, record } = document;
+    const { kind, issuedAt, revokedAt, doctor, patientCpf, facts, record } = document;
     return {
       status: revokedAt ? 'revoked' : 'valid',
       kind,
       issuedOn: civilDateIn(CLINIC_TIME_ZONE, issuedAt),
       doctor,
+      patientCpf: maskedCpfOrNull(patientCpf),
       signature: this.verifier.check(record, facts),
     };
   }

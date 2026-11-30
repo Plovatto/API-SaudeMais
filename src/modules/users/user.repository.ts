@@ -3,7 +3,7 @@ import { runAfterCommit, type AfterCommit, type Database, type Transaction } fro
 import { sessions } from '../../database/schema/sessions.js';
 import { pendingSignUps } from '../../database/schema/sign-ups.js';
 import type { Locale } from '../../database/schema/locales.js';
-import { termsAcceptances, userRoles, users, type Role } from '../../database/schema/users.js';
+import { termsAcceptances, userRoles, users, type Role, type Sex } from '../../database/schema/users.js';
 import { translate } from '../../lib/messages.js';
 import { isoOrNull } from '../../lib/time.js';
 import { deletedAccountName } from './user.messages.js';
@@ -38,6 +38,8 @@ export function hasOnlyRole(role: Role): SQL<boolean> {
   return sql<boolean>`${hasRole(role)} and not exists (select 1 from ${userRoles} where ${userRoles.userId} = ${users.id} and ${userRoles.role} <> ${role})`;
 }
 
+export const identityComplete = sql<boolean>`(${users.cpf} is not null and ${users.sex} is not null and ${users.birthDate} is not null)`;
+
 const EMAIL_LOCK = 727_006;
 
 export async function lockEmail(tx: Transaction, email: string): Promise<void> {
@@ -65,6 +67,20 @@ export async function applyNewPassword(
     .where(and(eq(sessions.userId, userId), keepSessionId ? ne(sessions.id, keepSessionId) : undefined));
 }
 
+export interface PatientIdentity {
+  cpf: string;
+  sex: Sex;
+  birthDate: string;
+}
+
+export interface ProfileChanges {
+  fullName?: string;
+  phone?: string | null;
+  birthDate?: string;
+  sex?: Sex;
+  locale?: Locale;
+}
+
 export interface NewUser {
   fullName: string;
   email: string;
@@ -74,15 +90,19 @@ export interface NewUser {
   termsVersion: string | null;
   locale?: Locale | undefined;
   grantedBy?: string | undefined;
+  identity?: PatientIdentity | undefined;
   now: Date;
 }
 
 export async function insertAccount(
   tx: Transaction,
-  { fullName, email, phone, passwordHash, roles, termsVersion, locale, grantedBy, now }: NewUser,
+  { fullName, email, phone, passwordHash, roles, termsVersion, locale, grantedBy, identity, now }: NewUser,
 ): Promise<PublicUser> {
   await tx.delete(pendingSignUps).where(eq(pendingSignUps.email, email));
-  const [row] = await tx.insert(users).values({ fullName, email, phone, passwordHash, locale }).returning(userColumns);
+  const [row] = await tx
+    .insert(users)
+    .values({ fullName, email, phone, passwordHash, locale, ...identity })
+    .returning(userColumns);
   if (!row) throw new Error('User insert returned no row');
   await tx.insert(userRoles).values(roles.map((role) => ({ userId: row.id, role, grantedBy, grantedAt: now })));
   if (termsVersion) await tx.insert(termsAcceptances).values({ userId: row.id, termsVersion, acceptedAt: now });
@@ -163,7 +183,14 @@ export class UserRepository {
 
   async findProfile(id: string): Promise<Profile | undefined> {
     const [row] = await this.db
-      .select({ ...publicUserColumns, birthDate: users.birthDate, passwordChangedAt: users.passwordChangedAt })
+      .select({
+        ...publicUserColumns,
+        birthDate: users.birthDate,
+        cpf: users.cpf,
+        sex: users.sex,
+        identityComplete,
+        passwordChangedAt: users.passwordChangedAt,
+      })
       .from(users)
       .where(eq(users.id, id));
     return row && { ...row, passwordChangedAt: isoOrNull(row.passwordChangedAt) };
@@ -174,11 +201,13 @@ export class UserRepository {
     return user?.passwordHash;
   }
 
-  async updateProfile(
-    id: string,
-    changes: { fullName?: string; phone?: string | null; birthDate?: string | null; locale?: Locale },
-  ): Promise<void> {
-    await this.db.update(users).set(changes).where(eq(users.id, id));
+  async updateProfile(id: string, changes: ProfileChanges, cpf?: string): Promise<boolean> {
+    const updated = await this.db
+      .update(users)
+      .set({ ...changes, ...(cpf !== undefined && { cpf }) })
+      .where(and(eq(users.id, id), cpf === undefined ? undefined : or(isNull(users.cpf), eq(users.cpf, cpf))))
+      .returning({ id: users.id });
+    return updated.length > 0;
   }
 
   replacePassword(id: string, passwordHash: string, keepSessionId: string, now: Date): Promise<void> {
