@@ -79,8 +79,8 @@ export async function upcomingBooking(
   return booking;
 }
 
-export async function doctorById({ doctors }: Pick<HelpServices, 'doctors'>, doctorId: string) {
-  const [doctor] = (await doctors.page({ id: doctorId, page: 1, pageSize: 1 })).items;
+export async function doctorById({ doctors }: Pick<HelpServices, 'doctors'>, doctorId: string, patientId: string) {
+  const [doctor] = (await doctors.page({ id: doctorId, page: 1, pageSize: 1 }, patientId)).items;
   return doctor ?? null;
 }
 

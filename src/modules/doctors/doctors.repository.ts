@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, isNull, lt, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, isNull, lt, type SQL } from 'drizzle-orm';
 import type { PgSelect } from 'drizzle-orm/pg-core';
 import { readSnapshot, type Database } from '../../database/pg-client.js';
 import { bookings, isActiveFuture } from '../../database/schema/bookings.js';
@@ -11,7 +11,7 @@ import { pageOf, type Page } from '../../lib/pagination.js';
 import { unaccentMatch } from '../../lib/search.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
 import type { SlotRequest } from '../../lib/time-slots.js';
-import { placeColumns } from '../bookings/bookings.repository.js';
+import { completedVisitsOf, placeColumns } from '../bookings/bookings.repository.js';
 import { blockedDatesFrom, hoursOf } from '../doctor-schedule/doctor-schedule.repository.js';
 import { closedDatesFrom, type DayPeriod } from '../unit-closures/unit-closures.availability.js';
 import { hasRole } from '../users/user.repository.js';
@@ -53,7 +53,11 @@ export const bookable = and(
 export class DoctorsRepository {
   constructor(private readonly db: Database) {}
 
-  async page({ specialtyId, id, search, page, pageSize }: DoctorsQuery, locale: Locale): Promise<Page<Doctor>> {
+  async page(
+    { specialtyId, id, search, page, pageSize }: DoctorsQuery,
+    locale: Locale,
+    patientId: string,
+  ): Promise<Page<Doctor>> {
     const where = and(
       bookable,
       specialtyId ? practicesActive(users.id, specialtyId) : undefined,
@@ -68,21 +72,29 @@ export class DoctorsRepository {
       const [row] = await joinProfile(this.db.select({ total: count() }).from(users).$dynamic()).where(where);
       return row?.total ?? 0;
     });
-    const listed = await specialtiesOf(
-      this.db,
-      result.items.map((doctor) => doctor.id),
-      locale,
-      true,
-    );
+    const ids = result.items.map((doctor) => doctor.id);
+    const [listed, seen] = await Promise.all([
+      specialtiesOf(this.db, ids, locale, true),
+      this.seenBy(patientId, ids),
+    ]);
     return {
       ...result,
       items: result.items.map((doctor) => {
         const active = listed.get(doctor.id) ?? [];
         const [primary] = active;
         const specialty = primary ? { id: primary.id, name: primary.name, council: primary.council } : doctor.specialty;
-        return { ...doctor, specialty, specialties: active };
+        return { ...doctor, specialty, specialties: active, seenBefore: seen.has(doctor.id) };
       }),
     };
+  }
+
+  private async seenBy(patientId: string, doctorIds: string[]): Promise<Set<string>> {
+    if (doctorIds.length === 0) return new Set();
+    const rows = await this.db
+      .selectDistinct({ doctorId: bookings.doctorId })
+      .from(bookings)
+      .where(and(completedVisitsOf(patientId), inArray(bookings.doctorId, doctorIds)));
+    return new Set(rows.flatMap(({ doctorId }) => (doctorId ? [doctorId] : [])));
   }
 
   bookingContext(

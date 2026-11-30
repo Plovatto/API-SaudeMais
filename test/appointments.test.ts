@@ -12,8 +12,9 @@ import {
   type Availability,
   type Clinic,
   type Doctor,
+  type DoctorPage,
 } from './support/doctors.js';
-import { anyText, as, createAdmin, HOUR, login, signUp, START } from './support/users.js';
+import { anyText, as, createAdmin, createPatient, HOUR, login, signUp, START } from './support/users.js';
 
 interface Appointment {
   id: string;
@@ -187,13 +188,36 @@ describe('POST /api/appointments', () => {
     const patient = await signUp(context.app, 'conflito@email.com');
     await book(patient, appointment(carlos, slot('2026-11-26', '11:30'))).expect(201);
 
-    const response = await book(patient, appointment(ana, slot('2026-11-26', '11:40'), { visitType: 'follow_up' }));
+    const response = await book(patient, appointment(ana, slot('2026-11-26', '11:40'), { visitType: 'routine' }));
 
     expect(response.status).toBe(409);
     expect(response.body).toMatchObject({
       code: 'PATIENT_CONFLICT',
       fields: { startsAt: anyText },
     });
+  });
+
+  it('books a follow-up only with a doctor the patient has already seen', async () => {
+    const patient = await createPatient(context, 'retorno@email.com');
+    const seenBefore = async (doctor: Doctor) => {
+      const listed = await request(context.app).get('/api/doctors').query({ id: doctor.id }).set(as(patient)).expect(200);
+      return (listed.body as DoctorPage).items[0]?.seenBefore;
+    };
+
+    const refused = await book(patient, appointment(carlos, slot('2026-12-04', '11:00'), { visitType: 'follow_up' }));
+    const visit = await book(patient, appointment(carlos, slot('2026-12-04', '11:00'))).expect(201);
+    const beforeVisit = await seenBefore(carlos);
+    await context.db.execute(sql`update bookings set status = 'completed' where id = ${(visit.body as Appointment).id}`);
+    const followUp = await book(patient, appointment(carlos, slot('2026-12-07', '11:00'), { visitType: 'follow_up' }));
+    const otherDoctor = await book(patient, appointment(ana, slot('2026-12-08', '11:00'), { visitType: 'follow_up' }));
+
+    expect(refused.status).toBe(422);
+    expect(refused.body).toMatchObject({ code: 'FOLLOW_UP_WITHOUT_VISIT', fields: { visitType: anyText } });
+    expect(beforeVisit).toBe(false);
+    expect(await seenBefore(carlos)).toBe(true);
+    expect(await seenBefore(ana)).toBe(false);
+    expect(followUp.status).toBe(201);
+    expect(otherDoctor.status).toBe(422);
   });
 
   it('answers 422 OUTSIDE_AVAILABILITY for times that are not generated slots', async () => {

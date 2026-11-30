@@ -238,6 +238,13 @@ export const attendedWithin = (doctorId: string, patientId: string, now: Date, w
     gte(bookings.startsAt, new Date(now.getTime() - windowMs)),
   );
 
+export const completedVisitsOf = (patientId: string): SQL | undefined =>
+  and(eq(bookings.kind, 'appointment'), eq(bookings.patientId, patientId), eq(bookings.status, 'completed'));
+
+export async function hasCompletedVisit(db: Pick<Database, '$count'>, patientId: string, doctorId: string) {
+  return (await db.$count(bookings, and(completedVisitsOf(patientId), eq(bookings.doctorId, doctorId)))) > 0;
+}
+
 export function exceptOwn(patientId: string, id: string | undefined): SQL | undefined {
   return id === undefined ? undefined : sql`not (${eq(bookings.id, id)} and ${eq(bookings.patientId, patientId)})`;
 }

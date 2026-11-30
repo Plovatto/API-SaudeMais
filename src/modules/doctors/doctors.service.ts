@@ -16,8 +16,8 @@ export class DoctorsService {
     private readonly clock: Clock,
   ) {}
 
-  page(query: DoctorsQuery): Promise<Page<Doctor>> {
-    return this.repository.page(query, currentLocale());
+  page(query: DoctorsQuery, patientId: string): Promise<Page<Doctor>> {
+    return this.repository.page(query, currentLocale(), patientId);
   }
 
   async availability(

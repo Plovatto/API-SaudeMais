@@ -11,6 +11,7 @@ export interface Doctor {
   specialties: { id: string; name: string; council: string; rqe: string | null }[];
   unit: { id: string; name: string; address: string; phone: string };
   registry: { number: string; uf: string };
+  seenBefore: boolean;
 }
 
 export interface DoctorPage {
