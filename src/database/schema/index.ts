@@ -23,3 +23,4 @@ export * from './visit-records.js';
 export * from './clinical-lists.js';
 export * from './icd-codes.js';
 export * from './document-signatures.js';
+export * from './assistant.js';
