@@ -24,15 +24,13 @@ export class DoctorAgendaService {
 
   async home(doctorId: string): Promise<DoctorHome> {
     const now = this.clock.now();
-    const [{ today, pending, awaitingRecord, counts }, lastNotification] = await Promise.all([
+    const [{ today, pending, counts }, lastNotification] = await Promise.all([
       this.repository.home(doctorId, dayRangeIn(CLINIC_TIME_ZONE, now), now, currentLocale()),
       this.notifications.latest({ userId: doctorId, role: 'doctor' }),
     ]);
-    const translated = await this.translate([...pending, ...awaitingRecord]);
     return {
       today: { date: civilDateIn(CLINIC_TIME_ZONE, now), ...today },
-      pending: translated.slice(0, pending.length),
-      awaitingRecord: translated.slice(pending.length),
+      pending: await this.translate(pending),
       counts,
       lastNotification,
     };

@@ -1,7 +1,8 @@
-import { and, asc, count, eq, gt, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../../database/pg-client.js';
 import {
+  ARRIVAL_WINDOW_MINUTES,
   bookingEvents,
   bookings,
   effectiveStatus,
@@ -18,16 +19,24 @@ import { examResults } from '../../database/schema/exam-results.js';
 import { users } from '../../database/schema/users.js';
 import type { Locale } from '../../lib/locale.js';
 import { readSettings } from '../../lib/settings.js';
-import { HOUR, isoOrNull, type DayRange } from '../../lib/time.js';
+import { CLINIC_TIME_ZONE, dayRangeIn, isoOrNull, MINUTE, type DayRange } from '../../lib/time.js';
 import { catalogName } from '../catalog/catalog.names.js';
 import { identityComplete } from '../users/user.repository.js';
 import { authorLocales } from '../content-translations/content-translations.authors.js';
 import type { TextLocales } from './bookings.texts.js';
-import { bookingActions, type BookingActions, type PolicySettings, type PolicySubject } from './booking-policy.js';
+import {
+  bookingActions,
+  type BookingActions,
+  type PolicySettings,
+  type PolicySubject,
+  type VisitProgress,
+} from './booking-policy.js';
 
 export type BookingSide = 'patient' | 'doctor';
 
 export type Outcome = Extract<BookingStatus, 'completed' | 'no_show'>;
+
+export type VisitStep = 'arrived' | 'arrival_undone' | 'started';
 
 export interface CancelReason {
   text: string;
@@ -89,6 +98,8 @@ export const cancellationColumns = {
   cancelledAt: bookings.cancelledAt,
 };
 
+export const visitColumns = { arrivedAt: bookings.arrivedAt, startedAt: bookings.startedAt };
+
 export const bookingColumns = (now: Date, locale: Locale) => ({
   id: bookings.id,
   status: effectiveStatus(now),
@@ -98,6 +109,7 @@ export const bookingColumns = (now: Date, locale: Locale) => ({
   notesLocale: bookings.notesSourceLocale,
   notesAuthor: authorLocales.bookingNotes,
   attendanceConfirmedAt: bookings.attendanceConfirmedAt,
+  ...visitColumns,
   ...placeColumns(locale),
   cancellation: cancellationColumns,
 });
@@ -142,6 +154,12 @@ export function viewOf<
     },
     locales,
   };
+}
+
+export function visitViewOf<T extends Parameters<typeof viewOf>[0] & VisitProgress>(row: T) {
+  const { arrivedAt, startedAt, ...rest } = row;
+  const { booking, locales } = viewOf(rest);
+  return { booking: { ...booking, arrivedAt: isoOrNull(arrivedAt), startedAt: isoOrNull(startedAt) }, locales };
 }
 
 export const hasResult = sql<boolean>`exists (select 1 from ${examResults} where ${examResults.bookingId} = ${bookings.id})`;
@@ -216,7 +234,7 @@ export const attendedWithin = (doctorId: string, patientId: string, now: Date, w
     eq(bookings.doctorId, doctorId),
     eq(bookings.patientId, patientId),
     inArray(bookings.status, ['confirmed', 'completed']),
-    lte(bookings.startsAt, now),
+    or(lte(bookings.startsAt, now), isNotNull(bookings.startedAt)),
     gte(bookings.startsAt, new Date(now.getTime() - windowMs)),
   );
 
@@ -362,7 +380,7 @@ export function cancelActiveFuture(
       lateCancellation: role === 'patient' ? isLateCancellation(now) : false,
       attendanceConfirmedAt: null,
     },
-    where: and(isActiveFuture(now), scope),
+    where: and(isActiveFuture(now), isNull(bookings.arrivedAt), scope),
     event: { eventType: 'cancelled', actorType: role, actorUserId: userId, createdAt: now },
   });
 }
@@ -397,8 +415,46 @@ export function recordStarted(
 ): Promise<ChangedBooking[]> {
   return change(tx, {
     set: { status: outcome },
-    where: and(isAwaitingRecord(now), scope),
+    where: and(recordable(outcome, now), scope),
     event: { eventType: outcome, actorType: 'doctor', actorUserId: doctorId, createdAt: now },
+  });
+}
+
+const recordable = (outcome: Outcome, now: Date): SQL | undefined =>
+  outcome === 'completed'
+    ? and(eq(bookings.status, 'confirmed'), or(lte(bookings.startsAt, now), isNotNull(bookings.startedAt)))
+    : and(isAwaitingRecord(now), isNull(bookings.arrivedAt));
+
+export const arrivalOpen = (now: Date): SQL | undefined =>
+  and(
+    startsWithin(dayRangeIn(CLINIC_TIME_ZONE, now)),
+    lte(bookings.startsAt, new Date(now.getTime() + ARRIVAL_WINDOW_MINUTES * MINUTE)),
+  );
+
+const visitSteps: Record<VisitStep, (now: Date) => { set: PgUpdateSetSource<typeof bookings>; where: SQL | undefined }> = {
+  arrived: (now) => ({ set: { arrivedAt: now }, where: and(isNull(bookings.arrivedAt), arrivalOpen(now)) }),
+  arrival_undone: () => ({
+    set: { arrivedAt: null },
+    where: and(isNotNull(bookings.arrivedAt), isNull(bookings.startedAt)),
+  }),
+  started: (now) => ({
+    set: { startedAt: now },
+    where: and(isNotNull(bookings.arrivedAt), isNull(bookings.startedAt)),
+  }),
+};
+
+export function stepVisit(
+  tx: Transaction,
+  scope: SQL,
+  step: VisitStep,
+  doctorId: string,
+  now: Date,
+): Promise<ChangedBooking[]> {
+  const { set, where } = visitSteps[step](now);
+  return change(tx, {
+    set,
+    where: and(eq(bookings.kind, 'appointment'), eq(bookings.status, 'confirmed'), where, scope),
+    event: { eventType: step, actorType: 'doctor', actorUserId: doctorId, createdAt: now },
   });
 }
 
@@ -434,12 +490,6 @@ export function completeEndedExams(tx: Transaction, now: Date): Promise<ChangedB
   );
 }
 
-export async function completeStaleAppointments(tx: Transaction, now: Date): Promise<ChangedBooking[]> {
-  const { autoCompleteAfterHours } = await readSettings(tx, { autoCompleteAfterHours: settings.autoCompleteAfterHours });
-  const startedBefore = new Date(now.getTime() - autoCompleteAfterHours * HOUR);
-  return completeConfirmed(tx, and(eq(bookings.kind, 'appointment'), lte(bookings.startsAt, startedBefore)), now);
-}
-
 export async function lockSeen(tx: Transaction, patientId: string, seen: SeenBooking) {
   const [row] = await tx
     .select({
@@ -449,6 +499,7 @@ export async function lockSeen(tx: Transaction, patientId: string, seen: SeenBoo
       startsAt: bookings.startsAt,
       rescheduleCount: bookings.rescheduleCount,
       attendanceConfirmedAt: bookings.attendanceConfirmedAt,
+      arrivedAt: bookings.arrivedAt,
       lane: bookings.lane,
     })
     .from(bookings)
@@ -472,7 +523,7 @@ export async function moveBooking(
     .where(and(eq(attendanceTokens.bookingId, booking.id), isNull(attendanceTokens.usedAt)));
   const [moved] = await change(tx, {
     set: { ...move, remindedAt: null, attendanceConfirmedAt: null, rescheduleCount: sql`${bookings.rescheduleCount} + 1` },
-    where: eq(bookings.id, booking.id),
+    where: and(eq(bookings.id, booking.id), isNull(bookings.arrivedAt)),
     event: {
       eventType: 'rescheduled',
       actorType: 'patient',

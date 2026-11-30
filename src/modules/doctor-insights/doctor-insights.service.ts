@@ -16,6 +16,7 @@ const noCounts: Omit<DailyCounts, 'day'> = {
   total: 0,
   completed: 0,
   noShow: 0,
+  awaitingRecord: 0,
   cancelled: 0,
   cancelledByPatient: 0,
   cancelledByDoctor: 0,

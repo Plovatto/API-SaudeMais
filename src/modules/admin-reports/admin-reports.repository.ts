@@ -1,7 +1,7 @@
 import { and, asc, avg, count, desc, eq, gte, inArray, isNotNull, lt, notInArray, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn, PgSelect, PgTable } from 'drizzle-orm/pg-core';
 import { readSnapshot, type Database, type Transaction } from '../../database/pg-client.js';
-import { bookings, effectiveStatus, type BookingKind, type BookingStatus } from '../../database/schema/bookings.js';
+import { bookings, effectiveStatus, isAwaitingRecord, type BookingKind, type BookingStatus } from '../../database/schema/bookings.js';
 import { examTypes, specialties, units } from '../../database/schema/catalog.js';
 import { users } from '../../database/schema/users.js';
 import { visitRatings, type VisitRatingTag } from '../../database/schema/visit-ratings.js';
@@ -165,6 +165,7 @@ export class AdminReportsRepository {
             booked: countWhere(and(isAppointment, inArray(effectiveStatus(now), bookedStatuses))),
             completed: countWhere(and(isAppointment, eq(bookings.status, 'completed'))),
             noShow: countWhere(and(isAppointment, eq(bookings.status, 'no_show'))),
+            awaitingRecord: countWhere(and(isAppointment, isAwaitingRecord(now))),
             lateCancellations: countWhere(eq(bookings.lateCancellation, true)),
             total: count(),
           })

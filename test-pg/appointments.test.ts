@@ -197,7 +197,6 @@ describe('appointments on PostgreSQL', () => {
     expect(home).toMatchObject({
       today: { date: '2026-11-20', total: 0 },
       pending: [],
-      awaitingRecord: [],
       counts: { pending: 0, confirmed: 1, awaiting: 0, history: 0 },
       lastNotification: { type: 'appointment_requested' },
     });

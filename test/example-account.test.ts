@@ -346,7 +346,6 @@ describe('daily example account restore', () => {
       bookings: {
         expireOverdue: () => Promise.resolve(0),
         completeEndedExams: () => Promise.resolve(0),
-        completeStaleAppointments: () => Promise.resolve(0),
       } as unknown as BookingsService,
       notifications: { forget: () => undefined } as unknown as NotificationsService,
       reminders: { remindUpcoming: () => Promise.resolve(0) },

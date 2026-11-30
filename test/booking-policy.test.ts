@@ -19,6 +19,7 @@ const subject = (
   startsAt: new Date(START.getTime() + hoursAhead * HOUR),
   rescheduleCount,
   attendanceConfirmedAt: null,
+  arrivedAt: null,
 });
 
 const open = { canCancel: true, lateCancellation: false, cancelBlockedReason: null, canConfirmAttendance: false };
@@ -131,7 +132,83 @@ describe('booking policy', () => {
     ['completed', 'completed', -1, { canConfirm: false, canCancel: false, canComplete: false, canNoShow: false }],
     ['cancelled', 'cancelled', 1, { canConfirm: false, canCancel: false, canComplete: false, canNoShow: false }],
   ] as const)('gives the doctor the actions of a %s appointment', (_name, status, hoursAhead, expected) => {
-    expect(doctorActions(subject('appointment', status, hoursAhead), START)).toEqual(expected);
+    expect(doctorActions({ ...subject('appointment', status, hoursAhead), arrivedAt: null, startedAt: null }, START)).toMatchObject(expected);
+  });
+
+  describe('visit progress', () => {
+    const MINUTE = HOUR / 60;
+    const confirmedAt = (startsAt: string, progress: Partial<{ arrivedAt: Date; startedAt: Date }> = {}) => ({
+      status: 'confirmed' as const,
+      startsAt: new Date(startsAt),
+      arrivedAt: progress.arrivedAt ?? null,
+      startedAt: progress.startedAt ?? null,
+    });
+
+    it('opens the arrival 60 minutes before the start, on the visit day only', () => {
+      const tenAm = confirmedAt('2026-11-20T13:00:00.000Z');
+      const at = (iso: string) => doctorActions(tenAm, new Date(iso)).canMarkArrival;
+
+      expect(at('2026-11-20T11:59:59.999Z')).toBe(false);
+      expect(at('2026-11-20T12:00:00.000Z')).toBe(true);
+      expect(at('2026-11-20T20:00:00.000Z')).toBe(true);
+      expect(at('2026-11-21T02:59:59.999Z')).toBe(true);
+      expect(at('2026-11-21T03:00:00.000Z')).toBe(false);
+    });
+
+    it('keeps the arrival window inside the civil day of an early-morning visit', () => {
+      const earlyVisit = confirmedAt('2026-11-20T03:30:00.000Z');
+
+      expect(doctorActions(earlyVisit, new Date('2026-11-20T02:59:59.999Z')).canMarkArrival).toBe(false);
+      expect(doctorActions(earlyVisit, new Date('2026-11-20T03:00:00.000Z')).canMarkArrival).toBe(true);
+    });
+
+    it('lets the doctor start or undo an arrival, and blocks no-show and cancel once the patient arrived', () => {
+      const arrived = confirmedAt('2026-11-20T12:30:00.000Z', { arrivedAt: new Date(START.getTime() - 5 * MINUTE) });
+
+      expect(doctorActions(arrived, START)).toEqual({
+        canConfirm: false,
+        canCancel: false,
+        canComplete: false,
+        canNoShow: false,
+        canMarkArrival: false,
+        canUndoArrival: true,
+        canStart: true,
+      });
+      expect(doctorActions(arrived, new Date('2026-11-20T12:30:00.000Z'))).toMatchObject({
+        canComplete: true,
+        canNoShow: false,
+      });
+    });
+
+    it('allows completing a started visit before its start time, but no undo', () => {
+      const started = confirmedAt('2026-11-20T12:30:00.000Z', { arrivedAt: START, startedAt: START });
+
+      expect(doctorActions(started, START)).toMatchObject({
+        canComplete: true,
+        canNoShow: false,
+        canUndoArrival: false,
+        canStart: false,
+        canMarkArrival: false,
+      });
+    });
+
+    it('offers nothing new on visits already recorded', () => {
+      const done = { ...confirmedAt('2026-11-20T11:00:00.000Z', { arrivedAt: START, startedAt: START }), status: 'completed' as const };
+
+      expect(doctorActions(done, START)).toMatchObject({ canComplete: false, canUndoArrival: false, canStart: false });
+    });
+
+    it('blocks the patient from cancelling or rescheduling once the arrival is recorded', () => {
+      const arrived = { ...subject('appointment', 'confirmed', 0.5), arrivedAt: START };
+
+      expect(bookingActions(arrived, settings, START)).toMatchObject({
+        canCancel: false,
+        cancelBlockedReason: 'started',
+        canReschedule: false,
+        rescheduleBlockedReason: 'started',
+        canConfirmAttendance: false,
+      });
+    });
   });
 
   it('agrees with the late cancellation the database records', async () => {

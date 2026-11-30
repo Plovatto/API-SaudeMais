@@ -15,7 +15,7 @@ import {
   ofAccount,
   recordCreated,
   splitActions,
-  viewOf,
+  visitViewOf,
   type BookingSide,
 } from '../bookings/bookings.repository.js';
 import { slotContext, type SlotContext } from '../doctors/doctors.repository.js';
@@ -169,7 +169,7 @@ export class AppointmentsRepository {
       const isPatient = row.patient.id === viewer.userId;
       const { rest, state, comment } = splitRating(row, now);
       const { view, actions } = splitActions(rest, 'appointment', isPatient ? await actionsAt(tx, now) : () => null);
-      const { booking, locales } = viewOf(view);
+      const { booking, locales } = visitViewOf(view);
       return {
         comment: isPatient ? comment : { ...comment, comment: null },
         booking: {

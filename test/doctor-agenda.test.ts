@@ -19,7 +19,6 @@ import { as, login, signUp, START } from './support/users.js';
 interface Home {
   today: Record<string, unknown>;
   pending: Item[];
-  awaitingRecord: Item[];
   counts: Counts;
   lastNotification: { type: string; bookingId: string } | null;
 }
@@ -122,8 +121,10 @@ describe('GET /api/doctor/appointments', () => {
       specialty: owner.specialty,
       unit: owner.unit,
       attendanceConfirmedAt: null,
+      arrivedAt: null,
+      startedAt: null,
       cancellation: null,
-      actions: { canConfirm: true, canCancel: true, canComplete: false, canNoShow: false },
+      actions: { ...NO_ACTIONS, canConfirm: true, canCancel: true },
     });
   });
 
@@ -390,8 +391,7 @@ describe('GET /api/doctor/home', () => {
     });
     expect(ids(body.pending)).toEqual([pendingToday.id, lateToday.id, tomorrow.id]);
     expect(body.pending[0]?.actions).toEqual({ ...NO_ACTIONS, canConfirm: true, canCancel: true });
-    expect(ids(body.awaitingRecord)).toEqual([awaiting.id]);
-    expect(body.awaitingRecord[0]?.actions).toEqual(RECORDABLE);
+    expect(body).not.toHaveProperty('awaitingRecord');
     expect(body.counts).toEqual({ pending: 4, confirmed: 1, awaiting: 1, history: 6 });
     expect(body.lastNotification).toMatchObject({ type: 'appointment_cancelled_by_patient', bookingId: cancelled.id });
   });
@@ -412,7 +412,6 @@ describe('GET /api/doctor/home', () => {
         expired: 0,
       },
       pending: [],
-      awaitingRecord: [],
       counts: { pending: 0, confirmed: 0, awaiting: 0, history: 0 },
       lastNotification: null,
     });

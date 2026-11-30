@@ -302,6 +302,13 @@
       "when": 1796001401107,
       "tag": "0042_clinical_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796002641742,
+      "tag": "0043_visit_progress",
+      "breakpoints": true
     }
   ]
 }

@@ -285,11 +285,6 @@ const policyFields = {
     description: 'Antecedência, em horas, do e-mail de lembrete enviado para agendamentos confirmados.',
     example: 24,
   }),
-  autoCompleteAfterHours: z.number().int().min(1).max(720).openapi({
-    description:
-      'Horas após o início de uma consulta confirmada sem registro de desfecho para a rotina concluí-la automaticamente.',
-    example: 72,
-  }),
   notificationRetentionDays: z.number().int().min(7).max(730).openapi({
     description: 'Dias em que as notificações são mantidas antes de serem apagadas pela rotina de limpeza.',
     example: 90,
@@ -309,7 +304,6 @@ export const policyInputSchema = registry.register(
   'UpdatePolicyRequest',
   z.strictObject(policyFields).partial({
     reminderLeadHours: true,
-    autoCompleteAfterHours: true,
     notificationRetentionDays: true,
     auditRetentionDays: true,
     maxDoctorSpecialties: true,

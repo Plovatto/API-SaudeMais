@@ -1,6 +1,6 @@
 import { runAfterCommit, type AfterCommit, type Transaction } from '../../database/pg-client.js';
 import { conflictError, notFound, unprocessableField, type FieldConflict } from '../../lib/app-error.js';
-import type { Actor } from '../../lib/audit.js';
+import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
 import type { Locale } from '../../lib/locale.js';
 import { currentLocale } from '../../lib/locale-context.js';
@@ -8,7 +8,7 @@ import { CLINIC_TIME_ZONE } from '../../lib/time.js';
 import { slotAt } from '../../lib/time-slots.js';
 import { forbidden } from '../../middleware/auth.js';
 import { patientConflict } from '../bookings/bookings.messages.js';
-import type { BookingSide, Outcome, SeenBooking } from '../bookings/bookings.repository.js';
+import type { BookingSide, Outcome, SeenBooking, VisitStep } from '../bookings/bookings.repository.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
 import { cancelReasonOf } from '../bookings/bookings.texts.js';
 import { detectSourceLocale, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
@@ -110,6 +110,17 @@ export class AppointmentsService {
         afterCommit();
         notified();
       };
+    });
+  }
+
+  step(id: string, actor: Actor, step: VisitStep, input: SeenAppointmentInput): Promise<Appointment> {
+    const doctorId = actor.actorId;
+    return this.changeAsDoctor(id, doctorId, input, appointmentConflicts.visitChanged, async (tx, seen) => {
+      const afterCommit = await this.bookings.stepSeen(tx, seen, doctorId, step, this.clock.now());
+      if (afterCommit) {
+        await recordAudit(tx, { ...actor, action: `appointment.${step}`, entityType: 'appointment', entityId: id });
+      }
+      return afterCommit;
     });
   }
 
