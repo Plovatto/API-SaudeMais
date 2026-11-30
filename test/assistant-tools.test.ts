@@ -170,6 +170,48 @@ describe('patient tools', () => {
     expect((examFree.response as unknown as Days).days.length).toBeGreaterThan(0);
   });
 
+  it('shows the free times as buttons that ask to book them, honouring the shift', async () => {
+    const morning = await run('doctor_availability', { doctorId: carlos.id, from: '2026-11-24', shift: 'morning' }, patientId, 'patient');
+    const { days } = morning.response as unknown as Days;
+    expect(days.flatMap(({ times }) => times).every((time) => time < '12:00')).toBe(true);
+    const card = morning.cards?.[0];
+    if (card?.type !== 'list') throw new Error('Expected a list card');
+    expect(card.title).toBe('Horários livres · Dr. Carlos Mendes');
+    expect(card.items.length).toBeLessThanOrEqual(4);
+    const [first] = days;
+    const [item] = card.items;
+    expect(item?.title).toMatch(/\d{2}\/\d{2}/);
+    expect(item?.buttons?.length).toBeLessThanOrEqual(4);
+    const [day, month] = [first?.date.slice(8), first?.date.slice(5, 7)];
+    expect(item?.buttons?.[0]).toEqual({
+      label: first?.times[0],
+      action: { type: 'prompt', text: `Agendar com Dr. Carlos Mendes em ${day}/${month} às ${first?.times[0]}` },
+    });
+
+    const afternoon = await run('doctor_availability', { doctorId: carlos.id, from: '2026-11-24', shift: 'afternoon' }, patientId, 'patient');
+    expect((afternoon.response as unknown as Days).days.flatMap(({ times }) => times).every((time) => time >= '12:00')).toBe(true);
+
+    const offer = await offerOf(clinic, 'Unidade Central', 'hemograma');
+    const exam = await run('exam_availability', { ...offer, from: '2026-11-24' }, patientId, 'patient', 'en');
+    const examCard = exam.cards?.[0];
+    if (examCard?.type !== 'list') throw new Error('Expected a list card');
+    expect(examCard.items[0]?.buttons?.[0]?.action).toMatchObject({
+      type: 'prompt',
+      text: expect.stringMatching(/^Book .+ at Unidade Central on \d{2}\/\d{2} at \d{2}:\d{2}$/) as unknown,
+    });
+
+    const moving = await run('doctor_availability', { doctorId: carlos.id, from: '2026-11-24', rescheduling: offer.unitId }, patientId, 'patient');
+    const movingCard = moving.cards?.[0];
+    if (movingCard?.type !== 'list') throw new Error('Expected a list card');
+    expect(movingCard.items[0]?.buttons?.[0]?.action).toMatchObject({
+      type: 'prompt',
+      text: expect.stringMatching(/^Remarcar para \d{2}\/\d{2} às \d{2}:\d{2}$/) as unknown,
+    });
+
+    const unknown = await run('doctor_availability', { doctorId: offer.unitId }, patientId, 'patient');
+    expect(unknown.response).toEqual({ error: 'doctor_not_found' });
+  });
+
   it('proposes an appointment at a free time and books it only through the executor', async () => {
     const free = await run('doctor_availability', { doctorId: carlos.id, from: '2026-11-24' }, patientId, 'patient');
     const startsAt = firstFree(free);

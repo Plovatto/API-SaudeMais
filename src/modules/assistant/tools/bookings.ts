@@ -78,3 +78,15 @@ export async function upcomingBooking(
   if (!booking) throw notFound(bookingNotFound);
   return booking;
 }
+
+export async function doctorById({ doctors }: Pick<HelpServices, 'doctors'>, doctorId: string) {
+  const [doctor] = (await doctors.page({ id: doctorId, page: 1, pageSize: 1 })).items;
+  return doctor ?? null;
+}
+
+export async function examOffer({ catalog }: Pick<HelpServices, 'catalog'>, examTypeId: string, unitId: string) {
+  const [examTypes, units] = await Promise.all([catalog.activeExamTypes(), catalog.activeUnits(examTypeId)]);
+  const examType = examTypes.find(({ id }) => id === examTypeId);
+  const unit = units.find(({ id }) => id === unitId);
+  return examType && unit ? { examType, unit } : null;
+}
