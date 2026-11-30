@@ -88,7 +88,7 @@ const reportedConstraints = (name: string, table: ReportedTable) => [
   ),
   check(
     `${name}_source_rules_check`,
-    sql`(source = 'doctor' and confirmed_by = recorded_by and confirmed_at = created_at) or (source = 'patient' and recorded_by = patient_id)`,
+    sql`coalesce((source = 'doctor' and confirmed_by = recorded_by and confirmed_at = created_at) or (source = 'patient' and recorded_by = patient_id), false)`,
   ),
   check(`${name}_not_self_check`, sql`confirmed_by <> patient_id`),
 ];

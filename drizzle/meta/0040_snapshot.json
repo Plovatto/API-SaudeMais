@@ -1,5 +1,5 @@
 {
-  "id": "8a3ab034-56e6-46a4-807a-faf189f75b66",
+  "id": "fe710d2f-6bc7-4b6d-9349-07b3f42d147d",
   "prevId": "8159e0a9-c221-4cbe-a886-1b5a4b4e7ff9",
   "version": "7",
   "dialect": "postgresql",
@@ -5551,7 +5551,7 @@
         },
         "allergies_source_rules_check": {
           "name": "allergies_source_rules_check",
-          "value": "(source = 'doctor' and confirmed_by = recorded_by and confirmed_at = created_at) or (source = 'patient' and recorded_by = patient_id)"
+          "value": "coalesce((source = 'doctor' and confirmed_by = recorded_by and confirmed_at = created_at) or (source = 'patient' and recorded_by = patient_id), false)"
         },
         "allergies_not_self_check": {
           "name": "allergies_not_self_check",
@@ -5884,7 +5884,7 @@
         },
         "medications_source_rules_check": {
           "name": "medications_source_rules_check",
-          "value": "(source = 'doctor' and confirmed_by = recorded_by and confirmed_at = created_at) or (source = 'patient' and recorded_by = patient_id)"
+          "value": "coalesce((source = 'doctor' and confirmed_by = recorded_by and confirmed_at = created_at) or (source = 'patient' and recorded_by = patient_id), false)"
         },
         "medications_not_self_check": {
           "name": "medications_not_self_check",
