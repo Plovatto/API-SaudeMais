@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, gte, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
-import { bookings, isActiveFuture } from '../../database/schema/bookings.js';
+import { bookings, isActiveFuture, isAwaitingRecord } from '../../database/schema/bookings.js';
 import { healthMetrics } from '../../database/schema/health-metrics.js';
 import { users } from '../../database/schema/users.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
@@ -93,6 +93,7 @@ export class PatientChartRepository {
           completed: countWhere(eq(bookings.status, 'completed')),
           noShow: countWhere(eq(bookings.status, 'no_show')),
           upcoming: countWhere(isActiveFuture(now)),
+          awaitingRecord: countWhere(isAwaitingRecord(now)),
         })
         .from(bookings)
         .where(and(eq(bookings.patientId, patientId), eq(bookings.kind, 'appointment')));
@@ -100,7 +101,7 @@ export class PatientChartRepository {
       const weight = await seriesOf(tx, patientId, isNotNull(healthMetrics.weightKg));
       return {
         patient,
-        counts: counts ?? { completed: 0, noShow: 0, upcoming: 0 },
+        counts: counts ?? { completed: 0, noShow: 0, upcoming: 0, awaitingRecord: 0 },
         metrics: await patientMetrics(tx, patientId),
         series: {
           bloodPressure: pressure.flatMap(({ systolic, diastolic, recordedAt }) =>
