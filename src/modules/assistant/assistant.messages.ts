@@ -70,6 +70,11 @@ export const actionNotFound: Message = {
   en: 'Action not found.',
 };
 
+export const emptyReply: Message = {
+  pt: 'Não consegui responder isso. Tente perguntar de outro jeito.',
+  en: 'I could not answer that. Try asking in another way.',
+};
+
 export const reportsAreaOnly: Message = {
   pt: 'O assistente dos relatórios é só da área do administrador.',
   en: 'The reports assistant is only for the admin area.',

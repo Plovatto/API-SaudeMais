@@ -67,6 +67,7 @@ const actionColumns = {
   tool: assistantPendingActions.tool,
   args: assistantPendingActions.args,
   status: assistantPendingActions.status,
+  result: assistantPendingActions.result,
   expiresAt: assistantPendingActions.expiresAt,
 };
 

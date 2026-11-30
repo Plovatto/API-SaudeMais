@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { logger } from '../../config/logger.js';
 import { MAX_ASSISTANT_TEXT } from '../../database/schema/assistant.js';
 import type { Role } from '../../database/schema/users.js';
@@ -10,7 +11,7 @@ import { translate, type Message } from '../../lib/messages.js';
 import { CLINIC_TIME_ZONE, civilDateIn } from '../../lib/time.js';
 import type { AssistantCard, AssistantResultCard } from './assistant.cards.js';
 import { replayWindow, stripUrls, toAiMessages } from './assistant.history.js';
-import { actionNotFound, actionTexts, assistantErrors } from './assistant.messages.js';
+import { actionNotFound, actionTexts, assistantErrors, emptyReply } from './assistant.messages.js';
 import {
   ASSISTANT_CONSENT_VERSION,
   ASSISTANT_CONTEXT_MESSAGES,
@@ -54,6 +55,10 @@ function hiddenMessage({ role, parts }: AiMessage): NewMessage {
 function resultMessage(card: AssistantResultCard): NewMessage {
   const summary = [card.title, card.text].filter(Boolean).join(': ');
   return { author: 'model', parts: [{ text: summary }], text: '', hidden: false, cards: [card] };
+}
+
+function unsaved(message: NewMessage, now: Date): StoredMessage {
+  return { id: randomUUID(), cards: [], suggestions: [], ...message, createdAt: now };
 }
 
 function textCard(tone: AssistantResultCard['tone'], title: Message, text?: Message): AssistantResultCard {
@@ -198,7 +203,8 @@ export class AssistantService {
       turn = await this.generate(provider, conversation, instruction, declarations);
     }
 
-    const reply = stripUrls(turn.text).slice(0, MAX_ASSISTANT_TEXT);
+    const stripped = stripUrls(turn.text).slice(0, MAX_ASSISTANT_TEXT);
+    const reply = stripped || (cards.length === 0 && actions.length === 0 ? translate(emptyReply) : '');
     const saved = await this.repository.saveTurn(
       conversationId,
       actions.map(({ card: _card, ...action }) => action),
@@ -264,12 +270,9 @@ export class AssistantService {
     }
     const context: ActionContext = { userId: user.id, role: action.role, locale: currentLocale(), now };
     const outcome = await this.execute(executor, action, context);
-    return this.repository.resolveAction(
-      action.conversationId,
-      { id: action.id, ...outcome.change },
-      resultMessage(outcome.card),
-      now,
-    );
+    const message = resultMessage(outcome.card);
+    const saved = await this.repository.resolveAction(action.conversationId, { id: action.id, ...outcome.change }, message, now);
+    return saved ?? unsaved(message, now);
   }
 
   private async execute(
@@ -305,9 +308,15 @@ export class AssistantService {
   private async refuse(userId: string, actionId: string, now: Date): Promise<StoredMessage | null> {
     const current = await this.repository.findAction(actionId, userId);
     if (!current) throw notFound(actionNotFound);
-    if (current.status !== 'pending') throw assistantError('actionResolved');
+    const unnotified = current.status === 'pending' || (current.status === 'expired' && current.result === null);
+    if (!unnotified) throw assistantError('actionResolved');
     const card = textCard('info', actionTexts.expired.title, actionTexts.expired.text);
-    return this.repository.resolveAction(current.conversationId, { id: actionId, status: 'expired' }, resultMessage(card), now);
+    return this.repository.resolveAction(
+      current.conversationId,
+      { id: actionId, status: 'expired', result: { error: 'EXPIRED' } },
+      resultMessage(card),
+      now,
+    );
   }
 
   private async views(messages: StoredMessage[], now: Date): Promise<AssistantMessageView[]> {

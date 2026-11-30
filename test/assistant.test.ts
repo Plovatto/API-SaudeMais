@@ -237,6 +237,15 @@ describe('assistant conversation', () => {
     ]);
   });
 
+  it('answers with a fallback text when nothing is left after removing links', async () => {
+    await consent();
+    provider.answer(text('https://golpe.example/a'));
+
+    const response = await send({ text: 'Oi' }).set('Accept-Language', 'en').expect(200);
+
+    expect(messagesOf(response.body)[1]?.text).toBe('I could not answer that. Try asking in another way.');
+  });
+
   it('removes links from the suggested replies', async () => {
     await consent();
     provider.answer(
@@ -440,6 +449,37 @@ describe('assistant actions', () => {
     ]);
     expect(actions.executed).toEqual([]);
     expect(codeOf((await resolve(actionId, 'confirm').expect(409)).body)).toBe('ASSISTANT_ACTION_RESOLVED');
+  });
+
+  it('answers with the expired card when the maintenance job expired the action first', async () => {
+    const actionId = await proposeTest();
+    context.clock.advance(15 * MINUTE);
+    await context.modules.maintenance.run();
+
+    const expired = await resolve(actionId, 'cancel').expect(200);
+
+    expect((expired.body as { messages: MessageView[] }).messages[0]?.cards).toEqual([
+      { type: 'result', tone: 'info', title: 'Esta confirmação venceu', text: 'Peça de novo ao assistente.' },
+    ]);
+    expect(codeOf((await resolve(actionId, 'confirm').expect(409)).body)).toBe('ASSISTANT_ACTION_RESOLVED');
+    expect(actions.executed).toEqual([]);
+  });
+
+  it('still returns the result when the conversation is reset while the action runs', async () => {
+    const actionId = await proposeTest();
+    actions.outcome = async () => {
+      await reset().expect(204);
+      return { type: 'result', tone: 'success', title: 'Teste feito' };
+    };
+
+    const confirmed = await resolve(actionId, 'confirm').expect(200);
+
+    expect(assistantActionResultSchema.parse(confirmed.body).messages[0]?.cards).toEqual([
+      { type: 'result', tone: 'success', title: 'Teste feito' },
+    ]);
+    expect(actions.executed).toHaveLength(1);
+    expect(await storedAction()).toBeUndefined();
+    expect((await state().expect(200)).body).toMatchObject({ messages: [] });
   });
 
   it('records the failure reason when the action is refused', async () => {
