@@ -28,6 +28,7 @@ import type { Rated } from '../visit-ratings/visit-ratings.texts.js';
 interface NewAppointment {
   patientId: string;
   doctorId: string;
+  specialtyId: string;
   visitType: VisitType;
   startsAt: Date;
   endsAt: Date;
@@ -123,7 +124,6 @@ export class AppointmentsRepository {
         patientId,
         doctorId,
         unitId: fromProfile(doctorProfiles.unitId),
-        specialtyId: fromProfile(doctorProfiles.specialtyId),
         createdAt: now,
       })
       .returning({ id: bookings.id });

@@ -40,6 +40,7 @@ function missing(entity: CatalogEntity): AppError {
 const constraintConflicts: Record<string, Conflict> = {
   ...uniqueConflicts,
   doctor_profiles_specialty_council_fkey: councilInUse,
+  doctor_specialties_specialty_council_fkey: councilInUse,
 };
 
 async function translated<T>(write: () => Promise<T>): Promise<T> {

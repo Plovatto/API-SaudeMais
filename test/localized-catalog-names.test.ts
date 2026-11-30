@@ -233,11 +233,17 @@ describe('catalog names outside the catalog', () => {
   });
 
   it('shows the doctor profile of a user to the admin in the language of the request', async () => {
-    type Detail = { doctorProfile: { specialtyName: string; unitName: string } };
+    type Detail = { doctorProfile: { specialties: { name: string }[]; unitName: string } };
     const english = await body<Detail>(admin, `/api/admin/users/${doctor.id}`, 'en');
     const portuguese = await body<Detail>(admin, `/api/admin/users/${doctor.id}`, 'pt-BR');
 
-    expect(english.doctorProfile).toMatchObject({ specialtyName: 'Cardiology', unitName: 'Unidade Central' });
-    expect(portuguese.doctorProfile).toMatchObject({ specialtyName: 'Cardiologia', unitName: 'Unidade Central' });
+    expect(english.doctorProfile).toMatchObject({
+      specialties: [{ name: 'Cardiology' }],
+      unitName: 'Unidade Central',
+    });
+    expect(portuguese.doctorProfile).toMatchObject({
+      specialties: [{ name: 'Cardiologia' }],
+      unitName: 'Unidade Central',
+    });
   });
 });

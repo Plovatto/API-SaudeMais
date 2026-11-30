@@ -9,7 +9,7 @@ import {
   type ClinicalDocumentKind,
   type ClinicalDocumentPayload,
 } from '../../database/schema/clinical-documents.js';
-import { doctorProfiles } from '../../database/schema/doctor-profiles.js';
+import { doctorProfiles, doctorSpecialties } from '../../database/schema/doctor-profiles.js';
 import { users } from '../../database/schema/users.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { Locale } from '../../lib/locale.js';
@@ -43,6 +43,7 @@ export interface PrintableDocument {
   document: ClinicalDocument;
   patientName: string;
   specialty: string;
+  rqe: string | null;
   unit: { name: string; address: string };
 }
 
@@ -174,14 +175,26 @@ export class ClinicalDocumentsRepository {
       const { specialty, unit } = placeColumns(locale);
       const [row] = await documentsQuery(
         tx,
-        { patientName: users.fullName, specialty: specialty.name, unit: { name: unit.name, address: unit.address } },
+        {
+          patientName: users.fullName,
+          specialty: specialty.name,
+          rqe: doctorSpecialties.rqe,
+          unit: { name: unit.name, address: unit.address },
+        },
         where,
       )
         .innerJoin(users, eq(users.id, clinicalDocuments.patientId))
-        .innerJoin(specialties, eq(specialties.id, doctorProfiles.specialtyId))
+        .innerJoin(specialties, eq(specialties.id, bookings.specialtyId))
+        .leftJoin(
+          doctorSpecialties,
+          and(
+            eq(doctorSpecialties.doctorId, clinicalDocuments.doctorId),
+            eq(doctorSpecialties.specialtyId, bookings.specialtyId),
+          ),
+        )
         .innerJoin(units, eq(units.id, bookings.unitId));
       if (!row) return undefined;
-      const { patientName, specialty: specialtyName, unit: place, ...document } = row;
+      const { patientName, specialty: specialtyName, rqe, unit: place, ...document } = row;
       await recordAudit(tx, {
         ...actor,
         action: 'clinical_document.read',
@@ -189,7 +202,7 @@ export class ClinicalDocumentsRepository {
         entityId: document.id,
         metadata: { bookingId: document.bookingId, kind: document.kind },
       });
-      return { document: viewOf(document), patientName, specialty: specialtyName, unit: place };
+      return { document: viewOf(document), patientName, specialty: specialtyName, rqe, unit: place };
     });
   }
 

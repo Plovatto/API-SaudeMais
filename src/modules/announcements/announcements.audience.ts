@@ -5,7 +5,7 @@ import {
   announcementUnits,
 } from '../../database/schema/announcements.js';
 import { bookings, isActiveFuture } from '../../database/schema/bookings.js';
-import { doctorProfiles } from '../../database/schema/doctor-profiles.js';
+import { doctorProfiles, doctorSpecialties } from '../../database/schema/doctor-profiles.js';
 import type { Role } from '../../database/schema/users.js';
 
 type Person = AnyColumn | SQL | string;
@@ -61,10 +61,10 @@ const patientMatches = (patient: Person, targets: Targets, now: Date): SQL =>
   )})`;
 
 const doctorMatches = (doctor: Person, targets: Targets): SQL =>
-  sql`exists (select 1 from ${doctorProfiles} where ${and(
+  sql`exists (select 1 from ${doctorProfiles} join ${doctorSpecialties} on ${doctorSpecialties.doctorId} = ${doctorProfiles.userId} where ${and(
     eq(doctorProfiles.userId, doctor),
     within(targets.units, doctorProfiles.unitId),
-    within(targets.specialties, doctorProfiles.specialtyId),
+    within(targets.specialties, doctorSpecialties.specialtyId),
   )})`;
 
 export function reaches(role: Role, user: Person, targets: Targets, now: Date): SQL {
