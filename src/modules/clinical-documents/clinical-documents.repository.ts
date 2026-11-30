@@ -9,7 +9,7 @@ import {
   type ClinicalDocumentKind,
   type ClinicalDocumentPayload,
 } from '../../database/schema/clinical-documents.js';
-import { doctorProfiles } from '../../database/schema/doctor-profiles.js';
+import { doctorProfiles, doctorSpecialties } from '../../database/schema/doctor-profiles.js';
 import { documentSignatures, type SignerSnapshot } from '../../database/schema/document-signatures.js';
 import { users } from '../../database/schema/users.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
@@ -58,6 +58,7 @@ export interface PrintableDocument extends SignedFacts {
   document: ClinicalDocument;
   patientName: string;
   specialty: string;
+  rqe: string | null;
   unit: { name: string; address: string };
 }
 
@@ -218,15 +219,23 @@ export class ClinicalDocumentsRepository {
           ...signedColumns,
           patientName: users.fullName,
           specialty: specialty.name,
+          rqe: doctorSpecialties.rqe,
           unit: { name: unit.name, address: unit.address },
         },
         where,
       )
         .innerJoin(users, eq(users.id, clinicalDocuments.patientId))
-        .innerJoin(specialties, eq(specialties.id, doctorProfiles.specialtyId))
+        .innerJoin(specialties, eq(specialties.id, bookings.specialtyId))
+        .leftJoin(
+          doctorSpecialties,
+          and(
+            eq(doctorSpecialties.doctorId, clinicalDocuments.doctorId),
+            eq(doctorSpecialties.specialtyId, bookings.specialtyId),
+          ),
+        )
         .innerJoin(units, eq(units.id, bookings.unitId));
       if (!row) return undefined;
-      const { patientName, specialty: specialtyName, unit: place, ...signed } = row;
+      const { patientName, specialty: specialtyName, rqe, unit: place, ...signed } = row;
       const { document, facts, record } = signedViewOf(signed);
       await recordAudit(tx, {
         ...actor,
@@ -235,7 +244,7 @@ export class ClinicalDocumentsRepository {
         entityId: document.id,
         metadata: { bookingId: document.bookingId, kind: document.kind },
       });
-      return { document, facts, record, patientName, specialty: specialtyName, unit: place };
+      return { document, facts, record, patientName, specialty: specialtyName, rqe, unit: place };
     });
   }
 

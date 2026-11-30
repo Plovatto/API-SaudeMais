@@ -57,6 +57,7 @@ describe('GET /api/doctors', () => {
       id: anyText,
       fullName: 'Dr. Carlos Mendes',
       specialty: { id: anyText, name: 'Cardiologia', council: 'CRM' },
+      specialties: [{ id: carlos?.specialty.id, name: 'Cardiologia', council: 'CRM', rqe: null }],
       unit: {
         id: anyText,
         name: 'Unidade Central',

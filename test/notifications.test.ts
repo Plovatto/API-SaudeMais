@@ -68,7 +68,10 @@ async function newBooking(context: Context): Promise<string> {
       insert into doctor_profiles (user_id, specialty_id, council, unit_id, registry_number, registry_uf)
       select (select id from people where full_name = 'Dr. Teste'), specialty.id, specialty.council, unit.id, ${registry}, 'SP'
       from specialty, unit
-      returning user_id, specialty_id, unit_id
+      returning user_id, specialty_id, unit_id, council
+    ), listed as (
+      insert into doctor_specialties (doctor_id, specialty_id, council, position)
+      select user_id, specialty_id, council, 0 from doctor
     )
     insert into bookings (kind, patient_id, doctor_id, unit_id, specialty_id, visit_type, starts_at, ends_at, status)
     select 'appointment', (select id from people where full_name = 'Paciente Teste'), user_id, unit_id, specialty_id,

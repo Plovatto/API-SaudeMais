@@ -15,7 +15,7 @@ import {
   visitType,
 } from '../appointments/appointments.model.js';
 import { readerName } from '../catalog/catalog.model.js';
-import { doctorSchema } from '../doctors/doctors.model.js';
+import { doctorSchema, specialtyRefSchema } from '../doctors/doctors.model.js';
 import { notificationSchema } from '../notifications/notifications.model.js';
 import { MAX_PENDING_RATINGS, RATING_WINDOW_DAYS, ratingStateShape } from '../visit-ratings/visit-ratings.model.js';
 
@@ -57,7 +57,7 @@ const patientBookingSchema = registry.register(
     notes: z.string().nullable().openapi({ description: `Observações do paciente.${translatedOnRead}` }),
     visitType: visitType.nullable().openapi({ description: 'Tipo de consulta; nulo em exames.' }),
     doctor: person.nullable().openapi({ description: 'Médico da consulta; nulo em exames.' }),
-    specialty: doctorSchema.shape.specialty.nullable().openapi({ description: 'Especialidade; nula em exames.' }),
+    specialty: specialtyRefSchema.nullable().openapi({ description: 'Especialidade; nula em exames.' }),
     examType: z
       .object({ id: z.uuid(), name: readerName('Hemograma completo') })
       .nullable()

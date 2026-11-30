@@ -142,7 +142,7 @@ const copiesOf = (document: ClinicalDocument, locale: Locale) =>
     : [null];
 
 export function documentLayout(
-  { document, patientName, specialty }: Pick<PrintableDocument, 'document' | 'patientName' | 'specialty'>,
+  { document, patientName, specialty, rqe }: Pick<PrintableDocument, 'document' | 'patientName' | 'specialty' | 'rqe'>,
   signature: SignatureCheckView,
   locale: Locale,
   appUrl: string,
@@ -154,7 +154,7 @@ export function documentLayout(
   return {
     title: t(document.kind === 'prescription' ? prescriptionTitles[document.content.type] : documentKindNames[document.kind]),
     header: [
-      [t(text.doctor), `${doctor.fullName} · ${registryOf(doctor)} · ${specialty}`],
+      [t(text.doctor), [doctor.fullName, registryOf(doctor), specialty, rqe && `RQE ${rqe}`].filter(Boolean).join(' · ')],
       [t(text.patient), patientName],
       [t(text.appointment), dateTime.format(new Date(document.appointmentStartsAt))],
       [t(text.issuedAt), dateTime.format(new Date(document.issuedAt))],

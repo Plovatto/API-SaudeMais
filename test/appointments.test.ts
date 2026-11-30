@@ -371,6 +371,45 @@ describe('GET /api/appointments/:id', () => {
   });
 });
 
+describe('doctors with several specialties', () => {
+  it('finds and books a doctor by any specialty, keeps it on the booking and protects it while booked', async () => {
+    const created = await context.db.execute<{ id: string }>(
+      sql`insert into specialties (name, council) values ('Medicina do Esporte', 'CRM') returning id`,
+    );
+    const sports = created.rows[0]?.id ?? '';
+    await context.db.execute(sql`
+      insert into doctor_specialties (doctor_id, specialty_id, council, position, rqe)
+      values (${carlos.id}, ${sports}, 'CRM', 1, '4521')
+    `);
+
+    const listed = await request(context.app)
+      .get('/api/doctors')
+      .query({ specialtyId: sports })
+      .set(as(context.patient))
+      .expect(200);
+    const booked = await book(context.patient, appointment(carlos, slot('2026-12-02', '11:00'), { specialtyId: sports }));
+    const removal = await request(context.app)
+      .patch(`/api/admin/users/${carlos.id}/doctor-profile`)
+      .set(as(admin))
+      .send({ specialties: [{ specialtyId: carlos.specialty.id }] });
+
+    expect((listed.body as { items: Doctor[] }).items).toEqual([
+      expect.objectContaining({
+        fullName: 'Dr. Carlos Mendes',
+        specialty: { id: carlos.specialty.id, name: 'Cardiologia', council: 'CRM' },
+        specialties: [
+          { id: carlos.specialty.id, name: 'Cardiologia', council: 'CRM', rqe: null },
+          { id: sports, name: 'Medicina do Esporte', council: 'CRM', rqe: '4521' },
+        ],
+      }),
+    ]);
+    expect(booked.status).toBe(201);
+    expect((booked.body as Appointment).specialty).toMatchObject({ id: sports, name: 'Medicina do Esporte' });
+    expect(removal.status).toBe(409);
+    expect(removal.body).toMatchObject({ code: 'SPECIALTY_HAS_FUTURE_APPOINTMENTS' });
+  });
+});
+
 describe('unavailable doctors', () => {
   it('answers 404 for an inactive specialty, an inactive unit or a deactivated doctor', async () => {
     const rafael = await doctorNamed(context, 'Dr. Rafael Costa');
