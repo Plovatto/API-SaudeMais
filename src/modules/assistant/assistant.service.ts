@@ -25,6 +25,7 @@ import {
   type SendAssistantMessageInput,
 } from './assistant.model.js';
 import { systemInstruction } from './assistant.prompt.js';
+import { starterSuggestions } from './knowledge/index.js';
 import type { AssistantRepository, NewAction, NewMessage, StoredAction, StoredMessage } from './assistant.repository.js';
 import {
   InvalidActionArgsError,
@@ -92,7 +93,11 @@ export class AssistantService {
       consentRequired: !(await this.repository.hasConsent(userId, ASSISTANT_CONSENT_VERSION)),
       usage: { used: await this.repository.usedOn(userId, usageDay(now), area.mode), limit },
       messages,
-      suggestions: last?.author === 'model' ? last.suggestions : [],
+      suggestions: last
+        ? last.author === 'model'
+          ? last.suggestions
+          : []
+        : starterSuggestions(area.mode, area.role, currentLocale()),
     };
   }
 

@@ -3,6 +3,7 @@ import type { Role } from '../../database/schema/users.js';
 import type { Locale } from '../../lib/locale.js';
 import { CLINIC_TIME_ZONE } from '../../lib/time.js';
 import type { SendAssistantMessageInput } from './assistant.model.js';
+import { helpKnowledge } from './knowledge/index.js';
 
 const LANGUAGE: Record<Locale, string> = { pt: 'Brazilian Portuguese', en: 'English' };
 
@@ -44,6 +45,7 @@ export function systemInstruction({ mode, role, locale, at, context }: PromptInp
     'Keep answers short, in simple markdown (short paragraphs, lists and bold only).',
     `Always answer in ${LANGUAGE[locale]}, the language of the interface.`,
   ];
+  lines.push(...helpKnowledge(mode, role, locale));
   if (context?.screen) lines.push(`The user is on the screen "${context.screen}".`);
   if (context?.period) lines.push(`The report page shows the period from ${context.period.from} to ${context.period.to}.`);
   return lines.join('\n');
