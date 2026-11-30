@@ -16,7 +16,7 @@ export interface PolicySubject {
   startsAt: Date;
   rescheduleCount: number;
   attendanceConfirmedAt: Date | null;
-  arrivedAt: Date | null;
+  arrivedAt?: Date | null;
 }
 
 export interface VisitProgress {
@@ -73,7 +73,7 @@ export function doctorActions(booking: Timing & VisitProgress, now: Date): Docto
 
 export function bookingActions(booking: PolicySubject, settings: PolicySettings, now: Date): BookingActions {
   const { kind, status, startsAt, rescheduleCount, attendanceConfirmedAt, arrivedAt } = booking;
-  const active = isActive(booking, now) && arrivedAt === null;
+  const active = isActive(booking, now) && !arrivedAt;
   const windowHours = kind === 'exam' ? settings.examLateWindowHours : settings.appointmentLateWindowHours;
   const late = active && status === 'confirmed' && startsAt.getTime() - windowHours * HOUR < now.getTime();
   const reschedulesLeft = Math.max(0, settings.maxReschedules - rescheduleCount);

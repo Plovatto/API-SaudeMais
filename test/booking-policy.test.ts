@@ -132,7 +132,7 @@ describe('booking policy', () => {
     ['completed', 'completed', -1, { canConfirm: false, canCancel: false, canComplete: false, canNoShow: false }],
     ['cancelled', 'cancelled', 1, { canConfirm: false, canCancel: false, canComplete: false, canNoShow: false }],
   ] as const)('gives the doctor the actions of a %s appointment', (_name, status, hoursAhead, expected) => {
-    expect(doctorActions({ ...subject('appointment', status, hoursAhead), startedAt: null }, START)).toMatchObject(expected);
+    expect(doctorActions({ ...subject('appointment', status, hoursAhead), arrivedAt: null, startedAt: null }, START)).toMatchObject(expected);
   });
 
   describe('visit progress', () => {

@@ -24,7 +24,13 @@ import { catalogName } from '../catalog/catalog.names.js';
 import { identityComplete } from '../users/user.repository.js';
 import { authorLocales } from '../content-translations/content-translations.authors.js';
 import type { TextLocales } from './bookings.texts.js';
-import { bookingActions, type BookingActions, type PolicySettings, type PolicySubject } from './booking-policy.js';
+import {
+  bookingActions,
+  type BookingActions,
+  type PolicySettings,
+  type PolicySubject,
+  type VisitProgress,
+} from './booking-policy.js';
 
 export type BookingSide = 'patient' | 'doctor';
 
@@ -128,13 +134,10 @@ export function viewOf<
     notesLocale: Locale | null;
     notesAuthor: Locale | null;
     attendanceConfirmedAt: Date | null;
-    arrivedAt: Date | null;
-    startedAt: Date | null;
     cancellation: CancellationRow;
   },
 >(row: T) {
-  const { startsAt, endsAt, notesLocale, notesAuthor, attendanceConfirmedAt, arrivedAt, startedAt, cancellation, ...rest } =
-    row;
+  const { startsAt, endsAt, notesLocale, notesAuthor, attendanceConfirmedAt, cancellation, ...rest } = row;
   const locales: TextLocales = {
     notes: notesLocale,
     notesAuthor,
@@ -147,12 +150,16 @@ export function viewOf<
       startsAt: startsAt.toISOString(),
       endsAt: endsAt.toISOString(),
       attendanceConfirmedAt: isoOrNull(attendanceConfirmedAt),
-      arrivedAt: isoOrNull(arrivedAt),
-      startedAt: isoOrNull(startedAt),
       cancellation: cancellationOf(cancellation),
     },
     locales,
   };
+}
+
+export function visitViewOf<T extends Parameters<typeof viewOf>[0] & VisitProgress>(row: T) {
+  const { arrivedAt, startedAt, ...rest } = row;
+  const { booking, locales } = viewOf(rest);
+  return { booking: { ...booking, arrivedAt: isoOrNull(arrivedAt), startedAt: isoOrNull(startedAt) }, locales };
 }
 
 export const hasResult = sql<boolean>`exists (select 1 from ${examResults} where ${examResults.bookingId} = ${bookings.id})`;
