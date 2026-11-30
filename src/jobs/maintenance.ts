@@ -1,7 +1,8 @@
-import { asc, inArray, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, lt, lte, sql } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { logger } from '../config/logger.js';
 import type { Database, Transaction } from '../database/pg-client.js';
+import { assistantConversations, assistantPendingActions, assistantUsage } from '../database/schema/assistant.js';
 import { attendanceTokens } from '../database/schema/attendance-tokens.js';
 import { settings } from '../database/schema/catalog.js';
 import { auditLogs } from '../database/schema/audit-logs.js';
@@ -11,7 +12,8 @@ import { sessions } from '../database/schema/sessions.js';
 import { pendingSignUps, signUpMails } from '../database/schema/sign-ups.js';
 import type { Clock } from '../lib/clock.js';
 import { readSettings } from '../lib/settings.js';
-import { DAY, HOUR } from '../lib/time.js';
+import { addCivilDays, CLINIC_TIME_ZONE, civilDateIn, DAY, HOUR } from '../lib/time.js';
+import { CONVERSATION_RETENTION_DAYS, USAGE_RETENTION_DAYS } from '../modules/assistant/assistant.model.js';
 import type { BookingsService } from '../modules/bookings/bookings.service.js';
 import type { EmailNotifier } from '../modules/email-notifications/email-notifications.notifier.js';
 import type { NotificationsService } from '../modules/notifications/notifications.service.js';
@@ -128,6 +130,22 @@ export function createMaintenance({
       attendanceTokens.expiresAt,
       before(ATTENDANCE_TOKEN_RETENTION),
     );
+    const assistantConversationsPurged = await purgeBefore(
+      db,
+      assistantConversations,
+      assistantConversations.id,
+      assistantConversations.updatedAt,
+      before(CONVERSATION_RETENTION_DAYS * DAY),
+    );
+    const assistantActionsExpired = await db
+      .update(assistantPendingActions)
+      .set({ status: 'expired', resolvedAt: now })
+      .where(and(eq(assistantPendingActions.status, 'pending'), lte(assistantPendingActions.expiresAt, now)))
+      .returning({ id: assistantPendingActions.id });
+    const assistantUsagePurged = await db
+      .delete(assistantUsage)
+      .where(lt(assistantUsage.day, addCivilDays(civilDateIn(CLINIC_TIME_ZONE, now), -USAGE_RETENTION_DAYS)))
+      .returning({ userId: assistantUsage.userId });
     notificationsService.forget(recipients);
     return {
       ...purged,
@@ -135,6 +153,9 @@ export function createMaintenance({
       pendingSignUps: pendingSignUpsPurged,
       signUpMails: signUpMailsPurged,
       attendanceTokens: attendanceTokensPurged,
+      assistantConversations: assistantConversationsPurged,
+      assistantActionsExpired: assistantActionsExpired.length,
+      assistantUsage: assistantUsagePurged.length,
     };
   };
 

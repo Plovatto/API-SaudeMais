@@ -51,6 +51,11 @@ export const tags = {
     description:
       'Conferência pública de receitas, atestados e declarações pelo código de verificação impresso no PDF. Não exige login e, do paciente, devolve só o CPF mascarado.',
   },
+  assistant: {
+    name: 'Assistente',
+    description:
+      'Assistente Saúde+: conversa guardada por conta, modo (`help` ou `reports`) e perfil da área aberta, aviso de primeiro uso, limite diário de mensagens e confirmação das ações propostas. As respostas vêm do Gemini (Google), que recebe só o necessário: nunca conteúdo de exame, prontuário, diagnóstico, CPF ou contatos. Exige login.',
+  },
 } as const;
 
 export const tagList = Object.values(tags);

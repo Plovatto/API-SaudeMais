@@ -49,6 +49,9 @@ import { visitRatingsDataExport } from './visit-ratings/visit-ratings.data-expor
 import { createClinicalListsModule } from './clinical-lists/index.js';
 import { clinicalListsDataExport } from './clinical-lists/clinical-lists.data-export.js';
 import { createIcdCodesModule } from './icd-codes/index.js';
+import { createAssistantModule, type AssistantConfig } from './assistant/index.js';
+import { assistantDataExport } from './assistant/assistant.data-export.js';
+import { createGeminiRouter } from '../lib/ai/gemini.js';
 
 export interface ModulesDeps {
   db: Database;
@@ -59,6 +62,7 @@ export interface ModulesDeps {
   resetExample?: boolean;
   translation?: TranslationService;
   signatureCaKeys?: readonly string[];
+  assistant?: AssistantConfig;
 }
 
 export function createModules(deps: ModulesDeps) {
@@ -232,6 +236,7 @@ export function createModules(deps: ModulesDeps) {
       visitRatingsDataExport,
       clinicalDocumentsDataExport,
       clinicalListsDataExport,
+      assistantDataExport,
     ],
   });
   const icdCodes = createIcdCodesModule({ db: deps.db, requireAuth: users.requireAuth });
@@ -247,6 +252,12 @@ export function createModules(deps: ModulesDeps) {
     documents: clinicalDocuments.service,
     signing: documentSigning.service,
     visitRecords: visitRecords.service,
+  });
+  const assistant = createAssistantModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    ...(deps.assistant && { config: deps.assistant }),
   });
   const maintenance = createMaintenance({
     db: deps.db,
@@ -286,6 +297,7 @@ export function createModules(deps: ModulesDeps) {
     privacy,
     unitClosures,
     clinicalDocuments,
+    assistant,
     routers: [
       users.router,
       signUp.router,
@@ -319,6 +331,7 @@ export function createModules(deps: ModulesDeps) {
       icdCodes.router,
       clinicalLists.router,
       documentSigning.router,
+      assistant.router,
     ],
   };
 }
@@ -334,6 +347,8 @@ export function createModulesFromEnv(
     | 'TRANSLATION_MODELS_DIR'
     | 'TRANSLATION_IDLE_UNLOAD_MINUTES'
     | 'SIGNATURE_CA_PUBLIC_KEYS'
+    | 'ASSISTANT_ENABLED'
+    | 'GEMINI_API_KEY'
   >,
   db: Database,
   mail: MailQueue,
@@ -350,5 +365,9 @@ export function createModulesFromEnv(
     signatureCaKeys: config.SIGNATURE_CA_PUBLIC_KEYS,
     translation: createTranslationService(config, logger),
     policy: { idleHours: config.SESSION_TTL_HOURS, maxDays: config.SESSION_REMEMBER_DAYS, maxSessionsPerUser: 10 },
+    assistant: {
+      enabled: config.ASSISTANT_ENABLED,
+      ...(config.ASSISTANT_ENABLED && config.GEMINI_API_KEY && { provider: createGeminiRouter(config.GEMINI_API_KEY) }),
+    },
   });
 }
