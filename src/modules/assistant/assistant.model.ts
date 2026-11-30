@@ -105,7 +105,10 @@ export const assistantStateSchema = registry.register(
     messages: z.array(assistantMessageSchema).openapi({
       description: `Últimas ${ASSISTANT_STATE_MESSAGES} mensagens da conversa, da mais antiga para a mais nova.`,
     }),
-    suggestions: z.array(z.string()).openapi({ description: 'Sugestões da última resposta do assistente.' }),
+    suggestions: z.array(z.string()).openapi({
+      description:
+        'Sugestões da última resposta do assistente; com a conversa vazia, perguntas iniciais do perfil no idioma da requisição.',
+    }),
   }),
 );
 

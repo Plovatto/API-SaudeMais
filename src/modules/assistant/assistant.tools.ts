@@ -18,7 +18,11 @@ export interface ToolContext {
   now: Date;
 }
 
-export type ActionContext = Omit<ToolContext, 'mode'>;
+export type ActionContext = Omit<ToolContext, 'mode'> & { ip: string | null };
+
+export type DeclarationContext = Pick<ToolContext, 'role' | 'mode'>;
+
+export type ToolArgs<A> = z.ZodType<A> | ((context: DeclarationContext) => z.ZodType<A>);
 
 export interface ActionProposal {
   tool: string;
@@ -36,7 +40,7 @@ export interface ToolOutcome {
 export interface AssistantTool<A> {
   name: string;
   description: string;
-  args: z.ZodType<A>;
+  args: ToolArgs<A>;
   roles: readonly Role[];
   modes: readonly AssistantMode[];
   run(args: A, context: ToolContext): Promise<ToolOutcome>;
@@ -50,7 +54,7 @@ export interface ActionExecutor<A> {
 }
 
 interface RegisteredTool {
-  declaration: AiToolDeclaration;
+  declaration: (context: DeclarationContext) => AiToolDeclaration;
   roles: readonly Role[];
   modes: readonly AssistantMode[];
   invoke(args: unknown, context: ToolContext): Promise<ToolOutcome>;
@@ -70,9 +74,21 @@ export class InvalidActionArgsError extends Error {
 
 const failure = (error: string, extra: Record<string, unknown> = {}): ToolOutcome => ({ response: { error, ...extra } });
 
-function declarationOf<A>({ name, description, args }: AssistantTool<A>): AiToolDeclaration {
-  const { $schema: _schema, ...parameters } = z.toJSONSchema(args, { io: 'input' });
-  return { name, description, parameters };
+function argsFor<A>(args: ToolArgs<A>, context: DeclarationContext): z.ZodType<A> {
+  return typeof args === 'function' ? args(context) : args;
+}
+
+function declarations<A>({ name, description, args }: AssistantTool<A>): (context: DeclarationContext) => AiToolDeclaration {
+  const made = new Map<string, AiToolDeclaration>();
+  return (context) => {
+    const key = typeof args === 'function' ? `${context.role}:${context.mode}` : '';
+    const cached = made.get(key);
+    if (cached) return cached;
+    const { $schema: _schema, ...parameters } = z.toJSONSchema(argsFor(args, context), { io: 'input' });
+    const declaration = { name, description, parameters };
+    made.set(key, declaration);
+    return declaration;
+  };
 }
 
 function minimized(outcome: ToolOutcome): ToolOutcome {
@@ -88,11 +104,11 @@ export class ToolRegistry {
   register<A>(tool: AssistantTool<A>): this {
     if (this.tools.has(tool.name)) throw new Error(`Assistant tool ${tool.name} is already registered`);
     this.tools.set(tool.name, {
-      declaration: declarationOf(tool),
+      declaration: declarations(tool),
       roles: tool.roles,
       modes: tool.modes,
       invoke: async (args, context) => {
-        const parsed = tool.args.safeParse(args);
+        const parsed = argsFor(tool.args, context).safeParse(args);
         return parsed.success ? tool.run(parsed.data, context) : failure('invalid_args');
       },
     });
@@ -115,7 +131,7 @@ export class ToolRegistry {
   declarationsFor(role: Role, mode: AssistantMode): AiToolDeclaration[] {
     return [...this.tools.values()]
       .filter((tool) => tool.roles.includes(role) && tool.modes.includes(mode))
-      .map(({ declaration }) => declaration);
+      .map(({ declaration }) => declaration({ role, mode }));
   }
 
   private async run({ name, args }: AiToolCall, context: ToolContext): Promise<ToolOutcome> {

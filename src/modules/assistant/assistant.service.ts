@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { logger } from '../../config/logger.js';
-import { MAX_ASSISTANT_TEXT } from '../../database/schema/assistant.js';
+import { MAX_ASSISTANT_TEXT, type AssistantMode } from '../../database/schema/assistant.js';
 import type { Role } from '../../database/schema/users.js';
 import type { AiMessage, AiPart, AiProvider, AiToolDeclaration, AiTurn } from '../../lib/ai/provider.js';
 import { AppError, notFound } from '../../lib/app-error.js';
@@ -25,6 +25,7 @@ import {
   type SendAssistantMessageInput,
 } from './assistant.model.js';
 import { systemInstruction } from './assistant.prompt.js';
+import { starterSuggestions } from './knowledge/index.js';
 import type { AssistantRepository, NewAction, NewMessage, StoredAction, StoredMessage } from './assistant.repository.js';
 import {
   InvalidActionArgsError,
@@ -37,6 +38,7 @@ import {
 export interface AssistantUser {
   id: string;
   roles: readonly Role[];
+  ip: string | null;
 }
 
 type Resolution = 'confirmed' | 'cancelled';
@@ -85,14 +87,18 @@ export class AssistantService {
     const stored = conversationId
       ? await this.repository.recentMessages(conversationId, ASSISTANT_STATE_MESSAGES, true)
       : [];
-    const messages = await this.views(stored, now);
+    const messages = await this.toViews(stored, now);
     const last = messages.at(-1);
     return {
       enabled: true,
       consentRequired: !(await this.repository.hasConsent(userId, ASSISTANT_CONSENT_VERSION)),
       usage: { used: await this.repository.usedOn(userId, usageDay(now), area.mode), limit },
       messages,
-      suggestions: last?.author === 'model' ? last.suggestions : [],
+      suggestions: last
+        ? last.author === 'model'
+          ? last.suggestions
+          : []
+        : starterSuggestions(area.mode, area.role, currentLocale()),
     };
   }
 
@@ -115,23 +121,57 @@ export class AssistantService {
       throw assistantError('consentRequired');
     }
     const now = this.clock.now();
-    const conversationId = await this.repository.upsertConversation(userId, { mode, role }, now);
+    return this.withConversation(userId, { mode, role }, now, (conversationId) =>
+      this.withUsage(userId, mode, now, async (usage) => {
+        const saved = await this.converse(provider, userId, conversationId, input, now);
+        return { messages: await this.toViews(saved, now), usage };
+      }),
+    );
+  }
+
+  async withConversation<T>(
+    userId: string,
+    area: AssistantArea,
+    now: Date,
+    work: (conversationId: string) => Promise<T>,
+  ): Promise<T> {
+    const conversationId = await this.repository.upsertConversation(userId, area, now);
+    return this.withConversationLock(conversationId, () => work(conversationId));
+  }
+
+  async withConversationLock<T>(conversationId: string, work: () => Promise<T>): Promise<T> {
     const release = this.locks.tryAcquire(conversationId);
     if (!release) throw assistantError('busy');
     try {
-      const day = usageDay(now);
-      const limit = ASSISTANT_DAILY_LIMITS[mode];
-      const used = await this.repository.consumeUsage(userId, day, mode, limit);
-      if (used === null) throw assistantError('dailyLimit');
-      try {
-        const saved = await this.converse(provider, userId, conversationId, input, now);
-        return { messages: await this.views(saved, now), usage: { used, limit } };
-      } catch (error) {
-        await this.refund(userId, day, mode);
-        throw error;
-      }
+      return await work();
     } finally {
       release();
+    }
+  }
+
+  async withUsage<T>(
+    userId: string,
+    mode: AssistantMode,
+    now: Date,
+    work: (usage: AssistantUsageView) => Promise<T>,
+  ): Promise<T> {
+    const day = usageDay(now);
+    const limit = ASSISTANT_DAILY_LIMITS[mode];
+    const used = await this.repository.consumeUsage(userId, day, mode, limit);
+    if (used === null) throw assistantError('dailyLimit');
+    try {
+      return await work({ used, limit });
+    } catch (error) {
+      await this.refundUsage(userId, mode, now);
+      throw error;
+    }
+  }
+
+  async refundUsage(userId: string, mode: AssistantMode, now: Date): Promise<void> {
+    try {
+      await this.repository.refundUsage(userId, usageDay(now), mode);
+    } catch (error) {
+      logger.error({ err: error, userId }, 'Assistant usage refund failed');
     }
   }
 
@@ -139,19 +179,15 @@ export class AssistantService {
     this.requireProvider();
     const found = await this.repository.findAction(actionId, user.id);
     if (!found) throw notFound(actionNotFound);
-    const release = this.locks.tryAcquire(found.conversationId);
-    if (!release) throw assistantError('busy');
-    try {
+    return this.withConversationLock(found.conversationId, async () => {
       const now = this.clock.now();
       const claimed = await this.repository.claimAction(actionId, user.id, resolution, now);
       const saved = claimed
         ? await this.finish(user, claimed, resolution, now)
         : await this.refuse(user.id, actionId, now);
       if (!saved) throw assistantError('conversationReset');
-      return { messages: await this.views([saved], now) };
-    } finally {
-      release();
-    }
+      return { messages: await this.toViews([saved], now) };
+    });
   }
 
   private async converse(
@@ -268,7 +304,7 @@ export class AssistantService {
         now,
       );
     }
-    const context: ActionContext = { userId: user.id, role: action.role, locale: currentLocale(), now };
+    const context: ActionContext = { userId: user.id, role: action.role, locale: currentLocale(), now, ip: user.ip };
     const outcome = await this.execute(executor, action, context);
     const message = resultMessage(outcome.card);
     const saved = await this.repository.resolveAction(action.conversationId, { id: action.id, ...outcome.change }, message, now);
@@ -319,7 +355,7 @@ export class AssistantService {
     );
   }
 
-  private async views(messages: StoredMessage[], now: Date): Promise<AssistantMessageView[]> {
+  async toViews(messages: StoredMessage[], now: Date): Promise<AssistantMessageView[]> {
     const actionIds = messages.flatMap(({ cards }) => cards.flatMap((card) => (card.type === 'confirm' ? [card.actionId] : [])));
     const states = await this.repository.actionStates(actionIds, now);
     return messages.map(({ id, author, text, cards, suggestions, createdAt }) => ({
@@ -339,11 +375,4 @@ export class AssistantService {
     return this.provider;
   }
 
-  private async refund(userId: string, day: string, mode: AssistantArea['mode']): Promise<void> {
-    try {
-      await this.repository.refundUsage(userId, day, mode);
-    } catch (error) {
-      logger.error({ err: error, userId }, 'Assistant usage refund failed');
-    }
-  }
 }

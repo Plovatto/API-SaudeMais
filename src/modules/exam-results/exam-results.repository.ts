@@ -2,7 +2,12 @@ import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
 import { bookings } from '../../database/schema/bookings.js';
 import { examTypes, units } from '../../database/schema/catalog.js';
-import { examResults, examResultVersions, type ResultPayloadItem } from '../../database/schema/exam-results.js';
+import {
+  examResults,
+  examResultVersions,
+  type resultStatuses,
+  type ResultPayloadItem,
+} from '../../database/schema/exam-results.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { Locale } from '../../lib/locale.js';
 import { pageOf, type Page, type Pagination } from '../../lib/pagination.js';
@@ -117,6 +122,28 @@ async function resultsPage(
   return { ...page, items: await readResults(tx, page.items, actor) };
 }
 
+export interface StoredListing {
+  bookingId: string;
+  examType: ResultRow['examType'];
+  startsAt: string;
+  issuedAt: string;
+  amended: boolean;
+}
+
+async function currentVersionsOf(tx: Transaction, resultIds: string[]) {
+  if (resultIds.length === 0) return new Map<string, { status: (typeof resultStatuses)[number]; issuedAt: Date }>();
+  const rows = await tx
+    .selectDistinctOn([examResultVersions.resultId], {
+      resultId: examResultVersions.resultId,
+      status: examResultVersions.status,
+      issuedAt: examResultVersions.issuedAt,
+    })
+    .from(examResultVersions)
+    .where(inArray(examResultVersions.resultId, resultIds))
+    .orderBy(examResultVersions.resultId, desc(examResultVersions.version));
+  return new Map(rows.map(({ resultId, ...version }) => [resultId, version]));
+}
+
 export class ExamResultsRepository {
   constructor(private readonly db: Database) {}
 
@@ -132,6 +159,33 @@ export class ExamResultsRepository {
   patientResults(pagination: Pagination, actor: Actor, locale: Locale): Promise<Page<StoredResult>> {
     return this.db.transaction(async (tx) => {
       return resultsPage(tx, eq(bookings.patientId, actor.actorId), pagination, actor, locale);
+    });
+  }
+
+  patientListing(patientId: string, pagination: Pagination, locale: Locale): Promise<Page<StoredListing>> {
+    return this.db.transaction(async (tx) => {
+      const ofPatient = eq(bookings.patientId, patientId);
+      const page = await pageOf(resultsQuery(tx, ofPatient, locale), pagination, () =>
+        tx.$count(bookings, and(ofPatient, hasResult)),
+      );
+      const versions = await currentVersionsOf(tx, page.items.map(({ resultId }) => resultId));
+      return {
+        ...page,
+        items: page.items.flatMap(({ resultId, id, examType, startsAt }) => {
+          const current = versions.get(resultId);
+          return current
+            ? [
+                {
+                  bookingId: id,
+                  examType,
+                  startsAt: startsAt.toISOString(),
+                  issuedAt: current.issuedAt.toISOString(),
+                  amended: current.status === 'amended',
+                },
+              ]
+            : [];
+        }),
+      };
     });
   }
 

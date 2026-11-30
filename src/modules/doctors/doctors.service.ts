@@ -23,7 +23,7 @@ export class DoctorsService {
   async availability(
     doctorId: string,
     { rescheduling, ...period }: AvailabilityQuery,
-    { user }: Pick<AuthContext, 'user'>,
+    { user }: { user: Pick<AuthContext['user'], 'id'> },
   ): Promise<Availability> {
     const now = this.clock.now();
     const { start: from, end: to } = civilPeriodIn(CLINIC_TIME_ZONE, period);

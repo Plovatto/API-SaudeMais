@@ -33,5 +33,5 @@ export function createExamBookingsModule({
     requireAuth,
     requirePatient: createRequireRole('patient'),
   });
-  return { router };
+  return { router, service };
 }

@@ -17,5 +17,5 @@ interface AttendanceModuleDeps {
 export function createAttendanceModule({ db, clock, requireAuth, bookings }: AttendanceModuleDeps) {
   const service = new AttendanceService(new AttendanceRepository(db), bookings, clock);
   const router = createAttendanceRouter({ service, requireAuth, requirePatient: createRequireRole('patient') });
-  return { router };
+  return { router, service };
 }

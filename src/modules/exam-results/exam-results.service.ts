@@ -8,7 +8,7 @@ import { noExamReview, resultNotFound } from './exam-results.messages.js';
 import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { ExamResult, ExamResultSummary } from './exam-results.model.js';
 import { renderResultPdf, resultFileName } from './exam-results.pdf.js';
-import type { ExamResultsRepository } from './exam-results.repository.js';
+import type { ExamResultsRepository, StoredListing } from './exam-results.repository.js';
 import { localizeResults, localizeVersions } from './exam-results.texts.js';
 
 function summaryOf({ booking, current }: Pick<ExamResult, 'booking' | 'current'>): ExamResultSummary {
@@ -51,6 +51,10 @@ export class ExamResultsService {
         return current ? [summaryOf({ booking, current })] : [];
       }),
     };
+  }
+
+  patientListing(patientId: string, pagination: Pagination): Promise<Page<StoredListing>> {
+    return this.repository.patientListing(patientId, pagination, currentLocale());
   }
 
   async patientPdf(bookingId: string, actor: Actor, patientName: string, locale: Locale) {
