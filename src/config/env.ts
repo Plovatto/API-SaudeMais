@@ -47,6 +47,8 @@ const envSchema = z.object({
       'Use base64 Ed25519 public keys (SPKI DER), separated by commas, like the ones printed by npm run sign:simulate -- --new-ca',
     )
     .default([]),
+  ASSISTANT_ENABLED: z.enum(['true', 'false']).default('false'),
+  GEMINI_API_KEY: z.string().min(1).optional(),
 });
 
 export interface Env {
@@ -73,6 +75,8 @@ export interface Env {
   TRANSLATION_MODELS_DIR: string;
   TRANSLATION_IDLE_UNLOAD_MINUTES: number;
   SIGNATURE_CA_PUBLIC_KEYS: string[];
+  ASSISTANT_ENABLED: boolean;
+  GEMINI_API_KEY?: string | undefined;
 }
 
 const DEV_CORS_ORIGIN = 'http://localhost:5173';
@@ -107,6 +111,9 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
   if ((nodeEnv ?? 'production') === 'production' && cleaned.TRUST_PROXY_HOPS === undefined) {
     problems.push('TRUST_PROXY_HOPS: Required in production');
   }
+  if (cleaned.ASSISTANT_ENABLED === 'true' && cleaned.GEMINI_API_KEY === undefined) {
+    problems.push('GEMINI_API_KEY: Required when ASSISTANT_ENABLED is true');
+  }
 
   if (!parsed.success || problems.length > 0) {
     throw new Error(`Invalid environment variables\n- ${problems.join('\n- ')}`);
@@ -118,6 +125,7 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     APP_PUBLIC_URL: (parsed.data.APP_PUBLIC_URL ?? DEV_CORS_ORIGIN).replace(/\/+$/, ''),
     MAINTENANCE_SCHEDULER: (parsed.data.MAINTENANCE_SCHEDULER ?? String(production)) === 'true',
     EXAMPLE_ACCOUNT_RESET: (parsed.data.EXAMPLE_ACCOUNT_RESET ?? 'false') === 'true',
+    ASSISTANT_ENABLED: parsed.data.ASSISTANT_ENABLED === 'true',
   };
 }
 

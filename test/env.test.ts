@@ -42,7 +42,15 @@ describe('parseEnv', () => {
       TRANSLATION_MODELS_DIR: 'translation-models',
       TRANSLATION_IDLE_UNLOAD_MINUTES: 15,
       SIGNATURE_CA_PUBLIC_KEYS: [],
+      ASSISTANT_ENABLED: false,
     });
+  });
+
+  it('keeps the assistant off by default and needs the Gemini key only when it is on', () => {
+    expect(parseEnv({ ...dev, GEMINI_API_KEY: 'chave' })).toMatchObject({ ASSISTANT_ENABLED: false, GEMINI_API_KEY: 'chave' });
+    expect(parseEnv({ ...dev, ASSISTANT_ENABLED: 'true', GEMINI_API_KEY: 'chave' }).ASSISTANT_ENABLED).toBe(true);
+    expect(() => parseEnv({ ...dev, ASSISTANT_ENABLED: 'true' })).toThrow(/GEMINI_API_KEY: Required when ASSISTANT_ENABLED is true/);
+    expect(() => parseEnv({ ...dev, ASSISTANT_ENABLED: 'yes' })).toThrow(/ASSISTANT_ENABLED/);
   });
 
   it('pins up to five Ed25519 CA keys for signatures', () => {
@@ -121,6 +129,7 @@ describe('parseEnv', () => {
       TRANSLATION_MODELS_DIR: 'translation-models',
       TRANSLATION_IDLE_UNLOAD_MINUTES: 15,
       SIGNATURE_CA_PUBLIC_KEYS: [],
+      ASSISTANT_ENABLED: false,
     });
   });
 
