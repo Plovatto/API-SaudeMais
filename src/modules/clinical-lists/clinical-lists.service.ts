@@ -4,6 +4,7 @@ import { allergies, medications, problems, type EntrySource } from '../../databa
 import { conflictError, notFound, unprocessableField } from '../../lib/app-error.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { AuditAction } from '../../database/schema/audit-logs.js';
+import type { DiagnosisVerification } from '../../database/schema/icd-codes.js';
 import type { Clock } from '../../lib/clock.js';
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
 import { currentLocale } from '../../lib/locale-context.js';
@@ -44,6 +45,7 @@ import {
   currentProblem,
   entryExists,
   icdAvailable,
+  insertProblem,
   lastCompletedVisit,
   lockPatientLists,
   medicationStatusWhere,
@@ -77,6 +79,13 @@ export interface Writer {
   actor: Actor;
   patientId: string;
   source: EntrySource;
+}
+
+export interface VisitProblems {
+  patientId: string;
+  appointmentId: string;
+  now: Date;
+  diagnoses: readonly { icdCodeId: string; verification: DiagnosisVerification }[];
 }
 
 type Kind = 'allergy' | 'medication' | 'problem';
@@ -255,7 +264,7 @@ export class ClinicalListsService {
     const pendingTexts = [
       ...read.exams.map((item) => requestNoteText('exam_request', item.id, item.note, item.noteLocale)),
       ...read.followUps.map((item) => requestNoteText('follow_up', item.id, item.note, item.noteLocale)),
-      ...(visit && read.showNote ? noteFreeTexts(visit.appointmentId, visit, visit.sourceLocale ?? DEFAULT_LOCALE) : []),
+      ...(visit?.versionId && read.showNote ? noteFreeTexts(visit.versionId, visit, visit.sourceLocale ?? DEFAULT_LOCALE) : []),
     ];
     const [allergyItems, medicationItems, texts] = await Promise.all([
       this.translateAllergies(read.allergies),
@@ -465,20 +474,15 @@ export class ClinicalListsService {
       }
       const [row] = await withConstraintConflicts(
         () =>
-          tx
-            .insert(problems)
-            .values({
-              patientId: writer.patientId,
-              icdCodeId: input.icdCodeId,
-              verification: input.verification,
-              clinicalStatus: 'active',
-              onsetOn: input.onsetOn ?? null,
-              originBookingId: input.originAppointmentId ?? null,
-              recordedBy: writer.actor.actorId,
-              createdAt: now,
-              updatedAt: now,
-            })
-            .returning({ id: problems.id }),
+          insertProblem(tx, {
+            patientId: writer.patientId,
+            icdCodeId: input.icdCodeId,
+            verification: input.verification,
+            onsetOn: input.onsetOn ?? null,
+            originBookingId: input.originAppointmentId ?? null,
+            recordedBy: writer.actor.actorId,
+            now,
+          }),
         problemConflicts,
       );
       if (!row) throw notFound(entryNotFound);
@@ -486,6 +490,26 @@ export class ClinicalListsService {
       return row.id;
     });
     return this.problem(id);
+  }
+
+  async addFromVisit(tx: Transaction, actor: Actor, visit: VisitProblems): Promise<void> {
+    const writer: Writer = { actor, patientId: visit.patientId, source: 'doctor' };
+    for (const { icdCodeId, verification } of visit.diagnoses) {
+      const [row] = await insertProblem(
+        tx,
+        {
+          patientId: visit.patientId,
+          icdCodeId,
+          verification,
+          onsetOn: null,
+          originBookingId: visit.appointmentId,
+          recordedBy: actor.actorId,
+          now: visit.now,
+        },
+        { skipDuplicate: true },
+      );
+      if (row) await this.audit(tx, writer, 'problem.created', 'problem', row.id);
+    }
   }
 
   async updateProblem(writer: Writer, id: string, input: ProblemUpdate): Promise<Problem> {

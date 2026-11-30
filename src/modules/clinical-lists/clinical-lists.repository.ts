@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../../database/pg-client.js';
 import { bookings } from '../../database/schema/bookings.js';
@@ -13,16 +13,18 @@ import {
   type ProblemStatus,
 } from '../../database/schema/clinical-lists.js';
 import { examResults } from '../../database/schema/exam-results.js';
-import { icdCodes } from '../../database/schema/icd-codes.js';
+import { icdCodes, type DiagnosisVerification } from '../../database/schema/icd-codes.js';
 import { users } from '../../database/schema/users.js';
-import { clinicalNotes, examRequests, followUpRecommendations } from '../../database/schema/visit-records.js';
+import { clinicalNotes, clinicalNoteVersions, examRequests, followUpRecommendations } from '../../database/schema/visit-records.js';
 import type { Locale } from '../../lib/locale.js';
 import type { Pagination } from '../../lib/pagination.js';
 import { catalogName } from '../catalog/catalog.names.js';
 import { currentIcd, icdCodeColumns } from '../icd-codes/icd-codes.repository.js';
 import {
+  currentNoteVersion,
   EXAM_REOPENED_BY,
   FOLLOW_UP_REOPENED_BY,
+  noteTextColumns,
   statusOf,
 } from '../visit-records/visit-records.repository.js';
 import type { AllergyState } from './clinical-lists.model.js';
@@ -263,8 +265,25 @@ export async function currentAllergy(tx: Transaction, scope: EntryScope) {
   return row;
 }
 
-export async function icdAvailable(tx: Transaction, icdCodeId: string): Promise<boolean> {
-  return (await tx.$count(icdCodes, and(eq(icdCodes.id, icdCodeId), currentIcd))) > 0;
+export async function icdAvailable(tx: Transaction, ...icdCodeIds: string[]): Promise<boolean> {
+  return (await tx.$count(icdCodes, and(inArray(icdCodes.id, icdCodeIds), currentIcd))) === new Set(icdCodeIds).size;
+}
+
+export interface NewProblem {
+  patientId: string;
+  icdCodeId: string;
+  verification: DiagnosisVerification;
+  onsetOn: string | null;
+  originBookingId: string | null;
+  recordedBy: string;
+  now: Date;
+}
+
+export function insertProblem(tx: Transaction, { now, ...problem }: NewProblem, { skipDuplicate = false } = {}) {
+  const insert = tx
+    .insert(problems)
+    .values({ ...problem, clinicalStatus: 'active', createdAt: now, updatedAt: now });
+  return (skipDuplicate ? insert.onConflictDoNothing() : insert).returning({ id: problems.id });
 }
 
 export async function ownAppointment(tx: Transaction, id: string, patientId: string, doctorId: string): Promise<boolean> {
@@ -381,16 +400,13 @@ export async function lastCompletedVisit(tx: Transaction, patientId: string, loc
       doctor: { id: requesters.id, fullName: requesters.fullName },
       specialty: { id: specialties.id, name: catalogName('specialty', locale) },
       hasNote: sql<boolean>`${clinicalNotes.bookingId} is not null`,
-      chiefComplaint: clinicalNotes.chiefComplaint,
-      findings: clinicalNotes.findings,
-      plan: clinicalNotes.plan,
-      patientInstructions: clinicalNotes.patientInstructions,
-      sourceLocale: clinicalNotes.sourceLocale,
+      ...noteTextColumns,
     })
     .from(bookings)
     .innerJoin(requesters, eq(requesters.id, bookings.doctorId))
     .innerJoin(specialties, eq(specialties.id, bookings.specialtyId))
     .leftJoin(clinicalNotes, eq(clinicalNotes.bookingId, bookings.id))
+    .leftJoin(clinicalNoteVersions, currentNoteVersion)
     .where(and(eq(bookings.patientId, patientId), eq(bookings.kind, 'appointment'), eq(bookings.status, 'completed')))
     .orderBy(desc(bookings.startsAt), desc(bookings.id))
     .limit(1);

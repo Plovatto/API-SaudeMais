@@ -16,6 +16,14 @@ export const visitRecordRules = {
       en: 'One of the requested exams is no longer in the catalog. Refresh the list and try again.',
     },
   },
+  icdUnavailable: {
+    code: 'ICD_CODE_UNAVAILABLE',
+    field: 'diagnoses',
+    message: {
+      pt: 'Um dos códigos CID-10 não foi encontrado. Busque o código de novo.',
+      en: 'One of the ICD-10 codes was not found. Search for the code again.',
+    },
+  },
   examRequestUnavailable: {
     code: 'EXAM_REQUEST_UNAVAILABLE',
     field: 'examRequestId',
@@ -49,6 +57,30 @@ export const visitRecordConflicts = {
     message: {
       pt: 'A evolução só pode ser editada por quem atendeu, até 24 horas depois da conclusão.',
       en: 'The clinical note can only be edited by the attending doctor, up to 24 hours after completion.',
+    },
+  },
+  versionLimit: {
+    code: 'NOTE_VERSION_LIMIT',
+    field: '_root',
+    message: {
+      pt: 'A evolução chegou ao limite de versões. Registre o que falta num adendo depois do prazo de edição.',
+      en: 'The clinical note reached its version limit. Record what is missing in an addendum after the editing window.',
+    },
+  },
+  addendumLocked: {
+    code: 'ADDENDUM_LOCKED',
+    field: '_root',
+    message: {
+      pt: 'Só quem atendeu acrescenta adendos a uma evolução já registrada, depois do prazo de edição ou do limite de versões.',
+      en: 'Only the attending doctor adds addenda to a recorded clinical note, after the editing window or the version limit.',
+    },
+  },
+  addendumLimit: {
+    code: 'ADDENDUM_LIMIT',
+    field: '_root',
+    message: {
+      pt: 'Esta consulta chegou ao limite de adendos.',
+      en: 'This appointment reached its addendum limit.',
     },
   },
 } satisfies Record<string, FieldConflict>;

@@ -14,7 +14,7 @@ import {
 import { bookings } from './bookings.js';
 import { citext, hasText, isOneOf, timestamps, timestamptz, uuidv7Id } from './columns.js';
 import { doctorProfiles } from './doctor-profiles.js';
-import { icdCodes } from './icd-codes.js';
+import { diagnosisVerifications, icdCodes } from './icd-codes.js';
 import { sourceLocaleCheck, sourceLocaleColumn } from './locales.js';
 import { users } from './users.js';
 import { appointmentKind } from './visit-records.js';
@@ -28,7 +28,7 @@ export type AllergySeverity = (typeof allergySeverities)[number];
 export const allergyStatementStatuses = ['no_known_allergies'] as const;
 export const problemStatuses = ['active', 'resolved'] as const;
 export type ProblemStatus = (typeof problemStatuses)[number];
-export const problemVerifications = ['hypothesis', 'confirmed'] as const;
+export const problemVerifications = diagnosisVerifications;
 export type ProblemVerification = (typeof problemVerifications)[number];
 export const medicationStatuses = ['in_use', 'stopped'] as const;
 export type MedicationStatus = (typeof medicationStatuses)[number];

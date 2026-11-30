@@ -6,6 +6,7 @@ import { insertExam, offerOf } from './support/exams.js';
 import { rowsOf, valueOf } from './support/lab.js';
 import { insertAppointment, REPORT_PATIENT } from './support/report-bookings.js';
 import { as } from './support/users.js';
+import { insertNote } from './support/visit-records.js';
 import { TranslationService, type Translator } from '@/translation/index.js';
 
 interface Item {
@@ -63,16 +64,13 @@ beforeAll(async () => {
   stranger = { token: (await createDoctor(context, 'sem.registro@email.com', 'Dr. Sem Registro', '88802')).token };
   otherVisit = await appointment('2026-10-01T13:00:00Z', 'completed', OTHER);
   ownVisit = await appointment('2026-11-10T13:00:00Z', 'completed', DOCTOR);
-  await context.db.execute(sql`
-    insert into clinical_notes (booking_id, chief_complaint, findings, plan, patient_instructions, source_locale,
-      created_at, updated_at)
-    values (${ownVisit}, 'Dor no peito', 'Pressão alta', 'Pedir hemograma', 'Beber água', 'pt',
-      '2026-11-10T13:30:00Z', '2026-11-10T14:00:00Z')
-  `);
-  await context.db.execute(sql`
-    insert into clinical_notes (booking_id, findings, source_locale, created_at, updated_at)
-    values (${otherVisit}, 'Sem alterações', 'pt', '2026-10-01T13:30:00Z', '2026-10-01T13:30:00Z')
-  `);
+  await insertNote(
+    context.db,
+    ownVisit,
+    { chiefComplaint: 'Dor no peito', findings: 'Pressão alta', plan: 'Pedir hemograma', patientInstructions: 'Beber água' },
+    { createdAt: new Date('2026-11-10T13:30:00Z'), updatedAt: new Date('2026-11-10T14:00:00Z') },
+  );
+  await insertNote(context.db, otherVisit, { findings: 'Sem alterações' }, { createdAt: new Date('2026-10-01T13:30:00Z') });
   const hemograma = await offerOf(context, 'Unidade Central', 'hemograma');
   exam = await insertExam(context, {
     patientId,
