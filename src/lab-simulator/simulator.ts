@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import type { Logger } from 'pino';
 import { z } from 'zod';
 import type { Clock } from '../lib/clock.js';
+import { parseConfig } from '../lib/simulator-config.js';
 import { civilDate, CLINIC_TIME_ZONE, DAY, wallClockIn } from '../lib/time.js';
 import { civilDay } from '../modules/doctors/doctors.model.js';
 import type { LabClient } from './client.js';
@@ -33,17 +34,16 @@ export function parseSimulatorConfig(
     options: { date: { type: 'string' }, 'amend-chance': { type: 'string' } },
     strict: true,
   });
-  const parsed = configSchema.safeParse({
-    LAB_API_URL: env.LAB_API_URL || undefined,
-    LAB_API_KEY: env.LAB_API_KEY || undefined,
-    date: values.date,
-    amendChance: values['amend-chance'],
-  });
-  if (!parsed.success) {
-    const problems = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
-    throw new Error(`Invalid lab simulator configuration\n- ${problems.join('\n- ')}`);
-  }
-  const { LAB_API_URL, LAB_API_KEY, date, amendChance } = parsed.data;
+  const { LAB_API_URL, LAB_API_KEY, date, amendChance } = parseConfig(
+    configSchema,
+    {
+      LAB_API_URL: env.LAB_API_URL || undefined,
+      LAB_API_KEY: env.LAB_API_KEY || undefined,
+      date: values.date,
+      amendChance: values['amend-chance'],
+    },
+    'lab simulator',
+  );
   return {
     apiUrl: LAB_API_URL,
     apiKey: LAB_API_KEY,

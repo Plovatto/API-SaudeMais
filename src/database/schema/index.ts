@@ -22,3 +22,4 @@ export * from './visit-ratings.js';
 export * from './visit-records.js';
 export * from './clinical-lists.js';
 export * from './icd-codes.js';
+export * from './document-signatures.js';

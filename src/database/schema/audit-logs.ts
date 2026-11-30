@@ -65,6 +65,7 @@ export const auditActions = [
   'medication.updated',
   'medication.confirmed',
   'medication.removed',
+  'clinical_document.signed',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 

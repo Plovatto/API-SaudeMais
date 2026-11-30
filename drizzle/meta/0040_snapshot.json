@@ -1,5 +1,5 @@
 {
-  "id": "fe710d2f-6bc7-4b6d-9349-07b3f42d147d",
+  "id": "b05935d8-e4f1-409d-9e25-632050482556",
   "prevId": "8159e0a9-c221-4cbe-a886-1b5a4b4e7ff9",
   "version": "7",
   "dialect": "postgresql",
@@ -2258,7 +2258,7 @@
         },
         "clinical_documents_payload_check": {
           "name": "clinical_documents_payload_check",
-          "value": "jsonb_typeof(payload) = 'object' and octet_length(payload::text) <= 16384 and coalesce(((kind = 'prescription' and case when jsonb_typeof(payload->'items') = 'array' then jsonb_array_length(payload->'items') between 1 and 20 else false end) or (kind = 'certificate' and payload->>'startDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and case when jsonb_typeof(payload->'days') = 'number' then (payload->>'days')::numeric between 1 and 90 and (payload->>'days')::numeric % 1 = 0 else false end and payload->'includeCid' in ('true', 'false') and jsonb_typeof(payload->'cid') = case when payload->'includeCid' = 'true' then 'string' else 'null' end) or (kind = 'attendance_declaration' and jsonb_typeof(payload->'startsAt') = 'string' and jsonb_typeof(payload->'endsAt') = 'string')), false)"
+          "value": "jsonb_typeof(payload) = 'object' and octet_length(payload::text) <= 16384 and coalesce(((kind = 'prescription' and case when jsonb_typeof(payload->'items') = 'array' then jsonb_array_length(payload->'items') between 1 and 20 else false end and case payload->>'type' when 'simple' then not payload ?| array['patientAge', 'patientSex', 'patientAddress'] when 'antimicrobial' then case when jsonb_typeof(payload->'patientAge') = 'number' then (payload->>'patientAge')::numeric between 0 and 130 and (payload->>'patientAge')::numeric % 1 = 0 else false end and coalesce(payload->>'patientSex' in ('female', 'male'), false) and not payload ?| array['patientAddress'] when 'special_control' then case when jsonb_typeof(payload->'patientAddress') = 'string' then char_length(payload->>'patientAddress') between 5 and 200 else false end and not payload ?| array['patientAge', 'patientSex'] else false end) or (kind = 'certificate' and payload->>'startDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and case when jsonb_typeof(payload->'days') = 'number' then (payload->>'days')::numeric between 1 and 90 and (payload->>'days')::numeric % 1 = 0 else false end and payload->'includeCid' in ('true', 'false') and jsonb_typeof(payload->'cid') = case when payload->'includeCid' = 'true' then 'string' else 'null' end) or (kind = 'attendance_declaration' and jsonb_typeof(payload->'startsAt') = 'string' and jsonb_typeof(payload->'endsAt') = 'string')), false)"
         },
         "clinical_documents_revocation_check": {
           "name": "clinical_documents_revocation_check",
@@ -2366,11 +2366,11 @@
       "checkConstraints": {
         "content_translations_entity_type_check": {
           "name": "content_translations_entity_type_check",
-          "value": "entity_type in ('specialty', 'unit', 'exam_type', 'announcement', 'booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note', 'exam_request', 'follow_up', 'allergy', 'medication')"
+          "value": "entity_type in ('specialty', 'unit', 'exam_type', 'announcement', 'booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note', 'exam_request', 'follow_up')"
         },
         "content_translations_field_check": {
           "name": "content_translations_field_check",
-          "value": "(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'exam_type' and field = 'preparation_notes' and (char_length(text) <= 1000 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'title' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'body' and (char_length(text) <= 500 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'booking' and field in ('notes', 'cancel_reason') and char_length(text) <= 2000) or (entity_type = 'doctor_time_off' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and char_length(text) <= 2000) or (entity_type = 'unit_closure' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'visit_rating' and field = 'comment' and char_length(text) <= 2000) or (entity_type = 'clinical_note' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions') and char_length(text) <= 8000) or (entity_type in ('exam_request', 'follow_up') and field = 'note' and char_length(text) <= 2000) or (entity_type = 'allergy' and field in ('substance', 'reaction') and char_length(text) <= 2000) or (entity_type = 'medication' and field = 'instructions' and char_length(text) <= 2000)"
+          "value": "(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'exam_type' and field = 'preparation_notes' and (char_length(text) <= 1000 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'title' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'body' and (char_length(text) <= 500 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'booking' and field in ('notes', 'cancel_reason') and char_length(text) <= 2000) or (entity_type = 'doctor_time_off' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and char_length(text) <= 2000) or (entity_type = 'unit_closure' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'visit_rating' and field = 'comment' and char_length(text) <= 2000) or (entity_type = 'clinical_note' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions') and char_length(text) <= 8000) or (entity_type in ('exam_request', 'follow_up') and field = 'note' and char_length(text) <= 2000)"
         },
         "content_translations_locale_check": {
           "name": "content_translations_locale_check",
@@ -2390,7 +2390,7 @@
         },
         "content_translations_machine_only_check": {
           "name": "content_translations_machine_only_check",
-          "value": "not (entity_type in ('booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note', 'exam_request', 'follow_up', 'allergy', 'medication')) or origin = 'machine'"
+          "value": "not (entity_type in ('booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note', 'exam_request', 'follow_up')) or origin = 'machine'"
         },
         "content_translations_text_check": {
           "name": "content_translations_text_check",
@@ -3353,6 +3353,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'lab'"
+        },
         "last_used_at": {
           "name": "last_used_at",
           "type": "timestamp with time zone",
@@ -3432,6 +3439,10 @@
         "integration_clients_api_key_hash_check": {
           "name": "integration_clients_api_key_hash_check",
           "value": "api_key_hash ~ '^[0-9a-f]{64}$'"
+        },
+        "integration_clients_scope_check": {
+          "name": "integration_clients_scope_check",
+          "value": "scope in ('lab', 'signature')"
         }
       },
       "isRLSEnabled": false
@@ -5324,164 +5335,120 @@
       },
       "isRLSEnabled": false
     },
-    "public.allergies": {
-      "name": "allergies",
+    "public.document_signatures": {
+      "name": "document_signatures",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
+        "document_id": {
+          "name": "document_id",
           "type": "uuid",
           "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "substance": {
-          "name": "substance",
-          "type": "citext",
-          "primaryKey": false,
           "notNull": true
         },
-        "category": {
-          "name": "category",
+        "digest": {
+          "name": "digest",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "severity": {
-          "name": "severity",
-          "type": "text",
+        "signer": {
+          "name": "signer",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": true
         },
-        "reaction": {
-          "name": "reaction",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_locale": {
-          "name": "source_locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pt'"
-        },
-        "recorded_by": {
-          "name": "recorded_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "confirmed_by": {
-          "name": "confirmed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "confirmed_at": {
-          "name": "confirmed_at",
+        "cancelled_at": {
+          "name": "cancelled_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
-        "removed_by": {
-          "name": "removed_by",
+        "client_id": {
+          "name": "client_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "removed_at": {
-          "name": "removed_at",
+        "signature": {
+          "name": "signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "certificate": {
+          "name": "certificate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "certificate_serial": {
+          "name": "certificate_serial",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "certificate_subject": {
+          "name": "certificate_subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "certificate_issuer": {
+          "name": "certificate_issuer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "signed_at": {
+          "name": "signed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
-        "created_at": {
-          "name": "created_at",
+        "received_at": {
+          "name": "received_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": false
         }
       },
       "indexes": {
-        "allergies_patient_id_created_at_idx": {
-          "name": "allergies_patient_id_created_at_idx",
+        "document_signatures_pending_idx": {
+          "name": "document_signatures_pending_idx",
           "columns": [
             {
-              "expression": "patient_id",
+              "expression": "requested_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "created_at",
+              "expression": "document_id",
               "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "removed_at is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "allergies_patient_id_substance_key": {
-          "name": "allergies_patient_id_substance_key",
-          "columns": [
-            {
-              "expression": "patient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "substance",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "removed_at is null",
+          "where": "signature is null and cancelled_at is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "allergies_patient_id_fkey": {
-          "name": "allergies_patient_id_fkey",
-          "tableFrom": "allergies",
-          "tableTo": "users",
+        "document_signatures_document_id_fkey": {
+          "name": "document_signatures_document_id_fkey",
+          "tableFrom": "document_signatures",
+          "tableTo": "clinical_documents",
           "columnsFrom": [
-            "patient_id"
+            "document_id"
           ],
           "columnsTo": [
             "id"
@@ -5489,38 +5456,12 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "allergies_recorded_by_fkey": {
-          "name": "allergies_recorded_by_fkey",
-          "tableFrom": "allergies",
-          "tableTo": "users",
+        "document_signatures_client_id_fkey": {
+          "name": "document_signatures_client_id_fkey",
+          "tableFrom": "document_signatures",
+          "tableTo": "integration_clients",
           "columnsFrom": [
-            "recorded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "allergies_confirmed_by_fkey": {
-          "name": "allergies_confirmed_by_fkey",
-          "tableFrom": "allergies",
-          "tableTo": "doctor_profiles",
-          "columnsFrom": [
-            "confirmed_by"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "allergies_removed_by_fkey": {
-          "name": "allergies_removed_by_fkey",
-          "tableFrom": "allergies",
-          "tableTo": "users",
-          "columnsFrom": [
-            "removed_by"
+            "client_id"
           ],
           "columnsTo": [
             "id"
@@ -5529,711 +5470,57 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "allergies_source_check": {
-          "name": "allergies_source_check",
-          "value": "source in ('patient', 'doctor')"
-        },
-        "allergies_source_locale_check": {
-          "name": "allergies_source_locale_check",
-          "value": "source_locale in ('pt', 'en')"
-        },
-        "allergies_confirmation_check": {
-          "name": "allergies_confirmation_check",
-          "value": "(confirmed_by is null) = (confirmed_at is null) and (confirmed_at is null or confirmed_at >= created_at)"
-        },
-        "allergies_removal_check": {
-          "name": "allergies_removal_check",
-          "value": "(removed_by is null) = (removed_at is null) and (removed_at is null or removed_at >= coalesce(confirmed_at, created_at))"
-        },
-        "allergies_source_rules_check": {
-          "name": "allergies_source_rules_check",
-          "value": "coalesce((source = 'doctor' and confirmed_by = recorded_by and confirmed_at = created_at) or (source = 'patient' and recorded_by = patient_id), false)"
-        },
-        "allergies_not_self_check": {
-          "name": "allergies_not_self_check",
-          "value": "confirmed_by <> patient_id"
-        },
-        "allergies_substance_check": {
-          "name": "allergies_substance_check",
-          "value": "char_length(substance) between 1 and 120 and substance ~ '\\S' and substance = btrim(substance)"
-        },
-        "allergies_category_check": {
-          "name": "allergies_category_check",
-          "value": "category in ('medication', 'food', 'environment', 'other')"
-        },
-        "allergies_severity_check": {
-          "name": "allergies_severity_check",
-          "value": "severity in ('mild', 'moderate', 'severe')"
-        },
-        "allergies_reaction_check": {
-          "name": "allergies_reaction_check",
-          "value": "reaction is null or (char_length(reaction) <= 500 and reaction ~ '\\S')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.allergy_statements": {
-      "name": "allergy_statements",
-      "schema": "",
-      "columns": {
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_by": {
-          "name": "recorded_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "allergy_statements_patient_id_fkey": {
-          "name": "allergy_statements_patient_id_fkey",
-          "tableFrom": "allergy_statements",
-          "tableTo": "users",
-          "columnsFrom": [
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "allergy_statements_recorded_by_fkey": {
-          "name": "allergy_statements_recorded_by_fkey",
-          "tableFrom": "allergy_statements",
-          "tableTo": "users",
-          "columnsFrom": [
-            "recorded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "allergy_statements_status_check": {
-          "name": "allergy_statements_status_check",
-          "value": "status in ('no_known_allergies')"
-        },
-        "allergy_statements_source_check": {
-          "name": "allergy_statements_source_check",
-          "value": "source in ('patient', 'doctor')"
-        },
-        "allergy_statements_source_rules_check": {
-          "name": "allergy_statements_source_rules_check",
-          "value": "(source = 'patient') = (recorded_by = patient_id)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.medications": {
-      "name": "medications",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dose": {
-          "name": "dose",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "instructions": {
-          "name": "instructions",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "started_on": {
-          "name": "started_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "stopped_on": {
-          "name": "stopped_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_locale": {
-          "name": "source_locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pt'"
-        },
-        "recorded_by": {
-          "name": "recorded_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "confirmed_by": {
-          "name": "confirmed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "confirmed_at": {
-          "name": "confirmed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "removed_by": {
-          "name": "removed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "removed_at": {
-          "name": "removed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "medications_patient_id_created_at_idx": {
-          "name": "medications_patient_id_created_at_idx",
-          "columns": [
-            {
-              "expression": "patient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "removed_at is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "medications_patient_id_fkey": {
-          "name": "medications_patient_id_fkey",
-          "tableFrom": "medications",
-          "tableTo": "users",
-          "columnsFrom": [
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "medications_recorded_by_fkey": {
-          "name": "medications_recorded_by_fkey",
-          "tableFrom": "medications",
-          "tableTo": "users",
-          "columnsFrom": [
-            "recorded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "medications_confirmed_by_fkey": {
-          "name": "medications_confirmed_by_fkey",
-          "tableFrom": "medications",
-          "tableTo": "doctor_profiles",
-          "columnsFrom": [
-            "confirmed_by"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "medications_removed_by_fkey": {
-          "name": "medications_removed_by_fkey",
-          "tableFrom": "medications",
-          "tableTo": "users",
-          "columnsFrom": [
-            "removed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "medications_source_check": {
-          "name": "medications_source_check",
-          "value": "source in ('patient', 'doctor')"
-        },
-        "medications_source_locale_check": {
-          "name": "medications_source_locale_check",
-          "value": "source_locale in ('pt', 'en')"
-        },
-        "medications_confirmation_check": {
-          "name": "medications_confirmation_check",
-          "value": "(confirmed_by is null) = (confirmed_at is null) and (confirmed_at is null or confirmed_at >= created_at)"
-        },
-        "medications_removal_check": {
-          "name": "medications_removal_check",
-          "value": "(removed_by is null) = (removed_at is null) and (removed_at is null or removed_at >= coalesce(confirmed_at, created_at))"
-        },
-        "medications_source_rules_check": {
-          "name": "medications_source_rules_check",
-          "value": "coalesce((source = 'doctor' and confirmed_by = recorded_by and confirmed_at = created_at) or (source = 'patient' and recorded_by = patient_id), false)"
-        },
-        "medications_not_self_check": {
-          "name": "medications_not_self_check",
-          "value": "confirmed_by <> patient_id"
-        },
-        "medications_name_check": {
-          "name": "medications_name_check",
-          "value": "char_length(name) between 1 and 120 and name ~ '\\S'"
-        },
-        "medications_dose_check": {
-          "name": "medications_dose_check",
-          "value": "dose is null or (char_length(dose) <= 60 and dose ~ '\\S')"
-        },
-        "medications_instructions_check": {
-          "name": "medications_instructions_check",
-          "value": "instructions is null or (char_length(instructions) <= 300 and instructions ~ '\\S')"
-        },
-        "medications_status_check": {
-          "name": "medications_status_check",
-          "value": "status in ('in_use', 'stopped')"
-        },
-        "medications_stop_check": {
-          "name": "medications_stop_check",
-          "value": "(status = 'stopped') = (stopped_on is not null) and (stopped_on is null or started_on is null or stopped_on >= started_on)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.problems": {
-      "name": "problems",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "icd_code_id": {
-          "name": "icd_code_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "clinical_status": {
-          "name": "clinical_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "resolved_on": {
-          "name": "resolved_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "verification": {
-          "name": "verification",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "onset_on": {
-          "name": "onset_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recorded_by": {
-          "name": "recorded_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin_booking_id": {
-          "name": "origin_booking_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "origin_booking_kind": {
-          "name": "origin_booking_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'appointment'"
-        },
-        "removed_by": {
-          "name": "removed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "removed_at": {
-          "name": "removed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "problems_patient_id_created_at_idx": {
-          "name": "problems_patient_id_created_at_idx",
-          "columns": [
-            {
-              "expression": "patient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "removed_at is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "problems_patient_id_icd_code_id_key": {
-          "name": "problems_patient_id_icd_code_id_key",
-          "columns": [
-            {
-              "expression": "patient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "icd_code_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "removed_at is null and clinical_status = 'active'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "problems_patient_id_fkey": {
-          "name": "problems_patient_id_fkey",
-          "tableFrom": "problems",
-          "tableTo": "users",
-          "columnsFrom": [
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "problems_recorded_by_fkey": {
-          "name": "problems_recorded_by_fkey",
-          "tableFrom": "problems",
-          "tableTo": "doctor_profiles",
-          "columnsFrom": [
-            "recorded_by"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "problems_removed_by_fkey": {
-          "name": "problems_removed_by_fkey",
-          "tableFrom": "problems",
-          "tableTo": "users",
-          "columnsFrom": [
-            "removed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "problems_icd_code_id_fkey": {
-          "name": "problems_icd_code_id_fkey",
-          "tableFrom": "problems",
-          "tableTo": "icd_codes",
-          "columnsFrom": [
-            "icd_code_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "problems_origin_booking_fkey": {
-          "name": "problems_origin_booking_fkey",
-          "tableFrom": "problems",
-          "tableTo": "bookings",
-          "columnsFrom": [
-            "origin_booking_id",
-            "origin_booking_kind",
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id",
-            "kind",
-            "patient_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "problems_clinical_status_check": {
-          "name": "problems_clinical_status_check",
-          "value": "clinical_status in ('active', 'resolved')"
-        },
-        "problems_verification_check": {
-          "name": "problems_verification_check",
-          "value": "verification in ('hypothesis', 'confirmed')"
-        },
-        "problems_origin_booking_kind_check": {
-          "name": "problems_origin_booking_kind_check",
-          "value": "origin_booking_kind = 'appointment'"
-        },
-        "problems_resolution_check": {
-          "name": "problems_resolution_check",
-          "value": "(clinical_status = 'resolved') = (resolved_on is not null) and (resolved_on is null or onset_on is null or resolved_on >= onset_on)"
-        },
-        "problems_removal_check": {
-          "name": "problems_removal_check",
-          "value": "(removed_by is null) = (removed_at is null) and (removed_at is null or removed_at >= created_at)"
-        },
-        "problems_not_self_check": {
-          "name": "problems_not_self_check",
-          "value": "recorded_by <> patient_id"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.icd_codes": {
-      "name": "icd_codes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "code_system": {
-          "name": "code_system",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "icd_codes_code_system_version_code_key": {
-          "name": "icd_codes_code_system_version_code_key",
+        "document_signatures_certificate_serial_key": {
+          "name": "document_signatures_certificate_serial_key",
           "nullsNotDistinct": false,
           "columns": [
-            "code_system",
-            "version",
-            "code"
+            "certificate_serial"
           ]
         }
       },
       "policies": {},
       "checkConstraints": {
-        "icd_codes_code_system_check": {
-          "name": "icd_codes_code_system_check",
-          "value": "code_system in ('ICD-10')"
+        "document_signatures_digest_check": {
+          "name": "document_signatures_digest_check",
+          "value": "digest ~ '^[0-9a-f]{64}$'"
         },
-        "icd_codes_version_check": {
-          "name": "icd_codes_version_check",
-          "value": "char_length(version) between 1 and 40"
+        "document_signatures_signer_check": {
+          "name": "document_signatures_signer_check",
+          "value": "jsonb_typeof(signer) = 'object' and octet_length(signer::text) <= 512 and jsonb_typeof(signer->'fullName') = 'string' and jsonb_typeof(signer->'council') = 'string' and jsonb_typeof(signer->'registryNumber') = 'string' and jsonb_typeof(signer->'registryUf') = 'string'"
         },
-        "icd_codes_code_check": {
-          "name": "icd_codes_code_check",
-          "value": "code_system <> 'ICD-10' or code ~ '^[A-Z][0-9]{2}(\\.[0-9])?$'"
+        "document_signatures_state_check": {
+          "name": "document_signatures_state_check",
+          "value": "num_nulls(client_id, signature, certificate, certificate_serial, certificate_subject, certificate_issuer, signed_at, received_at) in (0, 8)"
         },
-        "icd_codes_name_check": {
-          "name": "icd_codes_name_check",
-          "value": "char_length(name) <= 300 and name ~ '\\S'"
+        "document_signatures_cancelled_check": {
+          "name": "document_signatures_cancelled_check",
+          "value": "cancelled_at is null or (signature is null and cancelled_at >= requested_at)"
+        },
+        "document_signatures_signature_check": {
+          "name": "document_signatures_signature_check",
+          "value": "signature ~ '^[A-Za-z0-9+/]{85}[AQgw]==$'"
+        },
+        "document_signatures_certificate_check": {
+          "name": "document_signatures_certificate_check",
+          "value": "char_length(certificate) <= 4000 and certificate ~ '^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{86}$'"
+        },
+        "document_signatures_certificate_serial_check": {
+          "name": "document_signatures_certificate_serial_check",
+          "value": "certificate_serial ~ '^[0-9a-f]{32}$'"
+        },
+        "document_signatures_certificate_subject_check": {
+          "name": "document_signatures_certificate_subject_check",
+          "value": "char_length(certificate_subject) between 1 and 300"
+        },
+        "document_signatures_certificate_issuer_check": {
+          "name": "document_signatures_certificate_issuer_check",
+          "value": "char_length(certificate_issuer) between 1 and 120"
+        },
+        "document_signatures_received_check": {
+          "name": "document_signatures_received_check",
+          "value": "received_at >= requested_at"
         }
       },
       "isRLSEnabled": false

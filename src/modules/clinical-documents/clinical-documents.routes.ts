@@ -1,5 +1,5 @@
 import { Router, type RequestHandler } from 'express';
-import { errorResponse, forbiddenResponse, notFoundResponse } from '../../docs/common-schemas.js';
+import { conflictResponse, errorResponse, forbiddenResponse, notFoundResponse } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { publicSecurity } from '../../docs/registry.js';
 import { tags } from '../../docs/tags.js';
@@ -39,7 +39,7 @@ const pdfFile = {
 };
 
 const pdfContents =
-  'O PDF traz o cabeçalho da unidade, o médico com conselho, registro e UF, o nome do paciente, o conteúdo do documento, a data de emissão, o código de verificação com o endereço público de conferência e o aviso de que não há assinatura digital ICP-Brasil. O CID do atestado só aparece quando o paciente autorizou. Documento revogado sai com o aviso de revogação e o motivo.';
+  'O PDF traz o cabeçalho da unidade, o médico com conselho, registro e UF, o nome do paciente, o conteúdo do documento, a data de emissão e o código de verificação com o endereço público de conferência. Documento com assinatura digital válida sai com o selo da assinatura (titular, certificado, AC emissora e horário, em ambiente de demonstração); sem ela, com o aviso de que não há assinatura digital ICP-Brasil. Receitas de antimicrobiano e de controle especial saem em duas vias, com a validade. O CID do atestado só aparece quando o paciente autorizou. Documento revogado sai com o aviso de revogação e o motivo.';
 
 documentOperation({
   method: 'post',
@@ -120,7 +120,7 @@ documentOperation({
   tag: tags.patient.name,
   summary: 'Listar os documentos médicos',
   description:
-    'Receitas, atestados e declarações emitidos para o paciente logado, do mais recente para o mais antigo, com o médico, a consulta e a revogação, se houver. Com `bookingId`, só os da consulta. Limite: 120 requisições por minuto por IP.',
+    'Receitas, atestados e declarações emitidos para o paciente logado, do mais recente para o mais antigo, com o médico, a consulta, a revogação, se houver, e a situação da assinatura digital. Receita de controle especial ainda sem assinatura vem sem os medicamentos e sem o endereço (`items` vazio) até ser assinada. Com `bookingId`, só os da consulta. Limite: 120 requisições por minuto por IP.',
   query: patientDocumentsQuery,
   success: { status: 200, description: 'Página de documentos do paciente.', schema: clinicalDocumentPageSchema },
   errors: { 403: forbiddenResponse },
@@ -132,10 +132,14 @@ documentOperation({
   operationId: 'downloadPatientClinicalDocumentPdf',
   tag: tags.patient.name,
   summary: 'Baixar um documento médico em PDF',
-  description: `Gera o PDF de um documento emitido para o paciente logado. ${pdfContents} ${asWritten} Cada PDF gerado fica na auditoria como \`clinical_document.read\`. Documento de outra pessoa responde como inexistente. Limite: 20 PDFs por minuto por IP.`,
+  description: `Gera o PDF de um documento emitido para o paciente logado. ${pdfContents} ${asWritten} Cada PDF gerado fica na auditoria como \`clinical_document.read\`. Receita de controle especial só sai depois de assinada digitalmente, com a assinatura gravada e o conteúdo intacto (\`SIGNATURE_PENDING\`). Documento de outra pessoa responde como inexistente. Limite: 20 PDFs por minuto por IP.`,
   params: idParams,
   success: { status: 200, description: 'Documento em PDF.', file: pdfFile },
-  errors: { 403: forbiddenResponse, 404: notFoundResponse(documentNotFound) },
+  errors: {
+    403: forbiddenResponse,
+    404: notFoundResponse(documentNotFound),
+    409: conflictResponse(documentConflicts.signaturePending),
+  },
 });
 
 documentOperation({
@@ -145,7 +149,7 @@ documentOperation({
   tag: tags.documents.name,
   summary: 'Conferir um documento pelo código',
   description:
-    'Confere o código de verificação impresso em uma receita, atestado ou declaração. Não exige login e responde só se o documento é válido ou foi revogado, o tipo, o dia da emissão e o médico com conselho, registro e UF; nunca traz dados do paciente nem o conteúdo. Código inexistente responde 404. O código aceita letras minúsculas. Limite: 10 consultas por minuto e 100 por dia por IP.',
+    'Confere o código de verificação impresso em uma receita, atestado ou declaração. Não exige login e responde só se o documento é válido ou foi revogado, o tipo, o dia da emissão, o médico com conselho, registro e UF e a assinatura digital: a API recalcula o resumo SHA-256 do documento e confere a assinatura e o certificado da AC a cada consulta, então qualquer alteração aparece como `invalid` com `intact` falso. Nunca traz dados do paciente nem o conteúdo. Código inexistente responde 404. O código aceita letras minúsculas. Limite: 10 consultas por minuto e 100 por dia por IP.',
   auth: publicSecurity,
   params: codeParams,
   success: { status: 200, description: 'Situação do documento.', schema: documentVerificationSchema },

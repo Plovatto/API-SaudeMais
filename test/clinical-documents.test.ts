@@ -2,7 +2,9 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { documentLayout } from '@/modules/clinical-documents/clinical-documents.pdf.js';
+import { validUntilOf } from '@/modules/clinical-documents/clinical-documents.validity.js';
 import type { ClinicalDocument } from '@/modules/clinical-documents/clinical-documents.model.js';
+import type { SignatureCheckView } from '@/modules/document-signing/document-signing.model.js';
 import { agendaHelpers, UNKNOWN_ID, type Attending, type Item } from './support/agenda.js';
 import { binary } from './support/binary.js';
 import { slot } from './support/bookings.js';
@@ -319,6 +321,7 @@ describe('GET /api/documents/verify/:code', () => {
       kind: 'certificate',
       issuedOn: '2026-11-20',
       doctor: { fullName: 'Dra. Documentos Teste', council: expect.any(String) as unknown, registryNumber: '700030', registryUf: 'SP' },
+      signature: { status: 'pending', intact: null, signedAt: null, certificate: null, environment: null },
     });
     expect(JSON.stringify(response.body)).not.toMatch(/Paula|J11/);
   });
@@ -341,7 +344,9 @@ describe('documentLayout', () => {
     revokeReason: null,
     appointmentStartsAt: START.toISOString(),
     doctor,
+    signature: { status: 'unsigned' as const, signedAt: null, certificate: null },
   };
+  const unsigned: SignatureCheckView = { status: 'unsigned', intact: null, signedAt: null, certificate: null, environment: null };
   const printable = (document: ClinicalDocument, rqe: string | null = null) => ({
     document,
     patientName: 'Paula',
@@ -356,8 +361,8 @@ describe('documentLayout', () => {
   });
 
   it('prints the CID only with consent and keeps the doctor text as written in any language', () => {
-    const withCid = documentLayout(printable(certificateOf(true)), 'en', 'https://app.test');
-    const without = documentLayout(printable(certificateOf(false)), 'pt', 'https://app.test');
+    const withCid = documentLayout(printable(certificateOf(true)), unsigned, 'en', 'https://app.test');
+    const without = documentLayout(printable(certificateOf(false)), unsigned, 'pt', 'https://app.test');
 
     expect(withCid.details).toEqual([
       ['ICD', 'J11'],
@@ -372,8 +377,8 @@ describe('documentLayout', () => {
   });
 
   it('shows the RQE of the booking specialty next to it only when the doctor has one', () => {
-    const withRqe = documentLayout(printable(certificateOf(false), '4521'), 'pt', 'https://app.test');
-    const without = documentLayout(printable(certificateOf(false)), 'pt', 'https://app.test');
+    const withRqe = documentLayout(printable(certificateOf(false), '4521'), unsigned, 'pt', 'https://app.test');
+    const without = documentLayout(printable(certificateOf(false)), unsigned, 'pt', 'https://app.test');
 
     expect(withRqe.header).toContainEqual(['Médico', 'Dra. Helena · CRM 123/SP · Clínica médica · RQE 4521']);
     expect(without.header).toContainEqual(['Médico', 'Dra. Helena · CRM 123/SP · Clínica médica']);
@@ -382,11 +387,60 @@ describe('documentLayout', () => {
   it('marks revoked documents with the reason', () => {
     const layout = documentLayout(
       printable({ ...certificateOf(false), revokedAt: START.toISOString(), revokeReason: 'Erro.' }),
+      unsigned,
       'pt',
       'https://app.test',
     );
 
     expect(layout.revoked?.[0]).toContain('DOCUMENTO REVOGADO');
     expect(layout.revoked?.[1]).toBe('Motivo da revogação: Erro.');
+  });
+
+  it('prints two copies, the validity and the seal of a signed special control prescription', () => {
+    const special: ClinicalDocument = {
+      ...base,
+      kind: 'prescription',
+      content: {
+        type: 'special_control',
+        patientAddress: 'Rua das Flores, 120',
+        items: [{ medication: 'Clonazepam 2 mg', dosage: '1 comprimido à noite', instructions: null, quantity: '30 comprimidos' }],
+      },
+      validUntil: '2026-12-19',
+    };
+    const signed: SignatureCheckView = {
+      status: 'valid',
+      intact: true,
+      signedAt: START.toISOString(),
+      certificate: { subject: 'CN=Dra. Teste:CRM 1/SP', issuer: 'AC Demonstração Saúde+', serial: 'a'.repeat(32) },
+      environment: 'demonstration',
+    };
+
+    const layout = documentLayout(printable(special), signed, 'pt', 'https://app.test');
+    const pending = documentLayout(printable(special), { ...unsigned, status: 'pending' }, 'en', 'https://app.test');
+
+    expect(layout.title).toBe('Receita de controle especial');
+    expect(layout.copies).toEqual(['1ª via · retenção da farmácia', '2ª via · orientação ao paciente']);
+    expect(layout.details).toEqual([
+      ['Endereço', 'Rua das Flores, 120'],
+      ['Validade', 'até 19/12/2026 (30 dias a partir da emissão)'],
+    ]);
+    expect(layout.seal?.title).toBe('Assinado digitalmente · ambiente de demonstração');
+    expect(layout.seal?.pairs.map(([label]) => label)).toEqual(['Certificado', 'Emissor', 'Assinado em']);
+    expect(layout.note).toContain('AC Demonstração Saúde+');
+    expect(layout.footer(1, 2)).toContain('assinado digitalmente');
+    expect(pending.seal).toBeNull();
+    expect(pending.note).toContain('does not carry an ICP-Brasil digital signature');
+    expect(documentLayout(printable(certificateOf(false)), unsigned, 'pt', 'https://app.test').copies).toEqual([null]);
+  });
+});
+
+describe('validUntilOf', () => {
+  it('counts the validity from the issue day in São Paulo, even late in the evening', () => {
+    const items = [{ medication: 'Amoxicilina', dosage: '8/8 h', instructions: null, quantity: null }];
+    const lateEvening = new Date('2026-11-21T01:30:00.000Z');
+
+    expect(validUntilOf({ type: 'antimicrobial', patientAge: 30, patientSex: 'male', items }, lateEvening)).toBe('2026-11-29');
+    expect(validUntilOf({ type: 'special_control', patientAddress: 'Rua A, 10', items }, lateEvening)).toBe('2026-12-19');
+    expect(validUntilOf({ type: 'simple', items }, lateEvening)).toBeNull();
   });
 });

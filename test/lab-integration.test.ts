@@ -98,6 +98,7 @@ describe('integration clients', () => {
     const client = response.body as ClientBody;
 
     const match = API_KEY.exec(client.apiKey ?? '');
+    expect(client.scope).toBe('lab');
     expect(match?.[1]).toBe(client.keyPrefix);
     expect(client).toMatchObject({ name: 'Laboratório Central', lastUsedAt: null, revokedAt: null });
     const [stored] = await rows<{ api_key_hash: string; key_prefix: string }>(
@@ -112,6 +113,18 @@ describe('integration clients', () => {
       sql`select action, metadata from audit_logs where entity_id = ${client.id}`,
     );
     expect(audit).toEqual({ action: 'integration_client.created', metadata: { keyPrefix: client.keyPrefix } });
+  });
+
+  it('creates signature keys that only open the signature routes', async () => {
+    const response = await postIntegrationClient(context.app, admin, 'Provedor de Assinatura', 'signature').expect(201);
+    const client = response.body as ClientBody;
+
+    expect(client.scope).toBe('signature');
+    expect(client.apiKey).toMatch(/^ssig_[0-9a-f]{8}_[A-Za-z0-9_-]{43}$/);
+    await worklist('2026-11-20', client.apiKey).expect(401);
+    await request(context.app).get('/api/integrations/signature/requests').set('X-Api-Key', client.apiKey ?? '').expect(200);
+    await request(context.app).get('/api/integrations/signature/requests').set('X-Api-Key', lab).expect(401);
+    expect((await postIntegrationClient(context.app, admin, 'Outro', 'pharmacy')).status).toBe(400);
   });
 
   it('refuses a repeated name regardless of case and non-admins', async () => {
