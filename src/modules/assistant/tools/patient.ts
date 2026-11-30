@@ -75,21 +75,25 @@ export function registerPatientTools(registry: ToolRegistry, services: Services)
     args: z.object({ specialtyId: z.uuid().optional(), name: z.string().trim().min(2).max(80).optional() }),
     roles: PATIENT,
     modes: HELP,
-    run: async ({ specialtyId, name }) => {
-      const page = await doctors.page({
-        page: 1,
-        pageSize: LISTED,
-        ...(specialtyId && { specialtyId }),
-        ...(name && { search: name }),
-      });
+    run: async ({ specialtyId, name }, { userId }) => {
+      const page = await doctors.page(
+        {
+          page: 1,
+          pageSize: LISTED,
+          ...(specialtyId && { specialtyId }),
+          ...(name && { search: name }),
+        },
+        userId,
+      );
       return {
         response: {
           total: page.total,
-          items: page.items.map(({ id, fullName, specialties, unit }) => ({
+          items: page.items.map(({ id, fullName, specialties, unit, seenBefore }) => ({
             id,
             name: fullName,
             specialties: specialties.map((specialty) => ({ id: specialty.id, name: specialty.name })),
             unit: unit.name,
+            seenBefore,
           })),
         },
       };
@@ -103,7 +107,7 @@ export function registerPatientTools(registry: ToolRegistry, services: Services)
     roles: PATIENT,
     modes: HELP,
     run: async ({ doctorId, shift, rescheduling, ...period }, { userId, now, locale }) => {
-      const doctor = await doctorById(services, doctorId);
+      const doctor = await doctorById(services, doctorId, userId);
       if (!doctor) return { response: { error: 'doctor_not_found' } };
       const searched = searchPeriod(now, period);
       const query = { ...searched, ...(rescheduling && { rescheduling }) };

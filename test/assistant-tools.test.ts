@@ -269,6 +269,15 @@ describe('patient tools', () => {
     );
     expect(mismatch.response).toMatchObject({ error: 'specialty_not_offered' });
 
+    const followUp = await run(
+      'propose_book_appointment',
+      { doctorId: carlos.id, specialtyId: carlos.specialty.id, visitType: 'follow_up', startsAt: '2026-11-24T10:00' },
+      patientId,
+      'patient',
+    );
+    expect(followUp.response).toEqual({ error: 'follow_up_without_visit' });
+    expect(followUp.pendingAction).toBeUndefined();
+
     const invalid = await run(
       'propose_book_appointment',
       { doctorId: carlos.id, specialtyId: carlos.specialty.id, visitType: 'routine', startsAt: '2026-11-24T10:00:00-03:00' },

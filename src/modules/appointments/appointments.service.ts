@@ -8,7 +8,13 @@ import { CLINIC_TIME_ZONE } from '../../lib/time.js';
 import { slotAt } from '../../lib/time-slots.js';
 import { forbidden } from '../../middleware/auth.js';
 import { patientConflict } from '../bookings/bookings.messages.js';
-import type { BookingSide, Outcome, SeenBooking, VisitStep } from '../bookings/bookings.repository.js';
+import {
+  hasCompletedVisit,
+  type BookingSide,
+  type Outcome,
+  type SeenBooking,
+  type VisitStep,
+} from '../bookings/bookings.repository.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
 import { cancelReasonOf } from '../bookings/bookings.texts.js';
 import { detectSourceLocale, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
@@ -196,6 +202,8 @@ export class AppointmentsService {
     if (!context) throw notFound(doctorNotFound);
     await this.bookings.ensureActiveLimit(tx, patientId, 'appointment', now);
     if (!context.specialtyIds.includes(specialtyId)) throw unprocessableField(appointmentRules.specialtyMismatch);
+    if (visitType === 'follow_up' && !followUpId && !(await hasCompletedVisit(tx, patientId, doctorId)))
+      throw unprocessableField(appointmentRules.followUpWithoutVisit);
     const startsAt = new Date(input.startsAt);
     const endsAt = slotEnd(context, startsAt, now);
     const id = await this.repository.create(tx, {

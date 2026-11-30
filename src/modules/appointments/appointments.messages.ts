@@ -84,4 +84,12 @@ export const appointmentRules = {
       en: 'You cannot book an appointment with yourself.',
     },
   },
+  followUpWithoutVisit: {
+    code: 'FOLLOW_UP_WITHOUT_VISIT',
+    field: 'visitType',
+    message: {
+      pt: 'Retorno só pode ser marcado com um médico com quem você já se consultou. Escolha outro tipo de consulta.',
+      en: 'A follow-up can only be booked with a doctor you have already seen. Choose another visit type.',
+    },
+  },
 } satisfies Record<string, FieldConflict>;

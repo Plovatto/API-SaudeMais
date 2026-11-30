@@ -65,6 +65,7 @@ describe('GET /api/doctors', () => {
         phone: '+551133334444',
       },
       registry: { number: '98321', uf: 'SP' },
+      seenBefore: false,
     });
   });
 

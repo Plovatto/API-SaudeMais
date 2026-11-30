@@ -51,6 +51,11 @@ export const doctorSchema = registry.register(
       number: z.string().openapi({ example: '45210' }),
       uf: z.string().openapi({ example: 'SP' }),
     }),
+    seenBefore: z.boolean().openapi({
+      description:
+        'Se você já teve uma consulta concluída com este médico. Só então dá para marcar um retorno (`follow_up`) sem um retorno sugerido.',
+      example: true,
+    }),
   }),
 );
 

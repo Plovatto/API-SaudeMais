@@ -62,7 +62,7 @@ export function registerPatientActions(registry: ToolRegistry, services: Service
     roles: PATIENT,
     modes: HELP,
     run: async ({ doctorId, specialtyId, visitType, startsAt }, { userId, locale }) => {
-      const doctor = await doctorById(services, doctorId);
+      const doctor = await doctorById(services, doctorId, userId);
       if (!doctor) return { response: { error: 'doctor_not_found' } };
       const specialty = doctor.specialties.find(({ id }) => id === specialtyId);
       if (!specialty) {
@@ -70,6 +70,7 @@ export function registerPatientActions(registry: ToolRegistry, services: Service
           response: { error: 'specialty_not_offered', specialties: doctor.specialties.map(({ id, name }) => ({ id, name })) },
         };
       }
+      if (visitType === 'follow_up' && !doctor.seenBefore) return { response: { error: 'follow_up_without_visit' } };
       const instant = instantOfLocal(startsAt);
       const day = clinicDay(instant);
       const { days } = await doctorSlots(doctorId, userId, day);
