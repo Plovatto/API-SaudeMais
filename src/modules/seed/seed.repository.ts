@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, isNull, ne, notInArray } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
 import { bookingEvents, bookings } from '../../database/schema/bookings.js';
 import { examTypes, specialties, unitExamOffers, unitHours, units } from '../../database/schema/catalog.js';
@@ -252,8 +252,12 @@ export class SeedRepository {
     try {
       await this.db
         .update(users)
-        .set(identity)
-        .where(and(eq(users.email, email), isNull(users.cpf), isNull(users.sex), isNull(users.birthDate)));
+        .set({
+          cpf: sql`coalesce(${users.cpf}, ${identity.cpf})`,
+          sex: sql`coalesce(${users.sex}, ${identity.sex})`,
+          birthDate: sql`coalesce(${users.birthDate}, ${identity.birthDate})`,
+        })
+        .where(and(eq(users.email, email), or(isNull(users.cpf), isNull(users.sex), isNull(users.birthDate))));
     } catch (error) {
       if (!isUniqueViolation(error, 'users_cpf_key')) throw error;
     }

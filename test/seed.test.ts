@@ -290,6 +290,21 @@ describe('example accounts', () => {
     expect(await bookingsOf(context.db, EXAMPLE_PATIENT.email)).toHaveLength(SAMPLE_BOOKINGS.length);
   });
 
+  it('fills only the missing identity fields of the example patient so it can book again', async () => {
+    const context = await seeded();
+    await context.db.execute(
+      sql`update users set cpf = null, sex = null, birth_date = '1990-01-02' where email = ${EXAMPLE_PATIENT.email}`,
+    );
+
+    context.clock.advance(24 * HOUR);
+    await context.modules.seed.service.seed();
+
+    const rows = await context.db.execute<{ cpf: string; sex: string; birth_date: string }>(
+      sql`select cpf, sex, birth_date::text from users where email = ${EXAMPLE_PATIENT.email}`,
+    );
+    expect(rows.rows).toEqual([{ cpf: EXAMPLE_PATIENT.identity?.cpf, sex: 'female', birth_date: '1990-01-02' }]);
+  });
+
   it('leaves an account that already holds an example e-mail untouched and books nothing for it', async () => {
     const context = await buildUsersApp();
     await context.modules.users.service.ensureAccount({
