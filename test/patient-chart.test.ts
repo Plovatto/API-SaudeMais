@@ -8,15 +8,19 @@ import { createLabKey, ISSUED_AT, publishResult, rowsOf, valueOf } from './suppo
 import { insertAppointment, REPORT_PATIENT } from './support/report-bookings.js';
 import { as, createAdmin } from './support/users.js';
 
-interface Entry {
-  type: string;
+interface Item {
   id: string;
   at: string;
   [key: string]: unknown;
 }
 
-interface TimelinePage {
-  items: Entry[];
+interface EncounterPage {
+  items: (Item & { kind: string })[];
+  nextCursor: string | null;
+}
+
+interface ExamPage {
+  items: Item[];
   nextCursor: string | null;
 }
 
@@ -95,8 +99,11 @@ beforeAll(async () => {
 const summary = (token: string, id = patientId) =>
   request(context.app).get(`/api/doctor/patients/${id}/summary`).set(as(token));
 
-const timeline = (token: string, query: Record<string, string | number> = {}, id = patientId) =>
-  request(context.app).get(`/api/doctor/patients/${id}/timeline`).query(query).set(as(token));
+const encounters = (token: string, query: Record<string, string | number> = {}, id = patientId) =>
+  request(context.app).get(`/api/doctor/patients/${id}/encounters`).query(query).set(as(token));
+
+const exams = (token: string, query: Record<string, string | number> = {}, id = patientId) =>
+  request(context.app).get(`/api/doctor/patients/${id}/exams`).query(query).set(as(token));
 
 describe('GET /api/doctor/patients/:patientId/summary', () => {
   it('shows the patient, the counts, the latest metrics and the series to a doctor with a care link', async () => {
@@ -163,63 +170,65 @@ describe('GET /api/doctor/patients/:patientId/summary', () => {
   });
 });
 
-describe('GET /api/doctor/patients/:patientId/timeline', () => {
-  it('merges appointments, exams, results and metrics newest first', async () => {
-    const response = await timeline(doctor.token).expect(200);
-    const body = response.body as TimelinePage;
+describe('GET /api/doctor/patients/:patientId/encounters', () => {
+  it('lists one item per appointment and exam, newest first', async () => {
+    const response = await encounters(doctor.token).expect(200);
+    const body = response.body as EncounterPage;
 
     expect(response.headers['cache-control']).toBe('no-store');
-    expect(body.items.map(({ type, at }) => `${type}@${at}`)).toEqual([
+    expect(body.items.map(({ kind, at }) => `${kind}@${at}`)).toEqual([
       'appointment@2026-11-26T13:00:00.000Z',
       'appointment@2026-11-25T13:00:00.000Z',
-      'result@2026-11-20T12:00:00.000Z',
       'exam@2026-11-18T12:00:00.000Z',
       'appointment@2026-11-14T13:00:00.000Z',
       'appointment@2026-11-12T13:00:00.000Z',
-      'metric@2026-11-10T13:20:00.000Z',
       'appointment@2026-11-10T13:00:00.000Z',
       'appointment@2026-10-05T13:00:00.000Z',
-      'metric@2026-10-01T13:20:00.000Z',
+      'appointment@2026-10-01T13:00:00.000Z',
+      'appointment@2026-09-01T13:00:00.000Z',
     ]);
-    expect(body.nextCursor).toEqual(expect.any(String));
+    expect(body.nextCursor).toBeNull();
   });
 
-  it('describes each entry by type and hides other doctors cancellation details', async () => {
-    const { items } = (await timeline(doctor.token).expect(200)).body as TimelinePage;
-    const byId = (type: string, id: string) => items.find((entry) => entry.type === type && entry.id === id);
+  it('describes each encounter and hides other doctors cancellation details', async () => {
+    const { items } = (await encounters(doctor.token).expect(200)).body as EncounterPage;
+    const byId = (id: string) => items.find((item) => item.id === id);
 
-    expect(byId('appointment', upcoming)).toMatchObject({
+    expect(byId(upcoming)).toMatchObject({
+      kind: 'appointment',
       status: 'confirmed',
       visitType: 'routine',
       own: true,
+      restricted: false,
       attendanceConfirmedAt: '2026-11-19T10:00:00.000Z',
       doctor: { id: doctor.id, fullName: DOCTOR },
       specialty: { name: expect.any(String) as unknown },
       cancellation: null,
+      note: null,
+      examRequests: [],
+      followUp: null,
+      documents: [],
+      metrics: null,
     });
-    expect(byId('appointment', ownCancelled)).toMatchObject({
+    expect(byId(ownCancelled)).toMatchObject({
       status: 'cancelled',
       cancellation: { byRole: 'doctor', reason: 'Motivo do médico' },
     });
-    expect(byId('exam', exam.id)).toMatchObject({
+    expect(byId(exam.id)).toEqual({
+      kind: 'exam',
+      id: exam.id,
+      at: '2026-11-18T12:00:00.000Z',
       status: 'completed',
-      examType: { name: 'Hemograma', kind: 'lab' },
-      hasResult: true,
+      examType: { id: expect.any(String) as unknown, name: 'Hemograma', kind: 'lab' },
+      unit: { id: expect.any(String) as unknown, name: 'Unidade Central' },
+      result: { version: 1, amended: false, receivedAt: expect.any(String) as unknown },
     });
-    expect(items.find((entry) => entry.type === 'result')).toMatchObject({
-      examId: exam.id,
-      examType: { name: 'Hemograma' },
-      version: 1,
-      amended: false,
+    expect(byId(ownVisit)).toMatchObject({
+      metrics: { systolic: 121, diastolic: 79, weightKg: null, recordedAt: '2026-11-10T13:20:00.000Z' },
     });
-    expect(byId('metric', ownVisit)).toMatchObject({
-      appointmentId: ownVisit,
-      systolic: 121,
-      diastolic: 79,
-      weightKg: null,
-    });
+    expect(byId(otherVisit)).toMatchObject({ metrics: { weightKg: 74.5 } });
     expect(JSON.stringify(items)).not.toContain('13.8');
-    expect(byId('appointment', otherCancelled)).toMatchObject({
+    expect(byId(otherCancelled)).toMatchObject({
       status: 'cancelled',
       own: false,
       doctor: { fullName: OTHER },
@@ -227,28 +236,131 @@ describe('GET /api/doctor/patients/:patientId/timeline', () => {
     });
   });
 
-  it('walks every page with the cursor without repeating or skipping entries', async () => {
+  it('keeps only the encounters of the doctor with the mine filter', async () => {
+    const { items } = (await encounters(doctor.token, { filter: 'mine' }).expect(200)).body as EncounterPage;
+
+    expect(items.map((item) => item.id)).toEqual([upcoming, ownCancelled, ownVisit]);
+  });
+
+  it('keeps only the appointments in any of the specialties of the doctor', async () => {
+    const original = await valueOf<string>(context.db, sql`select specialty_id as value from bookings where id = ${otherCancelled}`);
+    const second = await valueOf<string>(
+      context.db,
+      sql`select id as value from specialties
+        where id <> ${original} and council = (select council from specialties where id = ${original}) limit 1`,
+    );
+    await context.db.execute(sql`update bookings set specialty_id = ${second} where id = ${otherCancelled}`);
+    const ids = async () =>
+      ((await encounters(doctor.token, { filter: 'specialties' }).expect(200)).body as EncounterPage).items;
+
+    const withoutSecond = await ids();
+    await context.db.execute(sql`
+      insert into doctor_specialties (doctor_id, specialty_id, council, position)
+      select doctor_id, ${second}, council, 1 from doctor_specialties where doctor_id = ${doctor.id}
+    `);
+    const withSecond = await ids();
+    await context.db.execute(sql`delete from doctor_specialties where doctor_id = ${doctor.id} and specialty_id = ${second}`);
+    await context.db.execute(sql`update bookings set specialty_id = ${original} where id = ${otherCancelled}`);
+
+    expect(withoutSecond.every((item) => item.kind === 'appointment')).toBe(true);
+    expect(withoutSecond.map((item) => item.id)).not.toContain(otherCancelled);
+    expect(withoutSecond.map((item) => item.id)).toContain(otherVisit);
+    expect(withoutSecond).toHaveLength(7);
+    expect(withSecond.map((item) => item.id)).toContain(otherCancelled);
+    expect(withSecond).toHaveLength(8);
+  });
+
+  it('walks every page with the cursor without repeating or skipping encounters', async () => {
     const seen: string[] = [];
     let cursor: string | null = null;
     do {
-      const query: Record<string, string | number> = cursor ? { limit: 3, cursor } : { limit: 3 };
-      const page = (await timeline(doctor.token, query).expect(200)).body as TimelinePage;
-      expect(page.items.length).toBeLessThanOrEqual(3);
-      seen.push(...page.items.map(({ type, id }) => `${type}:${id}`));
+      const query: Record<string, string | number> = cursor ? { limit: 2, cursor } : { limit: 2 };
+      const page = (await encounters(doctor.token, query).expect(200)).body as EncounterPage;
+      expect(page.items.length).toBeLessThanOrEqual(2);
+      seen.push(...page.items.map(({ id }) => id));
       cursor = page.nextCursor;
     } while (cursor);
 
-    expect(seen).toHaveLength(12);
-    expect(new Set(seen).size).toBe(12);
+    expect(seen).toHaveLength(9);
+    expect(new Set(seen).size).toBe(9);
   });
 
-  it('rejects a tampered cursor and a page larger than 10', async () => {
-    await timeline(doctor.token, { cursor: 'not-a-cursor' }).expect(400);
-    await timeline(doctor.token, { cursor: Buffer.from('["x","appointment","y"]').toString('base64url') }).expect(400);
-    await timeline(doctor.token, { limit: 11 }).expect(400);
+  it('rejects a tampered cursor, a page larger than 10 and an unknown filter', async () => {
+    await encounters(doctor.token, { cursor: 'not-a-cursor' }).expect(400);
+    await encounters(doctor.token, { cursor: Buffer.from('["x","y"]').toString('base64url') }).expect(400);
+    await encounters(doctor.token, { limit: 11 }).expect(400);
+    await encounters(doctor.token, { filter: 'others' }).expect(400);
+  });
+
+  it('audits the read of the section without health data', async () => {
+    await encounters(doctor.token).expect(200);
+
+    const [audit] = await rowsOf<{ entity_id: string; metadata: object }>(
+      context.db,
+      sql`select entity_id, metadata from audit_logs
+        where action = 'patient_chart.read' and actor_id = ${doctor.id} order by id desc limit 1`,
+    );
+    expect(audit).toEqual({ entity_id: patientId, metadata: { section: 'encounters' } });
+  });
+
+  it('answers 403 to a doctor with no care link and for another patient of a linked doctor', async () => {
+    const otherPatient = await valueOf<string>(
+      context.db,
+      sql`select id as value from users u where id <> ${patientId}
+        and not exists (select 1 from doctor_profiles p where p.user_id = u.id) limit 1`,
+    );
+
+    expect((await encounters(stranger.token).expect(403)).body).toMatchObject({ code: 'FORBIDDEN_NO_LINK' });
+    expect((await encounters(doctor.token, {}, otherPatient).expect(403)).body).toMatchObject({
+      code: 'FORBIDDEN_NO_LINK',
+    });
+    expect((await exams(doctor.token, {}, otherPatient).expect(403)).body).toMatchObject({ code: 'FORBIDDEN_NO_LINK' });
+  });
+
+  it('refuses patients and admins', async () => {
+    const admin = await createAdmin(context, 'admin.atendimentos@email.com');
+    for (const token of [context.patient, admin]) {
+      expect((await encounters(token).expect(403)).body).toMatchObject({ code: 'FORBIDDEN' });
+      expect((await exams(token).expect(403)).body).toMatchObject({ code: 'FORBIDDEN' });
+    }
+  });
+});
+
+describe('GET /api/doctor/patients/:patientId/exams', () => {
+  it('lists an exam booked without a request with its result arrival', async () => {
+    const response = await exams(doctor.token).expect(200);
+
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toEqual({
+      items: [
+        {
+          id: exam.id,
+          at: '2026-11-18T12:00:00.000Z',
+          progress: 'resulted',
+          examType: { id: expect.any(String) as unknown, name: 'Hemograma', kind: 'lab' },
+          request: null,
+          booking: {
+            id: exam.id,
+            startsAt: '2026-11-18T12:00:00.000Z',
+            status: 'completed',
+            unit: { id: expect.any(String) as unknown, name: 'Unidade Central' },
+          },
+          result: { version: 1, amended: false, receivedAt: expect.any(String) as unknown },
+        },
+      ],
+      nextCursor: null,
+    });
+    expect(JSON.stringify(response.body)).not.toContain('13.8');
+  });
+
+  it('filters by progress and rejects an unknown one', async () => {
+    expect(((await exams(doctor.token, { status: 'resulted' }).expect(200)).body as ExamPage).items).toHaveLength(1);
+    expect(((await exams(doctor.token, { status: 'scheduled' }).expect(200)).body as ExamPage).items).toEqual([]);
+    expect(((await exams(doctor.token, { status: 'requested' }).expect(200)).body as ExamPage).items).toEqual([]);
+    await exams(doctor.token, { status: 'done' }).expect(400);
   });
 
   it('answers 403 to a doctor with no care link', async () => {
-    expect((await timeline(stranger.token).expect(403)).body).toMatchObject({ code: 'FORBIDDEN_NO_LINK' });
+    expect((await exams(stranger.token).expect(403)).body).toMatchObject({ code: 'FORBIDDEN_NO_LINK' });
   });
 });
