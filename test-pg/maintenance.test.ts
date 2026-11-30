@@ -80,6 +80,7 @@ describe('maintenance on PostgreSQL', () => {
   });
 
   it('sends one reminder when two runners claim the same booking', async () => {
+    await context.modules.email.notifier.remindUpcoming();
     await createPatient({ auth: context.modules.users.service }, 'lembrete@email.com');
     await pool.query(`
       insert into bookings (kind, patient_id, unit_id, doctor_id, specialty_id, visit_type, starts_at, ends_at, status)

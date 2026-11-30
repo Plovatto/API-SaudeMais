@@ -40,6 +40,14 @@ export const adminConflicts = {
       en: 'This professional registration already belongs to another doctor.',
     },
   },
+  cpfTaken: {
+    code: 'CPF_TAKEN',
+    field: 'cpf',
+    message: {
+      pt: 'Este CPF já pertence a outra conta.',
+      en: 'This CPF already belongs to another account.',
+    },
+  },
   profileExists: {
     code: 'DOCTOR_PROFILE_EXISTS',
     field: '_root',
