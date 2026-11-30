@@ -38,8 +38,12 @@ beforeEach(() => {
   tools = registerReportTools(new ToolRegistry(), source);
 });
 
-const call = (name: string, args: Record<string, unknown>, ctx: ToolContext = context): Promise<ToolOutcome> =>
-  tools.run({ id: 'call-1', name, args }, ctx);
+async function call(name: string, args: Record<string, unknown>, ctx: ToolContext = context): Promise<ToolOutcome> {
+  const [outcome] = await tools.runRound([{ id: 'call-1', name, args }], ctx);
+  if (!outcome) throw new Error('Expected a tool outcome');
+  const { call: _call, ...rest } = outcome;
+  return rest;
+}
 
 const expectValidCards = (outcome: ToolOutcome) => {
   for (const card of outcome.cards ?? []) expect(() => assistantCardSchema.parse(card)).not.toThrow();

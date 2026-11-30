@@ -6,7 +6,8 @@ import { assistantUsage } from '@/database/schema/assistant.js';
 import { users } from '@/database/schema/users.js';
 import { assistantReplySchema, assistantStateSchema } from '@/modules/assistant/assistant.model.js';
 import { reportsSummarySchema } from '@/modules/assistant/reports/reports.routes.js';
-import { callTo, calling, ScriptedProvider, text } from './support/assistant.js';
+import type { AiTurn } from '@/lib/ai/provider.js';
+import { callTo, calling, deferred, ScriptedProvider, text } from './support/assistant.js';
 import { buildTestApp } from './support/build-test-app.js';
 import { createTestDb } from './support/create-test-db.js';
 import { fixedClock } from './support/fixed-clock.js';
@@ -179,6 +180,18 @@ describe('reports summary', () => {
     expect(failed.usage.used).toBe(3);
     expect(failed.card).toEqual(invalid.card);
     expect(provider.requests).toHaveLength(3);
+  });
+
+  it('runs one summary at a time in the reports conversation', async () => {
+    const pending = deferred<AiTurn>();
+    provider.answer(pending.promise);
+
+    const first = summarize().then((response) => response);
+    await new Promise((done) => setTimeout(done, 200));
+    expect((await summarize().expect(409)).body).toMatchObject({ code: 'ASSISTANT_BUSY' });
+    pending.resolve(modelInsights(VALID));
+
+    expect(insightsOf((await first).body).usage).toEqual({ used: 1, limit: 30 });
   });
 
   it('stops at the daily limit of the reports mode but still serves cached summaries', async () => {
