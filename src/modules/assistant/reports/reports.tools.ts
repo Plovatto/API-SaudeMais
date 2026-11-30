@@ -3,11 +3,13 @@ import { perLocale, type Locale } from '../../../lib/locale.js';
 import { formatCivilDay } from '../../../lib/time.js';
 import { MAX_REPORT_DAYS, shareOf } from '../../admin-reports/admin-reports.model.js';
 import type { AssistantCard } from '../assistant.cards.js';
+import { MAX_SUGGESTIONS } from '../assistant.model.js';
 import type { ToolContext, ToolOutcome, ToolRegistry } from '../assistant.tools.js';
 import {
   applyPeriodCard,
   chartCard,
   dimensionLabel,
+  drillDowns,
   fill,
   labelOf,
   metricCard,
@@ -82,8 +84,11 @@ const byValue = (a: BreakdownRow, b: BreakdownRow) => (b.value ?? -Infinity) - (
 const pointsOf = (rows: readonly BreakdownRow[]) =>
   rows.flatMap(({ label, value }) => (value === null ? [] : [{ label, value }]));
 
-function unsupported(metric: MetricKey, by: Dimension): ToolOutcome {
-  return { response: { error: 'unsupported_breakdown', metric, by, supported: supportedDimensions(metric) } };
+function unsupported(metric: MetricKey, by: Dimension, locale: Locale): ToolOutcome {
+  return {
+    response: { error: 'unsupported_breakdown', metric, by, supported: supportedDimensions(metric) },
+    suggestions: drillDowns(metric, locale, by).slice(0, MAX_SUGGESTIONS),
+  };
 }
 
 const titleWithTop = (title: string, top: number | undefined, locale: Locale) =>
@@ -169,7 +174,7 @@ export function registerReportTools(tools: ToolRegistry, source: ReportsSource):
       }),
       ...area,
       run: async ({ metric, by, from, to, compareTo }, context) => {
-        if (!supportedDimensions(metric).includes(by)) return unsupported(metric, by);
+        if (!supportedDimensions(metric).includes(by)) return unsupported(metric, by, context.locale);
         const period = { from, to };
         const error = periodError(compareTo ? [period, compareTo] : [period], context.now);
         if (error) return error;
@@ -250,7 +255,7 @@ export function registerReportTools(tools: ToolRegistry, source: ReportsSource):
       }),
       ...area,
       run: async ({ metric, by, from, to, order, limit }, context) => {
-        if (!supportedDimensions(metric).includes(by)) return unsupported(metric, by);
+        if (!supportedDimensions(metric).includes(by)) return unsupported(metric, by, context.locale);
         const period = { from, to };
         const error = periodError([period], context.now);
         if (error) return error;

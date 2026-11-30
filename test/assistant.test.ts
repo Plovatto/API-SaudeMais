@@ -205,6 +205,9 @@ describe('assistant conversation', () => {
     expect(offered).not.toContain('doctor_only');
     expect(first?.options.systemInstruction).toContain('patient.home');
     expect(first?.options.systemInstruction).toContain('Brazilian Portuguese');
+    expect(first?.options.systemInstruction).toContain('never nested lists');
+    expect(first?.options.systemInstruction).toContain('offer them only with suggest_replies');
+    expect(first?.options.systemInstruction).toContain('call navigate so the screen shows up as a button');
     expect(second?.messages.map((message) => message.role)).toEqual(['user', 'model', 'user']);
     expect(second?.messages[2]?.parts).toEqual([
       { functionResponse: { id: expect.any(String) as unknown, name: 'suggest_replies', response: { ok: true } } },
@@ -258,6 +261,28 @@ describe('assistant conversation', () => {
     const response = await send({ text: 'Oi' }).expect(200);
 
     expect(messagesOf(response.body)[1]?.suggestions).toEqual(['Abra', 'Remarcar']);
+  });
+
+  it('merges the button cards of a reply and flattens nested lists', async () => {
+    await consent();
+    provider.answer(
+      calling(callTo('navigate', { screens: ['patient.bookings'] }), callTo('navigate', { screens: ['patient.bookings'] })),
+      calling(callTo('navigate', { screens: ['patient.bookings', 'patient.health'] })),
+      text('Opções:\n\n- Consultas\n  - Remarcar\n    1. Escolha o horário\n- Exames'),
+    );
+
+    const reply = messagesOf((await send({ text: 'Onde vejo?' }).expect(200)).body)[1];
+
+    expect(reply?.text).toBe('Opções:\n\n- Consultas\n- Remarcar\n- Escolha o horário\n- Exames');
+    expect(reply?.cards).toEqual([
+      {
+        type: 'buttons',
+        buttons: [
+          { label: 'Meus agendamentos', action: { type: 'navigate', screen: 'patient.bookings' } },
+          { label: 'Minha saúde', action: { type: 'navigate', screen: 'patient.health' } },
+        ],
+      },
+    ]);
   });
 
   it('runs at most five tool calls per round and tells the model about the rest', async () => {
@@ -495,6 +520,36 @@ describe('assistant actions', () => {
       { type: 'result', tone: 'error', title: 'Não deu para concluir', text: 'Horário ocupado.' },
     ]);
     expect(await storedAction()).toEqual({ status: 'failed', result: { error: 'SLOT_TAKEN' } });
+  });
+
+  it('offers the screen that fixes the failure, chosen by the error code', async () => {
+    const actionId = await proposeTest();
+    actions.outcome = () =>
+      Promise.reject(new AppError(422, 'PATIENT_IDENTITY_INCOMPLETE', { pt: 'Complete o perfil.', en: 'Complete the profile.' }));
+
+    const failed = await resolve(actionId, 'confirm').expect(200);
+
+    expect((failed.body as { messages: MessageView[] }).messages[0]?.cards).toEqual([
+      {
+        type: 'result',
+        tone: 'error',
+        title: 'Não deu para concluir',
+        text: 'Complete o perfil.',
+        buttons: [{ label: 'Meu perfil', action: { type: 'navigate', screen: 'patient.profile' } }],
+      },
+    ]);
+  });
+
+  it('offers no screen of another area for a failure', async () => {
+    const actionId = await proposeTest();
+    actions.outcome = () =>
+      Promise.reject(new AppError(409, 'TIME_OFF_EXISTS', { pt: 'Data já bloqueada.', en: 'Date already blocked.' }));
+
+    const failed = await resolve(actionId, 'confirm').expect(200);
+
+    expect((failed.body as { messages: MessageView[] }).messages[0]?.cards).toEqual([
+      { type: 'result', tone: 'error', title: 'Não deu para concluir', text: 'Data já bloqueada.' },
+    ]);
   });
 
   it('hides actions of other accounts and unknown ids', async () => {

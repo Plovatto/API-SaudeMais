@@ -52,8 +52,24 @@ export const summaryFallback = {
     pt: '{label}: {value}, sem mudança relevante contra {previous} no período anterior.',
     en: '{label}: {value}, no relevant change against {previous} in the previous period.',
   },
-  prompt: { pt: 'Por que {label} mudou?', en: 'Why did {label} change?' },
 } satisfies Record<string, Message>;
+
+export const summaryLead = {
+  pt: 'O que mudou de {period} em relação ao período anterior:',
+  en: 'What changed from {period} against the previous period:',
+} satisfies Message;
+
+export const drillDownTexts = {
+  by: {
+    specialty: { pt: '{label} por especialidade', en: '{label} by specialty' },
+    exam_type: { pt: '{label} por tipo de exame', en: '{label} by exam type' },
+    unit: { pt: '{label} por unidade', en: '{label} by location' },
+    doctor: { pt: '{label} por médico', en: '{label} by doctor' },
+    day: { pt: '{label} por dia', en: '{label} by day' },
+    week: { pt: '{label} por semana', en: '{label} by week' },
+  },
+  lastYear: { pt: 'Compare {label} com o mesmo período do ano passado', en: 'Compare {label} with the same period last year' },
+} satisfies Record<string, Message | Record<string, Message>>;
 
 export const summaryErrors = {
   futurePeriod: {

@@ -9,6 +9,8 @@ import {
   type AssistantCard,
   type AssistantScreen,
 } from '../assistant.cards.js';
+import { patientIdentityIncomplete } from '../../bookings/bookings.messages.js';
+import { scheduleMessages } from '../../doctor-schedule/doctor-schedule.messages.js';
 import { screenLabels } from './texts.js';
 
 type ListCard = Extract<AssistantCard, { type: 'list' }>;
@@ -40,6 +42,16 @@ export function navigateButton(screen: AssistantScreen, locale: Locale, id?: str
     label: translate(screenLabels[screen], locale),
     action: { type: 'navigate', screen, ...(id && { params: { id } }) },
   };
+}
+
+const FIX_SCREENS: Readonly<Record<string, AssistantScreen>> = {
+  [patientIdentityIncomplete.code]: 'patient.profile',
+  [scheduleMessages.timeOffExists.code]: 'doctor.availability',
+};
+
+export function fixButtons(code: string, role: Role, locale: Locale): AssistantButton[] {
+  const screen = FIX_SCREENS[code];
+  return screen && SCREENS_OF[role].includes(screen) ? [navigateButton(screen, locale)] : [];
 }
 
 export function downloadButton(

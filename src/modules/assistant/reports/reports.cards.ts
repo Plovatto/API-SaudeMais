@@ -3,8 +3,15 @@ import { translate } from '../../../lib/messages.js';
 import { formatCell, periodLabel } from '../../admin-reports/admin-reports.export.js';
 import { reportText } from '../../admin-reports/admin-reports.messages.js';
 import type { AssistantCard } from '../assistant.cards.js';
-import { reportsAssistantText as text, metricLabels } from './reports.messages.js';
-import { metricOf, type Delta, type Dimension, type MetricKey, type ValueFormat } from './reports.metrics.js';
+import { drillDownTexts, reportsAssistantText as text, metricLabels } from './reports.messages.js';
+import {
+  metricOf,
+  supportedDimensions,
+  type Delta,
+  type Dimension,
+  type MetricKey,
+  type ValueFormat,
+} from './reports.metrics.js';
 import type { Period } from './reports.periods.js';
 
 type CardOf<T extends AssistantCard['type']> = Extract<AssistantCard, { type: T }>;
@@ -33,6 +40,13 @@ export const labelOf = (key: keyof typeof text, locale: Locale) => translate(tex
 
 export const fill = (template: string, values: Record<string, string>) =>
   template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? '');
+
+export function drillDowns(metric: MetricKey, locale: Locale, except?: Dimension): string[] {
+  const label = metricLabel(metric, locale);
+  const cuts = supportedDimensions(metric).filter((dimension) => dimension !== except);
+  if (cuts.length === 0) return [fill(translate(drillDownTexts.lastYear, locale), { label: label.toLowerCase() })];
+  return cuts.map((dimension) => fill(translate(drillDownTexts.by[dimension], locale), { label }));
+}
 
 export function formatValue(value: number | null, format: ValueFormat, locale: Locale): string {
   if (value === null) return formatCell(null, 'count', locale);

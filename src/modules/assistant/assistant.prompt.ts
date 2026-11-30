@@ -19,6 +19,12 @@ const FOCUS: Record<AssistantMode, string> = {
   reports: 'Answer questions about the clinic reports using only aggregated numbers from the report tools.',
 };
 
+const HELP_RULES = [
+  'When the user wants something you can do (book, cancel, reschedule, confirm attendance and so on), drive the conversation to the matching propose_* tool: ask only for what is still missing, one thing at a time, offering the choices with suggest_replies, and call the propose_* tool as soon as you have everything.',
+  'The availability tools show the free times as buttons. Do not list the times in your text: ask the user to pick one. When the user picks a time, call the propose_* tool right away.',
+  'Whenever your answer points to a screen, call navigate so the screen shows up as a button; never just tell the user to go to a screen.',
+];
+
 const now = new Intl.DateTimeFormat('en-US', {
   timeZone: CLINIC_TIME_ZONE,
   dateStyle: 'full',
@@ -43,9 +49,11 @@ export function systemInstruction({ mode, role, locale, at, context }: PromptInp
     'Never write URLs or e-mail links; screens, downloads and actions are offered as buttons by the tools.',
     'You can only change data through the propose_* tools, which ask the user to confirm. Never say something was done before the user confirms.',
     'Never invent numbers, dates, names or availability: use the tools and say when you do not know.',
-    'Keep answers short, in simple markdown (short paragraphs, lists and bold only).',
+    'Keep answers short, in simple markdown: short paragraphs, bold and flat lists only, never nested lists.',
+    'Never write follow-up questions or options for the user as text; offer them only with suggest_replies.',
     `Always answer in ${LANGUAGE[locale]}, the language of the interface.`,
   ];
+  if (mode === 'help') lines.push(...HELP_RULES);
   lines.push(...helpKnowledge(mode, role, locale));
   if (context?.screen) lines.push(`The user is on the screen "${context.screen}".`);
   if (context?.period) lines.push(`The report page shows the period from ${context.period.from} to ${context.period.to}.`);

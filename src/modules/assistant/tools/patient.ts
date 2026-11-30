@@ -4,17 +4,26 @@ import { translate } from '../../../lib/messages.js';
 import type { ClinicalDocument } from '../../clinical-documents/clinical-documents.model.js';
 import { documentKindNames, prescriptionTitles } from '../../clinical-documents/clinical-documents.messages.js';
 import type { AssistantTool, ToolRegistry } from '../assistant.tools.js';
-import { bookingItem, bookingSummary } from './bookings.js';
+import { bookingItem, bookingSummary, doctorById, examOffer } from './bookings.js';
 import { buttonsCard, downloadButton, listCard, navigateButton, present } from './cards.js';
 import { displayOf, localOf } from './dates.js';
 import type { HelpServices } from './deps.js';
-import { periodArgs, searchPeriod, timesByDay } from './slots.js';
-import { emptyTexts, itemTexts, listTitles } from './texts.js';
+import { searchPeriod, slotArgs, slotsCard, timesByDay, type Shift } from './slots.js';
+import { emptyTexts, itemTexts, listTitles, slotPrompts } from './texts.js';
 
 const PATIENT = ['patient'] as const;
 const HELP = ['help'] as const;
 const LISTED = 10;
 const PREPARATION_CHARS = 300;
+const SLOT_CARD_NOTE =
+  'Shows the first free times as buttons the user taps to pick one; do not repeat the times in your answer, ask the user to pick one.';
+
+interface SlotQuery {
+  from?: string | undefined;
+  to?: string | undefined;
+  shift?: Shift | undefined;
+  rescheduling?: string | undefined;
+}
 
 const documentTitle = (document: ClinicalDocument) =>
   document.kind === 'prescription' ? prescriptionTitles[document.content.type] : documentKindNames[document.kind];
@@ -87,16 +96,24 @@ export function registerPatientTools(registry: ToolRegistry, services: Services)
     },
   };
 
-  const doctorAvailability: AssistantTool<{ doctorId: string; from?: string | undefined; to?: string | undefined }> = {
+  const doctorAvailability: AssistantTool<SlotQuery & { doctorId: string }> = {
     name: 'doctor_availability',
-    description: 'Free appointment times of a doctor, by day, in São Paulo time.',
-    args: z.object({ doctorId: z.uuid(), ...periodArgs }),
+    description: `Free appointment times of a doctor, by day, in São Paulo time. ${SLOT_CARD_NOTE}`,
+    args: z.object({ doctorId: z.uuid(), ...slotArgs }),
     roles: PATIENT,
     modes: HELP,
-    run: async ({ doctorId, ...period }, { userId, now }) => {
+    run: async ({ doctorId, shift, rescheduling, ...period }, { userId, now, locale }) => {
+      const doctor = await doctorById(services, doctorId);
+      if (!doctor) return { response: { error: 'doctor_not_found' } };
       const searched = searchPeriod(now, period);
-      const { days } = await doctors.availability(doctorId, searched, { user: { id: userId } });
-      return { response: { period: searched, days: timesByDay(days) } };
+      const query = { ...searched, ...(rescheduling && { rescheduling }) };
+      const free = timesByDay((await doctors.availability(doctorId, query, { user: { id: userId } })).days, shift);
+      const promptOf = (day: string, time: string) =>
+        rescheduling ? slotPrompts.reschedule(day, time) : slotPrompts.appointment(doctor.fullName, day, time);
+      return {
+        response: { period: searched, days: free },
+        cards: [slotsCard(free, doctor.fullName, promptOf, locale)],
+      };
     },
   };
 
@@ -128,21 +145,25 @@ export function registerPatientTools(registry: ToolRegistry, services: Services)
     }),
   };
 
-  const examAvailability: AssistantTool<{
-    examTypeId: string;
-    unitId: string;
-    from?: string | undefined;
-    to?: string | undefined;
-  }> = {
+  const examAvailability: AssistantTool<SlotQuery & { examTypeId: string; unitId: string }> = {
     name: 'exam_availability',
-    description: 'Free exam times at a location, by day, in São Paulo time.',
-    args: z.object({ examTypeId: z.uuid(), unitId: z.uuid(), ...periodArgs }),
+    description: `Free exam times at a location, by day, in São Paulo time. ${SLOT_CARD_NOTE}`,
+    args: z.object({ examTypeId: z.uuid(), unitId: z.uuid(), ...slotArgs }),
     roles: PATIENT,
     modes: HELP,
-    run: async ({ examTypeId, unitId, ...period }, { userId, now }) => {
+    run: async ({ examTypeId, unitId, shift, rescheduling, ...period }, { userId, now, locale }) => {
+      const offer = await examOffer(services, examTypeId, unitId);
+      if (!offer) return { response: { error: 'exam_not_offered_here' } };
+      const { examType, unit } = offer;
       const searched = searchPeriod(now, period);
-      const { days } = await examBookings.availability({ examTypeId, unitId, ...searched }, userId);
-      return { response: { period: searched, days: timesByDay(days) } };
+      const query = { examTypeId, unitId, ...searched, ...(rescheduling && { rescheduling }) };
+      const free = timesByDay((await examBookings.availability(query, userId)).days, shift);
+      const promptOf = (day: string, time: string) =>
+        rescheduling ? slotPrompts.reschedule(day, time) : slotPrompts.exam(examType.name, unit.name, day, time);
+      return {
+        response: { period: searched, days: free },
+        cards: [slotsCard(free, examType.name, promptOf, locale)],
+      };
     },
   };
 

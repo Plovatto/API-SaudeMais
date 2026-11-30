@@ -17,9 +17,9 @@ import {
 import { LANGUAGE } from '../assistant.prompt.js';
 import type { AssistantRepository, NewMessage } from '../assistant.repository.js';
 import { assistantError, type AssistantService } from '../assistant.service.js';
-import { fill, formatValue, metricLabel } from './reports.cards.js';
+import { drillDowns, fill, formatValue, metricLabel, periodText } from './reports.cards.js';
 import type { ReportsSource } from './reports.data.js';
-import { summaryErrors, summaryFallback } from './reports.messages.js';
+import { summaryErrors, summaryFallback, summaryLead } from './reports.messages.js';
 import {
   deltaOf,
   metricKeys,
@@ -102,6 +102,8 @@ function changeText({ format, delta }: Fact, locale: Locale): string {
   return `${sign}${formatValue(delta.percent, 'percent', locale)}`;
 }
 
+const drillDownOf = (metric: MetricKey, locale: Locale) => drillDowns(metric, locale)[0] ?? metricLabel(metric, locale);
+
 export function fallbackInsights(facts: readonly Fact[], locale: Locale): Insight[] {
   return facts.map((fact) => {
     const label = metricLabel(fact.metric, locale);
@@ -115,7 +117,7 @@ export function fallbackInsights(facts: readonly Fact[], locale: Locale): Insigh
       tone: fact.tone,
       title: label,
       text: fill(translate(fact.tone === 'neutral' ? summaryFallback.steady : summaryFallback.text, locale), values),
-      prompt: fill(translate(summaryFallback.prompt, locale), { label: label.toLowerCase() }),
+      prompt: drillDownOf(fact.metric, locale),
     };
   });
 }
@@ -127,7 +129,6 @@ const modelInsights = z.object({
         metric: z.enum(metricKeys),
         title: z.string().trim().min(1).max(80),
         text: z.string().trim().min(1).max(300),
-        prompt: z.string().trim().min(1).max(120),
       }),
     )
     .min(1)
@@ -145,18 +146,18 @@ function jsonOf(text: string): unknown {
   }
 }
 
-export function parseInsights(text: string, facts: readonly Fact[]): Insight[] | null {
+export function parseInsights(text: string, facts: readonly Fact[], locale: Locale): Insight[] | null {
   const parsed = modelInsights.safeParse(jsonOf(text));
   if (!parsed.success) return null;
   const byMetric = new Map(facts.map((fact) => [fact.metric, fact]));
   const metrics = parsed.data.items.map(({ metric }) => metric);
   if (new Set(metrics).size !== metrics.length || metrics.some((metric) => !byMetric.has(metric))) return null;
   if (parsed.data.items.length < Math.min(MIN_INSIGHTS, facts.length)) return null;
-  return parsed.data.items.map(({ metric, title, text: body, prompt }) => ({
+  return parsed.data.items.map(({ metric, title, text: body }) => ({
     tone: byMetric.get(metric)?.tone ?? 'neutral',
     title: stripUrls(title),
     text: stripUrls(body),
-    prompt: stripUrls(prompt),
+    prompt: drillDownOf(metric, locale),
   }));
 }
 
@@ -165,15 +166,16 @@ function summaryInstruction(locale: Locale, facts: number): string {
     'You write the "What changed" summary of the Saúde+ clinic reports for an administrator.',
     'The user message is JSON computed by the server: the period, the comparison period and facts with each metric value, its previous value, its change and its tone (positive, negative or neutral).',
     `Write ${Math.min(MIN_INSIGHTS, facts)} to ${Math.min(MAX_INSIGHTS, facts)} insights, one per fact, starting with the most relevant.`,
-    'Reply only with JSON in this shape: {"items":[{"metric":"<metric key from the facts>","title":"<up to 60 characters>","text":"<one or two sentences, up to 200 characters>","prompt":"<a follow-up question the administrator could ask to drill down, up to 80 characters>"}]}.',
+    'Reply only with JSON in this shape: {"items":[{"metric":"<metric key from the facts>","title":"<up to 60 characters>","text":"<one or two sentences, up to 200 characters>"}]}.',
     'Use only the numbers in the facts, exactly as given. Never invent numbers, never write URLs and never mention patients.',
     `Write in ${LANGUAGE[locale]}.`,
   ].join('\n');
 }
 
-function insightsMessage(card: InsightsCard): NewMessage {
+function insightsMessage(card: InsightsCard, locale: Locale): NewMessage {
   const summary = card.items.map(({ title, text }) => `${title}: ${text}`).join('\n');
-  return { author: 'model', parts: [{ text: summary }], text: '', hidden: false, cards: [card] };
+  const lead = fill(translate(summaryLead, locale), { period: periodText(card.period, locale) });
+  return { author: 'model', parts: [{ text: summary }], text: lead, hidden: false, cards: [card] };
 }
 
 export class SummaryCache {
@@ -229,7 +231,7 @@ export class ReportsSummaryService {
   }
 
   private async save(conversationId: string, card: InsightsCard, now: Date, usage: AssistantUsageView): Promise<SummaryReply> {
-    const saved = await this.repository.saveTurn(conversationId, [], () => [insightsMessage(card)], now);
+    const saved = await this.repository.saveTurn(conversationId, [], () => [insightsMessage(card, currentLocale())], now);
     const [message] = saved ? await this.assistant.toViews(saved, now) : [];
     if (!message) throw assistantError('conversationReset');
     return { message, usage };
@@ -282,7 +284,7 @@ export class ReportsSummaryService {
         systemInstruction: summaryInstruction(locale, facts.length),
         tools: [],
       });
-      const items = parseInsights(turn.text, facts);
+      const items = parseInsights(turn.text, facts, locale);
       if (!items) logger.warn('Reports summary model answer was invalid; using the fallback text');
       return items;
     } catch (error) {

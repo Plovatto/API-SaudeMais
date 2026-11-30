@@ -88,6 +88,7 @@ export const listTitles = {
   agenda: { pt: 'Agenda', en: 'Agenda' },
   patients: { pt: 'Pacientes', en: 'Patients' },
   users: { pt: 'Usuários', en: 'Users' },
+  freeTimes: { pt: 'Horários livres', en: 'Free times' },
 } satisfies Record<string, Message>;
 
 export const emptyTexts = {
@@ -97,6 +98,7 @@ export const emptyTexts = {
   results: { pt: 'Nenhum resultado disponível.', en: 'No results available.' },
   documents: { pt: 'Nenhum documento.', en: 'No documents.' },
   agenda: { pt: 'Nenhuma consulta no período.', en: 'No appointments in this period.' },
+  freeTimes: { pt: 'Nenhum horário livre no período.', en: 'No free times in this period.' },
 } satisfies Record<string, Message>;
 
 export const itemTexts = {
@@ -158,5 +160,20 @@ export const resultTexts = {
   timeOffWarnings: (count: number): Message => ({
     pt: `${count} consulta(s) já marcada(s) nesse dia continuam marcadas; decida o que fazer com cada uma na agenda.`,
     en: `${count} appointment(s) already booked that day stay booked; decide what to do with each one in the agenda.`,
+  }),
+};
+
+export const slotPrompts = {
+  appointment: (doctor: string, day: string, time: string): Message => ({
+    pt: `Agendar com ${doctor} em ${day} às ${time}`,
+    en: `Book with ${doctor} on ${day} at ${time}`,
+  }),
+  exam: (exam: string, unit: string, day: string, time: string): Message => ({
+    pt: `Agendar ${exam} em ${unit} em ${day} às ${time}`,
+    en: `Book ${exam} at ${unit} on ${day} at ${time}`,
+  }),
+  reschedule: (day: string, time: string): Message => ({
+    pt: `Remarcar para ${day} às ${time}`,
+    en: `Reschedule to ${day} at ${time}`,
   }),
 };

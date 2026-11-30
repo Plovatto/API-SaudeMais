@@ -8,7 +8,7 @@ import {
 } from '../../appointments/appointments.model.js';
 import { bookExamSchema } from '../../exam-bookings/exam-bookings.model.js';
 import type { AssistantTool, ToolRegistry } from '../assistant.tools.js';
-import { bookingTitle, upcomingBooking } from './bookings.js';
+import { bookingTitle, doctorById, examOffer, upcomingBooking } from './bookings.js';
 import { navigateButton } from './cards.js';
 import { clinicDay, displayOf, instantOfLocal, localDateTime, localOf } from './dates.js';
 import type { HelpServices } from './deps.js';
@@ -36,7 +36,7 @@ const slotRefusal = (day: string, days: readonly { date: string; slots: readonly
 });
 
 export function registerPatientActions(registry: ToolRegistry, services: Services): void {
-  const { catalog, doctors, appointments, examBookings, attendance } = services;
+  const { doctors, appointments, examBookings, attendance } = services;
 
   const doctorSlots = (doctorId: string, userId: string, day: string, rescheduling?: string) =>
     doctors.availability(doctorId, { from: day, to: day, ...(rescheduling && { rescheduling }) }, { user: { id: userId } });
@@ -62,7 +62,7 @@ export function registerPatientActions(registry: ToolRegistry, services: Service
     roles: PATIENT,
     modes: HELP,
     run: async ({ doctorId, specialtyId, visitType, startsAt }, { userId, locale }) => {
-      const [doctor] = (await doctors.page({ id: doctorId, page: 1, pageSize: 1 })).items;
+      const doctor = await doctorById(services, doctorId);
       if (!doctor) return { response: { error: 'doctor_not_found' } };
       const specialty = doctor.specialties.find(({ id }) => id === specialtyId);
       if (!specialty) {
@@ -100,10 +100,9 @@ export function registerPatientActions(registry: ToolRegistry, services: Service
     roles: PATIENT,
     modes: HELP,
     run: async ({ examTypeId, unitId, startsAt }, { userId, locale }) => {
-      const [examTypes, units] = await Promise.all([catalog.activeExamTypes(), catalog.activeUnits(examTypeId)]);
-      const examType = examTypes.find(({ id }) => id === examTypeId);
-      const unit = units.find(({ id }) => id === unitId);
-      if (!examType || !unit) return { response: { error: 'exam_not_offered_here' } };
+      const offer = await examOffer(services, examTypeId, unitId);
+      if (!offer) return { response: { error: 'exam_not_offered_here' } };
+      const { examType, unit } = offer;
       const instant = instantOfLocal(startsAt);
       const day = clinicDay(instant);
       const { days } = await examSlots({ examTypeId, unitId }, userId, day);
