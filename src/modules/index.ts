@@ -46,6 +46,9 @@ import { createVisitRecordsModule } from './visit-records/index.js';
 import { SessionCache } from './users/user.session-cache.js';
 import { createVisitRatingsModule } from './visit-ratings/index.js';
 import { visitRatingsDataExport } from './visit-ratings/visit-ratings.data-export.js';
+import { createClinicalListsModule } from './clinical-lists/index.js';
+import { clinicalListsDataExport } from './clinical-lists/clinical-lists.data-export.js';
+import { createIcdCodesModule } from './icd-codes/index.js';
 
 export interface ModulesDeps {
   db: Database;
@@ -229,7 +232,15 @@ export function createModules(deps: ModulesDeps) {
       notificationsDataExport,
       visitRatingsDataExport,
       clinicalDocumentsDataExport,
+      clinicalListsDataExport,
     ],
+  });
+  const icdCodes = createIcdCodesModule({ db: deps.db, requireAuth: users.requireAuth });
+  const clinicalLists = createClinicalListsModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    freeText,
   });
   const maintenance = createMaintenance({
     db: deps.db,
@@ -299,6 +310,8 @@ export function createModules(deps: ModulesDeps) {
       unitClosures.router,
       visitRatings.router,
       visitRecords.router,
+      icdCodes.router,
+      clinicalLists.router,
       documentSigning.router,
     ],
   };

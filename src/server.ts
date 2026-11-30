@@ -8,6 +8,7 @@ import { MAINTENANCE_SCHEDULE, startScheduler } from './jobs/scheduler.js';
 import { createShutdown } from './lib/graceful-shutdown.js';
 import { systemClock } from './lib/clock.js';
 import { createModulesFromEnv } from './modules/index.js';
+import { loadIcd10Catalog } from './modules/icd-codes/icd-codes.catalog.js';
 
 const SHUTDOWN_DEADLINE_MS = 20_000;
 
@@ -67,6 +68,7 @@ const { users, maintenance, translation, prefill, routers } = createModulesFromE
 try {
   await runMigrations(pool);
   logger.info('Database migrations applied');
+  logger.info({ inserted: await loadIcd10Catalog(createDb(pool)) }, 'ICD-10 catalog ensured');
   const admin =
     env.ADMIN_EMAIL && env.ADMIN_PASSWORD ? { email: env.ADMIN_EMAIL, password: env.ADMIN_PASSWORD } : undefined;
   await users.bootstrap(admin);

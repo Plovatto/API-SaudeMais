@@ -15,7 +15,14 @@ import type { ChartScope } from './patient-chart.keyset.js';
 import { CARE_LINK_DAYS, METRIC_SERIES, type EncounterFilter, type ExamFilter } from './patient-chart.model.js';
 import { shownName } from '../users/user.repository.js';
 
-type ChartSection = 'summary' | 'encounters' | 'exams';
+export type ChartSection =
+  | 'summary'
+  | 'encounters'
+  | 'exams'
+  | 'clinical_summary'
+  | 'allergies'
+  | 'problems'
+  | 'medications';
 
 export type ChartRead = Pick<ChartScope, 'now' | 'locale' | 'after' | 'limit'>;
 
@@ -35,8 +42,12 @@ const careLinkWith = (doctorId: string, patientId: string, now: Date): SQL | und
     ),
   );
 
-async function openChart(tx: Transaction, patientId: string, actor: Actor, now: Date, section: ChartSection) {
-  if ((await tx.$count(bookings, careLinkWith(actor.actorId, patientId, now))) === 0) return false;
+export async function hasCareLink(tx: Pick<Transaction, '$count'>, doctorId: string, patientId: string, now: Date) {
+  return (await tx.$count(bookings, careLinkWith(doctorId, patientId, now))) > 0;
+}
+
+export async function openChart(tx: Transaction, patientId: string, actor: Actor, now: Date, section: ChartSection) {
+  if (!(await hasCareLink(tx, actor.actorId, patientId, now))) return false;
   await recordAudit(tx, {
     ...actor,
     action: 'patient_chart.read',

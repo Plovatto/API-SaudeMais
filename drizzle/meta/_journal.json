@@ -295,6 +295,13 @@
       "when": 1795999273306,
       "tag": "0041_patient_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796001401107,
+      "tag": "0042_clinical_lists",
+      "breakpoints": true
     }
   ]
 }

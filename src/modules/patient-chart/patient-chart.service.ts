@@ -10,7 +10,7 @@ import { decodeCursor, type ChartRow } from './patient-chart.keyset.js';
 import type { ChartExamPage, EncounterPage, EncountersQuery, ExamsQuery, PatientSummary } from './patient-chart.model.js';
 import type { ChartRead, PatientChartRepository } from './patient-chart.repository.js';
 
-const forbidden = () => new AppError(403, noCareLink.code, noCareLink.message);
+export const forbidden = () => new AppError(403, noCareLink.code, noCareLink.message);
 
 export function ageOn(birthDate: string | null, today: string): number | null {
   if (!birthDate) return null;
