@@ -3,7 +3,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { bookings, effectiveStatus, type VisitType } from '../../database/schema/bookings.js';
 import { examTypes, specialties, units } from '../../database/schema/catalog.js';
 import { clinicalDocuments } from '../../database/schema/clinical-documents.js';
-import { doctorProfiles } from '../../database/schema/doctor-profiles.js';
+import { doctorSpecialties } from '../../database/schema/doctor-profiles.js';
 import { healthMetrics } from '../../database/schema/health-metrics.js';
 import { users } from '../../database/schema/users.js';
 import { clinicalNotes, examRequests, followUpRecommendations } from '../../database/schema/visit-records.js';
@@ -29,13 +29,13 @@ type EncounterRow = ChartRow<Encounter>;
 
 const encounterDoctors = alias(users, 'encounter_doctors');
 
-const doctorSpecialties = (doctorId: string) =>
-  sql`select ${doctorProfiles.specialtyId} from ${doctorProfiles} where ${doctorProfiles.userId} = ${doctorId}`;
+const specialtiesOf = (doctorId: string) =>
+  sql`select ${doctorSpecialties.specialtyId} from ${doctorSpecialties} where ${doctorSpecialties.doctorId} = ${doctorId}`;
 
 function filterWhere(filter: EncounterFilter, doctorId: string): SQL | undefined {
   if (filter === 'mine') return and(eq(bookings.kind, 'appointment'), eq(bookings.doctorId, doctorId));
   if (filter === 'specialties')
-    return and(eq(bookings.kind, 'appointment'), sql`${bookings.specialtyId} in (${doctorSpecialties(doctorId)})`);
+    return and(eq(bookings.kind, 'appointment'), sql`${bookings.specialtyId} in (${specialtiesOf(doctorId)})`);
   return undefined;
 }
 

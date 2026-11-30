@@ -242,20 +242,32 @@ describe('GET /api/doctor/patients/:patientId/encounters', () => {
     expect(items.map((item) => item.id)).toEqual([upcoming, ownCancelled, ownVisit]);
   });
 
-  it('keeps only the appointments in the specialties of the doctor', async () => {
+  it('keeps only the appointments in any of the specialties of the doctor', async () => {
     const original = await valueOf<string>(context.db, sql`select specialty_id as value from bookings where id = ${otherCancelled}`);
-    await context.db.execute(sql`
-      update bookings set specialty_id = (select id from specialties where id <> ${original} limit 1)
-      where id = ${otherCancelled}
-    `);
+    const second = await valueOf<string>(
+      context.db,
+      sql`select id as value from specialties
+        where id <> ${original} and council = (select council from specialties where id = ${original}) limit 1`,
+    );
+    await context.db.execute(sql`update bookings set specialty_id = ${second} where id = ${otherCancelled}`);
+    const ids = async () =>
+      ((await encounters(doctor.token, { filter: 'specialties' }).expect(200)).body as EncounterPage).items;
 
-    const { items } = (await encounters(doctor.token, { filter: 'specialties' }).expect(200)).body as EncounterPage;
+    const withoutSecond = await ids();
+    await context.db.execute(sql`
+      insert into doctor_specialties (doctor_id, specialty_id, council, position)
+      select doctor_id, ${second}, council, 1 from doctor_specialties where doctor_id = ${doctor.id}
+    `);
+    const withSecond = await ids();
+    await context.db.execute(sql`delete from doctor_specialties where doctor_id = ${doctor.id} and specialty_id = ${second}`);
     await context.db.execute(sql`update bookings set specialty_id = ${original} where id = ${otherCancelled}`);
 
-    expect(items.every((item) => item.kind === 'appointment')).toBe(true);
-    expect(items.map((item) => item.id)).not.toContain(otherCancelled);
-    expect(items.map((item) => item.id)).toContain(otherVisit);
-    expect(items).toHaveLength(7);
+    expect(withoutSecond.every((item) => item.kind === 'appointment')).toBe(true);
+    expect(withoutSecond.map((item) => item.id)).not.toContain(otherCancelled);
+    expect(withoutSecond.map((item) => item.id)).toContain(otherVisit);
+    expect(withoutSecond).toHaveLength(7);
+    expect(withSecond.map((item) => item.id)).toContain(otherCancelled);
+    expect(withSecond).toHaveLength(8);
   });
 
   it('walks every page with the cursor without repeating or skipping encounters', async () => {
