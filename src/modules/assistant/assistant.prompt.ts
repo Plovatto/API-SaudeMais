@@ -4,8 +4,9 @@ import type { Locale } from '../../lib/locale.js';
 import { CLINIC_TIME_ZONE } from '../../lib/time.js';
 import type { SendAssistantMessageInput } from './assistant.model.js';
 import { helpKnowledge } from './knowledge/index.js';
+import { reportsGuide } from './reports/reports.prompt.js';
 
-const LANGUAGE: Record<Locale, string> = { pt: 'Brazilian Portuguese', en: 'English' };
+export const LANGUAGE: Record<Locale, string> = { pt: 'Brazilian Portuguese', en: 'English' };
 
 const AUDIENCE: Record<Role, string> = {
   patient: 'a patient using the patient area',
@@ -48,5 +49,6 @@ export function systemInstruction({ mode, role, locale, at, context }: PromptInp
   lines.push(...helpKnowledge(mode, role, locale));
   if (context?.screen) lines.push(`The user is on the screen "${context.screen}".`);
   if (context?.period) lines.push(`The report page shows the period from ${context.period.from} to ${context.period.to}.`);
+  if (mode === 'reports') lines.push(...reportsGuide({ at, period: context?.period }));
   return lines.join('\n');
 }

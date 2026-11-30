@@ -5,6 +5,7 @@ import { translate, type Message } from '../../../lib/messages.js';
 import { adminKnowledge } from './admin.js';
 import { doctorKnowledge } from './doctor.js';
 import { patientKnowledge } from './patient.js';
+import { reportsStarters } from '../reports/reports.messages.js';
 
 const KNOWLEDGE: Record<Role, Message> = { patient: patientKnowledge, doctor: doctorKnowledge, admin: adminKnowledge };
 
@@ -39,5 +40,5 @@ export function helpKnowledge(mode: AssistantMode, role: Role, locale: Locale): 
 }
 
 export function starterSuggestions(mode: AssistantMode, role: Role, locale: Locale): string[] {
-  return mode === 'help' ? STARTERS[role].map((starter) => translate(starter, locale)) : [];
+  return (mode === 'help' ? STARTERS[role] : reportsStarters).map((starter) => translate(starter, locale));
 }
