@@ -8,6 +8,7 @@ export const screenLabels: Record<AssistantScreen, Message> = {
   'patient.bookings': { pt: 'Meus agendamentos', en: 'My bookings' },
   'patient.new-appointment': { pt: 'Agendar consulta', en: 'Book appointment' },
   'patient.new-exam': { pt: 'Agendar exame', en: 'Book exam' },
+  'patient.health': { pt: 'Minha saúde', en: 'My health' },
   'patient.profile': { pt: 'Meu perfil', en: 'My profile' },
   'patient.reschedule-appointment': { pt: 'Reagendar', en: 'Reschedule' },
   'patient.reschedule-exam': { pt: 'Reagendar', en: 'Reschedule' },

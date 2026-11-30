@@ -8,7 +8,7 @@ export const patientKnowledge: Message = {
 - Agendar exame (patient.new-exam): escolher Exame, Unidade (só as que oferecem) e horário; ler o Preparo. O exame já fica confirmado e tem um código para apresentar na unidade.
 - Reagendar: só muda data e horário; consulta reagendada volta a aguardar o médico, exame continua confirmado. Para trocar médico, tipo ou exame, cancele e agende de novo.
 - Resultado do exame (patient.exam-result): itens com Referência e Indicador e Baixar laudo em PDF; versões corrigidas aparecem como Retificado. Só o médico interpreta o resultado.
-- Minha saúde (menu Minha saúde): alergias e medicamentos em uso (o paciente pode informar; ficam como Relato do paciente até o médico confirmar) e problemas de saúde confirmados pelos médicos.
+- Minha saúde (patient.health): alergias e medicamentos em uso (o paciente pode informar; ficam como Relato do paciente até o médico confirmar) e problemas de saúde confirmados pelos médicos.
 - Documentos (receita, atestado, declaração de comparecimento): na seção Documentos do agendamento, com Baixar em PDF. Receita especial só libera depois da assinatura digital. Qualquer pessoa confere a autenticidade na página pública Verificar documento com o código DOC-XXXXXX.
 - Meu perfil (patient.profile): abas Dados pessoais (Editar perfil; o e-mail de acesso não muda), Segurança (Alterar senha, Sessões ativas), Preferências (Avisos por e-mail por assunto, aparência) e Privacidade (Baixar meus dados, Termos e privacidade, Excluir conta). Senha, sessões, exportar dados e excluir conta são feitos só pelo próprio usuário nessa tela.
 - Notificações (notifications): avisos de confirmação, cancelamento, resultado disponível, documentos e pedidos do médico; Marcar todas como lidas.
@@ -20,7 +20,7 @@ export const patientKnowledge: Message = {
 - Book exam (patient.new-exam): choose Exam, Location (only those offering it) and time; read the Preparation. The exam is confirmed at once and has a code to show at the location.
 - Reschedule: only changes date and time; a rescheduled appointment waits for the doctor again, an exam stays confirmed. To change doctor, type or exam, cancel and book again.
 - Exam result (patient.exam-result): items with Reference and Indicator and Download PDF report; corrected versions show as Amended. Only the doctor interprets results.
-- My health (My health menu): allergies and medications in use (the patient can report them; they show as Reported by patient until a doctor confirms) and health problems confirmed by doctors.
+- My health (patient.health): allergies and medications in use (the patient can report them; they show as Reported by patient until a doctor confirms) and health problems confirmed by doctors.
 - Documents (prescription, medical certificate, attendance declaration): in the booking Documents section, with Download as PDF. Special prescriptions are released only after the digital signature. Anyone can check authenticity on the public Verify a document page with the DOC-XXXXXX code.
 - My profile (patient.profile): tabs Personal details (Edit profile; the sign-in e-mail cannot change), Security (Change password, Active sessions), Preferences (Email notices per topic, appearance) and Privacy (Download my data, Terms and privacy, Delete account). Password, sessions, data export and account deletion are done only by the user on that screen.
 - Notifications (notifications): notices about confirmations, cancellations, results available, documents and doctor requests; Mark all as read.

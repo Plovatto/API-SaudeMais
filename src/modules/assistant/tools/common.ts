@@ -2,30 +2,26 @@ import { z } from 'zod';
 import { roles } from '../../../database/schema/users.js';
 import { translate } from '../../../lib/messages.js';
 import { NOTICE_COPY } from '../../email-notifications/email-notifications.messages.js';
-import { assistantScreens, type AssistantScreen } from '../assistant.cards.js';
+import type { AssistantScreen } from '../assistant.cards.js';
 import type { AssistantTool, ToolRegistry } from '../assistant.tools.js';
-import { buttonsCard, isScreenOf, listCard, navigateButton, recordScreens } from './cards.js';
+import { buttonsCard, listCard, navigableScreensOf, navigateButton } from './cards.js';
 import { displayOf, localOf } from './dates.js';
 import type { HelpServices } from './deps.js';
 import { emptyTexts, itemTexts, listTitles } from './texts.js';
 
 const NOTIFICATIONS_SHOWN = 10;
 
-const recordScreenSet: ReadonlySet<AssistantScreen> = new Set(recordScreens);
-const navigableScreens = assistantScreens.filter((screen) => !recordScreenSet.has(screen));
-const [firstScreen = 'notifications', ...otherScreens] = navigableScreens;
 
 export function registerCommonTools(registry: ToolRegistry, { notifications }: Pick<HelpServices, 'notifications'>): void {
   const navigate: AssistantTool<{ screens: AssistantScreen[] }> = {
     name: 'navigate',
     description:
-      'Show buttons that open screens of the current area (patient.*, doctor.* or admin.*, plus notifications). Use it whenever you explain where something is.',
-    args: z.object({ screens: z.array(z.enum([firstScreen, ...otherScreens])).min(1).max(3) }),
+      'Show buttons that open screens of the current area. Use it whenever you explain where something is.',
+    args: ({ role }) => z.object({ screens: z.array(z.enum(navigableScreensOf(role))).min(1).max(3) }),
     roles,
     modes: ['help'],
-    run: ({ screens }, { role, locale }) => {
-      const allowed = [...new Set(screens)].filter((screen) => isScreenOf(role, screen));
-      if (allowed.length === 0) return Promise.resolve({ response: { error: 'screen_not_in_area' } });
+    run: ({ screens }, { locale }) => {
+      const allowed = [...new Set(screens)];
       return Promise.resolve({
         response: { shown: allowed },
         cards: [buttonsCard(allowed.map((screen) => navigateButton(screen, locale)))],

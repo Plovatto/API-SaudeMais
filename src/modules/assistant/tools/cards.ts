@@ -28,7 +28,12 @@ export const recordScreens = [
   'admin.user',
 ] as const satisfies readonly AssistantScreen[];
 
-export const isScreenOf = (role: Role, screen: AssistantScreen) => SCREENS_OF[role].includes(screen);
+const recordScreenSet: ReadonlySet<AssistantScreen> = new Set(recordScreens);
+
+export function navigableScreensOf(role: Role): [AssistantScreen, ...AssistantScreen[]] {
+  const [first = 'notifications', ...others] = SCREENS_OF[role].filter((screen) => !recordScreenSet.has(screen));
+  return [first, ...others];
+}
 
 export function navigateButton(screen: AssistantScreen, locale: Locale, id?: string): AssistantButton {
   return {
