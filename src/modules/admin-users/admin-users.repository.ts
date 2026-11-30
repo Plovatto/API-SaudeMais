@@ -6,6 +6,7 @@ import { doctorProfiles, doctorSpecialties } from '../../database/schema/doctor-
 import { sessions } from '../../database/schema/sessions.js';
 import { userRoles, users, type Role } from '../../database/schema/users.js';
 import { recordAudit, type AuditEntry } from '../../lib/audit.js';
+import { maskedCpfOrNull } from '../../lib/cpf.js';
 import type { Locale } from '../../lib/locale.js';
 import { pageOf, type Page } from '../../lib/pagination.js';
 import { likePattern, unaccentMatch } from '../../lib/search.js';
@@ -26,6 +27,7 @@ const ADMIN_SET_LOCK = 727_003;
 
 const adminUserColumns = {
   ...publicUserColumns,
+  cpf: users.cpf,
   deactivatedAt: users.deactivatedAt,
   anonymizedAt: users.anonymizedAt,
   createdAt: users.createdAt,
@@ -57,9 +59,10 @@ export interface ListedSpecialty {
   isActive: boolean;
 }
 
-function toAdminUser({ deactivatedAt, anonymizedAt, createdAt, exceedsSpecialtyLimit, ...row }: AdminUserRow): AdminUser {
+function toAdminUser({ cpf, deactivatedAt, anonymizedAt, createdAt, exceedsSpecialtyLimit, ...row }: AdminUserRow): AdminUser {
   return {
     ...row,
+    cpf: maskedCpfOrNull(cpf),
     exceedsSpecialtyLimit: exceedsSpecialtyLimit === true,
     deactivatedAt: isoOrNull(deactivatedAt),
     anonymizedAt: isoOrNull(anonymizedAt),

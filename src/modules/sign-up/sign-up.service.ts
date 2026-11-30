@@ -1,13 +1,13 @@
-import { AppError } from '../../lib/app-error.js';
+import { AppError, invalidData } from '../../lib/app-error.js';
 import { recipientLocale, type Locale } from '../../lib/locale.js';
 import type { ClientInfo } from '../../lib/client-ip.js';
 import type { Clock } from '../../lib/clock.js';
-import { HOUR } from '../../lib/time.js';
+import { civilDateIn, CLINIC_TIME_ZONE, HOUR } from '../../lib/time.js';
 import type { MailQueue } from '../../mail/index.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import type { LoginResponse, RegisterInput } from '../users/user.model.js';
 import { hashPassword } from '../users/user.password.js';
-import { TERMS_VERSION, type UserService } from '../users/user.service.js';
+import { birthDateProblem, TERMS_VERSION, type UserService } from '../users/user.service.js';
 import { createSessionToken, hashToken } from '../users/user.token.js';
 import { accountExistsEmail, confirmationEmail } from './sign-up.mail.js';
 import { invalidVerificationToken } from './sign-up.messages.js';
@@ -26,8 +26,13 @@ export class SignUpService {
     private readonly appUrl: string,
   ) {}
 
+  check({ birthDate }: RegisterInput): void {
+    const problem = birthDateProblem(birthDate, civilDateIn(CLINIC_TIME_ZONE, this.clock.now()));
+    if (problem) throw invalidData(problem);
+  }
+
   async register(
-    { fullName, email, phone, password }: RegisterInput,
+    { fullName, email, phone, cpf, sex, birthDate, password }: RegisterInput,
     network: string | null,
     locale: Locale,
   ): Promise<void> {
@@ -38,6 +43,9 @@ export class SignUpService {
       email,
       fullName,
       phone,
+      cpf,
+      sex,
+      birthDate,
       passwordHash,
       termsVersion: TERMS_VERSION,
       locale,

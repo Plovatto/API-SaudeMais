@@ -56,16 +56,16 @@ describe('GET and PATCH /api/me', () => {
     expect(withoutPhone.body).toMatchObject({ fullName: 'Ana Souza', phone: null });
   });
 
-  it('starts without a birth date or a password change', async () => {
+  it('starts with the birth date of the sign-up and without a password change', async () => {
     const { app } = await buildUsersApp();
     const token = await registerAndLogin(app);
 
     const response = await request(app).get('/api/me').set(as(token));
 
-    expect(response.body).toMatchObject({ birthDate: null, passwordChangedAt: null });
+    expect(response.body).toMatchObject({ birthDate: '1986-03-12', passwordChangedAt: null });
   });
 
-  it('saves the birth date up to today in São Paulo and removes it with null', async () => {
+  it('saves the birth date up to today in São Paulo and never removes it', async () => {
     const { app } = await buildUsersApp();
     const token = await registerAndLogin(app);
 
@@ -74,7 +74,7 @@ describe('GET and PATCH /api/me', () => {
 
     expect(saved.status).toBe(200);
     expect(saved.body).toMatchObject({ birthDate: '2026-11-20', phone: '+5511987654321' });
-    expect(removed.body).toMatchObject({ birthDate: null });
+    expect(removed.status).toBe(400);
   });
 
   it('rejects a birth date after today in São Paulo', async () => {

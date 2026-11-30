@@ -1,11 +1,12 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { locales } from '../../database/schema/locales.js';
-import { EARLIEST_BIRTH_DATE, roles } from '../../database/schema/users.js';
+import { EARLIEST_BIRTH_DATE, roles, sexes } from '../../database/schema/users.js';
 import { registry } from '../../docs/registry.js';
 import { localized } from '../../lib/messages.js';
+import { cpfDigits, isValidCpf } from '../../lib/cpf.js';
 import { boundedText } from '../../lib/text.js';
-import { invalidBirthDate, MAX_AGE_YEARS } from './user.messages.js';
+import { invalidBirthDate, invalidCpf, invalidSex, MAX_AGE_YEARS } from './user.messages.js';
 
 const E164 = /^\+[1-9][0-9]{9,14}$/;
 
@@ -55,6 +56,41 @@ export const optionalPhone = z
   .optional()
   .openapi(phoneDescription);
 
+export const phoneChange = z
+  .union([z.null(), z.literal('').transform(() => null), phoneNumber])
+  .optional()
+  .openapi({ ...phoneDescription, description: `${phoneDescription.description} Envie \`null\` para remover.` });
+
+export const cpf = z
+  .string()
+  .max(20, localized(invalidCpf))
+  .transform(cpfDigits)
+  .refine(isValidCpf, localized(invalidCpf))
+  .openapi({
+    description: 'CPF com ou sem pontuação; é gravado só com os 11 dígitos, depois de conferir os dígitos verificadores.',
+    example: '529.982.247-25',
+  });
+
+export const sex = z.enum(sexes, localized(invalidSex)).openapi({
+  description:
+    'Sexo clínico, usado na leitura de exames e na prescrição: `female` (feminino), `male` (masculino) ou `intersex` (intersexo). Não é identidade de gênero.',
+  example: 'female',
+});
+
+export const birthDate = z.iso
+  .date(localized(invalidBirthDate))
+  .refine((value) => value >= EARLIEST_BIRTH_DATE, localized(invalidBirthDate))
+  .openapi({
+    description: `Data de nascimento (AAAA-MM-DD), de no máximo ${MAX_AGE_YEARS} anos atrás até hoje no fuso de São Paulo.`,
+    example: '1986-03-12',
+  });
+
+export const maskedCpf = z.string().nullable().openapi({
+  description:
+    'CPF mascarado, com só os seis dígitos do meio à mostra (`***.982.247-**`); nulo enquanto a conta não tem CPF.',
+  example: '***.982.247-**',
+});
+
 export const password = z
   .string()
   .min(8, localized({
@@ -84,6 +120,9 @@ export const registerSchema = registry.register(
       fullName: personName,
       email,
       phone: optionalPhone,
+      cpf,
+      sex,
+      birthDate,
       password,
       passwordConfirmation: z.string().openapi({ example: 'senha-segura-123' }),
       acceptTerms: z
@@ -105,21 +144,17 @@ export const updateProfileSchema = registry.register(
   z
     .strictObject({
       fullName: personName.optional(),
-      phone: z
-        .union([z.null(), z.literal('').transform(() => null), phoneNumber])
-        .optional()
-        .openapi({ ...phoneDescription, description: `${phoneDescription.description} Envie \`null\` para remover.` }),
-      birthDate: z
-        .union([
-          z.null(),
-          z.literal('').transform(() => null),
-          z.iso.date(localized(invalidBirthDate)).refine((value) => value >= EARLIEST_BIRTH_DATE, localized(invalidBirthDate)),
-        ])
-        .optional()
-        .openapi({
-          description: `Data de nascimento (AAAA-MM-DD), de no máximo ${MAX_AGE_YEARS} anos atrás até hoje no fuso de São Paulo. Uma data já salva continua aceita. Envie \`null\` para remover.`,
-          example: '1986-03-12',
-        }),
+      phone: phoneChange,
+      birthDate: birthDate.optional().openapi({
+        description: `Data de nascimento (AAAA-MM-DD), de no máximo ${MAX_AGE_YEARS} anos atrás até hoje no fuso de São Paulo. Uma data já salva continua aceita. Não pode ser removida.`,
+        example: '1986-03-12',
+      }),
+      cpf: cpf.optional().openapi({
+        description:
+          'CPF com ou sem pontuação. Só pode ser informado enquanto a conta não tem CPF; depois de salvo, reenviar o mesmo número não muda nada e outro número é recusado.',
+        example: '529.982.247-25',
+      }),
+      sex: sex.optional(),
       locale: z.enum(locales).optional().openapi({
         description: 'Idioma escolhido para a interface, os e-mails e as exportações: `pt` (português) ou `en` (inglês).',
         example: 'en',
@@ -127,12 +162,17 @@ export const updateProfileSchema = registry.register(
     })
     .refine(
       (data) =>
-        data.fullName !== undefined || data.phone !== undefined || data.birthDate !== undefined || data.locale !== undefined,
+        data.fullName !== undefined ||
+        data.phone !== undefined ||
+        data.birthDate !== undefined ||
+        data.cpf !== undefined ||
+        data.sex !== undefined ||
+        data.locale !== undefined,
       {
         path: ['_root'],
         ...localized({
-          pt: 'Envie o nome, o telefone, a data de nascimento ou o idioma.',
-          en: 'Send the name, the phone, the date of birth or the language.',
+          pt: 'Envie o nome, o telefone, a data de nascimento, o CPF, o sexo ou o idioma.',
+          en: 'Send the name, the phone, the date of birth, the CPF, the sex or the language.',
         }),
       },
     ),
@@ -205,6 +245,15 @@ export const profileSchema = registry.register(
   'Profile',
   publicUserSchema.extend({
     birthDate: z.iso.date().nullable().openapi({ description: 'Data de nascimento, se informada.', example: '1986-03-12' }),
+    cpf: z
+      .string()
+      .nullable()
+      .openapi({ description: 'CPF completo, só com os 11 dígitos; nulo se a conta ainda não tem CPF.', example: '52998224725' }),
+    sex: z.enum(sexes).nullable().openapi({ description: 'Sexo clínico; nulo se ainda não informado.', example: 'female' }),
+    identityComplete: z.boolean().openapi({
+      description:
+        'Se a conta já tem CPF, sexo e data de nascimento. Sem eles, agendar consultas e exames é recusado com `PATIENT_IDENTITY_INCOMPLETE`.',
+    }),
     passwordChangedAt: z.iso
       .datetime()
       .nullable()

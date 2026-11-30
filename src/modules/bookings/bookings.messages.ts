@@ -14,6 +14,16 @@ export const patientConflict: FieldConflict = {
   },
 };
 
+export const patientIdentityIncomplete: { code: string; message: Message } = {
+  code: 'PATIENT_IDENTITY_INCOMPLETE',
+  message: {
+    pt: 'Para agendar, complete no seu perfil o CPF, o sexo e a data de nascimento.',
+    en: 'To book, add your CPF, sex and date of birth to your profile.',
+  },
+};
+
+export const identityRequirementDoc = `Conta sem CPF, sexo ou data de nascimento não agenda (\`${patientIdentityIncomplete.code}\`); veja \`identityComplete\` em \`GET /api/me\`.`;
+
 interface ActiveLimitWording {
   one: Message;
   many: Message;

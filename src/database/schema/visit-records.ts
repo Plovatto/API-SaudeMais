@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { check, date, foreignKey, index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { bookingKinds, bookings } from './bookings.js';
 import { examTypes, specialties } from './catalog.js';
-import { timestamps, uuidv7Id } from './columns.js';
+import { hasText, timestamps, uuidv7Id } from './columns.js';
 import { detectedLocaleColumn, sourceLocaleCheck, sourceLocaleColumn } from './locales.js';
 
 export const NOTE_LIMITS = {
@@ -14,11 +14,8 @@ export const NOTE_LIMITS = {
 export const REQUEST_NOTE_LIMIT = 500;
 export const MAX_CLINICAL_TRANSLATION = 8000;
 
-const appointmentKind = (column: string) =>
+export const appointmentKind = (column: string) =>
   text(column, { enum: bookingKinds }).notNull().default('appointment');
-
-const hasText = (column: string, limit: number) =>
-  sql.raw(`${column} is null or (char_length(${column}) <= ${limit} and ${column} ~ '\\S')`);
 
 export const clinicalNotes = pgTable(
   'clinical_notes',

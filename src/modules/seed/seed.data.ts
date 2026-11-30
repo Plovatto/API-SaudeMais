@@ -5,6 +5,7 @@ import { EXAMPLE_ACCOUNT_ID } from '../../lib/example-account.js';
 import { WORKDAYS } from '../../lib/week.js';
 import type { HealthMetricsInput } from '../appointments/appointments.model.js';
 import type { ResultInput } from '../lab-integration/lab-integration.model.js';
+import type { PatientIdentity } from '../users/user.repository.js';
 import type { SeedAccount } from '../users/user.service.js';
 
 export interface SpecialtySeed {
@@ -124,6 +125,7 @@ export const EXAMPLE_PATIENT: SeedAccount = {
   email: 'paciente@saudemais.test',
   password: 'paciente-demo-123',
   roles: ['patient'],
+  identity: { cpf: '39053344705', sex: 'female', birthDate: '1986-03-12' },
 };
 
 export const EXAMPLE_DOCTOR: SeedAccount = {
@@ -150,6 +152,8 @@ export const EXAMPLE_MULTI: SeedAccount = {
   password: 'completo-demo-123',
   roles: [...EXAMPLE_MULTI_ROLES],
 };
+
+export const EXAMPLE_MULTI_IDENTITY: PatientIdentity = { cpf: '48291573646', sex: 'male', birthDate: '1980-05-20' };
 
 export const EXAMPLE_MULTI_PROFILE: DoctorProfileTarget = {
   specialty: 'Clínica Geral',
@@ -193,11 +197,27 @@ export const SAMPLE_DOCTORS: readonly (DoctorProfileTarget & { fullName: string;
   },
 ];
 
-export const SAMPLE_PATIENTS: readonly { fullName: string; email: string }[] = [
-  { fullName: 'Andreia Soares', email: 'andreia.soares@saudemais.test' },
-  { fullName: 'Beatriz Neves', email: 'beatriz.neves@saudemais.test' },
-  { fullName: 'Lucas Oliveira', email: 'lucas.oliveira@saudemais.test' },
-  { fullName: 'Paulo Silva', email: 'paulo.silva@saudemais.test' },
+export const SAMPLE_PATIENTS: readonly Pick<SeedAccount, 'fullName' | 'email' | 'identity'>[] = [
+  {
+    fullName: 'Andreia Soares',
+    email: 'andreia.soares@saudemais.test',
+    identity: { cpf: '13579135759', sex: 'female', birthDate: '1979-08-21' },
+  },
+  {
+    fullName: 'Beatriz Neves',
+    email: 'beatriz.neves@saudemais.test',
+    identity: { cpf: '24680246804', sex: 'female', birthDate: '1994-01-05' },
+  },
+  {
+    fullName: 'Lucas Oliveira',
+    email: 'lucas.oliveira@saudemais.test',
+    identity: { cpf: '86420864240', sex: 'male', birthDate: '1988-11-30' },
+  },
+  {
+    fullName: 'Paulo Silva',
+    email: 'paulo.silva@saudemais.test',
+    identity: { cpf: '97531975351', sex: 'male', birthDate: '1962-06-17' },
+  },
 ];
 
 export const SAMPLE_LAB = 'Laboratório de exemplo';

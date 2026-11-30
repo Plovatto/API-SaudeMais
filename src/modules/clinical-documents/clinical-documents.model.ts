@@ -5,7 +5,13 @@ import {
   clinicalDocumentKinds,
   DOCUMENT_CODE_PREFIX,
   MAX_DOCUMENT_REVOKE_REASON,
+  PATIENT_ADDRESS,
+  PATIENT_AGE,
+  patientSexes,
   PRESCRIPTION_ITEMS,
+  prescriptionTypes,
+  type PrescriptionPayload,
+  type PrescriptionType,
 } from '../../database/schema/clinical-documents.js';
 import { locales } from '../../database/schema/locales.js';
 import { registry } from '../../docs/registry.js';
@@ -14,10 +20,18 @@ import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { uuidParam } from '../../lib/params.js';
 import { publicCodePattern } from '../../lib/public-code.js';
 import { boundedText } from '../../lib/text.js';
+import { signatureCheckSchema, signatureSummarySchema } from '../document-signing/document-signing.model.js';
+import { maskedCpf } from '../users/user.model.js';
 import { documentRules } from './clinical-documents.messages.js';
 
 export const MAX_DOCUMENTS_PER_APPOINTMENT = 20;
 export const CERTIFICATE_START_WINDOW_DAYS = 30;
+export const PRESCRIPTION_VALIDITY_DAYS: Record<PrescriptionType, number | null> = {
+  simple: null,
+  antimicrobial: 10,
+  special_control: 30,
+};
+export const PRESCRIPTION_COPIES: Record<PrescriptionType, number> = { simple: 1, antimicrobial: 2, special_control: 2 };
 
 const CID_PATTERN = /^[A-Z][0-9]{2}(\.[0-9A-Z]{1,2})?$/;
 const CODE_PATTERN = new RegExp(publicCodePattern(DOCUMENT_CODE_PREFIX));
@@ -51,7 +65,35 @@ const prescriptionItem = z.strictObject({
   }),
 });
 
-const prescriptionContent = z.strictObject({
+const typeFields = {
+  antimicrobial: ['patientAge', 'patientSex'],
+  special_control: ['patientAddress'],
+  simple: [],
+} as const satisfies Record<PrescriptionType, readonly string[]>;
+const allTypeFields = ['patientAge', 'patientSex', 'patientAddress'] as const;
+
+const prescriptionFields = z.strictObject({
+  type: z.enum(prescriptionTypes, localized(documentRules.prescriptionType)).default('simple').openapi({
+    description:
+      '`simple` (receita comum), `antimicrobial` (antimicrobiano: 2 vias, validade de 10 dias, pede idade e sexo do paciente) ou `special_control` (controle especial: 2 vias, validade de 30 dias, pede o endereço do paciente e só é liberada ao paciente depois de assinada).',
+    example: 'simple',
+  }),
+  patientAge: z
+    .int(localized(documentRules.patientAge))
+    .min(PATIENT_AGE.min, localized(documentRules.patientAge))
+    .max(PATIENT_AGE.max, localized(documentRules.patientAge))
+    .optional()
+    .openapi({ description: 'Idade do paciente em anos. Só é obrigatória em `antimicrobial`.', example: 34 }),
+  patientSex: z
+    .enum(patientSexes, localized(documentRules.patientSex))
+    .optional()
+    .openapi({ description: 'Sexo do paciente. Só é obrigatório em `antimicrobial`.', example: 'female' }),
+  patientAddress: boundedText({ pt: 'O endereço', en: 'The address' }, PATIENT_ADDRESS.min, PATIENT_ADDRESS.max)
+    .optional()
+    .openapi({
+      description: 'Endereço completo do paciente. Só é obrigatório em `special_control`.',
+      example: 'Rua das Flores, 120, Centro, São Paulo/SP',
+    }),
   items: z
     .array(prescriptionItem)
     .min(
@@ -67,6 +109,21 @@ const prescriptionContent = z.strictObject({
     )
     .openapi({ description: `De ${PRESCRIPTION_ITEMS.min} a ${PRESCRIPTION_ITEMS.max} medicamentos, na ordem da receita.` }),
 });
+
+const prescriptionContent = prescriptionFields
+  .superRefine((content, context) => {
+    const needed: readonly string[] = typeFields[content.type];
+    for (const field of allTypeFields) {
+      const present = content[field] !== undefined;
+      if (needed.includes(field) && !present) {
+        context.addIssue({ code: 'custom', path: [field], ...localized(documentRules.typeFieldRequired) });
+      }
+      if (!needed.includes(field) && present) {
+        context.addIssue({ code: 'custom', path: [field], ...localized(documentRules.typeFieldNotAllowed) });
+      }
+    }
+  })
+  .transform((content) => content as PrescriptionPayload);
 
 const certificateContent = z
   .strictObject({
@@ -207,6 +264,7 @@ const documentBase = {
   revokeReason: z.string().nullable().openapi({ description: 'Motivo da revogação, como o médico escreveu.' }),
   appointmentStartsAt: z.iso.datetime().openapi({ description: 'Início da consulta.' }),
   doctor: doctorSchema,
+  signature: signatureSummarySchema,
 };
 
 const storedItem = z.object({
@@ -222,7 +280,17 @@ export const clinicalDocumentSchema = registry.register(
     z.object({
       ...documentBase,
       kind: z.literal('prescription'),
-      content: z.object({ items: z.array(storedItem) }),
+      content: z.object({
+        type: z.enum(prescriptionTypes),
+        items: z.array(storedItem),
+        patientAge: z.int().optional(),
+        patientSex: z.enum(patientSexes).optional(),
+        patientAddress: z.string().optional(),
+      }),
+      validUntil: z.iso
+        .date()
+        .nullable()
+        .openapi({ description: 'Último dia de validade, no fuso de São Paulo; nulo na receita simples.', example: '2026-11-29' }),
     }),
     z.object({
       ...documentBase,
@@ -255,6 +323,11 @@ export const documentVerificationSchema = registry.register(
     kind: z.enum(clinicalDocumentKinds).openapi({ example: 'certificate' }),
     issuedOn: z.iso.date().openapi({ description: 'Dia da emissão, no fuso de São Paulo.', example: '2026-11-20' }),
     doctor: doctorSchema,
+    patientCpf: maskedCpf.openapi({
+      description:
+        'CPF do paciente mascarado (`***.982.247-**`), para conferir com o documento apresentado sem revelar o número; nulo se o paciente não tem CPF.',
+    }),
+    signature: signatureCheckSchema,
   }),
 );
 

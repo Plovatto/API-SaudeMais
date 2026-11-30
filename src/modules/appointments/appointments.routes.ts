@@ -14,6 +14,7 @@ import { noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import {
   arrivalNotOpen,
+  identityRequirementDoc,
   notStarted,
   patientArrived,
   patientConflict,
@@ -52,7 +53,7 @@ documentOperation({
     404: notFoundResponse(doctorNotFound),
     409: conflictResponse(appointmentConflicts.slotTaken, patientConflict),
     422: errorResponse(
-      'Vaga inexistente (`OUTSIDE_AVAILABILITY`), unidade fechada no dia (`UNIT_CLOSED`), limite de agendamentos ativos (`ACTIVE_LIMIT`), especialidade que o médico não atende (`SPECIALTY_MISMATCH`), consulta consigo mesmo (`SELF_BOOKING`), retorno sugerido que não está em aberto (`FOLLOW_UP_UNAVAILABLE`) ou consulta de retorno com outro tipo (`FOLLOW_UP_VISIT_TYPE`).',
+      'Vaga inexistente (`OUTSIDE_AVAILABILITY`), unidade fechada no dia (`UNIT_CLOSED`), limite de agendamentos ativos (`ACTIVE_LIMIT`), especialidade que o médico não atende (`SPECIALTY_MISMATCH`), consulta consigo mesmo (`SELF_BOOKING`), retorno sugerido que não está em aberto (`FOLLOW_UP_UNAVAILABLE`) ou consulta de retorno com outro tipo (`FOLLOW_UP_VISIT_TYPE`). ' + identityRequirementDoc,
       {
         message: outsideAvailability.message,
         code: outsideAvailability.code,

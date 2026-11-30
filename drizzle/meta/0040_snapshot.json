@@ -1,5 +1,5 @@
 {
-  "id": "aac1ccd5-43cc-4e4e-ab53-a19de4905e70",
+  "id": "b05935d8-e4f1-409d-9e25-632050482556",
   "prevId": "8159e0a9-c221-4cbe-a886-1b5a4b4e7ff9",
   "version": "7",
   "dialect": "postgresql",
@@ -915,7 +915,7 @@
       "checkConstraints": {
         "booking_events_event_type_check": {
           "name": "booking_events_event_type_check",
-          "value": "event_type in ('created', 'rescheduled', 'confirmed', 'cancelled', 'completed', 'no_show', 'expired', 'result_received', 'attendance_confirmed', 'arrived', 'arrival_undone', 'started')"
+          "value": "event_type in ('created', 'rescheduled', 'confirmed', 'cancelled', 'completed', 'no_show', 'expired', 'result_received', 'attendance_confirmed')"
         },
         "booking_events_actor_type_check": {
           "name": "booking_events_actor_type_check",
@@ -932,10 +932,6 @@
         "booking_events_actor_check": {
           "name": "booking_events_actor_check",
           "value": "(actor_user_id is null) = (actor_type in ('system', 'integration'))"
-        },
-        "booking_events_visit_progress_check": {
-          "name": "booking_events_visit_progress_check",
-          "value": "not (event_type in ('arrived', 'arrival_undone', 'started')) or (from_status = 'confirmed' and to_status = 'confirmed')"
         },
         "booking_events_reschedule_check": {
           "name": "booking_events_reschedule_check",
@@ -1055,18 +1051,6 @@
         },
         "attendance_confirmed_at": {
           "name": "attendance_confirmed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "arrived_at": {
-          "name": "arrived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "started_at": {
-          "name": "started_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -1199,28 +1183,6 @@
           ],
           "isUnique": false,
           "where": "status in ('pending', 'confirmed')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "bookings_doctor_id_confirmed_starts_at_idx": {
-          "name": "bookings_doctor_id_confirmed_starts_at_idx",
-          "columns": [
-            {
-              "expression": "doctor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "starts_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "kind = 'appointment' and status = 'confirmed'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1404,10 +1366,6 @@
         "bookings_attendance_check": {
           "name": "bookings_attendance_check",
           "value": "attendance_confirmed_at is null or (status in ('confirmed', 'completed', 'no_show') and attendance_confirmed_at < starts_at)"
-        },
-        "bookings_visit_progress_check": {
-          "name": "bookings_visit_progress_check",
-          "value": "(arrived_at is null and started_at is null) or (kind = 'appointment' and status in ('confirmed', 'completed') and arrived_at is not null and arrived_at >= starts_at - interval '60 minutes' and (started_at is null or started_at >= arrived_at))"
         }
       },
       "isRLSEnabled": false
@@ -1604,6 +1562,13 @@
           "notNull": true,
           "default": 24
         },
+        "auto_complete_after_hours": {
+          "name": "auto_complete_after_hours",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 72
+        },
         "notification_retention_days": {
           "name": "notification_retention_days",
           "type": "smallint",
@@ -1698,6 +1663,10 @@
         "settings_reminder_lead_hours_check": {
           "name": "settings_reminder_lead_hours_check",
           "value": "reminder_lead_hours between 1 and 168"
+        },
+        "settings_auto_complete_after_hours_check": {
+          "name": "settings_auto_complete_after_hours_check",
+          "value": "auto_complete_after_hours between 1 and 720"
         },
         "settings_notification_retention_days_check": {
           "name": "settings_notification_retention_days_check",
@@ -2289,7 +2258,7 @@
         },
         "clinical_documents_payload_check": {
           "name": "clinical_documents_payload_check",
-          "value": "jsonb_typeof(payload) = 'object' and octet_length(payload::text) <= 16384 and coalesce(((kind = 'prescription' and case when jsonb_typeof(payload->'items') = 'array' then jsonb_array_length(payload->'items') between 1 and 20 else false end) or (kind = 'certificate' and payload->>'startDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and case when jsonb_typeof(payload->'days') = 'number' then (payload->>'days')::numeric between 1 and 90 and (payload->>'days')::numeric % 1 = 0 else false end and payload->'includeCid' in ('true', 'false') and jsonb_typeof(payload->'cid') = case when payload->'includeCid' = 'true' then 'string' else 'null' end) or (kind = 'attendance_declaration' and jsonb_typeof(payload->'startsAt') = 'string' and jsonb_typeof(payload->'endsAt') = 'string')), false)"
+          "value": "jsonb_typeof(payload) = 'object' and octet_length(payload::text) <= 16384 and coalesce(((kind = 'prescription' and case when jsonb_typeof(payload->'items') = 'array' then jsonb_array_length(payload->'items') between 1 and 20 else false end and case payload->>'type' when 'simple' then not payload ?| array['patientAge', 'patientSex', 'patientAddress'] when 'antimicrobial' then case when jsonb_typeof(payload->'patientAge') = 'number' then (payload->>'patientAge')::numeric between 0 and 130 and (payload->>'patientAge')::numeric % 1 = 0 else false end and coalesce(payload->>'patientSex' in ('female', 'male'), false) and not payload ?| array['patientAddress'] when 'special_control' then case when jsonb_typeof(payload->'patientAddress') = 'string' then char_length(payload->>'patientAddress') between 5 and 200 else false end and not payload ?| array['patientAge', 'patientSex'] else false end) or (kind = 'certificate' and payload->>'startDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and case when jsonb_typeof(payload->'days') = 'number' then (payload->>'days')::numeric between 1 and 90 and (payload->>'days')::numeric % 1 = 0 else false end and payload->'includeCid' in ('true', 'false') and jsonb_typeof(payload->'cid') = case when payload->'includeCid' = 'true' then 'string' else 'null' end) or (kind = 'attendance_declaration' and jsonb_typeof(payload->'startsAt') = 'string' and jsonb_typeof(payload->'endsAt') = 'string')), false)"
         },
         "clinical_documents_revocation_check": {
           "name": "clinical_documents_revocation_check",
@@ -3384,6 +3353,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'lab'"
+        },
         "last_used_at": {
           "name": "last_used_at",
           "type": "timestamp with time zone",
@@ -3463,6 +3439,10 @@
         "integration_clients_api_key_hash_check": {
           "name": "integration_clients_api_key_hash_check",
           "value": "api_key_hash ~ '^[0-9a-f]{64}$'"
+        },
+        "integration_clients_scope_check": {
+          "name": "integration_clients_scope_check",
+          "value": "scope in ('lab', 'signature')"
         }
       },
       "isRLSEnabled": false
@@ -5351,6 +5331,196 @@
         "follow_up_recommendations_source_locales_check": {
           "name": "follow_up_recommendations_source_locales_check",
           "value": "note is not null or note_source_locale is null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.document_signatures": {
+      "name": "document_signatures",
+      "schema": "",
+      "columns": {
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signer": {
+          "name": "signer",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "signature": {
+          "name": "signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "certificate": {
+          "name": "certificate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "certificate_serial": {
+          "name": "certificate_serial",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "certificate_subject": {
+          "name": "certificate_subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "certificate_issuer": {
+          "name": "certificate_issuer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "signed_at": {
+          "name": "signed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "document_signatures_pending_idx": {
+          "name": "document_signatures_pending_idx",
+          "columns": [
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "signature is null and cancelled_at is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "document_signatures_document_id_fkey": {
+          "name": "document_signatures_document_id_fkey",
+          "tableFrom": "document_signatures",
+          "tableTo": "clinical_documents",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_signatures_client_id_fkey": {
+          "name": "document_signatures_client_id_fkey",
+          "tableFrom": "document_signatures",
+          "tableTo": "integration_clients",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_signatures_certificate_serial_key": {
+          "name": "document_signatures_certificate_serial_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "certificate_serial"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "document_signatures_digest_check": {
+          "name": "document_signatures_digest_check",
+          "value": "digest ~ '^[0-9a-f]{64}$'"
+        },
+        "document_signatures_signer_check": {
+          "name": "document_signatures_signer_check",
+          "value": "jsonb_typeof(signer) = 'object' and octet_length(signer::text) <= 512 and jsonb_typeof(signer->'fullName') = 'string' and jsonb_typeof(signer->'council') = 'string' and jsonb_typeof(signer->'registryNumber') = 'string' and jsonb_typeof(signer->'registryUf') = 'string'"
+        },
+        "document_signatures_state_check": {
+          "name": "document_signatures_state_check",
+          "value": "num_nulls(client_id, signature, certificate, certificate_serial, certificate_subject, certificate_issuer, signed_at, received_at) in (0, 8)"
+        },
+        "document_signatures_cancelled_check": {
+          "name": "document_signatures_cancelled_check",
+          "value": "cancelled_at is null or (signature is null and cancelled_at >= requested_at)"
+        },
+        "document_signatures_signature_check": {
+          "name": "document_signatures_signature_check",
+          "value": "signature ~ '^[A-Za-z0-9+/]{85}[AQgw]==$'"
+        },
+        "document_signatures_certificate_check": {
+          "name": "document_signatures_certificate_check",
+          "value": "char_length(certificate) <= 4000 and certificate ~ '^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{86}$'"
+        },
+        "document_signatures_certificate_serial_check": {
+          "name": "document_signatures_certificate_serial_check",
+          "value": "certificate_serial ~ '^[0-9a-f]{32}$'"
+        },
+        "document_signatures_certificate_subject_check": {
+          "name": "document_signatures_certificate_subject_check",
+          "value": "char_length(certificate_subject) between 1 and 300"
+        },
+        "document_signatures_certificate_issuer_check": {
+          "name": "document_signatures_certificate_issuer_check",
+          "value": "char_length(certificate_issuer) between 1 and 120"
+        },
+        "document_signatures_received_check": {
+          "name": "document_signatures_received_check",
+          "value": "received_at >= requested_at"
         }
       },
       "isRLSEnabled": false

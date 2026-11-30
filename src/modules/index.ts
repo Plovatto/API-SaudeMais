@@ -28,6 +28,8 @@ import { createExamBookingsModule } from './exam-bookings/index.js';
 import { examResultsDataExport } from './exam-results/exam-results.data-export.js';
 import { createExamResultsModule } from './exam-results/index.js';
 import { createLabIntegrationModule } from './lab-integration/index.js';
+import { createDocumentSigningModule } from './document-signing/index.js';
+import { SignatureVerifier } from './document-signing/document-signing.verifier.js';
 import { notificationsDataExport } from './notifications/notifications.data-export.js';
 import { createNotificationsModule } from './notifications/index.js';
 import { createPasswordResetModule } from './password-reset/index.js';
@@ -44,6 +46,9 @@ import { createVisitRecordsModule } from './visit-records/index.js';
 import { SessionCache } from './users/user.session-cache.js';
 import { createVisitRatingsModule } from './visit-ratings/index.js';
 import { visitRatingsDataExport } from './visit-ratings/visit-ratings.data-export.js';
+import { createClinicalListsModule } from './clinical-lists/index.js';
+import { clinicalListsDataExport } from './clinical-lists/clinical-lists.data-export.js';
+import { createIcdCodesModule } from './icd-codes/index.js';
 
 export interface ModulesDeps {
   db: Database;
@@ -53,6 +58,7 @@ export interface ModulesDeps {
   appUrl: string;
   resetExample?: boolean;
   translation?: TranslationService;
+  signatureCaKeys?: readonly string[];
 }
 
 export function createModules(deps: ModulesDeps) {
@@ -168,12 +174,21 @@ export function createModules(deps: ModulesDeps) {
     requireAuth: users.requireAuth,
     bookings: bookings.service,
   });
+  const signatureVerifier = new SignatureVerifier(deps.signatureCaKeys ?? []);
   const clinicalDocuments = createClinicalDocumentsModule({
     db: deps.db,
     clock: deps.clock,
     appUrl: deps.appUrl,
     requireAuth: users.requireAuth,
     notifications: notifications.service,
+    verifier: signatureVerifier,
+  });
+  const documentSigning = createDocumentSigningModule({
+    db: deps.db,
+    clock: deps.clock,
+    verifier: signatureVerifier,
+    notifications: notifications.service,
+    integrations: labIntegration.service,
   });
   const adminHome = createAdminHomeModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const announcements = createAnnouncementsModule({
@@ -217,7 +232,15 @@ export function createModules(deps: ModulesDeps) {
       notificationsDataExport,
       visitRatingsDataExport,
       clinicalDocumentsDataExport,
+      clinicalListsDataExport,
     ],
+  });
+  const icdCodes = createIcdCodesModule({ db: deps.db, requireAuth: users.requireAuth });
+  const clinicalLists = createClinicalListsModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    freeText,
   });
   const maintenance = createMaintenance({
     db: deps.db,
@@ -256,6 +279,7 @@ export function createModules(deps: ModulesDeps) {
     prefill,
     privacy,
     unitClosures,
+    clinicalDocuments,
     routers: [
       users.router,
       signUp.router,
@@ -286,6 +310,9 @@ export function createModules(deps: ModulesDeps) {
       unitClosures.router,
       visitRatings.router,
       visitRecords.router,
+      icdCodes.router,
+      clinicalLists.router,
+      documentSigning.router,
     ],
   };
 }
@@ -300,16 +327,21 @@ export function createModulesFromEnv(
     | 'TRANSLATION_PROVIDER'
     | 'TRANSLATION_MODELS_DIR'
     | 'TRANSLATION_IDLE_UNLOAD_MINUTES'
+    | 'SIGNATURE_CA_PUBLIC_KEYS'
   >,
   db: Database,
   mail: MailQueue,
 ) {
+  if (config.SIGNATURE_CA_PUBLIC_KEYS.length === 0) {
+    logger.warn('SIGNATURE_CA_PUBLIC_KEYS is not set: digital signatures stay pending and cannot be verified');
+  }
   return createModules({
     db,
     mail,
     clock: systemClock,
     appUrl: config.APP_PUBLIC_URL,
     resetExample: config.EXAMPLE_ACCOUNT_RESET,
+    signatureCaKeys: config.SIGNATURE_CA_PUBLIC_KEYS,
     translation: createTranslationService(config, logger),
     policy: { idleHours: config.SESSION_TTL_HOURS, maxDays: config.SESSION_REMEMBER_DAYS, maxSessionsPerUser: 10 },
   });

@@ -1,6 +1,7 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { resultFlags, resultStatuses } from '../../database/schema/exam-results.js';
+import { integrationScopes } from '../../database/schema/integration-clients.js';
 import { registry } from '../../docs/registry.js';
 import { localized } from '../../lib/messages.js';
 import { paginatedSchema } from '../../lib/pagination.js';
@@ -12,6 +13,9 @@ import { PUBLIC_CODE_PATTERN } from '../exam-bookings/exam-bookings.model.js';
 
 const resultOutcomes = ['created', 'unchanged', 'amended'] as const;
 
+const scopeDescription =
+  'O que a chave pode fazer: `lab` (chaves `slab_`) publica resultados de exames; `signature` (chaves `ssig_`) assina documentos clínicos como provedor de assinatura digital.';
+
 const examCode = z
   .string()
   .regex(
@@ -22,7 +26,10 @@ const examCode = z
 
 export const createClientSchema = registry.register(
   'CreateIntegrationClientRequest',
-  z.strictObject({ name: boundedText({ pt: 'O nome', en: 'The name' }, 2, 80).openapi({ example: 'Laboratório Central' }) }),
+  z.strictObject({
+    name: boundedText({ pt: 'O nome', en: 'The name' }, 2, 80).openapi({ example: 'Laboratório Central' }),
+    scope: z.enum(integrationScopes).default('lab').openapi({ description: scopeDescription }),
+  }),
 );
 
 export const integrationClientSchema = registry.register(
@@ -34,6 +41,7 @@ export const integrationClientSchema = registry.register(
       description: 'Começo visível da chave, para identificá-la sem expor o segredo.',
       example: '7f3k2q9a',
     }),
+    scope: z.enum(integrationScopes).openapi({ description: scopeDescription }),
     createdAt: z.iso.datetime(),
     lastUsedAt: z.iso
       .datetime()

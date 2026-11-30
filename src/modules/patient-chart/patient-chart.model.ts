@@ -1,6 +1,8 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
 import { bookingStatuses } from '../../database/schema/bookings.js';
+import { clinicalDocumentKinds } from '../../database/schema/clinical-documents.js';
+import { sexes } from '../../database/schema/users.js';
 import { countSchema, nullableRef } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
 import {
@@ -11,33 +13,52 @@ import {
   person,
 } from '../appointments/appointments.model.js';
 import { readerExamType, readerName } from '../catalog/catalog.model.js';
+import { maskedCpf } from '../users/user.model.js';
 import { freeNote, requestStatus } from '../visit-records/visit-records.model.js';
 import { bloodPressureSchema, weightSchema } from '../patient-bookings/patient-bookings.model.js';
 
 export const CARE_LINK_DAYS = 30;
-export const TIMELINE_PAGE = 10;
+export const CHART_PAGE = 10;
 export const METRIC_SERIES = 12;
 export const MAX_CURSOR_LENGTH = 200;
 
-export const timelineTypes = ['appointment', 'exam', 'result', 'metric', 'clinical_note', 'exam_request', 'follow_up'] as const;
+export const encounterFilters = ['all', 'mine', 'specialties'] as const;
+export const examProgress = ['requested', 'scheduled', 'resulted'] as const;
+export const examFilters = ['all', ...examProgress] as const;
 
-export const timelineQuery = z.strictObject({
+const pageQuery = z.strictObject({
   cursor: z
     .string()
     .regex(/^[A-Za-z0-9_-]+$/)
     .max(MAX_CURSOR_LENGTH)
     .optional()
     .openapi({
-      description: 'O `nextCursor` da resposta anterior, para buscar os registros mais antigos. Valor opaco.',
-      example: 'WyIyMDI2LTExLTEwVDEzOjAwOjAwLjAwMDAwMFoiLCJhcHBvaW50bWVudCIsIjAxOWEiXQ',
+      description: 'O `nextCursor` da resposta anterior, para buscar os itens mais antigos. Valor opaco.',
+      example: 'WyIyMDI2LTExLTEwVDEzOjAwOjAwLjAwMDAwMFoiLCIwMTlhOGYyZSJd',
     }),
   limit: z.coerce
     .number()
     .int()
     .min(1)
-    .max(TIMELINE_PAGE)
-    .default(TIMELINE_PAGE)
-    .openapi({ description: `Quantos registros por resposta, de 1 a ${TIMELINE_PAGE}.`, example: TIMELINE_PAGE }),
+    .max(CHART_PAGE)
+    .default(CHART_PAGE)
+    .openapi({ description: `Quantos itens por resposta, de 1 a ${CHART_PAGE}.`, example: CHART_PAGE }),
+});
+
+export const encountersQuery = pageQuery.extend({
+  filter: z.enum(encounterFilters).default('all').openapi({
+    description:
+      'Quais atendimentos: todos (`all`), só as consultas com o médico logado (`mine`) ou só as consultas nas especialidades dele (`specialties`). Os filtros `mine` e `specialties` deixam de fora os exames.',
+    example: 'all',
+  }),
+});
+
+export const examsQuery = pageQuery.extend({
+  status: z.enum(examFilters).default('all').openapi({
+    description:
+      'Filtra pela etapa: pedido em aberto (`requested`), agendado ou realizado sem resultado (`scheduled`) ou com resultado (`resulted`).',
+    example: 'all',
+  }),
 });
 
 const series = <T extends z.ZodType>(item: T, description: string) =>
@@ -51,6 +72,11 @@ export const patientSummarySchema = registry.register(
         description: 'Idade em anos completos hoje, no fuso de São Paulo; nula sem data de nascimento.',
         example: 35,
       }),
+      sex: z.enum(sexes).nullable().openapi({
+        description: 'Sexo clínico: `female`, `male` ou `intersex`; nulo enquanto o paciente não informou.',
+        example: 'female',
+      }),
+      cpf: maskedCpf,
       phone: z.string().nullable().openapi({ example: '+5511987654321' }),
       email: z.string().openapi({ example: 'ana.silva@email.com' }),
     }),
@@ -76,79 +102,38 @@ export const patientSummarySchema = registry.register(
   }),
 );
 
-const entryBase = <T extends (typeof timelineTypes)[number]>(type: T, description: string) =>
-  z.object({
-    type: z.literal(type).openapi({ description }),
-    id: z.string().openapi({
-      description: 'Identificador do registro, único dentro do tipo.',
-      example: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f',
-    }),
-    at: z.iso.datetime().openapi({ description: 'Momento que ordena a linha do tempo.' }),
+const doctorExample = { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', fullName: 'Dr. Carlos Mendes' };
+const specialty = z.object({ id: z.uuid(), name: readerName('Cardiologia') });
+const unit = z.object({ id: z.uuid(), name: readerName('Unidade Central') });
+const nextCursor = z.string().nullable().openapi({
+  description: 'Envie em `cursor` para buscar os itens seguintes. Nulo quando não há mais.',
+});
+
+const resultArrival = z
+  .object({
+    version: z.int().positive().openapi({ example: 1 }),
+    amended: z.boolean().openapi({ description: 'Se a versão atual retifica uma anterior.', example: false }),
+    receivedAt: z.iso.datetime().openapi({ description: 'Quando a versão atual chegou do laboratório.' }),
+  })
+  .nullable()
+  .openapi({
+    description:
+      'A versão atual do resultado, sem os valores, que seguem a regra de `GET /api/doctor/patients/{patientId}/exam-results`; nulo sem resultado.',
   });
 
-const appointmentEntry = entryBase('appointment', 'Consulta com qualquer médico da clínica, no horário marcado.').extend({
-  status: z.enum(bookingStatuses).openapi({
-    description: 'Situação da consulta. Pedido pendente cujo horário já chegou aparece como `expired`.',
-    example: 'completed',
-  }),
-  visitType: appointmentSchema.shape.visitType,
-  specialty: z.object({ id: z.uuid(), name: readerName('Cardiologia') }),
-  doctor: person.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', fullName: 'Dr. Carlos Mendes' } }),
-  own: z.boolean().openapi({ description: 'Se a consulta é com o médico logado.', example: true }),
-  attendanceConfirmedAt,
-  cancellation: cancellationSchema.openapi({
-    description: 'Dados do cancelamento, só nas consultas do médico logado; nulo nas demais e enquanto não foi cancelada.',
-  }),
-});
+const encounterNote = z
+  .object({
+    chiefComplaint: freeNote('Queixa principal.'),
+    findings: freeNote('Achados.'),
+    plan: freeNote('Conduta.'),
+    patientInstructions: freeNote('Orientações ao paciente.'),
+    updatedAt: z.iso.datetime().openapi({ description: 'Última edição da evolução.' }),
+  })
+  .nullable()
+  .openapi({ description: 'Evolução clínica (SOAP) registrada na consulta; nula sem registro ou com `restricted`.' });
 
-const examEntry = entryBase('exam', 'Exame agendado, no horário marcado.').extend({
-  status: z.enum(bookingStatuses).openapi({ example: 'completed' }),
-  examType: readerExamType,
-  unit: z.object({ id: z.uuid(), name: readerName('Unidade Central') }),
-  hasResult: z.boolean().openapi({ description: 'Se o laboratório já publicou o resultado.', example: true }),
-});
-
-const resultEntry = entryBase(
-  'result',
-  'Chegada de uma versão de resultado de exame, sem o conteúdo; os valores ficam na rota de resultados.',
-).extend({
-  examId: z.uuid().openapi({ description: 'O exame do resultado.' }),
-  examType: readerExamType,
-  version: z.int().positive().openapi({ example: 1 }),
-  amended: z.boolean().openapi({ description: 'Se a versão retifica uma anterior.', example: false }),
-});
-
-const metricEntry = entryBase('metric', 'Medidas registradas ao concluir uma consulta.').extend({
-  appointmentId: z.uuid().openapi({ description: 'A consulta em que as medidas foram registradas.' }),
-  systolic: metricFields.systolic.nullable(),
-  diastolic: metricFields.diastolic.nullable(),
-  weightKg: metricFields.weightKg.nullable(),
-});
-
-const visitAuthor = {
-  appointmentId: z.uuid().openapi({ description: 'A consulta em que o registro foi feito.' }),
-  doctor: person.openapi({
-    description: 'Médico que atendeu e fez o registro.',
-    example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', fullName: 'Dr. Carlos Mendes' },
-  }),
-  own: z.boolean().openapi({ description: 'Se o registro é do médico logado.', example: false }),
-};
-
-const clinicalNoteEntry = entryBase(
-  'clinical_note',
-  'Evolução clínica registrada na consulta, com os campos privados que só médicos com vínculo veem.',
-).extend({
-  ...visitAuthor,
-  specialty: z.object({ id: z.uuid(), name: readerName('Cardiologia') }),
-  chiefComplaint: freeNote('Queixa principal.'),
-  findings: freeNote('Achados.'),
-  plan: freeNote('Conduta.'),
-  patientInstructions: freeNote('Orientações ao paciente.'),
-  updatedAt: z.iso.datetime().openapi({ description: 'Última edição da evolução.' }),
-});
-
-const examRequestEntry = entryBase('exam_request', 'Exame pedido ao paciente numa consulta.').extend({
-  ...visitAuthor,
+const encounterExamRequest = z.object({
+  id: z.uuid(),
   examType: readerExamType,
   note: freeNote('Observação do médico.'),
   status: requestStatus,
@@ -157,43 +142,131 @@ const examRequestEntry = entryBase('exam_request', 'Exame pedido ao paciente num
   }),
 });
 
-const followUpEntry = entryBase('follow_up', 'Retorno sugerido ao paciente numa consulta.').extend({
-  ...visitAuthor,
-  specialty: z.object({ id: z.uuid(), name: readerName('Cardiologia') }),
-  dueOn: z.iso.date().openapi({ description: 'Data limite sugerida para o retorno.', example: '2026-12-20' }),
-  note: freeNote('Observação do médico.'),
-  status: requestStatus,
-  fulfilledAppointmentId: z.uuid().nullable().openapi({
-    description: 'A consulta de retorno agendada; nula enquanto está em aberto.',
-  }),
+const encounterFollowUp = z
+  .object({
+    specialty,
+    dueOn: z.iso.date().openapi({ description: 'Data limite sugerida para o retorno.', example: '2026-12-20' }),
+    note: freeNote('Observação do médico.'),
+    status: requestStatus,
+    fulfilledAppointmentId: z.uuid().nullable().openapi({
+      description: 'A consulta de retorno agendada; nula enquanto está em aberto.',
+    }),
+  })
+  .nullable()
+  .openapi({ description: 'Retorno sugerido na consulta; nulo sem sugestão ou com `restricted`.' });
+
+const encounterDocument = z.object({
+  id: z.uuid(),
+  kind: z.enum(clinicalDocumentKinds).openapi({ example: 'prescription' }),
+  issuedAt: z.iso.datetime(),
+  revoked: z.boolean().openapi({ description: 'Se o documento foi revogado.', example: false }),
 });
 
-export const timelineEntrySchema = registry.register(
-  'PatientTimelineEntry',
-  z.discriminatedUnion('type', [
-    appointmentEntry,
-    examEntry,
-    resultEntry,
-    metricEntry,
-    clinicalNoteEntry,
-    examRequestEntry,
-    followUpEntry,
-  ]),
+const appointmentEncounter = z.object({
+  kind: z.literal('appointment').openapi({ description: 'Consulta com qualquer médico da clínica.' }),
+  id: z.uuid().openapi({ description: 'A consulta.' }),
+  at: z.iso.datetime().openapi({ description: 'Horário marcado, que ordena a lista.' }),
+  status: z.enum(bookingStatuses).openapi({
+    description: 'Situação da consulta. Pedido pendente cujo horário já chegou aparece como `expired`.',
+    example: 'completed',
+  }),
+  visitType: appointmentSchema.shape.visitType,
+  specialty,
+  doctor: person.openapi({ example: doctorExample }),
+  own: z.boolean().openapi({ description: 'Se a consulta é com o médico logado.', example: true }),
+  attendanceConfirmedAt,
+  cancellation: cancellationSchema.openapi({
+    description: 'Dados do cancelamento, só nas consultas do médico logado; nulo nas demais e enquanto não foi cancelada.',
+  }),
+  restricted: z.boolean().openapi({
+    description:
+      'Verdadeiro quando a consulta é de outro médico e o médico logado não atendeu o paciente nos últimos 30 dias: a evolução, os pedidos de exame e o retorno vêm vazios, sem revelar se existem.',
+    example: false,
+  }),
+  note: encounterNote,
+  examRequests: z.array(encounterExamRequest).openapi({ description: 'Exames pedidos na consulta.' }),
+  followUp: encounterFollowUp,
+  documents: z.array(encounterDocument).openapi({
+    description: 'Documentos emitidos na consulta, sem o conteúdo; só nas consultas do médico logado.',
+  }),
+  metrics: z
+    .object({
+      systolic: metricFields.systolic.nullable(),
+      diastolic: metricFields.diastolic.nullable(),
+      weightKg: metricFields.weightKg.nullable(),
+      recordedAt: z.iso.datetime(),
+    })
+    .nullable()
+    .openapi({ description: 'Medidas registradas ao concluir a consulta; nulas sem registro.' }),
+});
+
+const examEncounter = z.object({
+  kind: z.literal('exam').openapi({ description: 'Exame agendado numa unidade.' }),
+  id: z.uuid().openapi({ description: 'O exame.' }),
+  at: z.iso.datetime().openapi({ description: 'Horário marcado, que ordena a lista.' }),
+  status: z.enum(bookingStatuses).openapi({ example: 'completed' }),
+  examType: readerExamType,
+  unit,
+  result: resultArrival,
+});
+
+export const encounterSchema = registry.register(
+  'PatientEncounter',
+  z.discriminatedUnion('kind', [appointmentEncounter, examEncounter]),
 );
 
-export const timelinePageSchema = registry.register(
-  'PatientTimelinePage',
+export const encounterPageSchema = registry.register(
+  'PatientEncounterPage',
+  z.object({ items: z.array(encounterSchema), nextCursor }),
+);
+
+export const chartExamSchema = registry.register(
+  'PatientChartExam',
   z.object({
-    items: z.array(timelineEntrySchema),
-    nextCursor: z.string().nullable().openapi({
-      description: 'Envie em `cursor` para buscar os registros seguintes. Nulo quando não há mais.',
+    id: z.uuid().openapi({ description: 'O pedido de exame ou, sem pedido, o exame agendado.' }),
+    at: z.iso.datetime().openapi({
+      description: 'Momento que ordena a lista: quando o exame foi pedido ou, sem pedido, o horário do exame.',
     }),
+    progress: z.enum(examProgress).openapi({
+      description:
+        'Etapa: pedido em aberto (`requested`, também quando o exame que o atendia foi cancelado), agendado ou realizado sem resultado (`scheduled`) ou com resultado (`resulted`).',
+      example: 'resulted',
+    }),
+    examType: readerExamType,
+    request: z
+      .object({
+        appointmentId: z.uuid().openapi({ description: 'A consulta em que o exame foi pedido.' }),
+        doctor: person.openapi({ description: 'Médico que pediu o exame.', example: doctorExample }),
+        own: z.boolean().openapi({ description: 'Se o pedido é do médico logado.', example: true }),
+        note: freeNote('Observação do médico.'),
+      })
+      .nullable()
+      .openapi({ description: 'O pedido; nulo para exames agendados sem pedido.' }),
+    booking: z
+      .object({
+        id: z.uuid(),
+        startsAt: z.iso.datetime(),
+        status: z.enum(bookingStatuses).openapi({ example: 'completed' }),
+        unit,
+      })
+      .nullable()
+      .openapi({ description: 'O exame agendado; nulo enquanto o pedido está em aberto.' }),
+    result: resultArrival,
   }),
 );
 
-export type TimelineType = (typeof timelineTypes)[number];
-export type TimelineQuery = z.infer<typeof timelineQuery>;
+export const chartExamPageSchema = registry.register(
+  'PatientChartExamPage',
+  z.object({ items: z.array(chartExamSchema), nextCursor }),
+);
+
+export type EncounterFilter = (typeof encounterFilters)[number];
+export type ExamFilter = (typeof examFilters)[number];
+export type EncountersQuery = z.infer<typeof encountersQuery>;
+export type ExamsQuery = z.infer<typeof examsQuery>;
 export type PatientSummary = z.infer<typeof patientSummarySchema>;
-export type TimelineEntry = z.infer<typeof timelineEntrySchema>;
-export type TimelinePage = z.infer<typeof timelinePageSchema>;
-export type EntryOf<T extends TimelineType> = Extract<TimelineEntry, { type: T }>;
+export type Encounter = z.infer<typeof encounterSchema>;
+export type EncounterOf<K extends Encounter['kind']> = Extract<Encounter, { kind: K }>;
+export type EncounterPage = z.infer<typeof encounterPageSchema>;
+export type ChartExam = z.infer<typeof chartExamSchema>;
+export type ChartExamPage = z.infer<typeof chartExamPageSchema>;

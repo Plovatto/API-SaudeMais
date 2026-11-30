@@ -15,7 +15,7 @@ import {
 } from '@/database/schema/index.js';
 import { doctorNamed, setupClinic, type Clinic } from './support/doctors.js';
 import { insertExam, offerOf } from './support/exams.js';
-import { as, HOUR, registration, START } from './support/users.js';
+import { as, HOUR, identityFor, registration, START } from './support/users.js';
 
 const MINUTE = 60_000;
 const DAY = 24 * HOUR;
@@ -233,6 +233,7 @@ describe('maintenance', () => {
     const pending = (email: string, expiresAt: Date) => ({
       email,
       fullName: 'Pedido Pendente',
+      ...identityFor(email),
       passwordHash: 'x',
       termsVersion: '2026-11-13',
       tokenHash: email.length.toString(16).padStart(64, '0'),

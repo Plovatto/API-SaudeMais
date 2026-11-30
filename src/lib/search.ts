@@ -11,8 +11,14 @@ export const searchText = z
   .optional()
   .openapi({ example: 'maria' });
 
+const escapeLike = (search: string) => search.replace(/[\\%_]/g, '\\$&');
+
 export function likePattern(search: string): string {
-  return `%${search.replace(/[\\%_]/g, '\\$&')}%`;
+  return `%${escapeLike(search)}%`;
+}
+
+export function prefixPattern(search: string): string {
+  return `${escapeLike(search)}%`;
 }
 
 export function unaccentMatch(column: AnyPgColumn | SQL, search: string): SQL {

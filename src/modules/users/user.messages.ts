@@ -54,3 +54,33 @@ export const emailConflicts = {
     message: { pt: 'Este e-mail já está cadastrado.', en: 'This e-mail is already registered.' },
   },
 } satisfies Record<string, FieldConflict>;
+
+export const invalidCpf: Message = {
+  pt: 'Informe um CPF válido.',
+  en: 'Enter a valid CPF.',
+};
+
+export const invalidSex: Message = {
+  pt: 'Escolha o sexo: feminino, masculino ou intersexo.',
+  en: 'Choose the sex: female, male or intersex.',
+};
+
+export const cpfUnavailable = {
+  code: 'CPF_UNAVAILABLE',
+  field: 'cpf',
+  message: {
+    pt: 'Este CPF não pode ser usado nesta conta. Se ele é seu, fale com a equipe da clínica.',
+    en: 'This CPF cannot be used on this account. If it is yours, contact the clinic team.',
+  },
+} satisfies FieldConflict;
+
+export const cpfLocked = {
+  code: 'CPF_LOCKED',
+  field: 'cpf',
+  message: {
+    pt: 'O CPF não pode ser alterado depois de salvo. Para corrigi-lo, fale com a equipe da clínica.',
+    en: 'The CPF cannot be changed once saved. To correct it, contact the clinic team.',
+  },
+} satisfies FieldConflict;
+
+export const cpfConflicts = { users_cpf_key: cpfUnavailable } satisfies Record<string, FieldConflict>;
