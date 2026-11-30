@@ -15,6 +15,7 @@ export interface ClientBody {
   id: string;
   name: string;
   keyPrefix: string;
+  scope: string;
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
@@ -35,19 +36,24 @@ export async function valueOf<T>(db: Db, query: SQL): Promise<T> {
   return row.value;
 }
 
-export const postIntegrationClient = (app: Express, token: string, name: string) =>
-  request(app).post('/api/admin/integration-clients').set(as(token)).send({ name });
+export const postIntegrationClient = (app: Express, token: string, name: string, scope?: string) =>
+  request(app).post('/api/admin/integration-clients').set(as(token)).send({ name, scope });
 
 export async function createIntegrationClient(
   app: Express,
   admin: string,
   name = `Laboratório ${(clientNames += 1)}`,
+  scope?: string,
 ): Promise<ClientBody> {
-  return (await postIntegrationClient(app, admin, name).expect(201)).body as ClientBody;
+  return (await postIntegrationClient(app, admin, name, scope).expect(201)).body as ClientBody;
 }
 
 export async function createLabKey(app: Express, admin: string): Promise<string> {
   return (await createIntegrationClient(app, admin)).apiKey ?? '';
+}
+
+export async function createSignatureKey(app: Express, admin: string): Promise<string> {
+  return (await createIntegrationClient(app, admin, `Assinatura ${(clientNames += 1)}`, 'signature')).apiKey ?? '';
 }
 
 export const publishResult = (app: Express, key: string, body: Record<string, unknown>) =>

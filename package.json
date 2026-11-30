@@ -24,6 +24,7 @@
     "db:seed": "tsx src/database/seed.ts",
     "jobs:run": "node dist/jobs/run.js",
     "lab:simulate": "node dist/scripts/lab-simulator.js",
+    "sign:simulate": "node dist/scripts/sign-simulator.js",
     "translation:models": "node scripts/fetch-translation-models.mjs",
     "translation:evaluate": "tsx scripts/evaluate-translation.ts"
   },

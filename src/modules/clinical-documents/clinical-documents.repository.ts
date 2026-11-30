@@ -10,13 +10,23 @@ import {
   type ClinicalDocumentPayload,
 } from '../../database/schema/clinical-documents.js';
 import { doctorProfiles, doctorSpecialties } from '../../database/schema/doctor-profiles.js';
+import { documentSignatures, type SignerSnapshot } from '../../database/schema/document-signatures.js';
 import { users } from '../../database/schema/users.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { Locale } from '../../lib/locale.js';
 import { pageOf, type Page, type Pagination } from '../../lib/pagination.js';
 import { newPublicCode } from '../../lib/public-code.js';
 import { placeColumns } from '../bookings/bookings.repository.js';
+import {
+  cancelPendingSignature,
+  digestSourceColumns,
+  signatureColumns,
+  type DocumentFacts,
+  type SignatureRecord,
+} from '../document-signing/document-signing.repository.js';
+import { signatureSummaryOf } from '../document-signing/document-signing.verifier.js';
 import type { ClinicalDocument } from './clinical-documents.model.js';
+import { validUntilOf } from './clinical-documents.validity.js';
 
 const CODE_ATTEMPTS = 5;
 
@@ -39,7 +49,12 @@ export interface NewDocument {
   issuedAt: Date;
 }
 
-export interface PrintableDocument {
+export interface SignedFacts {
+  facts: DocumentFacts;
+  record: SignatureRecord | null;
+}
+
+export interface PrintableDocument extends SignedFacts {
   document: ClinicalDocument;
   patientName: string;
   specialty: string;
@@ -71,6 +86,7 @@ function documentsQuery<T extends SelectedFields>(db: Pick<Database, 'select'>, 
     .select({ ...documentColumns, ...extra })
     .from(clinicalDocuments)
     .innerJoin(bookings, eq(bookings.id, clinicalDocuments.bookingId))
+    .leftJoin(documentSignatures, eq(documentSignatures.documentId, clinicalDocuments.id))
     .innerJoin(doctorUsers, eq(doctorUsers.id, clinicalDocuments.doctorId))
     .innerJoin(doctorProfiles, eq(doctorProfiles.userId, clinicalDocuments.doctorId))
     .where(where)
@@ -78,18 +94,31 @@ function documentsQuery<T extends SelectedFields>(db: Pick<Database, 'select'>, 
     .$dynamic();
 }
 
+const signedColumns = { facts: digestSourceColumns, record: signatureColumns };
+
 export const plainQuery = (db: Pick<Database, 'select'>, where: SQL | undefined) => documentsQuery(db, {}, where);
+
+const signedQuery = (db: Pick<Database, 'select'>, where: SQL | undefined) => documentsQuery(db, signedColumns, where);
 
 type DocumentRow = Awaited<ReturnType<typeof plainQuery>>[number];
 
-const viewOf = ({ payload, issuedAt, revokedAt, appointmentStartsAt, ...row }: DocumentRow): ClinicalDocument =>
+const viewOf = (
+  { payload, issuedAt, revokedAt, appointmentStartsAt, ...row }: DocumentRow,
+  record: SignatureRecord | null,
+): ClinicalDocument =>
   ({
     ...row,
     content: payload,
+    ...(row.kind === 'prescription' ? { validUntil: validUntilOf(payload, issuedAt) } : {}),
     issuedAt: issuedAt.toISOString(),
     revokedAt: revokedAt?.toISOString() ?? null,
     appointmentStartsAt: appointmentStartsAt.toISOString(),
+    signature: signatureSummaryOf(record),
   }) as ClinicalDocument;
+
+type SignedRow = Awaited<ReturnType<typeof signedQuery>>[number];
+
+const signedViewOf = ({ facts, record, ...row }: SignedRow) => ({ document: viewOf(row, record), facts, record });
 
 export const ofDoctor = (doctorId: string) => eq(clinicalDocuments.doctorId, doctorId);
 export const ofPatient = (patientId: string) => eq(clinicalDocuments.patientId, patientId);
@@ -122,12 +151,12 @@ export class ClinicalDocumentsRepository {
     return tx.$count(clinicalDocuments, ofBooking(bookingId));
   }
 
-  async insert(tx: Transaction, document: NewDocument, actor: Actor, attempt = 1): Promise<string> {
+  async insert(tx: Transaction, document: NewDocument, actor: Actor, attempt = 1): Promise<DocumentFacts> {
     const [row] = await tx
       .insert(clinicalDocuments)
       .values({ ...document, verificationCode: newPublicCode(DOCUMENT_CODE_PREFIX) })
       .onConflictDoNothing({ target: clinicalDocuments.verificationCode })
-      .returning({ id: clinicalDocuments.id });
+      .returning(digestSourceColumns);
     if (!row && attempt >= CODE_ATTEMPTS) throw new Error(`No free verification code after ${CODE_ATTEMPTS} attempts`);
     if (!row) return this.insert(tx, document, actor, attempt + 1);
     await recordAudit(tx, {
@@ -137,18 +166,28 @@ export class ClinicalDocumentsRepository {
       entityId: row.id,
       metadata: { bookingId: document.bookingId, kind: document.kind },
     });
-    return row.id;
+    return row;
   }
 
-  async find(where: SQL | undefined, db: Pick<Database, 'select'> = this.db): Promise<ClinicalDocument | undefined> {
-    const [row] = await plainQuery(db, where);
-    return row && viewOf(row);
+  async signer(tx: Transaction, doctorId: string): Promise<SignerSnapshot> {
+    const [row] = await tx
+      .select(documentColumns.doctor)
+      .from(doctorProfiles)
+      .innerJoin(doctorUsers, eq(doctorUsers.id, doctorProfiles.userId))
+      .where(eq(doctorProfiles.userId, doctorId));
+    if (!row) throw new Error('The issuing doctor has no profile');
+    return row;
+  }
+
+  async find(where: SQL | undefined, db: Pick<Database, 'select'> = this.db) {
+    const [row] = await signedQuery(db, where);
+    return row && signedViewOf(row);
   }
 
   async page(where: SQL | undefined, pagination: Pagination): Promise<Page<ClinicalDocument>> {
     return this.db.transaction(async (tx) => {
-      const page = await pageOf(plainQuery(tx, where), pagination, () => tx.$count(clinicalDocuments, where));
-      return { ...page, items: page.items.map(viewOf) };
+      const page = await pageOf(signedQuery(tx, where), pagination, () => tx.$count(clinicalDocuments, where));
+      return { ...page, items: page.items.map((row) => signedViewOf(row).document) };
     }, readSnapshot);
   }
 
@@ -159,6 +198,7 @@ export class ClinicalDocumentsRepository {
       .where(and(where, isNull(clinicalDocuments.revokedAt)))
       .returning({ id: clinicalDocuments.id, bookingId: clinicalDocuments.bookingId });
     for (const { id, bookingId } of revoked) {
+      await cancelPendingSignature(tx, id, now);
       await recordAudit(tx, {
         ...actor,
         action: 'clinical_document.revoked',
@@ -176,6 +216,7 @@ export class ClinicalDocumentsRepository {
       const [row] = await documentsQuery(
         tx,
         {
+          ...signedColumns,
           patientName: users.fullName,
           specialty: specialty.name,
           rqe: doctorSpecialties.rqe,
@@ -194,7 +235,8 @@ export class ClinicalDocumentsRepository {
         )
         .innerJoin(units, eq(units.id, bookings.unitId));
       if (!row) return undefined;
-      const { patientName, specialty: specialtyName, rqe, unit: place, ...document } = row;
+      const { patientName, specialty: specialtyName, rqe, unit: place, ...signed } = row;
+      const { document, facts, record } = signedViewOf(signed);
       await recordAudit(tx, {
         ...actor,
         action: 'clinical_document.read',
@@ -202,7 +244,7 @@ export class ClinicalDocumentsRepository {
         entityId: document.id,
         metadata: { bookingId: document.bookingId, kind: document.kind },
       });
-      return { document: viewOf(document), patientName, specialty: specialtyName, rqe, unit: place };
+      return { document, facts, record, patientName, specialty: specialtyName, rqe, unit: place };
     });
   }
 
@@ -213,8 +255,10 @@ export class ClinicalDocumentsRepository {
         issuedAt: clinicalDocuments.issuedAt,
         revokedAt: clinicalDocuments.revokedAt,
         doctor: documentColumns.doctor,
+        ...signedColumns,
       })
       .from(clinicalDocuments)
+      .leftJoin(documentSignatures, eq(documentSignatures.documentId, clinicalDocuments.id))
       .innerJoin(doctorUsers, eq(doctorUsers.id, clinicalDocuments.doctorId))
       .innerJoin(doctorProfiles, eq(doctorProfiles.userId, clinicalDocuments.doctorId))
       .where(eq(clinicalDocuments.verificationCode, code));

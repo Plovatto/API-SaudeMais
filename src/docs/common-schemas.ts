@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { INTERNAL_ERROR_MESSAGE, INVALID_DATA_MESSAGE, type FieldConflict } from '../lib/app-error.js';
 import type { Message } from '../lib/messages.js';
 import { EXAMPLE_ACCOUNT_RESTRICTED_MESSAGE } from '../lib/example-account.js';
+import { INVALID_API_KEY_MESSAGE } from '../middleware/api-key.js';
 import { FORBIDDEN_MESSAGE, UNAUTHENTICATED_MESSAGE } from '../middleware/auth.js';
 import { TOO_MANY_REQUESTS_MESSAGE } from '../middleware/rate-limit.js';
 import { SERVER_BUSY_MESSAGE } from '../modules/users/user.password.js';
@@ -113,6 +114,11 @@ export function conflictResponse(...conflicts: [FieldConflict, ...FieldConflict[
   const codes = [...new Set(conflicts.map(({ code }) => `\`${code}\``))].join(', ');
   return errorResponse(`Conflito com o estado atual (${codes}).`, fieldErrorExample(conflicts[0]));
 }
+
+export const invalidKeyResponse = errorResponse('Chave de API ausente, inválida ou revogada (`INVALID_API_KEY`).', {
+  message: INVALID_API_KEY_MESSAGE,
+  code: 'INVALID_API_KEY',
+});
 
 export function notFoundResponse(message: Message) {
   return errorResponse('Registro inexistente (`NOT_FOUND`).', { message, code: 'NOT_FOUND' });

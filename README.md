@@ -120,6 +120,9 @@ MAIL_FROM=
 APP_PUBLIC_URL=http://localhost:5173
 LAB_API_URL=http://localhost:3001
 LAB_API_KEY=
+SIGNATURE_CA_PUBLIC_KEYS=
+SIGN_API_URL=http://localhost:3001
+SIGN_API_KEY=
 TRANSLATION_PROVIDER=auto
 TRANSLATION_MODELS_DIR=translation-models
 TRANSLATION_IDLE_UNLOAD_MINUTES=15
@@ -132,6 +135,8 @@ TRANSLATION_IDLE_UNLOAD_MINUTES=15
 `MAIL_DRIVER=console` escreve os e-mails no log; em produção, use `smtp` com `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM`. A porta 465 usa TLS implícito; as demais exigem STARTTLS (TLS 1.2 ou superior) e a conexão falha se o servidor não oferecer. O driver `console` só registra destinatário e corpo com `NODE_ENV=development`. O job de manutenção usa o mesmo driver configurado.
 
 `LAB_API_URL` e `LAB_API_KEY` são usadas só pelo simulador do laboratório. A chave é criada em Configurações → Integrações, na área do administrador, e aparece uma única vez.
+
+`SIGNATURE_CA_PUBLIC_KEYS` fixa na API as chaves públicas Ed25519 (base64, separadas por vírgula, até 5 para trocar a AC sem invalidar assinaturas antigas) da AC Demonstração Saúde+. Sem ela, receitas e atestados ficam com a assinatura pendente e a verificação responde que não dá para conferir. `SIGN_API_URL`, `SIGN_API_KEY` (chave de escopo assinatura, `ssig_`, criada em Configurações → Integrações) e `SIGN_CA_PRIVATE_KEY` são usadas só pelo simulador do provedor de assinatura. Gere um par de demonstração com `npm run sign:simulate -- --new-ca`: a chave privada fica só no ambiente do simulador (no terminal ou nas variáveis do job, nunca no `.env` da API) e nunca vai para o repositório.
 
 ## Tradução de Conteúdo
 
@@ -166,7 +171,7 @@ A API roda em Docker na [Northflank](https://northflank.com/), com o banco no [N
 
 O `Dockerfile` tem três estágios (build, modelos de tradução e runtime) e usuário sem privilégios. A imagem já define `NODE_ENV=production` e escuta na porta `8080`. Em produção, `TRUST_PROXY_HOPS`, `CORS_ORIGIN` (só a origem do front, ex.: `https://saudemais.plovatto.dev`), `APP_PUBLIC_URL` (endereço do front usado nos links dos e-mails), `DATABASE_URL` e `MAIL_DRIVER=smtp` com `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` são obrigatórias. `SMTP_HOST` e `SMTP_PORT` têm padrão `smtp.gmail.com` e `465`.
 
-A manutenção (pedidos expirados, conclusões automáticas, lembretes e limpeza, inclusive dos pedidos de cadastro vencidos) roda dentro da própria API. O simulador do laboratório é um job agendado com a mesma imagem, comando `node dist/scripts/lab-simulator.js`, frequência `0 9 * * *` (UTC, 06:00 em São Paulo) e as variáveis `LAB_API_URL` e `LAB_API_KEY`. Para rodar a manutenção como job em vez de dentro da API, use o comando `node dist/jobs/run.js maintenance` e defina `MAINTENANCE_SCHEDULER=false` no serviço.
+A manutenção (pedidos expirados, conclusões automáticas, lembretes e limpeza, inclusive dos pedidos de cadastro vencidos) roda dentro da própria API. O simulador do laboratório é um job agendado com a mesma imagem, comando `node dist/scripts/lab-simulator.js`, frequência `0 9 * * *` (UTC, 06:00 em São Paulo) e as variáveis `LAB_API_URL` e `LAB_API_KEY`. O simulador de assinatura pode rodar do mesmo jeito, com `node dist/scripts/sign-simulator.js` a cada poucos minutos e as variáveis `SIGN_API_URL`, `SIGN_API_KEY` e `SIGN_CA_PRIVATE_KEY`. Para rodar a manutenção como job em vez de dentro da API, use o comando `node dist/jobs/run.js maintenance` e defina `MAINTENANCE_SCHEDULER=false` no serviço.
 
 ## Testes
 
@@ -194,6 +199,7 @@ A suíte em `test-pg/` (`npm run test:pg`) roda em PostgreSQL real e cobre exclu
 | `npm run jobs:run source-locales` | Preenche o idioma dos textos livres antigos (usa `dist`) |
 | `npm run jobs:run machine-translations` | Gera as traduções automáticas que faltam no catálogo e nos avisos (usa `dist`) |
 | `npm run lab:simulate`         | Publica resultados simulados do laboratório (usa `dist`) |
+| `npm run sign:simulate`        | Assina os documentos pendentes como provedor simulado (usa `dist`; `-- --new-ca` gera o par da AC) |
 | `npm run translation:models`   | Baixa e confere os modelos de tradução                   |
 | `npm run translation:evaluate` | Mede detecção e tradução no corpus (precisa dos modelos) |
 

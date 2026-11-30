@@ -2,6 +2,8 @@ import type { Request, RequestHandler } from 'express';
 import { AppError } from '../lib/app-error.js';
 import type { Message } from '../lib/messages.js';
 
+export const INTEGRATION_LIMIT = 60;
+
 const clients = new WeakMap<Request, string>();
 
 export const INVALID_API_KEY_MESSAGE: Message = {
