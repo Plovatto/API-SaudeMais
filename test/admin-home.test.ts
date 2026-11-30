@@ -48,6 +48,8 @@ describe('GET /api/admin/home', () => {
     const context = await withAdmin();
     await context.modules.seed.service.seed();
     await registerAndVerify(context.app, { email: 'ana@email.com' });
+    const before = await request(context.app).get('/api/admin/home').set(as(context.token));
+    const seeded = (before.body as { appointmentsToday: number }).appointmentsToday;
     const insert = (email: string, startsAt: string, status = 'confirmed') =>
       context.db.execute(sql`
         insert into bookings (kind, patient_id, unit_id, doctor_id, specialty_id, visit_type, starts_at, ends_at, status, cancelled_at, cancelled_by_role)
@@ -69,7 +71,7 @@ describe('GET /api/admin/home', () => {
 
     const response = await request(context.app).get('/api/admin/home').set(as(context.token));
 
-    expect(response.body).toMatchObject({ appointmentsToday: 6 });
+    expect(response.body).toMatchObject({ appointmentsToday: seeded + 5 });
   });
 
   it('is only for admins', async () => {

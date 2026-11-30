@@ -3,6 +3,7 @@ import type { AuditAction } from '../../database/schema/audit-logs.js';
 import type { Role } from '../../database/schema/users.js';
 import { conflictError, notFound, unprocessableField, type FieldConflict } from '../../lib/app-error.js';
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
+import { maskCpf, maskedCpfOrNull } from '../../lib/cpf.js';
 import { definedFields } from '../../lib/defined.js';
 import { refuseExampleEscalation } from '../../lib/example-account.js';
 import type { Actor, AuditEntry } from '../../lib/audit.js';
@@ -100,11 +101,18 @@ export class AdminUserService {
     return this.repository.futureBookingCounts(id, this.clock.now());
   }
 
-  update(actor: Actor, id: string, { fullName, phone }: UpdateUserInput) {
-    return this.change(actor, id, 'user.updated', async (tx) => {
-      const changes = definedFields({ fullName, phone });
+  update(actor: Actor, id: string, { fullName, phone, cpf }: UpdateUserInput) {
+    if (cpf !== undefined) refuseExampleEscalation(actor.actorId);
+    return this.change(actor, id, 'user.updated', async (tx, user) => {
+      const corrected = cpf !== undefined && cpf !== user.cpf ? cpf : undefined;
+      const changes = definedFields({ fullName, phone, cpf: corrected });
+      const fields = Object.keys(changes);
+      if (fields.length === 0) return undefined;
       await this.repository.updateUser(tx, id, changes);
-      return { fields: Object.keys(changes) };
+      return {
+        fields,
+        ...(corrected !== undefined && { cpf: { from: maskedCpfOrNull(user.cpf), to: maskCpf(corrected) } }),
+      };
     });
   }
 
@@ -243,7 +251,7 @@ export class AdminUserService {
           },
           adminSet,
         ),
-      { doctor_profiles_registry_key: adminConflicts.registryTaken },
+      { doctor_profiles_registry_key: adminConflicts.registryTaken, users_cpf_key: adminConflicts.cpfTaken },
     );
     if (!applied) throw notFound(userNotFound);
     this.sessions.invalidateUser(id);

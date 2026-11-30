@@ -207,6 +207,23 @@ describe('example account', () => {
     expect(response.body).toMatchObject({ deactivatedAt: null });
   });
 
+  it('cannot correct the CPF of another account but still renames it', async () => {
+    const context = await seeded();
+    const token = await exampleToken(context.app);
+    await createPatient(context, 'visitante@email.com');
+    const [patient] = (
+      await context.db.execute(sql`select id, cpf from users where email = 'visitante@email.com'`)
+    ).rows as { id: string; cpf: string }[];
+    const patch = (body: object) =>
+      request(context.app).patch(`/api/admin/users/${patient?.id}`).set(as(token)).send(body);
+
+    expectRestricted(await patch({ cpf: '529.982.247-25' }));
+    expect((await patch({ fullName: 'Visitante Renomeado' })).status).toBe(200);
+
+    const { rows } = await context.db.execute(sql`select cpf from users where id = ${patient?.id}`);
+    expect(rows).toEqual([{ cpf: patient?.cpf }]);
+  });
+
   it('is created again when a visitor removed it', async () => {
     const context = await seeded();
     await context.db.execute(sql`delete from sessions where user_id = ${EXAMPLE_MULTI_ID}`);
