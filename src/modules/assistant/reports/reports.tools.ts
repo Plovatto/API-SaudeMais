@@ -8,6 +8,7 @@ import {
   applyPeriodCard,
   chartCard,
   dimensionLabel,
+  fill,
   labelOf,
   metricCard,
   metricLabel,
@@ -21,17 +22,19 @@ import {
   breakdownOf,
   deltaOf,
   dimensions,
+  isTimeDimension as isTime,
   metricKeys,
   metricOf,
+  partsFor,
   percentOf,
+  reportParts,
   seriesOf,
   supportedDimensions,
-  timeDimensions,
   type BreakdownRow,
   type Dimension,
   type MetricKey,
+  type ReportPart,
   type ReportsData,
-  type TimeDimension,
 } from './reports.metrics.js';
 import { periodArgs, periodProblem, precedingPeriod, todayIn, type Period } from './reports.periods.js';
 
@@ -47,10 +50,12 @@ const metricArg = z
   );
 const dimensionArg = z
   .enum(dimensions)
-  .describe('Group by specialty, exam_type, unit or doctor, or along time by day (periods up to 62 days) or week.');
+  .describe(
+    'Group by specialty, exam_type, unit or doctor, or along time by day (periods up to 62 days) or week (7-day blocks from the first day of the period).',
+  );
 
-const isTime = (dimension: Dimension): dimension is TimeDimension =>
-  (timeDimensions as readonly Dimension[]).includes(dimension);
+const TOP_NOTE =
+  'When the answer has a top number, only the rows with the most bookings, up to that number, are available: say so, and a row missing from the other period comes back with previous null because it was outside that list.';
 
 const textOf = (period: Period, locale: Locale) => periodText(period, locale);
 
@@ -81,32 +86,41 @@ function unsupported(metric: MetricKey, by: Dimension): ToolOutcome {
   return { response: { error: 'unsupported_breakdown', metric, by, supported: supportedDimensions(metric) } };
 }
 
+const titleWithTop = (title: string, top: number | undefined, locale: Locale) =>
+  top === undefined ? title : `${title} · ${fill(labelOf('topOnly', locale), { count: String(top) })}`;
+
 function comparisonChart(
   metric: MetricKey,
   current: { period: Period; data: ReportsData },
   previous: { period: Period; data: ReportsData },
   locale: Locale,
 ): AssistantCard | null {
-  const granularity = current.data.report.period.granularity;
-  if (previous.data.report.period.granularity !== granularity) return null;
-  const series: ChartSeries[] = [];
-  for (const { period, data } of [current, previous]) {
-    const result = seriesOf(metric, data, granularity);
-    if ('error' in result) return null;
-    const points = pointsOf(result.points.map((point) => ({ ...point, label: formatCivilDay(point.key, locale) })));
-    series.push({ label: textOf(period, locale), points });
-  }
-  return chartCard(metricLabel(metric, locale), 'line', metricOf(metric).format, series);
+  const { part, format } = metricOf(metric);
+  const granularity = current.data[part].period.granularity;
+  if (previous.data[part].period.granularity !== granularity) return null;
+  const now = seriesOf(metric, current.data, granularity);
+  const before = seriesOf(metric, previous.data, granularity);
+  if ('error' in now || 'error' in before || now.points.length !== before.points.length) return null;
+  const labels = now.points.map((point) => formatCivilDay(point.key, locale));
+  const series: ChartSeries[] = [
+    { period: current.period, points: now.points },
+    { period: previous.period, points: before.points },
+  ].map(({ period, points }) => ({
+    label: textOf(period, locale),
+    points: pointsOf(points.map((point, index) => ({ ...point, label: labels[index] ?? point.label }))),
+  }));
+  return chartCard(metricLabel(metric, locale), 'line', format, series);
 }
 
 export function registerReportTools(tools: ToolRegistry, source: ReportsSource): ToolRegistry {
-  const load = (period: Period, { now, locale }: ToolContext) => source.load(period, now, locale);
+  const load = (period: Period, { now, locale }: ToolContext, parts: readonly ReportPart[]) =>
+    source.load(period, now, locale, parts);
 
   return tools
     .register({
       name: 'compare_metric',
       description:
-        'Get one metric for a period compared with another period. Without previous, compares with the same number of days right before current. Shows a metric card (and a chart overlaying both periods when the metric has a time series).',
+        'Get one metric for a period compared with another period. Without previous, compares with the same number of days right before current. Shows a metric card (and a chart overlaying both periods, day by day or week by week from their first day, when the metric has a time series and both periods have the same length).',
       args: z.object({
         metric: metricArg,
         current: periodArgs.describe('Period to measure (from and to are YYYY-MM-DD, both included).'),
@@ -117,7 +131,8 @@ export function registerReportTools(tools: ToolRegistry, source: ReportsSource):
         const error = periodError([current, previous], context.now);
         if (error) return error;
         const { locale } = context;
-        const [now, before] = await Promise.all([load(current, context), load(previous, context)]);
+        const parts = partsFor(metric);
+        const [now, before] = await Promise.all([load(current, context, parts), load(previous, context, parts)]);
         const { format, better, value: read } = metricOf(metric);
         const value = read(now);
         const prior = read(before);
@@ -145,7 +160,7 @@ export function registerReportTools(tools: ToolRegistry, source: ReportsSource):
     .register({
       name: 'breakdown',
       description:
-        'Split one metric of a period by specialty, exam type, unit, doctor, day or week, optionally comparing each row with another period. Shows a table and a chart.',
+        `Split one metric of a period by specialty, exam type, unit, doctor, day or week, optionally comparing each row with another period (days and weeks are matched by position, so compare periods of the same length). Shows a table and a chart. ${TOP_NOTE}`,
       args: z.object({
         metric: metricArg,
         by: dimensionArg,
@@ -159,9 +174,10 @@ export function registerReportTools(tools: ToolRegistry, source: ReportsSource):
         const error = periodError(compareTo ? [period, compareTo] : [period], context.now);
         if (error) return error;
         const { locale } = context;
+        const parts = partsFor(metric, by);
         const [data, before] = await Promise.all([
-          load(period, context),
-          compareTo ? load(compareTo, context) : Promise.resolve(null),
+          load(period, context, parts),
+          compareTo ? load(compareTo, context, parts) : Promise.resolve(null),
         ]);
         const current = rowsOf(metric, by, data, locale);
         if ('error' in current) return { response: { error: current.error, metric, by } };
@@ -189,12 +205,16 @@ export function registerReportTools(tools: ToolRegistry, source: ReportsSource):
         ];
         const series: ChartSeries[] = [{ label: textOf(period, locale), points: pointsOf(rows) }];
         if (compareTo && prior) {
-          const points = isTime(by)
-            ? pointsOf(prior.rows)
-            : compared.flatMap(({ label, previous }) => (typeof previous === 'number' ? [{ label, value: previous }] : []));
+          const points = compared.flatMap(({ label, previous }) =>
+            typeof previous === 'number' ? [{ label, value: previous }] : [],
+          );
           series.push({ label: textOf(compareTo, locale), points });
         }
-        const title = `${metricLabel(metric, locale)} ${labelOf('by', locale)} ${dimensionLabel(by, locale).toLowerCase()}`;
+        const title = titleWithTop(
+          `${metricLabel(metric, locale)} ${labelOf('by', locale)} ${dimensionLabel(by, locale).toLowerCase()}`,
+          current.top,
+          locale,
+        );
         return {
           response: { metric, by, format, period, ...(compareTo && { compareTo }), top: current.top ?? null, rows: compared },
           cards: [
@@ -220,7 +240,7 @@ export function registerReportTools(tools: ToolRegistry, source: ReportsSource):
     .register({
       name: 'rank',
       description:
-        'Rank the specialties, exam types, units, doctors, days or weeks of a period by one metric, highest (desc) or lowest (asc) first. Shows a bar chart.',
+        `Rank the specialties, exam types, units, doctors, days or weeks of a period by one metric, highest (desc) or lowest (asc) first. Shows a bar chart. ${TOP_NOTE}`,
       args: z.object({
         metric: metricArg,
         by: dimensionArg,
@@ -235,12 +255,16 @@ export function registerReportTools(tools: ToolRegistry, source: ReportsSource):
         const error = periodError([period], context.now);
         if (error) return error;
         const { locale } = context;
-        const result = rowsOf(metric, by, await load(period, context), locale);
+        const result = rowsOf(metric, by, await load(period, context, partsFor(metric, by)), locale);
         if ('error' in result) return { response: { error: result.error, metric, by } };
         const sorted = result.rows.filter((row) => row.value !== null).sort(byValue);
         const rows = (order === 'desc' ? sorted : sorted.reverse()).slice(0, limit);
         const { format } = metricOf(metric);
-        const title = `${metricLabel(metric, locale)} ${labelOf('by', locale)} ${dimensionLabel(by, locale).toLowerCase()} · ${labelOf(order === 'desc' ? 'top' : 'bottom', locale)}`;
+        const title = titleWithTop(
+          `${metricLabel(metric, locale)} ${labelOf('by', locale)} ${dimensionLabel(by, locale).toLowerCase()} · ${labelOf(order === 'desc' ? 'top' : 'bottom', locale)}`,
+          result.top,
+          locale,
+        );
         return {
           response: {
             metric,
@@ -265,7 +289,7 @@ export function registerReportTools(tools: ToolRegistry, source: ReportsSource):
         const error = periodError([period], context.now);
         if (error) return error;
         const { locale } = context;
-        const { insights } = await load(period, context);
+        const { insights } = await load(period, context, ['insights']);
         return peakDemand(insights.heatmap, period, locale);
       },
     })
@@ -278,7 +302,7 @@ export function registerReportTools(tools: ToolRegistry, source: ReportsSource):
       run: async (period, context) => {
         const error = periodError([period], context.now);
         if (error) return error;
-        const data = await load(period, context);
+        const data = await load(period, context, reportParts);
         return {
           response: {
             period,

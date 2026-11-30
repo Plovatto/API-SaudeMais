@@ -31,6 +31,9 @@ export const dimensionLabel = (dimension: Dimension, locale: Locale) => translat
 
 export const labelOf = (key: keyof typeof text, locale: Locale) => translate(text[key], locale);
 
+export const fill = (template: string, values: Record<string, string>) =>
+  template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? '');
+
 export function formatValue(value: number | null, format: ValueFormat, locale: Locale): string {
   if (value === null) return formatCell(null, 'count', locale);
   if (format === 'percent') return formatCell(value / 100, 'percent', locale);

@@ -7,14 +7,18 @@ import {
   type AdminReport,
   type OperationTotals,
 } from '../../admin-reports/admin-reports.model.js';
+import { addCivilDays, DAY } from '../../../lib/time.js';
 import type { valueFormats } from '../assistant.cards.js';
-import { weekStartOf } from './reports.periods.js';
 
 export interface ReportsData {
   report: AdminReport;
   insights: AdminInsights;
   operations: OperationTotals;
 }
+
+export const reportParts = ['report', 'insights', 'operations'] as const satisfies readonly (keyof ReportsData)[];
+
+export type ReportPart = (typeof reportParts)[number];
 
 export type ValueFormat = (typeof valueFormats)[number];
 export type Direction = 'up' | 'down';
@@ -34,6 +38,7 @@ export interface BreakdownRow {
 }
 
 interface Breakdown {
+  part: ReportPart;
   rows: (data: ReportsData) => BreakdownRow[];
   top?: number;
 }
@@ -49,6 +54,7 @@ interface SeriesDefinition {
 }
 
 interface MetricDefinition {
+  part: ReportPart;
   format: ValueFormat;
   better: Direction;
   value: (data: ReportsData) => number | null;
@@ -80,6 +86,7 @@ const operatingDoctors = ({ operations }: ReportsData) => operations.doctors;
 const operatingUnits = ({ operations }: ReportsData) => operations.units;
 
 const topDoctors = (read: (row: AdminInsights['doctors'][number]) => number | null): Breakdown => ({
+  part: 'insights',
   rows: ranked(doctorsOf, read),
   top: TOP_DOCTORS,
 });
@@ -105,82 +112,93 @@ const bothKinds = (status: 'total' | 'completed' | 'cancelled') => (data: Report
 
 export const metrics = {
   appointments_total: {
+    part: 'report',
     format: 'count',
     better: 'up',
     value: ({ report }) => report.appointments.total,
     breakdowns: {
-      specialty: { rows: ranked(({ report }) => report.topSpecialties, (row) => row.total), top: TOP_ITEMS },
+      specialty: { part: 'report', rows: ranked(({ report }) => report.topSpecialties, (row) => row.total), top: TOP_ITEMS },
       doctor: topDoctors((row) => row.total),
-      unit: { rows: ranked(unitsOf, (row) => row.appointments) },
+      unit: { part: 'insights', rows: ranked(unitsOf, (row) => row.appointments) },
     },
   },
   appointments_completed: {
+    part: 'report',
     format: 'count',
     better: 'up',
     value: ({ report }) => report.appointments.completed,
     breakdowns: {
       doctor: topDoctors((row) => row.completed),
-      unit: { rows: ranked(operatingUnits, (row) => row.completed) },
+      unit: { part: 'operations', rows: ranked(operatingUnits, (row) => row.completed) },
     },
   },
   appointments_cancelled: {
+    part: 'report',
     format: 'count',
     better: 'down',
     value: ({ report }) => report.appointments.cancelled,
     breakdowns: { doctor: topDoctors((row) => row.cancelled) },
   },
   cancellation_rate: {
+    part: 'report',
     format: 'percent',
     better: 'down',
     value: ({ report }) => percentOf(shareOf(report.appointments.cancelled, report.appointments.total)),
     breakdowns: { doctor: topDoctors((row) => percentOf(shareOf(row.cancelled, row.total))) },
   },
   no_show_rate: {
+    part: 'report',
     format: 'percent',
     better: 'down',
     value: ({ report }) => percentOf(report.appointments.noShowRate),
     breakdowns: {
-      doctor: { rows: ranked(operatingDoctors, (row) => percentOf(row.noShowRate)) },
-      unit: { rows: ranked(operatingUnits, (row) => percentOf(row.noShowRate)) },
+      doctor: { part: 'operations', rows: ranked(operatingDoctors, (row) => percentOf(row.noShowRate)) },
+      unit: { part: 'operations', rows: ranked(operatingUnits, (row) => percentOf(row.noShowRate)) },
     },
   },
   exams_total: {
+    part: 'report',
     format: 'count',
     better: 'up',
     value: ({ report }) => report.exams.total,
     breakdowns: {
-      exam_type: { rows: ranked(({ report }) => report.topExamTypes, (row) => row.total), top: TOP_ITEMS },
-      unit: { rows: ranked(unitsOf, (row) => row.exams) },
+      exam_type: { part: 'report', rows: ranked(({ report }) => report.topExamTypes, (row) => row.total), top: TOP_ITEMS },
+      unit: { part: 'insights', rows: ranked(unitsOf, (row) => row.exams) },
     },
   },
   exams_completed: {
+    part: 'report',
     format: 'count',
     better: 'up',
     value: ({ report }) => report.exams.completed,
     breakdowns: {},
   },
   bookings_total: {
+    part: 'report',
     format: 'count',
     better: 'up',
     value: bothKinds('total'),
     series: statusSeries('total'),
-    breakdowns: { unit: { rows: ranked(unitsOf, (row) => row.total) } },
+    breakdowns: { unit: { part: 'insights', rows: ranked(unitsOf, (row) => row.total) } },
   },
   bookings_completed: {
+    part: 'report',
     format: 'count',
     better: 'up',
     value: bothKinds('completed'),
     series: statusSeries('completed'),
-    breakdowns: { unit: { rows: ranked(unitsOf, (row) => row.completed) } },
+    breakdowns: { unit: { part: 'insights', rows: ranked(unitsOf, (row) => row.completed) } },
   },
   bookings_cancelled: {
+    part: 'report',
     format: 'count',
     better: 'down',
     value: bothKinds('cancelled'),
     series: statusSeries('cancelled'),
-    breakdowns: { unit: { rows: ranked(unitsOf, (row) => row.cancelled) } },
+    breakdowns: { unit: { part: 'insights', rows: ranked(unitsOf, (row) => row.cancelled) } },
   },
   new_accounts: {
+    part: 'insights',
     format: 'count',
     better: 'up',
     value: ({ insights }) => insights.signups.total,
@@ -191,41 +209,46 @@ export const metrics = {
     breakdowns: {},
   },
   average_rating: {
+    part: 'insights',
     format: 'rating',
     better: 'up',
     value: ({ insights }) => insights.satisfaction.average,
     series: satisfactionSeries(([points = 0, ratings = 0]) => averageOf(points, ratings)),
     breakdowns: {
-      doctor: { rows: ranked(operatingDoctors, (row) => row.average) },
-      unit: { rows: ranked(operatingUnits, (row) => row.average) },
+      doctor: { part: 'operations', rows: ranked(operatingDoctors, (row) => row.average) },
+      unit: { part: 'operations', rows: ranked(operatingUnits, (row) => row.average) },
     },
   },
   rating_count: {
+    part: 'insights',
     format: 'count',
     better: 'up',
     value: ({ insights }) => insights.satisfaction.ratings,
     series: satisfactionSeries(([, ratings = 0]) => ratings),
     breakdowns: {
-      doctor: { rows: ranked(operatingDoctors, (row) => row.ratings) },
-      unit: { rows: ranked(operatingUnits, (row) => row.ratings) },
+      doctor: { part: 'operations', rows: ranked(operatingDoctors, (row) => row.ratings) },
+      unit: { part: 'operations', rows: ranked(operatingUnits, (row) => row.ratings) },
     },
   },
   grid_occupancy: {
+    part: 'insights',
     format: 'percent',
     better: 'up',
     value: ({ insights }) => percentOf(insights.occupancy.occupancy),
     breakdowns: {
-      doctor: { rows: ranked(operatingDoctors, (row) => percentOf(row.occupancy)) },
-      unit: { rows: ranked(operatingUnits, (row) => percentOf(row.occupancy)) },
+      doctor: { part: 'operations', rows: ranked(operatingDoctors, (row) => percentOf(row.occupancy)) },
+      unit: { part: 'operations', rows: ranked(operatingUnits, (row) => percentOf(row.occupancy)) },
     },
   },
   median_lead_time: {
+    part: 'insights',
     format: 'hours',
     better: 'down',
     value: ({ insights }) => insights.leadTime.medianHours,
     breakdowns: {},
   },
   reschedules: {
+    part: 'insights',
     format: 'count',
     better: 'down',
     value: ({ insights }) => insights.reschedules.total,
@@ -252,14 +275,28 @@ export function deltaOf(current: number, previous: number): Delta {
   };
 }
 
+export const isTimeDimension = (dimension: Dimension): dimension is TimeDimension =>
+  (timeDimensions as readonly Dimension[]).includes(dimension);
+
+export function partsFor(key: MetricKey, by?: Dimension): ReportPart[] {
+  const metric = metricOf(key);
+  const breakdown = by && !isTimeDimension(by) ? metric.breakdowns[by] : undefined;
+  return [breakdown?.part ?? metric.part];
+}
+
+const WEEK_DAYS = 7;
+
+const periodWeekOf = (day: string, from: string) =>
+  addCivilDays(from, Math.floor(Math.round((Date.parse(day) - Date.parse(from)) / DAY) / WEEK_DAYS) * WEEK_DAYS);
+
 export function seriesOf(key: MetricKey, data: ReportsData, granularity: TimeDimension): SeriesResult {
-  const series = metricOf(key).series;
+  const { series, part } = metricOf(key);
   if (!series) return { error: 'no_series' };
-  const native = data.report.period.granularity;
+  const { granularity: native, from } = data[part].period;
   if (granularity === 'day' && native !== 'day') return { error: 'daily_series_unavailable' };
   const groups = new Map<string, number[]>();
   for (const { start, parts } of series.buckets(data)) {
-    const group = granularity === 'week' && native === 'day' ? weekStartOf(start) : start;
+    const group = granularity === 'week' && native === 'day' ? periodWeekOf(start, from) : start;
     const current = groups.get(group) ?? [];
     groups.set(
       group,

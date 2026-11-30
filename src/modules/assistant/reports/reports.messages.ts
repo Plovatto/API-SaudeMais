@@ -34,6 +34,7 @@ export const reportsAssistantText = {
   versus: { pt: 'vs', en: 'vs' },
   top: { pt: 'Maiores', en: 'Highest' },
   bottom: { pt: 'Menores', en: 'Lowest' },
+  topOnly: { pt: 'só os {count} com mais agendamentos', en: 'top {count} by bookings only' },
 } satisfies Record<string, Message>;
 
 export const reportsStarters: readonly Message[] = [

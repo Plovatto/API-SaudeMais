@@ -1,5 +1,5 @@
-import type { ReportsSource } from '@/modules/assistant/reports/reports.data.js';
-import type { ReportsData } from '@/modules/assistant/reports/reports.metrics.js';
+import { onlyLoaded, type ReportsSource } from '@/modules/assistant/reports/reports.data.js';
+import type { ReportPart, ReportsData } from '@/modules/assistant/reports/reports.metrics.js';
 import type { Period } from '@/modules/assistant/reports/reports.periods.js';
 import { addCivilDays, DAY } from '@/lib/time.js';
 
@@ -119,6 +119,7 @@ export function reportsData(period: Period, shape: DataShape = {}): ReportsData 
 
 export class FixtureSource implements ReportsSource {
   readonly loads: Period[] = [];
+  readonly parts: (readonly ReportPart[])[] = [];
   private readonly shapes = new Map<string, DataShape>();
 
   set(period: Period, shape: DataShape): this {
@@ -126,8 +127,10 @@ export class FixtureSource implements ReportsSource {
     return this;
   }
 
-  load(period: Period): Promise<ReportsData> {
+  load(period: Period, _now: Date, _locale: string, parts: readonly ReportPart[]): Promise<ReportsData> {
     this.loads.push(period);
-    return Promise.resolve(reportsData(period, this.shapes.get(`${period.from}|${period.to}`)));
+    this.parts.push(parts);
+    const data = reportsData(period, this.shapes.get(`${period.from}|${period.to}`));
+    return Promise.resolve(onlyLoaded(Object.fromEntries(parts.map((part) => [part, data[part]]))));
   }
 }

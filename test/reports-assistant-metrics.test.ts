@@ -1,11 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { onlyLoaded, reportsSourceOf } from '@/modules/assistant/reports/reports.data.js';
 import {
   breakdownOf,
   deltaOf,
+  entityDimensions,
   metricKeys,
   metricOf,
+  partsFor,
   seriesOf,
   supportedDimensions,
+  type ReportPart,
+  type ReportsData,
 } from '@/modules/assistant/reports/reports.metrics.js';
 import { periodProblem, precedingPeriod, weekStartOf } from '@/modules/assistant/reports/reports.periods.js';
 import { reportsData } from './support/reports-data.js';
@@ -99,7 +104,7 @@ describe('reports metric catalog', () => {
 });
 
 describe('reports metric series', () => {
-  it('reads the daily series and groups it into weeks starting on Monday', () => {
+  it('reads the daily series and groups it into weeks from the first day of the period', () => {
     const daily = seriesOf('bookings_total', data, 'day');
     expect(daily).toMatchObject({ granularity: 'day' });
     expect('points' in daily && daily.points.slice(0, 3)).toEqual([
@@ -113,10 +118,23 @@ describe('reports metric series', () => {
     });
   });
 
-  it('weights the average rating of a week by the ratings of each day', () => {
-    expect(seriesOf('average_rating', data, 'week')).toEqual({
+  it('cuts weeks from the first day of the period like the report page, not on Mondays', () => {
+    const fromWednesday = { from: '2026-11-04', to: '2026-11-17' };
+    const daily = Array.from({ length: 14 }, (_, index) => ({ total: index + 1, completed: 0, cancelled: 0 }));
+    expect(seriesOf('bookings_total', reportsData(fromWednesday, { daily }), 'week')).toEqual({
       granularity: 'week',
-      points: [{ key: '2026-11-02', label: '2026-11-02', value: 4.5 }],
+      points: [
+        { key: '2026-11-04', label: '2026-11-04', value: 28 },
+        { key: '2026-11-11', label: '2026-11-11', value: 77 },
+      ],
+    });
+  });
+
+  it('weights a weekly average rating by the ratings of each day instead of averaging the days', () => {
+    const uneven = reportsData(week, { ratings: [{ average: 4, ratings: 1 }, { average: 5, ratings: 3 }] });
+    expect(seriesOf('average_rating', uneven, 'week')).toEqual({
+      granularity: 'week',
+      points: [{ key: '2026-11-02', label: '2026-11-02', value: 4.8 }],
     });
   });
 
@@ -154,5 +172,36 @@ describe('reports deltas and periods', () => {
     expect(weekStartOf('2026-11-20')).toBe('2026-11-16');
     expect(weekStartOf('2026-11-16')).toBe('2026-11-16');
     expect(weekStartOf('2026-11-22')).toBe('2026-11-16');
+  });
+});
+
+const withOnly = (parts: readonly ReportPart[]): ReportsData =>
+  onlyLoaded(Object.fromEntries(parts.map((part) => [part, data[part]])));
+
+describe('reports parts', () => {
+  it('reads every metric, series and breakdown from the report parts it declares', () => {
+    for (const key of metricKeys) {
+      const declared = withOnly(partsFor(key));
+      expect(metricOf(key).value(declared)).toBe(valueOf(key));
+      if (metricOf(key).series) expect(seriesOf(key, declared, 'week')).toEqual(seriesOf(key, data, 'week'));
+      for (const dimension of entityDimensions.filter((by) => supportedDimensions(key).includes(by))) {
+        expect(breakdownOf(key, dimension, withOnly(partsFor(key, dimension)))).toEqual(breakdownOf(key, dimension, data));
+      }
+    }
+  });
+
+  it('asks the admin reports service only for the parts it needs', async () => {
+    const service = {
+      report: vi.fn(() => Promise.resolve(data.report)),
+      insights: vi.fn(() => Promise.resolve(data.insights)),
+      operationTotals: vi.fn(() => Promise.resolve(data.operations)),
+    };
+    const loaded = await reportsSourceOf(service).load(week, new Date(), 'pt', ['insights']);
+
+    expect(loaded.insights).toBe(data.insights);
+    expect(() => loaded.report).toThrow('The report report part was not loaded');
+    expect(service.insights).toHaveBeenCalledOnce();
+    expect(service.report).not.toHaveBeenCalled();
+    expect(service.operationTotals).not.toHaveBeenCalled();
   });
 });

@@ -94,15 +94,45 @@ describe('compare_metric', () => {
     const outcome = await call('compare_metric', { metric: 'bookings_total', current: thisWeek, previous: lastWeek });
 
     const chart = outcome.cards?.find((card) => card.type === 'chart');
+    const days = ['16/11/2026', '17/11/2026', '18/11/2026', '19/11/2026', '20/11/2026'];
+    const pointsOf = (values: number[]) => values.map((value, index) => ({ label: days[index], value }));
     expect(chart).toMatchObject({
       kind: 'line',
       format: 'count',
       series: [
-        { label: '16/11/2026 a 20/11/2026', points: [{ label: '16/11/2026', value: 8 }, { label: '17/11/2026', value: 12 }, expect.anything(), expect.anything(), expect.anything()] },
-        { label: '11/11/2026 a 15/11/2026', points: expect.arrayContaining([{ label: '11/11/2026', value: 4 }]) as unknown },
+        { label: '16/11/2026 a 20/11/2026', points: pointsOf([8, 12, 0, 0, 0]) },
+        { label: '11/11/2026 a 15/11/2026', points: pointsOf([4, 0, 0, 0, 0]) },
       ],
     });
+    expect(source.parts).toEqual([['report'], ['report']]);
     expectValidCards(outcome);
+  });
+
+  it('leaves the overlay out when the periods have a different number of points', async () => {
+    const outcome = await call('compare_metric', {
+      metric: 'bookings_total',
+      current: thisWeek,
+      previous: { from: '2026-11-12', to: '2026-11-15' },
+    });
+
+    expect(outcome.cards?.map((card) => card.type)).toEqual(['metric', 'buttons']);
+  });
+
+  it('loads only the report part each metric reads', async () => {
+    await call('compare_metric', { metric: 'average_rating', current: thisWeek });
+    await call('breakdown', { metric: 'no_show_rate', by: 'doctor', ...thisWeek });
+    await call('rank', { metric: 'cancellation_rate', by: 'doctor', ...thisWeek });
+    await call('peak_demand', thisWeek);
+    await call('overview', thisWeek);
+
+    expect(source.parts).toEqual([
+      ['insights'],
+      ['insights'],
+      ['operations'],
+      ['insights'],
+      ['insights'],
+      ['report', 'insights', 'operations'],
+    ]);
   });
 
   it('keeps a null percent when the previous value is zero and leaves out the comparison without data', async () => {
@@ -145,7 +175,7 @@ describe('breakdown', () => {
     const [table, chart, buttons] = outcome.cards ?? [];
     expect(table).toEqual({
       type: 'table',
-      title: 'Consultas por médico',
+      title: 'Consultas por médico · só os 10 com mais agendamentos',
       columns: [
         { key: 'label', label: 'Médico' },
         { key: 'value', label: '16/11/2026 a 20/11/2026', format: 'count' },
@@ -179,6 +209,29 @@ describe('breakdown', () => {
     });
     expect(outcome.cards?.[1]).toMatchObject({ kind: 'line' });
     expectValidCards(outcome);
+  });
+
+  it('matches days by position and draws the comparison on the days of the current period', async () => {
+    const outcome = await call('breakdown', { metric: 'bookings_total', by: 'day', ...thisWeek, compareTo: lastWeek });
+
+    expect(outcome.response).toMatchObject({
+      top: null,
+      rows: [
+        { label: '16/11/2026', value: 8, previous: 4, change: { absolute: 4, percent: 100 } },
+        { label: '17/11/2026', value: 12, previous: 0, change: { absolute: 12, percent: null } },
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+      ],
+    });
+    const days = ['16/11/2026', '17/11/2026', '18/11/2026', '19/11/2026', '20/11/2026'];
+    expect(outcome.cards?.[1]).toMatchObject({
+      kind: 'line',
+      series: [
+        { points: [8, 12, 0, 0, 0].map((value, index) => ({ label: days[index], value })) },
+        { label: '11/11/2026 a 15/11/2026', points: [4, 0, 0, 0, 0].map((value, index) => ({ label: days[index], value })) },
+      ],
+    });
   });
 
   it('refuses unsupported metric and breakdown pairs and daily series of long periods', async () => {
@@ -216,6 +269,11 @@ describe('rank', () => {
     ]);
     const highest = await call('rank', { metric: 'no_show_rate', by: 'doctor', ...thisWeek });
     expect(highest.response).toMatchObject({ order: 'desc', rows: [{ label: 'Dr. Bruno', value: 20 }, { label: 'Dra. Ana', value: 10 }] });
+    const lowestRate = await call('rank', { metric: 'cancellation_rate', by: 'doctor', ...thisWeek, order: 'asc' });
+    expect(lowestRate.response).toMatchObject({ top: 10, rows: [{ label: 'Dra. Ana', value: 11.1 }, { label: 'Dr. Bruno', value: 33.3 }] });
+    expect(lowestRate.cards?.[0]).toMatchObject({
+      title: 'Taxa de cancelamento por médico · Menores · só os 10 com mais agendamentos',
+    });
     expect((await call('rank', { metric: 'reschedules', by: 'unit', ...thisWeek })).response).toMatchObject({
       error: 'unsupported_breakdown',
     });
@@ -261,6 +319,6 @@ describe('peak_demand and overview', () => {
 
   it('writes the card labels in the language of the interface', async () => {
     const outcome = await call('breakdown', { metric: 'appointments_total', by: 'doctor', ...thisWeek }, { ...context, locale: 'en' });
-    expect(outcome.cards?.[0]).toMatchObject({ title: 'Appointments by doctor', columns: [{ label: 'Doctor' }, { label: '11/16/2026 to 11/20/2026' }] });
+    expect(outcome.cards?.[0]).toMatchObject({ title: 'Appointments by doctor · top 10 by bookings only', columns: [{ label: 'Doctor' }, { label: '11/16/2026 to 11/20/2026' }] });
   });
 });

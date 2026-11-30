@@ -5,7 +5,7 @@ import { invalidData } from '../../../lib/app-error.js';
 import type { Clock } from '../../../lib/clock.js';
 import { currentLocale } from '../../../lib/locale-context.js';
 import type { Locale } from '../../../lib/locale.js';
-import { translate, type Message } from '../../../lib/messages.js';
+import { translate } from '../../../lib/messages.js';
 import type { AssistantCard, insightTones } from '../assistant.cards.js';
 import { stripUrls } from '../assistant.history.js';
 import {
@@ -17,10 +17,19 @@ import {
 import { LANGUAGE } from '../assistant.prompt.js';
 import type { AssistantRepository, NewMessage } from '../assistant.repository.js';
 import { assistantError, type AssistantService } from '../assistant.service.js';
-import { formatValue, metricLabel } from './reports.cards.js';
+import { fill, formatValue, metricLabel } from './reports.cards.js';
 import type { ReportsSource } from './reports.data.js';
 import { summaryErrors, summaryFallback } from './reports.messages.js';
-import { deltaOf, metricKeys, metricOf, type Delta, type MetricKey, type ReportsData, type ValueFormat } from './reports.metrics.js';
+import {
+  deltaOf,
+  metricKeys,
+  metricOf,
+  partsFor,
+  type Delta,
+  type MetricKey,
+  type ReportsData,
+  type ValueFormat,
+} from './reports.metrics.js';
 import { precedingPeriod, todayIn, type Period } from './reports.periods.js';
 
 export const SUMMARY_METRICS = [
@@ -34,6 +43,8 @@ export const SUMMARY_METRICS = [
   'median_lead_time',
   'reschedules',
 ] as const satisfies readonly MetricKey[];
+
+const SUMMARY_PARTS = [...new Set(SUMMARY_METRICS.flatMap((metric) => partsFor(metric)))];
 
 export const MIN_INSIGHTS = 3;
 export const MAX_INSIGHTS = 5;
@@ -84,9 +95,6 @@ export function topMovers(current: ReportsData, previous: ReportsData): Fact[] {
   return notable.length >= MIN_INSIGHTS ? notable : ranked.slice(0, MIN_INSIGHTS);
 }
 
-const fill = (template: Message, values: Record<string, string>, locale: Locale) =>
-  translate(template, locale).replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? '');
-
 function changeText({ format, delta }: Fact, locale: Locale): string {
   const sign = delta.absolute > 0 ? '+' : '';
   if (format === 'percent') return `${sign}${formatValue(delta.absolute, 'rating', locale)} p.p.`;
@@ -106,8 +114,8 @@ export function fallbackInsights(facts: readonly Fact[], locale: Locale): Insigh
     return {
       tone: fact.tone,
       title: label,
-      text: fill(fact.tone === 'neutral' ? summaryFallback.steady : summaryFallback.text, values, locale),
-      prompt: fill(summaryFallback.prompt, { label: label.toLowerCase() }, locale),
+      text: fill(translate(fact.tone === 'neutral' ? summaryFallback.steady : summaryFallback.text, locale), values),
+      prompt: fill(translate(summaryFallback.prompt, locale), { label: label.toLowerCase() }),
     };
   });
 }
@@ -168,14 +176,19 @@ function insightsMessage(card: InsightsCard): NewMessage {
   return { author: 'model', parts: [{ text: summary }], text: '', hidden: false, cards: [card] };
 }
 
-class SummaryCache {
+export class SummaryCache {
   private readonly entries = new Map<string, { day: string; card: InsightsCard }>();
 
   get(key: string): InsightsCard | undefined {
-    return this.entries.get(key)?.card;
+    const entry = this.entries.get(key);
+    if (!entry) return undefined;
+    this.entries.delete(key);
+    this.entries.set(key, entry);
+    return entry.card;
   }
 
   set(key: string, day: string, card: InsightsCard): void {
+    this.entries.delete(key);
     for (const [stored, entry] of this.entries) if (entry.day !== day) this.entries.delete(stored);
     const oldest = this.entries.keys().next();
     if (this.entries.size >= SUMMARY_CACHE_SIZE && !oldest.done) this.entries.delete(oldest.value);
@@ -232,8 +245,8 @@ export class ReportsSummaryService {
   ): Promise<InsightsCard> {
     const previous = precedingPeriod(period);
     const [current, before] = await Promise.all([
-      this.source.load(period, now, locale),
-      this.source.load(previous, now, locale),
+      this.source.load(period, now, locale, SUMMARY_PARTS),
+      this.source.load(previous, now, locale, SUMMARY_PARTS),
     ]);
     const facts = topMovers(current, before);
     const items = await this.phrase(provider, { period, previous, facts }, locale);
