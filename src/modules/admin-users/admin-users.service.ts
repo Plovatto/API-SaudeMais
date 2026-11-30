@@ -17,6 +17,7 @@ import type { PasswordResetService } from '../password-reset/password-reset.serv
 import { unusablePasswordHash } from '../users/user.password.js';
 import type { UserService } from '../users/user.service.js';
 import type { SessionCache } from '../users/user.session-cache.js';
+import { otherActiveAdmins } from '../users/user.repository.js';
 import {
   adminConflicts,
   doctorProfileNotFound,
@@ -260,7 +261,7 @@ export class AdminUserService {
   }
 
   private async ensureAnotherAdmin(tx: Transaction, user: LockedUser): Promise<void> {
-    if (user.roles.includes('admin') && (await this.repository.otherActiveAdmins(tx, user.id)) === 0) {
+    if (user.roles.includes('admin') && (await otherActiveAdmins(tx, user.id)) === 0) {
       throw conflictError(adminConflicts.selfOrLastAdmin);
     }
   }

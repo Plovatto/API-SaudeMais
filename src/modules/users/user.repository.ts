@@ -34,6 +34,10 @@ export function hasRole(role: Role): SQL<boolean> {
   return sql<boolean>`exists (select 1 from ${userRoles} where ${userRoles.userId} = ${users.id} and ${userRoles.role} = ${role})`;
 }
 
+export function otherActiveAdmins(db: Pick<Database, '$count'>, exceptId: string): Promise<number> {
+  return db.$count(users, and(ne(users.id, exceptId), isNull(users.deactivatedAt), hasRole('admin')));
+}
+
 export function hasOnlyRole(role: Role): SQL<boolean> {
   return sql<boolean>`${hasRole(role)} and not exists (select 1 from ${userRoles} where ${userRoles.userId} = ${users.id} and ${userRoles.role} <> ${role})`;
 }

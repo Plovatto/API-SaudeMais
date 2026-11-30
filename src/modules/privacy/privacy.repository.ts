@@ -3,6 +3,7 @@ import type { Database, Transaction } from '../../database/pg-client.js';
 import { assistantConversations, assistantPendingActions, assistantUsage } from '../../database/schema/assistant.js';
 import { attendanceTokens } from '../../database/schema/attendance-tokens.js';
 import { bookings } from '../../database/schema/bookings.js';
+import { doctorProfiles } from '../../database/schema/doctor-profiles.js';
 import { emailPreferences } from '../../database/schema/email-preferences.js';
 import { notifications } from '../../database/schema/notifications.js';
 import { passwordResetTokens } from '../../database/schema/password-reset-tokens.js';
@@ -43,7 +44,20 @@ export class PrivacyRepository {
     return account;
   }
 
-  async anonymize(tx: Transaction, { id, email }: { id: string; email: string }, passwordHash: string, now: Date) {
+  async lockDoctorProfile(tx: Transaction, userId: string): Promise<void> {
+    await tx
+      .select({ userId: doctorProfiles.userId })
+      .from(doctorProfiles)
+      .where(eq(doctorProfiles.userId, userId))
+      .for('no key update');
+  }
+
+  async anonymize(
+    tx: Transaction,
+    { id, email }: { id: string; email: string },
+    { passwordHash, keepName }: { passwordHash: string; keepName: boolean },
+    now: Date,
+  ) {
     await tx.delete(sessions).where(eq(sessions.userId, id));
     await tx.delete(emailPreferences).where(eq(emailPreferences.userId, id));
     await tx.delete(notifications).where(eq(notifications.userId, id));
@@ -61,7 +75,7 @@ export class PrivacyRepository {
     await tx
       .update(users)
       .set({
-        fullName: ANONYMIZED_NAME,
+        ...(!keepName && { fullName: ANONYMIZED_NAME }),
         email: anonymizedEmail,
         phone: null,
         birthDate: null,

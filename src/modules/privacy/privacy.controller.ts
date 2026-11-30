@@ -14,7 +14,7 @@ export function createPrivacyController(service: PrivacyService) {
     }) satisfies RequestHandler,
     deleteAccount: (async (req, res) => {
       const input = deletionRequestSchema.parse(req.body);
-      await service.deleteAccount(actorOf(req), authOf(req).user.roles, input);
+      await service.deleteAccount(actorOf(req), input);
       res.status(204).end();
     }) satisfies RequestHandler,
   };
