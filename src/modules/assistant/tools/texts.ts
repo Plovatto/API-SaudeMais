@@ -151,6 +151,10 @@ export const resultTexts = {
     pt: `Apresente o código ${code} na unidade.`,
     en: `Show the code ${code} at the location.`,
   }),
+  lateCancellation: {
+    pt: 'Ficou registrado como cancelamento tardio, porque o prazo mínimo já tinha passado.',
+    en: 'It was recorded as a late cancellation, because the minimum deadline had already passed.',
+  },
   timeOffWarnings: (count: number): Message => ({
     pt: `${count} consulta(s) já marcada(s) nesse dia continuam marcadas; decida o que fazer com cada uma na agenda.`,
     en: `${count} appointment(s) already booked that day stay booked; decide what to do with each one in the agenda.`,

@@ -168,10 +168,13 @@ export function registerPatientActions(registry: ToolRegistry, services: Service
       if (!canReschedule) return { response: { error: 'not_reschedulable', reason: rescheduleBlockedReason } };
       const instant = instantOfLocal(newStartsAt);
       const day = clinicDay(instant);
+      const { examType, doctor } = booking;
+      const target = booking.kind === 'exam' ? examType : doctor;
+      if (!target) return { response: { error: 'not_reschedulable' } };
       const { days } =
-        booking.kind === 'exam' && booking.examType
-          ? await examSlots({ examTypeId: booking.examType.id, unitId: booking.unit.id }, userId, day, bookingId)
-          : await doctorSlots(booking.doctor?.id ?? '', userId, day, bookingId);
+        booking.kind === 'exam'
+          ? await examSlots({ examTypeId: target.id, unitId: booking.unit.id }, userId, day, bookingId)
+          : await doctorSlots(target.id, userId, day, bookingId);
       if (!hasSlot(days, instant)) return slotRefusal(day, days);
       return {
         response: { proposed: true, awaitingUserConfirmation: true, from: localOf(booking.startsAt) },
@@ -259,9 +262,16 @@ export function registerPatientActions(registry: ToolRegistry, services: Service
       args: cancelArgs,
       roles: PATIENT,
       execute: async ({ bookingId, kind, startsAt, reason }, { userId, locale }) => {
-        if (kind === 'exam') await examBookings.cancel(bookingId, userId, { startsAt });
-        else await appointments.cancel(bookingId, { userId, roles: ['patient'] }, { startsAt, ...(reason && { reason }) });
-        return successCard(resultTitles.cancelled, locale, [displayOf(startsAt, locale)], bookingsButton(locale));
+        const { cancellation } =
+          kind === 'exam'
+            ? await examBookings.cancel(bookingId, userId, { startsAt })
+            : await appointments.cancel(bookingId, { userId, roles: ['patient'] }, { startsAt, ...(reason && { reason }) });
+        return successCard(
+          resultTitles.cancelled,
+          locale,
+          [displayOf(startsAt, locale), ...(cancellation?.late ? [resultTexts.lateCancellation] : [])],
+          bookingsButton(locale),
+        );
       },
     })
     .registerExecutor({

@@ -8,7 +8,8 @@ import { assistantReplySchema, assistantStateSchema } from '@/modules/assistant/
 import type { ToolOutcome } from '@/modules/assistant/assistant.tools.js';
 import { callTo, calling, ScriptedProvider, text } from './support/assistant.js';
 import { createDoctor, doctorNamed, setupClinic, type Clinic, type Doctor } from './support/doctors.js';
-import { offerOf } from './support/exams.js';
+import { insertExam, offerOf } from './support/exams.js';
+import { createLabKey, ISSUED_AT, publishResult } from './support/lab.js';
 import { as, createAdmin, createPatient } from './support/users.js';
 
 const provider = new ScriptedProvider();
@@ -34,7 +35,6 @@ const contextOf = (userId: string, role: Role, locale: Locale = 'pt') => ({
   mode: 'help' as const,
   locale,
   now: clinic.clock.now(),
-  ip: null,
 });
 
 async function run(name: string, args: Record<string, unknown>, userId: string, role: Role, locale: Locale = 'pt') {
@@ -300,6 +300,45 @@ describe('patient tools', () => {
     expect((past.response as { items: { id: string; status: string }[] }).items).toContainEqual(
       expect.objectContaining({ id: booking.id, status: 'cancelled' }),
     );
+  });
+
+  it('lists exam results without reading or auditing their contents', async () => {
+    await createPatient(clinic, 'resultados.assistente@email.com');
+    const owner = await idOf('resultados.assistente@email.com');
+    const lab = await createLabKey(clinic.app, await createAdmin(clinic, 'admin.resultados.assistente@email.com'));
+    const offer = await offerOf(clinic, 'Unidade Central', 'hemograma');
+    const exam = await insertExam(clinic, { patientId: owner, ...offer, startsAt: new Date('2026-11-18T12:00:00.000Z'), status: 'completed' });
+    const result = { externalId: `LAB-${exam.code}`, examCode: exam.code, issuedAt: ISSUED_AT, items: [{ name: 'Hemoglobina', value: '14', unit: 'g/dL', referenceRange: '12-16', flag: 'normal' }] };
+    await publishResult(clinic.app, lab, { ...result, status: 'final' }).expect(201);
+    await publishResult(clinic.app, lab, { ...result, status: 'amended', issuedAt: '2026-11-20T11:45:00.000Z', items: [{ ...result.items[0], value: '13' }] }).expect(200);
+
+    const listed = await run('list_exam_results', {}, owner, 'patient');
+    expect(listed.response).toEqual({
+      total: 1,
+      items: [{ bookingId: exam.id, exam: 'Hemograma', examDate: '2026-11-18T09:00', issuedAt: '2026-11-20T08:45', amended: true }],
+    });
+    minimized(listed);
+    const reads = await clinic.db.$count(auditLogs, and(eq(auditLogs.actorId, owner), eq(auditLogs.action, 'exam_result.read')));
+    expect(reads).toBe(0);
+  });
+
+  it('tells the patient when the cancellation became late after the proposal', async () => {
+    await createPatient(clinic, 'tardio.assistente@email.com');
+    const owner = await idOf('tardio.assistente@email.com');
+    const offer = await offerOf(clinic, 'Unidade Central', 'hemograma');
+    const free = await run('exam_availability', { ...offer, from: '2026-11-24' }, owner, 'patient');
+    await execute(await run('propose_book_exam', { ...offer, startsAt: firstFree(free, 2) }, owner, 'patient'), owner, 'patient');
+    const listed = await run('list_bookings', { scope: 'upcoming', kind: 'exam' }, owner, 'patient');
+    const [exam] = (listed.response as { items: { id: string }[] }).items;
+    const cancel = await run('propose_cancel_booking', { bookingId: exam?.id }, owner, 'patient');
+    expect(cancel.response).toMatchObject({ lateCancellation: false });
+
+    await clinic.db.execute(sql`update settings set exam_late_window_hours = 168`);
+    try {
+      expect(await execute(cancel, owner, 'patient')).toMatchObject({ text: expect.stringContaining('cancelamento tardio') as unknown });
+    } finally {
+      await clinic.db.execute(sql`update settings set exam_late_window_hours = 2`);
+    }
   });
 
   it('fails the confirmation when the booking changed after the proposal', async () => {

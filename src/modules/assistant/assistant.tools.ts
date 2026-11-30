@@ -16,10 +16,9 @@ export interface ToolContext {
   mode: AssistantMode;
   locale: Locale;
   now: Date;
-  ip: string | null;
 }
 
-export type ActionContext = Omit<ToolContext, 'mode'>;
+export type ActionContext = Omit<ToolContext, 'mode'> & { ip: string | null };
 
 export type DeclarationContext = Pick<ToolContext, 'role' | 'mode'>;
 

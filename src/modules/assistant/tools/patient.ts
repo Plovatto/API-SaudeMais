@@ -153,8 +153,8 @@ export function registerPatientTools(registry: ToolRegistry, services: Services)
     args: z.object({}),
     roles: PATIENT,
     modes: HELP,
-    run: async (_args, { userId, locale, ip }) => {
-      const page = await examResults.patientResults({ page: 1, pageSize: LISTED }, { actorId: userId, ip });
+    run: async (_args, { userId, locale }) => {
+      const page = await examResults.patientListing(userId, { page: 1, pageSize: LISTED });
       return {
         response: {
           total: page.total,
