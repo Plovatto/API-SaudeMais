@@ -34,7 +34,7 @@ export interface BreakdownRow {
 }
 
 interface Breakdown {
-  rows(data: ReportsData): BreakdownRow[];
+  rows: (data: ReportsData) => BreakdownRow[];
   top?: number;
 }
 
@@ -44,14 +44,14 @@ interface SeriesBucket {
 }
 
 interface SeriesDefinition {
-  buckets(data: ReportsData): SeriesBucket[];
-  combine(parts: readonly number[]): number | null;
+  buckets: (data: ReportsData) => SeriesBucket[];
+  combine: (parts: readonly number[]) => number | null;
 }
 
 interface MetricDefinition {
   format: ValueFormat;
   better: Direction;
-  value(data: ReportsData): number | null;
+  value: (data: ReportsData) => number | null;
   series?: SeriesDefinition;
   breakdowns: Partial<Record<EntityDimension, Breakdown>>;
 }

@@ -95,7 +95,7 @@ describe('compare_metric', () => {
       format: 'count',
       series: [
         { label: '16/11/2026 a 20/11/2026', points: [{ label: '16/11/2026', value: 8 }, { label: '17/11/2026', value: 12 }, expect.anything(), expect.anything(), expect.anything()] },
-        { label: '11/11/2026 a 15/11/2026', points: expect.arrayContaining([{ label: '11/11/2026', value: 4 }]) },
+        { label: '11/11/2026 a 15/11/2026', points: expect.arrayContaining([{ label: '11/11/2026', value: 4 }]) as unknown },
       ],
     });
     expectValidCards(outcome);
