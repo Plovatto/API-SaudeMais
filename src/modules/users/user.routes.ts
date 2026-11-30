@@ -16,6 +16,8 @@ import { authOf, noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { UserController } from './user.controller.js';
 import {
+  cpfLocked,
+  cpfUnavailable,
   currentSession,
   invalidCredentials,
   invalidCurrentPassword,
@@ -84,11 +86,17 @@ documentOperation({
   path: '/api/me',
   operationId: 'updateProfile',
   tag: tags.profile.name,
-  summary: 'Alterar nome, telefone ou nascimento',
+  summary: 'Alterar dados pessoais e de identificação',
   description:
-    'Altera só os campos enviados. A data de nascimento não pode ser no futuro (fuso de São Paulo) nem antes de 1900. O e-mail não pode ser alterado nesta versão. Limite: 120 requisições de perfil por minuto por IP.',
+    'Altera só os campos enviados; se um deles é recusado, nada muda. A data de nascimento não pode ser no futuro (fuso de São Paulo) nem antes de 1900, e não pode ser removida. O CPF só pode ser informado enquanto a conta não tem um: depois de salvo, só a equipe da clínica corrige, para que a conta não troque de identidade. O sexo pode ser corrigido, mas não removido. O e-mail não pode ser alterado nesta versão. Limites: 120 requisições de perfil por minuto por IP e 10 alterações recusadas por conta a cada hora.',
   body: updateProfileSchema,
   success: { status: 200, description: 'Dados atualizados.', schema: profileSchema },
+  errors: {
+    409: errorResponse(
+      `CPF já usado em outra conta (\`${cpfUnavailable.code}\`, sem dizer qual) ou diferente do CPF já salvo (\`${cpfLocked.code}\`).`,
+      fieldErrorExample(cpfUnavailable),
+    ),
+  },
 });
 
 documentOperation({
@@ -177,6 +185,10 @@ export function createUserRouter({ controller, requireAuth, knownDevice }: UserR
   });
   const sessionLimit = limitRequests(60);
   const profileLimit = limitRequests(120);
+  const profileRefusalsByAccount = limitRequests(10, 60 * MINUTE, {
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => authOf(req).user.id,
+  });
   const passwordLimit = limitRequests(10, 15 * MINUTE);
   const passwordLimitByAccount = limitRequests(5, 15 * MINUTE, {
     skipSuccessfulRequests: true,
@@ -187,7 +199,7 @@ export function createUserRouter({ controller, requireAuth, knownDevice }: UserR
   router.post('/api/users/login', noStore, loginLimitByIp, loginLimitByEmailAndIp, loginLimitByEmail, controller.login);
   router.post('/api/users/logout', sessionLimit, requireAuth, controller.logout);
   router.get('/api/me', noStore, profileLimit, requireAuth, controller.profile);
-  router.patch('/api/me', noStore, profileLimit, requireAuth, controller.updateProfile);
+  router.patch('/api/me', noStore, profileLimit, requireAuth, profileRefusalsByAccount, controller.updateProfile);
   router.post('/api/me/password', passwordLimit, requireAuth, passwordLimitByAccount, controller.changePassword);
   router.get('/api/me/sessions', noStore, profileLimit, requireAuth, controller.sessions);
   router.delete('/api/me/sessions', sessionLimit, requireAuth, controller.logoutEverywhere);

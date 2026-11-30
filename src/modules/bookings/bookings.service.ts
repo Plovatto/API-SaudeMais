@@ -1,14 +1,14 @@
 import { and, eq, type SQL } from 'drizzle-orm';
 import { runAfterCommit, type AfterCommit, type Database, type Transaction } from '../../database/pg-client.js';
 import { bookings, type BookingKind } from '../../database/schema/bookings.js';
-import { AppError, conflictError, unprocessableField, type FieldConflict } from '../../lib/app-error.js';
+import { AppError, conflictError, unprocessable, unprocessableField, type FieldConflict } from '../../lib/app-error.js';
 import type { Clock } from '../../lib/clock.js';
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
 import { retryOnDeadlock } from '../../lib/pg-errors.js';
 import { unauthenticated } from '../../middleware/auth.js';
 import type { Delivery, NotificationsService } from '../notifications/notifications.service.js';
 import type { BookingActions } from './booking-policy.js';
-import { activeLimit, notStarted, rescheduleConflicts, sameSlot } from './bookings.messages.js';
+import { activeLimit, notStarted, patientIdentityIncomplete, rescheduleConflicts, sameSlot } from './bookings.messages.js';
 import {
   actionsAt,
   activeFutureCounts,
@@ -31,6 +31,7 @@ import {
   type LockedBooking,
   type Outcome,
   type Move,
+  type PatientState,
   type SeenBooking,
 } from './bookings.repository.js';
 
@@ -99,7 +100,7 @@ export class BookingsService {
   async writeAsPatient<T>(
     patientId: string,
     conflicts: Record<string, FieldConflict>,
-    work: (tx: Transaction) => Promise<T>,
+    work: (tx: Transaction, patient: PatientState) => Promise<T>,
   ): Promise<T> {
     const result = await withConstraintConflicts(
       () => retryOnDeadlock(() => asPatient(this.db, patientId, work)),
@@ -107,6 +108,17 @@ export class BookingsService {
     );
     if (result === undefined) throw unauthenticated();
     return result;
+  }
+
+  bookAsPatient<T>(
+    patientId: string,
+    conflicts: Record<string, FieldConflict>,
+    work: (tx: Transaction) => Promise<T>,
+  ): Promise<T> {
+    return this.writeAsPatient(patientId, conflicts, (tx, { identityComplete }) => {
+      if (!identityComplete) throw unprocessable(patientIdentityIncomplete.code, patientIdentityIncomplete.message);
+      return work(tx);
+    });
   }
 
   async rescheduleAsPatient<T>(

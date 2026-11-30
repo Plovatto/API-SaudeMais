@@ -11,7 +11,7 @@ import { uuidParam } from '../../lib/params.js';
 import { searchText } from '../../lib/search.js';
 import { readerName } from '../catalog/catalog.model.js';
 import { doctorSpecialtySchema } from '../doctors/doctors.model.js';
-import { email, optionalPhone, personName, publicUserSchema } from '../users/user.model.js';
+import { email, maskedCpf, optionalPhone, personName, phoneChange, publicUserSchema } from '../users/user.model.js';
 
 const ufs = [
   'AC',
@@ -177,6 +177,16 @@ export const createUserSchema = registry.register(
     }),
 );
 
+export const updateUserSchema = registry.register(
+  'UpdateUserRequest',
+  z
+    .strictObject({ fullName: personName.optional(), phone: phoneChange })
+    .refine((data) => data.fullName !== undefined || data.phone !== undefined, {
+      path: ['_root'],
+      ...localized({ pt: 'Envie o nome ou o telefone.', en: 'Send the name or the phone.' }),
+    }),
+);
+
 export const updateDoctorProfileSchema = registry.register(
   'UpdateDoctorProfileInput',
   z
@@ -209,6 +219,7 @@ const doctorProfileSchema = registry.register(
 const adminUserSchema = registry.register(
   'AdminUser',
   publicUserSchema.extend({
+    cpf: maskedCpf,
     deactivatedAt: z.iso.datetime().nullable(),
     anonymizedAt: z.iso
       .datetime()
@@ -243,6 +254,7 @@ export const deactivationImpactSchema = registry.register(
 export type UsersQuery = z.infer<typeof usersQuery>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type DoctorProfileInput = z.infer<typeof doctorProfileInputSchema>;
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type UpdateDoctorProfileInput = z.infer<typeof updateDoctorProfileSchema>;
 export type DoctorProfile = z.infer<typeof doctorProfileSchema>;
 export type AdminUser = z.infer<typeof adminUserSchema>;

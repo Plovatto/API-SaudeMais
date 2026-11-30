@@ -159,13 +159,15 @@ describe('POST /api/me/deletion', () => {
 
     expect(response.status).toBe(204);
     const user = await context.db.execute<Record<string, unknown>>(
-      sql`select full_name, email, phone, birth_date, locale, deactivated_at, anonymized_at from users where id = ${id}`,
+      sql`select full_name, email, phone, birth_date, cpf, sex, locale, deactivated_at, anonymized_at from users where id = ${id}`,
     );
     expect(user.rows[0]).toMatchObject({
       full_name: ANONYMIZED_NAME,
       email: `deleted-${id}@anonymized.invalid`,
       phone: null,
       birth_date: null,
+      cpf: null,
+      sex: null,
       locale: null,
     });
     expect(user.rows[0]?.anonymized_at).not.toBeNull();

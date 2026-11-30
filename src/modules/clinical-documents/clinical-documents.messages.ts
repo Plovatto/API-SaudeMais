@@ -88,6 +88,7 @@ export const documentFileStems: Record<ClinicalDocumentKind, Message> = {
 export const documentPdfText = {
   doctor: { pt: 'Médico', en: 'Doctor' },
   patient: { pt: 'Paciente', en: 'Patient' },
+  cpf: { pt: 'CPF', en: 'CPF' },
   appointment: { pt: 'Consulta', en: 'Appointment' },
   issuedAt: { pt: 'Emitido em', en: 'Issued on' },
   medication: { pt: 'Medicamento', en: 'Medication' },

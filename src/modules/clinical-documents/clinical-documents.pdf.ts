@@ -1,3 +1,4 @@
+import { formatCpf } from '../../lib/cpf.js';
 import { perLocale, type Locale } from '../../lib/locale.js';
 import { translate, translator } from '../../lib/messages.js';
 import { openPdf, PDF_COLORS, PDF_MARGIN, printable } from '../../lib/pdf.js';
@@ -60,10 +61,11 @@ export function documentFileName({ kind, verificationCode }: ClinicalDocument, l
   return `${translate(documentFileStems[kind], locale)}-${verificationCode}.pdf`;
 }
 
+const pairs = (entries: [string, string | null][]): Pair[] =>
+  entries.filter((entry): entry is Pair => entry[1] !== null);
+
 function contentOf(document: ClinicalDocument, patientName: string, locale: Locale) {
   const t = translator(locale);
-  const pairs = (entries: [string, string | null][]): Pair[] =>
-    entries.filter((entry): entry is Pair => entry[1] !== null);
   switch (document.kind) {
     case 'prescription': {
       const { type, patientAge, patientSex, patientAddress } = document.content;
@@ -142,7 +144,13 @@ const copiesOf = (document: ClinicalDocument, locale: Locale) =>
     : [null];
 
 export function documentLayout(
-  { document, patientName, specialty, rqe }: Pick<PrintableDocument, 'document' | 'patientName' | 'specialty' | 'rqe'>,
+  {
+    document,
+    patientName,
+    patientCpf,
+    specialty,
+    rqe,
+  }: Pick<PrintableDocument, 'document' | 'patientName' | 'patientCpf' | 'specialty' | 'rqe'>,
   signature: SignatureCheckView,
   locale: Locale,
   appUrl: string,
@@ -153,12 +161,13 @@ export function documentLayout(
   const seal = sealOf(signature, locale);
   return {
     title: t(document.kind === 'prescription' ? prescriptionTitles[document.content.type] : documentKindNames[document.kind]),
-    header: [
+    header: pairs([
       [t(text.doctor), [doctor.fullName, registryOf(doctor), specialty, rqe && `RQE ${rqe}`].filter(Boolean).join(' · ')],
       [t(text.patient), patientName],
+      [t(text.cpf), patientCpf && formatCpf(patientCpf)],
       [t(text.appointment), dateTime.format(new Date(document.appointmentStartsAt))],
       [t(text.issuedAt), dateTime.format(new Date(document.issuedAt))],
-    ],
+    ]),
     ...contentOf(document, patientName, locale),
     revoked:
       revokedAt && revokeReason

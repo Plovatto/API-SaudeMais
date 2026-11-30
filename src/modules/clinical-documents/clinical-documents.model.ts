@@ -21,6 +21,7 @@ import { uuidParam } from '../../lib/params.js';
 import { publicCodePattern } from '../../lib/public-code.js';
 import { boundedText } from '../../lib/text.js';
 import { signatureCheckSchema, signatureSummarySchema } from '../document-signing/document-signing.model.js';
+import { maskedCpf } from '../users/user.model.js';
 import { documentRules } from './clinical-documents.messages.js';
 
 export const MAX_DOCUMENTS_PER_APPOINTMENT = 20;
@@ -322,6 +323,10 @@ export const documentVerificationSchema = registry.register(
     kind: z.enum(clinicalDocumentKinds).openapi({ example: 'certificate' }),
     issuedOn: z.iso.date().openapi({ description: 'Dia da emissão, no fuso de São Paulo.', example: '2026-11-20' }),
     doctor: doctorSchema,
+    patientCpf: maskedCpf.openapi({
+      description:
+        'CPF do paciente mascarado (`***.982.247-**`), para conferir com o documento apresentado sem revelar o número; nulo se o paciente não tem CPF.',
+    }),
     signature: signatureCheckSchema,
   }),
 );

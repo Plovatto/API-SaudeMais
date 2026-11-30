@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { maskCpf } from '@/lib/cpf.js';
 import { documentLayout } from '@/modules/clinical-documents/clinical-documents.pdf.js';
 import { validUntilOf } from '@/modules/clinical-documents/clinical-documents.validity.js';
 import type { ClinicalDocument } from '@/modules/clinical-documents/clinical-documents.model.js';
@@ -9,7 +10,7 @@ import { agendaHelpers, UNKNOWN_ID, type Attending, type Item } from './support/
 import { binary } from './support/binary.js';
 import { slot } from './support/bookings.js';
 import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
-import { as, signUp, START } from './support/users.js';
+import { as, cpfFor, signUp, START } from './support/users.js';
 
 let context: Clinic;
 let party: Attending;
@@ -310,7 +311,7 @@ describe('PDF', () => {
 });
 
 describe('GET /api/documents/verify/:code', () => {
-  it('confirms a valid document without any patient data, accepting lower case', async () => {
+  it('confirms a valid document with only the masked CPF of the patient, accepting lower case', async () => {
     const document = await issued(certificate({ includeCid: true, cid: 'J11' }));
 
     const response = await verify(document.verificationCode.toLowerCase());
@@ -321,9 +322,11 @@ describe('GET /api/documents/verify/:code', () => {
       kind: 'certificate',
       issuedOn: '2026-11-20',
       doctor: { fullName: 'Dra. Documentos Teste', council: expect.any(String) as unknown, registryNumber: '700030', registryUf: 'SP' },
+      patientCpf: maskCpf(cpfFor(PATIENT_EMAIL)),
       signature: { status: 'pending', intact: null, signedAt: null, certificate: null, environment: null },
     });
     expect(JSON.stringify(response.body)).not.toMatch(/Paula|J11/);
+    expect(JSON.stringify(response.body)).not.toContain(cpfFor(PATIENT_EMAIL));
   });
 
   it('answers 404 for an unknown code and 400 for a malformed one', async () => {
@@ -350,6 +353,7 @@ describe('documentLayout', () => {
   const printable = (document: ClinicalDocument, rqe: string | null = null) => ({
     document,
     patientName: 'Paula',
+    patientCpf: '52998224725',
     specialty: 'Clínica médica',
     rqe,
     unit: { name: 'Unidade Centro', address: 'Rua A, 1' },
@@ -382,6 +386,19 @@ describe('documentLayout', () => {
 
     expect(withRqe.header).toContainEqual(['Médico', 'Dra. Helena · CRM 123/SP · Clínica médica · RQE 4521']);
     expect(without.header).toContainEqual(['Médico', 'Dra. Helena · CRM 123/SP · Clínica médica']);
+  });
+
+  it('prints the full formatted CPF of the patient and leaves it out when there is none', () => {
+    const withCpf = documentLayout(printable(certificateOf(false)), unsigned, 'pt', 'https://app.test');
+    const without = documentLayout(
+      { ...printable(certificateOf(false)), patientCpf: null },
+      unsigned,
+      'pt',
+      'https://app.test',
+    );
+
+    expect(withCpf.header).toContainEqual(['CPF', '529.982.247-25']);
+    expect(without.header.map(([label]) => label)).not.toContain('CPF');
   });
 
   it('marks revoked documents with the reason', () => {

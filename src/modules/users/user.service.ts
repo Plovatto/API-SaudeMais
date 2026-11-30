@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import type { AfterCommit, Transaction } from '../../database/pg-client.js';
 import type { Role } from '../../database/schema/users.js';
-import { AppError, invalidData, notFound, unprocessable, unprocessableField } from '../../lib/app-error.js';
+import { AppError, conflictError, invalidData, notFound, unprocessable, unprocessableField } from '../../lib/app-error.js';
 import { unauthenticated } from '../../middleware/auth.js';
 import type { ClientInfo } from '../../lib/client-ip.js';
 import type { Clock } from '../../lib/clock.js';
@@ -23,6 +23,8 @@ import {
   birthDateInFuture,
   birthDateTooOld,
   MAX_AGE_YEARS,
+  cpfConflicts,
+  cpfLocked,
   currentSession,
   emailConflicts,
   invalidCredentials,
@@ -31,11 +33,16 @@ import {
   userInactive,
 } from './user.messages.js';
 import { hashPassword, placeholderPasswordHash, verifyPassword } from './user.password.js';
-import type { NewUser, UserRepository } from './user.repository.js';
+import type { NewUser, PatientIdentity, UserRepository } from './user.repository.js';
 import type { SessionCache } from './user.session-cache.js';
 import { createSessionToken, hashToken, isWellFormedToken } from './user.token.js';
 
 export const TERMS_VERSION = '2026-11-13';
+
+export function birthDateProblem(birthDate: string, today: string) {
+  if (birthDate > today) return birthDateInFuture;
+  return birthDate < civilYearsBefore(today, MAX_AGE_YEARS) ? birthDateTooOld : undefined;
+}
 
 export const TOUCH_INTERVAL = 5 * MINUTE;
 
@@ -55,6 +62,7 @@ export interface SeedAccount {
   email: string;
   password: string;
   roles: Role[];
+  identity?: PatientIdentity;
 }
 
 class SeedAccountConflictError extends Error {
@@ -136,7 +144,7 @@ export class UserService {
     return { sessionId: session.id, user: session.user };
   }
 
-  async ensureAccount({ fullName, email, password, roles }: SeedAccount): Promise<boolean> {
+  async ensureAccount({ fullName, email, password, roles, identity }: SeedAccount): Promise<boolean> {
     const now = this.clock.now();
     const existing = await this.repository.findLoginCandidate(email);
     if (existing) {
@@ -149,16 +157,20 @@ export class UserService {
       return false;
     }
     const passwordHash = await hashPassword(password);
+    const account = { fullName, email, phone: undefined, passwordHash, roles, termsVersion: null, now };
     try {
-      await this.repository.createUser({
-        fullName,
-        email,
-        phone: undefined,
-        passwordHash,
-        roles,
-        termsVersion: null,
-        now,
-      });
+      await this.repository.createUser({ ...account, identity });
+      return true;
+    } catch (error) {
+      if (isUniqueViolation(error, 'users_cpf_key')) return this.createWithoutIdentity(account);
+      if (!isUniqueViolation(error, 'users_email_key')) throw error;
+      return false;
+    }
+  }
+
+  private async createWithoutIdentity(account: NewUser): Promise<boolean> {
+    try {
+      await this.repository.createUser(account);
       return true;
     } catch (error) {
       if (!isUniqueViolation(error, 'users_email_key')) throw error;
@@ -172,14 +184,20 @@ export class UserService {
     return user;
   }
 
-  async updateProfile(userId: string, { fullName, phone, birthDate, locale }: UpdateProfileInput): Promise<Profile> {
+  async updateProfile(
+    userId: string,
+    { fullName, phone, birthDate, cpf, sex, locale }: UpdateProfileInput,
+  ): Promise<Profile> {
     const today = civilDateIn(CLINIC_TIME_ZONE, this.clock.now());
-    if (birthDate && birthDate > today) throw invalidData(birthDateInFuture);
-    if (birthDate && birthDate < civilYearsBefore(today, MAX_AGE_YEARS)) {
+    const problem = birthDate === undefined ? undefined : birthDateProblem(birthDate, today);
+    if (problem === birthDateInFuture) throw invalidData(problem);
+    if (problem) {
       const stored = await this.repository.findProfile(userId);
-      if (stored?.birthDate !== birthDate) throw invalidData(birthDateTooOld);
+      if (stored?.birthDate !== birthDate) throw invalidData(problem);
     }
-    await this.repository.updateProfile(userId, definedFields({ fullName, phone, birthDate, locale }));
+    const changes = definedFields({ fullName, phone, birthDate, sex, locale });
+    const saved = await withConstraintConflicts(() => this.repository.updateProfile(userId, changes, cpf), cpfConflicts);
+    if (!saved && cpf !== undefined) throw conflictError(cpfLocked);
     this.sessions.invalidateUser(userId);
     return this.profile(userId);
   }

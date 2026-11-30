@@ -1,12 +1,12 @@
 import type { RequestHandler } from 'express';
 import { idParams } from '../../lib/params.js';
 import { actorOf } from '../../middleware/auth.js';
-import { updateProfileSchema } from '../users/user.model.js';
 import {
   createUserSchema,
   doctorProfileInputSchema,
   roleParams,
   updateDoctorProfileSchema,
+  updateUserSchema,
   usersQuery,
 } from './admin-users.model.js';
 import type { AdminUserService } from './admin-users.service.js';
@@ -25,7 +25,7 @@ export function createAdminUserController(service: AdminUserService) {
       res.json(await service.detail(idOf(req.params)));
     }) satisfies RequestHandler,
     update: (async (req, res) => {
-      res.json(await service.update(actorOf(req), idOf(req.params), updateProfileSchema.parse(req.body)));
+      res.json(await service.update(actorOf(req), idOf(req.params), updateUserSchema.parse(req.body)));
     }) satisfies RequestHandler,
     impact: (async (req, res) => {
       res.json(await service.impact(idOf(req.params)));
