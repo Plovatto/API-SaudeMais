@@ -22,7 +22,7 @@ documentOperation({
   tag: tags.scheduling.name,
   summary: 'Listar médicos',
   description:
-    'Médicos que atendem, em ordem alfabética, com especialidade, unidade e registro profissional. `specialtyId` restringe a uma especialidade, `id` traz um médico só e `search` procura no nome, sem distinguir acentos nem maiúsculas. Só aparecem contas ativas com perfil médico em especialidade e unidade ativas. Limite: 120 requisições por minuto por IP.',
+    'Médicos que atendem, em ordem alfabética, com todas as especialidades ativas (na ordem do médico, a principal primeiro, cada uma com o RQE quando informado), unidade e registro profissional. `specialtyId` traz os médicos que atendem essa especialidade entre qualquer uma das suas, `id` traz um médico só e `search` procura no nome, sem distinguir acentos nem maiúsculas. Só aparecem contas ativas com perfil médico, ao menos uma especialidade ativa e unidade ativa. Limite: 120 requisições por minuto por IP.',
   query: doctorsQuery,
   success: { status: 200, description: 'Página de médicos.', schema: doctorPageSchema },
   errors: { 403: forbiddenResponse },

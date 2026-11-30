@@ -274,6 +274,13 @@
       "when": 1795977814618,
       "tag": "0038_visit_records",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795987830011,
+      "tag": "0039_doctor_specialties",
+      "breakpoints": true
     }
   ]
 }
