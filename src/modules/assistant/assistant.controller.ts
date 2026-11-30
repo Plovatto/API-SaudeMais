@@ -1,6 +1,6 @@
 import type { Request, RequestHandler } from 'express';
 import { idParams } from '../../lib/params.js';
-import { authOf, ensureRole } from '../../middleware/auth.js';
+import { actorOf, authOf, ensureRole } from '../../middleware/auth.js';
 import { assistantAreaQuery, sendAssistantMessageSchema, type AssistantArea } from './assistant.model.js';
 import type { AssistantService } from './assistant.service.js';
 
@@ -16,7 +16,7 @@ export function createAssistantController(service: AssistantService) {
     async (req, res) => {
       const { id } = idParams.parse(req.params);
       const { user } = authOf(req);
-      res.json(await service.resolve({ id: user.id, roles: user.roles }, id, resolution));
+      res.json(await service.resolve({ id: user.id, roles: user.roles, ip: actorOf(req).ip }, id, resolution));
     };
   return {
     state: (async (req, res) => {

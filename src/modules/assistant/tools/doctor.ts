@@ -216,9 +216,9 @@ export function registerDoctorTools(registry: ToolRegistry, { doctorAgenda, appo
       tool: 'appointment_status',
       args: statusChangeArgs,
       roles: DOCTOR,
-      execute: async ({ appointmentId, status, startsAt }, { userId, locale }) => {
+      execute: async ({ appointmentId, status, startsAt }, { userId, locale, ip }) => {
         const seen = { startsAt };
-        const actor = { actorId: userId, ip: null };
+        const actor = { actorId: userId, ip };
         const changed =
           status === 'confirm'
             ? await appointments.confirm(appointmentId, userId, seen)
@@ -235,8 +235,8 @@ export function registerDoctorTools(registry: ToolRegistry, { doctorAgenda, appo
       tool: 'time_off',
       args: timeOffArgs,
       roles: DOCTOR,
-      execute: async (input, { userId, locale }) => {
-        const created = await doctorSchedule.block(userId, input, { actorId: userId, ip: null });
+      execute: async (input, { userId, locale, ip }) => {
+        const created = await doctorSchedule.block(userId, input, { actorId: userId, ip });
         return successCard(
           resultTitles.timeOff,
           locale,

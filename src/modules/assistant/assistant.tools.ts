@@ -18,7 +18,7 @@ export interface ToolContext {
   now: Date;
 }
 
-export type ActionContext = Omit<ToolContext, 'mode'>;
+export type ActionContext = Omit<ToolContext, 'mode'> & { ip: string | null };
 
 export type DeclarationContext = Pick<ToolContext, 'role' | 'mode'>;
 

@@ -1,4 +1,5 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { auditLogs } from '@/database/schema/audit-logs.js';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { users, type Role } from '@/database/schema/users.js';
@@ -35,15 +36,18 @@ const contextOf = (userId: string, role: Role, locale: Locale = 'pt') => ({
   now: clinic.clock.now(),
 });
 
-const run = (name: string, args: Record<string, unknown>, userId: string, role: Role, locale: Locale = 'pt') =>
-  tools().run({ id: `call-${name}`, name, args }, contextOf(userId, role, locale));
+async function run(name: string, args: Record<string, unknown>, userId: string, role: Role, locale: Locale = 'pt') {
+  const [outcome] = await tools().runRound([{ id: `call-${name}`, name, args }], contextOf(userId, role, locale));
+  if (!outcome) throw new Error(`${name} returned nothing`);
+  return outcome;
+}
 
 const execute = async (outcome: ToolOutcome, userId: string, role: Role) => {
   const action = outcome.pendingAction;
   if (!action) throw new Error(`No action was proposed: ${JSON.stringify(outcome.response)}`);
   const executor = tools().executorFor(action.tool, role);
   if (!executor) throw new Error(`No executor for ${action.tool}`);
-  return executor.execute(action.args, { userId, role, locale: 'pt', now: clinic.clock.now() });
+  return executor.execute(action.args, { userId, role, locale: 'pt', now: clinic.clock.now(), ip: null });
 };
 
 interface Days {
@@ -86,21 +90,30 @@ beforeAll(async () => {
 }, 120_000);
 
 describe('assistant tools for every role', () => {
-  it('offers only the screens of the current area', async () => {
-    const shown = await run('navigate', { screens: ['patient.bookings', 'admin.users', 'notifications'] }, patientId, 'patient');
+  it('declares and accepts only the screens of the current area', async () => {
+    const shown = await run('navigate', { screens: ['patient.health', 'notifications', 'patient.health'] }, patientId, 'patient');
 
-    expect(shown.response).toEqual({ shown: ['patient.bookings', 'notifications'] });
+    expect(shown.response).toEqual({ shown: ['patient.health', 'notifications'] });
     expect(shown.cards).toEqual([
       {
         type: 'buttons',
         buttons: [
-          { label: 'Meus agendamentos', action: { type: 'navigate', screen: 'patient.bookings' } },
+          { label: 'Minha saúde', action: { type: 'navigate', screen: 'patient.health' } },
           { label: 'Notificações', action: { type: 'navigate', screen: 'notifications' } },
         ],
       },
     ]);
+    const screensOf = (role: Role) =>
+      JSON.stringify(tools().declarationsFor(role, 'help').find(({ name }) => name === 'navigate')?.parameters);
+    expect(screensOf('patient')).toContain('patient.health');
+    expect(screensOf('patient')).not.toMatch(/admin\.|doctor\.|patient\.exam-result/);
+    expect(screensOf('admin')).toContain('admin.settings');
+    expect(screensOf('admin')).not.toContain('patient.');
     expect((await run('navigate', { screens: ['admin.users'] }, patientId, 'patient')).response).toEqual({
-      error: 'screen_not_in_area',
+      error: 'invalid_args',
+    });
+    expect((await run('navigate', { screens: ['admin.users'] }, patientId, 'admin')).response).toEqual({
+      shown: ['admin.users'],
     });
     expect((await run('navigate', { screens: ['patient.exam-result'] }, patientId, 'patient')).response).toEqual({
       error: 'invalid_args',
@@ -351,6 +364,30 @@ describe('doctor tools', () => {
   });
 });
 
+describe('doctor actions confirmed over HTTP', () => {
+  it('records the client address of the confirmation in the audit log', async () => {
+    await request(clinic.app).post('/api/assistant/consent').set(as(doctor.token)).expect(204);
+    provider.answer(calling(callTo('propose_time_off', { date: '2026-12-11' })), text('Confirme abaixo.'));
+    const reply = await request(clinic.app)
+      .post('/api/assistant/messages')
+      .set(as(doctor.token))
+      .send({ mode: 'help', role: 'doctor', text: 'Bloqueie dia 11' })
+      .expect(200);
+    const confirm = assistantReplySchema.parse(reply.body).messages[1]?.cards.find((card) => card.type === 'confirm');
+    const actionId = confirm?.type === 'confirm' ? confirm.actionId : '';
+
+    await request(clinic.app).post(`/api/assistant/actions/${actionId}/confirm`).set(as(doctor.token)).expect(200);
+
+    const [entry] = await clinic.db
+      .select({ ip: auditLogs.ip })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.actorId, doctor.doctor.id), eq(auditLogs.action, 'doctor_time_off.created')))
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(1);
+    expect(entry?.ip).toEqual(expect.any(String));
+  });
+});
+
 describe('admin tools', () => {
   it('finds users returning only name, roles and status', async () => {
     await createAdmin(clinic, 'admin.assistente@email.com');
@@ -376,12 +413,13 @@ describe('help knowledge and starters', () => {
       'I want to book an appointment',
       'My exam results',
     ]);
-    const doctorState = await request(clinic.app)
+    const admin = await createAdmin(clinic, 'admin.sugestoes@email.com');
+    const adminState = await request(clinic.app)
       .get('/api/assistant/state')
-      .query({ mode: 'help', role: 'doctor' })
-      .set(as(doctor.token))
+      .query({ mode: 'help', role: 'admin' })
+      .set(as(admin))
       .expect(200);
-    expect(assistantStateSchema.parse(doctorState.body).suggestions[0]).toBe('Como está minha agenda hoje?');
+    expect(assistantStateSchema.parse(adminState.body).suggestions[0]).toBe('Como cadastro um novo médico?');
   });
 
   it('teaches the model the screens of the area in the interface language', async () => {
