@@ -117,6 +117,27 @@ describe('GeminiModelProvider', () => {
       }),
     ).rejects.toThrow(/empty/i);
   });
+
+  it('reads the answer from the text parts, skipping thoughts, without the SDK warning about tool calls', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { client } = clientAnswering(
+      response([
+        { text: 'pensando', thought: true },
+        { text: 'Vou ' },
+        { text: 'olhar.', thoughtSignature: 'sig-text' },
+        { functionCall: { id: 'c3', name: 'suggest_replies', args: {} } },
+      ]),
+    );
+
+    const turn = await new GeminiModelProvider(client, AI_PRIMARY_MODEL).generate(history, {
+      systemInstruction: '',
+      tools: [tool],
+    });
+
+    expect(turn.text).toBe('Vou olhar.');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
 });
 
 describe('AiRouter', () => {

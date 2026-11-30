@@ -35,7 +35,9 @@ function toGeminiPart(part: AiPart): Part {
 }
 
 function readTurn(response: GenerateContentResponse): AiTurn {
-  const calls = (response.candidates?.[0]?.content?.parts ?? []).flatMap(({ functionCall, thoughtSignature }) =>
+  const parts = response.candidates?.[0]?.content?.parts ?? [];
+  const text = parts.map((part) => (part.thought ? '' : (part.text ?? ''))).join('');
+  const calls = parts.flatMap(({ functionCall, thoughtSignature }) =>
     functionCall?.name
       ? [
           {
@@ -47,7 +49,7 @@ function readTurn(response: GenerateContentResponse): AiTurn {
         ]
       : [],
   );
-  return { text: response.text?.trim() ?? '', calls };
+  return { text: text.trim(), calls };
 }
 
 function withoutToolParts(messages: AiMessage[]): AiMessage[] {
