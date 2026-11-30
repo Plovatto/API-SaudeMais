@@ -7,13 +7,20 @@ export interface ReplayedMessage {
   parts: AiPart[];
 }
 
-const MARKDOWN_LINK = /\[([^\]]*)\]\((?:https?:\/\/|www\.)[^)]*\)/gi;
+const REFERENCE_DEFINITION = /^[ \t]{0,3}\[[^\]]+\]:[ \t]*\S.*$/gm;
+const INLINE_LINK = /!?\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g;
+const REFERENCE_LINK = /!?\[([^\]]*)\]\[[^\]]*\]/g;
+const AUTOLINK = /<[a-z][a-z\d+.-]{1,31}:[^\s<>]*>/gi;
 const BARE_URL = /(?<![\w@.-])(?:https?:\/\/|www\.)[^\s<>()[\]]*[^\s<>()[\].,;:!?'"]/gi;
 
 export function stripUrls(text: string): string {
   return text
-    .replace(MARKDOWN_LINK, '$1')
+    .replace(REFERENCE_DEFINITION, '')
+    .replace(INLINE_LINK, '$1')
+    .replace(REFERENCE_LINK, '$1')
+    .replace(AUTOLINK, '')
     .replace(BARE_URL, '')
+    .replace(/\n{3,}/g, '\n\n')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/[ \t]+([.,;:!?])/g, '$1')
     .replace(/[ \t]+$/gm, '')

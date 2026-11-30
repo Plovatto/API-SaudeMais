@@ -13,6 +13,12 @@ describe('stripUrls', () => {
     ['HTTPS://CAIXA.EXAMPLE alto', 'alto'],
     ['Escreva para contato@www.saude.example', 'Escreva para contato@www.saude.example'],
     ['Sem links aqui.', 'Sem links aqui.'],
+    ['Clique [aqui](//golpe.example/pagar) já', 'Clique aqui já'],
+    ['Abra [isto](javascript:alert(1)) agora', 'Abra isto agora'],
+    ['Veja [a tela](/admin/users) depois', 'Veja a tela depois'],
+    ['Foto ![logo](https://img.example/a.png) ok', 'Foto logo ok'],
+    ['Entre em <https://golpe.example/a> hoje', 'Entre em hoje'],
+    ['Veja [o site][1] hoje\n\n[1]: https://golpe.example', 'Veja o site hoje'],
   ])('turns %j into %j', (input, output) => {
     expect(stripUrls(input)).toBe(output);
   });
