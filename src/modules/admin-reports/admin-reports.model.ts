@@ -340,3 +340,4 @@ export type ReportFormat = ReportExportQuery['format'];
 export type AdminReport = z.infer<typeof adminReportSchema>;
 export type AdminInsights = z.infer<typeof adminInsightsSchema>;
 export type AdminOperations = z.infer<typeof adminOperationsSchema>;
+export type OperationTotals = Omit<AdminOperations, 'comments'>;

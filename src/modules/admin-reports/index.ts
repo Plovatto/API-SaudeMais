@@ -17,5 +17,5 @@ interface AdminReportsModuleDeps {
 export function createAdminReportsModule({ db, clock, requireAuth, freeText }: AdminReportsModuleDeps) {
   const service = new AdminReportsService(new AdminReportsRepository(db), freeText, clock);
   const router = createAdminReportsRouter({ service, requireAuth, requireAdmin: createRequireRole('admin') });
-  return { router };
+  return { router, service };
 }

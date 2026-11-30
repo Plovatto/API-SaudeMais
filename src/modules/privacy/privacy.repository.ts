@@ -1,5 +1,6 @@
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
+import { assistantConversations, assistantPendingActions, assistantUsage } from '../../database/schema/assistant.js';
 import { attendanceTokens } from '../../database/schema/attendance-tokens.js';
 import { bookings } from '../../database/schema/bookings.js';
 import { emailPreferences } from '../../database/schema/email-preferences.js';
@@ -47,6 +48,9 @@ export class PrivacyRepository {
     await tx.delete(emailPreferences).where(eq(emailPreferences.userId, id));
     await tx.delete(notifications).where(eq(notifications.userId, id));
     await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, id));
+    await tx.delete(assistantPendingActions).where(eq(assistantPendingActions.userId, id));
+    await tx.delete(assistantConversations).where(eq(assistantConversations.userId, id));
+    await tx.delete(assistantUsage).where(eq(assistantUsage.userId, id));
     await tx
       .delete(attendanceTokens)
       .where(

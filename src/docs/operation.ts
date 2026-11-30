@@ -30,7 +30,7 @@ export interface OperationDoc {
   query?: z.ZodObject;
   params?: z.ZodObject;
   success: Success | Success[];
-  errors?: Partial<Record<400 | 401 | 403 | 404 | 409 | 422 | 503, ResponseConfig>>;
+  errors?: Partial<Record<400 | 401 | 403 | 404 | 409 | 422 | 429 | 503, ResponseConfig>>;
   auth?: OperationSecurity;
   rateLimited?: boolean;
 }

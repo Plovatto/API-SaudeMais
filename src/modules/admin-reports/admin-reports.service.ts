@@ -15,6 +15,7 @@ import {
   shareOf,
   type AdminInsights,
   type AdminOperations,
+  type OperationTotals,
   reportPeriod,
   type AdminReport,
   type ReportExportQuery,
@@ -135,24 +136,36 @@ export class AdminReportsService {
     };
   }
 
+  async operationTotals(query: ReportsQuery, now = this.clock.now(), locale = currentLocale()): Promise<OperationTotals> {
+    return (await this.operationRows(query, now, locale)).totals;
+  }
+
   async operations(query: ReportsQuery, now = this.clock.now(), locale = currentLocale()): Promise<AdminOperations> {
-    const { dates, range, period } = this.periodOf(query, now);
-    const { leadTime, comments, ...rows } = await this.repository.operations(range, dates, now, locale);
+    const { totals, comments } = await this.operationRows(query, now, locale);
     const translated = await translateRatingComments(
       this.freeText,
       comments.map(({ id, comment, locale: source, doctor }) => ({ id, comment, locale: source, names: [doctor] })),
     );
     return {
-      period,
-      ...summarizeOperations(rows, locale),
-      leadTime: bookingKinds.map(
-        (kind) => leadTime.find((row) => row.kind === kind) ?? { kind, bookings: 0, averageHours: null },
-      ),
+      ...totals,
       comments: comments.map(({ id: _id, locale: _locale, comment, ...row }, index) => ({
         ...row,
         comment: translated[index] ?? comment,
       })),
     };
+  }
+
+  private async operationRows(query: ReportsQuery, now: Date, locale: Locale) {
+    const { dates, range, period } = this.periodOf(query, now);
+    const { leadTime, comments, ...rows } = await this.repository.operations(range, dates, now, locale);
+    const totals: OperationTotals = {
+      period,
+      ...summarizeOperations(rows, locale),
+      leadTime: bookingKinds.map(
+        (kind) => leadTime.find((row) => row.kind === kind) ?? { kind, bookings: 0, averageHours: null },
+      ),
+    };
+    return { totals, comments };
   }
 
   async export({ format, ...query }: ReportExportQuery, locale: Locale) {

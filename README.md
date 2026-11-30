@@ -126,6 +126,8 @@ SIGN_API_KEY=
 TRANSLATION_PROVIDER=auto
 TRANSLATION_MODELS_DIR=translation-models
 TRANSLATION_IDLE_UNLOAD_MINUTES=15
+ASSISTANT_ENABLED=false
+GEMINI_API_KEY=
 ```
 
 `ADMIN_EMAIL` e `ADMIN_PASSWORD` criam o primeiro administrador ao iniciar (senha com 12 ou mais caracteres).
@@ -137,6 +139,8 @@ TRANSLATION_IDLE_UNLOAD_MINUTES=15
 `LAB_API_URL` e `LAB_API_KEY` são usadas só pelo simulador do laboratório. A chave é criada em Configurações → Integrações, na área do administrador, e aparece uma única vez.
 
 `SIGNATURE_CA_PUBLIC_KEYS` fixa na API as chaves públicas Ed25519 (base64, separadas por vírgula, até 5 para trocar a AC sem invalidar assinaturas antigas) da AC Demonstração Saúde+. Sem ela, receitas e atestados ficam com a assinatura pendente e a verificação responde que não dá para conferir. `SIGN_API_URL`, `SIGN_API_KEY` (chave de escopo assinatura, `ssig_`, criada em Configurações → Integrações) e `SIGN_CA_PRIVATE_KEY` são usadas só pelo simulador do provedor de assinatura. Gere um par de demonstração com `npm run sign:simulate -- --new-ca`: a chave privada fica só no ambiente do simulador (no terminal ou nas variáveis do job, nunca no `.env` da API) e nunca vai para o repositório.
+
+`ASSISTANT_ENABLED` (padrão `false`) liga o Assistente Saúde+; desligado, as rotas do assistente respondem `ASSISTANT_DISABLED` e o estado informa `enabled: false`. Ligado, exige `GEMINI_API_KEY` (chave da API Gemini do Google AI Studio), usada com o modelo `gemini-3.5-flash-lite` e, se ele falhar, `gemini-3.1-flash-lite`.
 
 ## Tradução de Conteúdo
 
