@@ -8,6 +8,7 @@ import type { DocumentSigningService } from '../document-signing/document-signin
 import type { LabIntegrationService } from '../lab-integration/lab-integration.service.js';
 import type { SessionCache } from '../users/user.session-cache.js';
 import type { UserService } from '../users/user.service.js';
+import type { VisitRecordsService } from '../visit-records/visit-records.service.js';
 import { ClinicalDemo } from './seed.clinical.js';
 import { SeedRepository } from './seed.repository.js';
 import { SeedService } from './seed.service.js';
@@ -23,6 +24,7 @@ interface SeedModuleDeps {
   clinicalLists: ClinicalListsService;
   documents: ClinicalDocumentsService;
   signing: DocumentSigningService;
+  visitRecords: VisitRecordsService;
 }
 
 export function createSeedModule({ db, users, schedules, clock, lab, sessions, ...clinical }: SeedModuleDeps) {

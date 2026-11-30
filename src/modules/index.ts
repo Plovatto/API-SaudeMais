@@ -246,6 +246,7 @@ export function createModules(deps: ModulesDeps) {
     clinicalLists: clinicalLists.service,
     documents: clinicalDocuments.service,
     signing: documentSigning.service,
+    visitRecords: visitRecords.service,
   });
   const maintenance = createMaintenance({
     db: deps.db,

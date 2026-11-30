@@ -1,7 +1,10 @@
 import type { VisitType } from '../../database/schema/bookings.js';
 import type { AllergyCategory, AllergySeverity, EntrySource, ProblemVerification } from '../../database/schema/clinical-lists.js';
+import type { DiagnosisVerification } from '../../database/schema/icd-codes.js';
 import type { HealthMetricsInput } from '../appointments/appointments.model.js';
 import type { ClinicalNoteInput } from '../visit-records/visit-records.model.js';
+
+type NoteTexts = Omit<ClinicalNoteInput, 'diagnoses'>;
 
 export const SAMPLE_SIGNER = 'Assinador de exemplo';
 
@@ -21,7 +24,10 @@ export interface DemoVisit {
   visitType: VisitType;
   specialty?: string;
   step: DemoVisitStep;
-  note?: ClinicalNoteInput;
+  note?: NoteTexts;
+  diagnoses?: readonly { icd: string; verification: DiagnosisVerification }[];
+  editedNote?: NoteTexts;
+  addendum?: string;
   examRequests?: readonly string[];
   followUpDays?: number;
   metrics?: HealthMetricsInput;
@@ -80,7 +86,9 @@ export const DEMO_VISITS: readonly DemoVisit[] = [
       findings: 'PA 152/96 mmHg, sem edema, ausculta cardíaca normal.',
       plan: 'Iniciar losartana, pedir exames de rotina e reavaliar em 30 dias.',
       patientInstructions: 'Reduzir o sal, caminhar 30 minutos por dia e medir a pressão duas vezes por semana.',
+      assessment: 'Hipertensão arterial estágio 2, sem lesão de órgão-alvo aparente.',
     },
+    diagnoses: [{ icd: 'I10', verification: 'confirmed' }],
     examRequests: ['glicemia', 'colesterol'],
     followUpDays: 30,
     metrics: { systolic: 152, diastolic: 96, weightKg: 88.5 },
@@ -95,6 +103,14 @@ export const DEMO_VISITS: readonly DemoVisit[] = [
       findings: 'PA 134/86 mmHg. Glicemia de jejum de 128 mg/dL.',
       plan: 'Manter losartana, iniciar metformina e tratar a insônia por curto prazo.',
       patientInstructions: 'Tomar a metformina depois do almoço e evitar telas antes de dormir.',
+      assessment: 'Diabetes tipo 2 recém-diagnosticado; insônia inicial, provavelmente ligada à ansiedade.',
+    },
+    diagnoses: [
+      { icd: 'E11.9', verification: 'confirmed' },
+      { icd: 'G47.0', verification: 'hypothesis' },
+    ],
+    editedNote: {
+      plan: 'Manter losartana, iniciar metformina e zolpidem por 14 dias; reavaliar sono e glicemia em 30 dias.',
     },
     metrics: { systolic: 134, diastolic: 86, weightKg: 86.9 },
     documents: [
@@ -135,7 +151,14 @@ export const DEMO_VISITS: readonly DemoVisit[] = [
       findings: 'PA 128/80 mmHg, pés sem lesões.',
       plan: 'Manter medicações e repetir hemoglobina glicada.',
       patientInstructions: 'Manter a dieta e trazer os exames no retorno.',
+      assessment: 'Hipertensão e diabetes controlados; dislipidemia em tratamento.',
     },
+    diagnoses: [
+      { icd: 'I10', verification: 'confirmed' },
+      { icd: 'E11.9', verification: 'confirmed' },
+      { icd: 'E78.0', verification: 'confirmed' },
+    ],
+    addendum: 'Hemoglobina glicada de 6,8% recebida por telefone; mantida a conduta.',
     examRequests: ['hemograma'],
     metrics: { systolic: 128, diastolic: 80, weightKg: 71.2 },
     documents: [{ kind: 'attendance_declaration', sign: false, content: { note: 'Acompanhada da filha.' } }],
@@ -156,7 +179,9 @@ export const DEMO_VISITS: readonly DemoVisit[] = [
       findings: 'Hiperemia de orofaringe, sem placas. Temperatura 38,2 °C.',
       plan: 'Quadro viral; sintomáticos e afastamento curto.',
       patientInstructions: 'Repouso, bastante líquido e voltar se a febre passar de três dias.',
+      assessment: 'Infecção viral de vias aéreas superiores.',
     },
+    diagnoses: [{ icd: 'J06.9', verification: 'confirmed' }],
     documents: [
       { kind: 'certificate', sign: true, content: { days: 2, includeCid: true, cid: 'J06.9', note: 'Repouso domiciliar.' } },
     ],

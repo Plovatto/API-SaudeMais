@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type pg from 'pg';
@@ -31,6 +31,7 @@ const certificate = { startDate: '2026-11-20', days: 2, includeCid: false, cid: 
 
 describe(`${BACKFILL} backfill on PostgreSQL`, () => {
   let pool: pg.Pool;
+  let earlier = '';
   const ids: Record<'legacy' | 'revoked' | 'typed' | 'certificate', string> = {
     legacy: '',
     revoked: '',
@@ -40,7 +41,8 @@ describe(`${BACKFILL} backfill on PostgreSQL`, () => {
 
   beforeAll(async () => {
     pool = await createCleanPool();
-    await runMigrations(pool, migrationsBefore(BACKFILL));
+    earlier = migrationsBefore(BACKFILL);
+    await runMigrations(pool, earlier);
     const client = await pool.connect();
     try {
       await client.query('begin');
@@ -61,6 +63,9 @@ describe(`${BACKFILL} backfill on PostgreSQL`, () => {
       ids.typed = await insert('prescription', antimicrobial, 'DOC-AAAAA3');
       ids.certificate = await insert('certificate', certificate, 'DOC-AAAAA4');
       await client.query('commit');
+    } catch (err) {
+      await client.query('rollback');
+      throw err;
     } finally {
       client.release();
     }
@@ -69,6 +74,7 @@ describe(`${BACKFILL} backfill on PostgreSQL`, () => {
 
   afterAll(async () => {
     await pool.end();
+    rmSync(earlier, { recursive: true, force: true });
   });
 
   const payloadOf = async (id: string) =>

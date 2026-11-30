@@ -7,6 +7,7 @@ import { doctorProfiles, doctorSpecialties } from '../../database/schema/doctor-
 import { doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { integrationClients } from '../../database/schema/integration-clients.js';
 import { emailPreferences } from '../../database/schema/email-preferences.js';
+import { problems } from '../../database/schema/clinical-lists.js';
 import { icdCodes } from '../../database/schema/icd-codes.js';
 import { sessions } from '../../database/schema/sessions.js';
 import { userRoles, users, type Role } from '../../database/schema/users.js';
@@ -337,6 +338,25 @@ export class SeedRepository {
       }
       return examCodes;
     });
+  }
+
+  transaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
+    return this.db.transaction(work);
+  }
+
+  async activeProblemId(patientId: string, icdCodeId: string): Promise<string | undefined> {
+    const [row] = await this.db
+      .select({ id: problems.id })
+      .from(problems)
+      .where(
+        and(
+          eq(problems.patientId, patientId),
+          eq(problems.icdCodeId, icdCodeId),
+          eq(problems.clinicalStatus, 'active'),
+          isNull(problems.removedAt),
+        ),
+      );
+    return row?.id;
   }
 
   createBooking(sample: SampleBooking): Promise<string | undefined> {

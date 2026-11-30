@@ -3,6 +3,7 @@ import type { Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
 import { civilDateIn, CLINIC_TIME_ZONE, DAY, MINUTE } from '../../lib/time.js';
 import type { DemoCertificateAuthority } from '../../sign-simulator/provider.js';
+import { runAfterCommit } from '../../database/pg-client.js';
 import { completeAppointmentSchema } from '../appointments/appointments.model.js';
 import type { AppointmentsService } from '../appointments/appointments.service.js';
 import { issueDocumentSchema } from '../clinical-documents/clinical-documents.model.js';
@@ -21,7 +22,14 @@ import {
 } from './seed.clinical-data.js';
 import { SAMPLE_BOOKINGS } from './seed.data.js';
 import type { SeedRepository } from './seed.repository.js';
-import { historyEvents, sampleStart } from './seed.schedule.js';
+import {
+  addendumInput,
+  updateClinicalNoteSchema,
+  visitRecordInput,
+  type VisitRecordInput,
+} from '../visit-records/visit-records.model.js';
+import type { VisitRecordsService } from '../visit-records/visit-records.service.js';
+import { historyEvents, sampleStart, type BookingHistory } from './seed.schedule.js';
 
 const SLOT = 30 * MINUTE;
 const SLOT_ATTEMPTS = 4;
@@ -51,6 +59,7 @@ interface ClinicalDemoDeps {
   clinicalLists: ClinicalListsService;
   documents: Pick<ClinicalDocumentsService, 'issue'>;
   signing: Pick<DocumentSigningService, 'requests' | 'submit'>;
+  visitRecords: Pick<VisitRecordsService, 'detectLocales' | 'saveAtCompletion' | 'updateNote' | 'addAddendum'>;
   clock: Clock;
 }
 
@@ -82,16 +91,19 @@ export class ClinicalDemo {
     }
   }
 
-  private startsOf({ slot, step }: DemoVisit, now: Date): Date[] {
+  private startsOf({ slot, step }: DemoVisit, durationMin: number, now: Date): Date[] {
     if (!('fromNowMin' in slot)) return [sampleStart(now, slot)];
     const first = Math.floor(now.getTime() / SLOT) * SLOT + slot.fromNowMin * MINUTE;
-    const shift = step === 'confirmed' ? SLOT : -SLOT;
+    const gap = Math.max(SLOT, durationMin * MINUTE);
+    const shift = step === 'confirmed' ? gap : -gap;
     return Array.from({ length: SLOT_ATTEMPTS }, (_, attempt) => new Date(first + attempt * shift));
   }
 
   private async book(doctor: DemoDoctor, visit: DemoVisit, patientId: string, now: Date) {
     const specialty = visit.specialty ? await this.deps.repository.specialtyNamed(visit.specialty) : undefined;
-    for (const startsAt of this.startsOf(visit, now)) {
+    const past = visit.step === 'completed' && !('fromNowMin' in visit.slot);
+    const history: BookingHistory = past ? ['pending', 'confirmed', 'completed'] : ['pending', 'confirmed'];
+    for (const startsAt of this.startsOf(visit, doctor.durationMin, now)) {
       const endsAt = new Date(startsAt.getTime() + doctor.durationMin * MINUTE);
       const id = await this.deps.repository.createBooking({
         booking: {
@@ -100,12 +112,13 @@ export class ClinicalDemo {
           unitId: doctor.unitId,
           startsAt,
           endsAt,
-          status: 'confirmed',
+          status: past ? 'completed' : 'confirmed',
           doctorId: doctor.id,
           specialtyId: specialty?.id ?? doctor.specialtyId,
           visitType: visit.visitType,
         },
-        events: historyEvents(['pending', 'confirmed'], {
+        metrics: past ? visit.metrics : undefined,
+        events: historyEvents(history, {
           patientId,
           actor: { actorType: 'doctor', actorUserId: doctor.id },
           startsAt,
@@ -114,7 +127,7 @@ export class ClinicalDemo {
         }),
         results: [],
       });
-      if (id) return { id, startsAt };
+      if (id) return { id, startsAt, endsAt, past };
     }
     return undefined;
   }
@@ -127,29 +140,56 @@ export class ClinicalDemo {
       this.warnings.push(`Demo visit of ${visit.patient} skipped: the doctor is already booked at that time`);
       return;
     }
-    const { id, startsAt } = booked;
+    const { id, startsAt, endsAt, past } = booked;
     const actor = { actorId: doctor.id, ip: null };
     const seen = { startsAt: startsAt.toISOString() };
     if (visit.step === 'arrived' || visit.step === 'started') await this.deps.appointments.step(id, actor, 'arrived', seen);
     if (visit.step === 'started') await this.deps.appointments.step(id, actor, 'started', seen);
     if (visit.step === 'completed') {
-      const examRequests = (visit.examRequests ?? []).flatMap((code) => {
-        const examTypeId = examTypeIds.get(code);
-        return examTypeId ? [{ examTypeId }] : [];
-      });
-      const record = {
-        ...(visit.note && { note: visit.note }),
-        ...(examRequests.length > 0 && { examRequests }),
-        ...(visit.followUpDays && { followUp: { inDays: visit.followUpDays } }),
-      };
-      const input = completeAppointmentSchema.parse({
-        ...seen,
-        ...(visit.metrics && { metrics: visit.metrics }),
-        ...(Object.keys(record).length > 0 && { record }),
-      });
-      await this.deps.appointments.record(id, actor, 'completed', input);
+      const record = await this.recordOf(visit, examTypeIds);
+      if (past) {
+        if (record) await this.recordInPast(id, actor, visitRecordInput.parse(record), endsAt);
+      } else {
+        const input = completeAppointmentSchema.parse({
+          ...seen,
+          ...(visit.metrics && { metrics: visit.metrics }),
+          ...(record && { record }),
+        });
+        await this.deps.appointments.record(id, actor, 'completed', input);
+      }
     }
+    const { visitRecords } = this.deps;
+    if (visit.editedNote) await visitRecords.updateNote(id, actor, updateClinicalNoteSchema.parse(visit.editedNote));
+    if (visit.addendum) await visitRecords.addAddendum(id, actor, addendumInput.parse({ text: visit.addendum }));
     await this.issue(id, startsAt, actor, visit.documents ?? [], toSign);
+  }
+
+  private async recordOf(visit: DemoVisit, examTypeIds: ReadonlyMap<string, string>) {
+    const examRequests = (visit.examRequests ?? []).flatMap((code) => {
+      const examTypeId = examTypeIds.get(code);
+      return examTypeId ? [{ examTypeId }] : [];
+    });
+    const icdIds = await this.deps.repository.icdCodeIds((visit.diagnoses ?? []).map(({ icd }) => icd));
+    const diagnoses = (visit.diagnoses ?? []).flatMap(({ icd, verification }) => {
+      const icdCodeId = icdIds.get(icd);
+      return icdCodeId ? [{ icdCodeId, verification }] : [];
+    });
+    const record = {
+      ...(visit.note && { note: { ...visit.note, ...(diagnoses.length > 0 && { diagnoses }) } }),
+      ...(examRequests.length > 0 && { examRequests }),
+      ...(visit.followUpDays && { followUp: { inDays: visit.followUpDays } }),
+    };
+    return Object.keys(record).length > 0 ? record : undefined;
+  }
+
+  private async recordInPast(bookingId: string, actor: Actor, record: VisitRecordInput, completedAt: Date) {
+    const { visitRecords, repository } = this.deps;
+    const locales = await visitRecords.detectLocales(record);
+    if (!locales) return;
+    const afterCommit = await repository.transaction((tx) =>
+      visitRecords.saveAtCompletion(tx, bookingId, actor, record, locales, completedAt),
+    );
+    runAfterCommit(afterCommit);
   }
 
   private async exampleDocuments(patientId: string, actor: Actor, toSign: string[]): Promise<void> {
@@ -209,12 +249,21 @@ export class ClinicalDemo {
         continue;
       }
       const onsetOn = this.daysAgo(problem.onsetDaysAgo);
-      const added = await lists.addProblem(
-        writer('doctor'),
-        problemInput.parse({ icdCodeId, verification: problem.verification, ...(onsetOn && { onsetOn }) }),
-      );
+      const fromVisit = await this.deps.repository.activeProblemId(patientId, icdCodeId);
+      const problemId =
+        fromVisit ??
+        (
+          await lists.addProblem(
+            writer('doctor'),
+            problemInput.parse({ icdCodeId, verification: problem.verification, ...(onsetOn && { onsetOn }) }),
+          )
+        ).id;
       const resolvedOn = this.daysAgo(problem.resolvedDaysAgo);
-      if (resolvedOn) await lists.updateProblem(writer('doctor'), added.id, { clinicalStatus: 'resolved', resolvedOn });
+      const changes = {
+        ...(fromVisit && onsetOn && { onsetOn }),
+        ...(resolvedOn && { clinicalStatus: 'resolved' as const, resolvedOn }),
+      };
+      if (Object.keys(changes).length > 0) await lists.updateProblem(writer('doctor'), problemId, changes);
     }
     for (const { source, startedDaysAgo, stoppedDaysAgo, ...medication } of chart.medications ?? []) {
       const startedOn = this.daysAgo(startedDaysAgo);

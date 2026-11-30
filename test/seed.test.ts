@@ -412,6 +412,38 @@ describe('phase 20 demo clinic', () => {
     expect(context.warnings).toEqual([]);
   });
 
+  it('keeps an edited note, an addendum and assessment diagnoses linked to the problems', async () => {
+    const context = await demo();
+
+    const notes = await rows<{ patient: string; versions: number; addenda: number; diagnoses: string }>(
+      context,
+      sql`select p.full_name as patient, n.version as versions,
+          (select count(*)::int from clinical_note_addenda a where a.booking_id = n.booking_id) as addenda,
+          (select string_agg(i.code || ':' || d.verification, ',' order by i.code) from clinical_note_diagnoses d
+            join icd_codes i on i.id = d.icd_code_id where d.booking_id = n.booking_id and d.version = n.version) as diagnoses
+        from clinical_notes n join bookings b on b.id = n.booking_id join users p on p.id = b.patient_id
+        order by b.starts_at`,
+    );
+    const linked = await rows<{ code: string; origin: boolean }>(
+      context,
+      sql`select i.code, pr.origin_booking_id is not null as origin from problems pr join icd_codes i on i.id = pr.icd_code_id
+        join users u on u.id = pr.patient_id where u.email = 'paulo.silva@saudemais.test' order by i.code`,
+    );
+
+    expect(notes).toEqual([
+      { patient: 'Helena Duarte', versions: 1, addenda: 1, diagnoses: 'E11.9:confirmed,E78.0:confirmed,I10:confirmed' },
+      { patient: 'Paulo Silva', versions: 1, addenda: 0, diagnoses: 'I10:confirmed' },
+      { patient: 'Marcos Pereira', versions: 1, addenda: 0, diagnoses: 'J06.9:confirmed' },
+      { patient: 'Paulo Silva', versions: 2, addenda: 0, diagnoses: 'E11.9:confirmed,G47.0:hypothesis' },
+    ]);
+    expect(linked).toEqual([
+      { code: 'E11.9', origin: true },
+      { code: 'G47.0', origin: true },
+      { code: 'I10', origin: true },
+    ]);
+    expect(context.warnings).toEqual([]);
+  });
+
   it('records clinical notes, lists and documents through the clinical services', async () => {
     const context = await demo();
 

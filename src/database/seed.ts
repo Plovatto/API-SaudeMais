@@ -25,6 +25,7 @@ try {
   await loadIcd10Catalog(createDb(pool));
   const { seed } = createModulesFromEnv(env, createDb(pool), new MailQueue(new ConsoleMailer(logger), logger));
   const caKey = process.env.SIGN_CA_PRIVATE_KEY ? ed25519PrivateKey(process.env.SIGN_CA_PRIVATE_KEY) : null;
+  if (process.env.SIGN_CA_PRIVATE_KEY && !caKey) logger.warn('SIGN_CA_PRIVATE_KEY is not a valid Ed25519 key, documents stay unsigned');
   const authority = caKey ? new DemoCertificateAuthority(caKey) : undefined;
   for (const warning of await seed.service.seed(authority ? { authority } : {})) logger.warn(warning);
   if (env.EXAMPLE_ACCOUNT_RESET) {
