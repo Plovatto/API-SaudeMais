@@ -103,11 +103,13 @@ document({
   method: 'patch',
   path: '/api/admin/users/{id}',
   operationId: 'adminUpdateUser',
-  summary: 'Alterar nome ou telefone',
-  description: 'Altera só os campos enviados. O e-mail não muda, e o administrador nunca vê nem define senhas.',
+  summary: 'Alterar nome, telefone ou CPF',
+  description:
+    'Altera só os campos enviados. O e-mail não muda, e o administrador nunca vê nem define senhas. `cpf` corrige o CPF da pessoa (ou registra o primeiro, em contas criadas pelo administrador): precisa ser válido e não pertencer a outra conta (`CPF_TAKEN`); a auditoria (`user.updated`) guarda só os valores antigo e novo mascarados, e enviar o CPF já salvo não muda nada. A conta de exemplo não corrige CPF (`EXAMPLE_ACCOUNT_RESTRICTED`).',
   params: idParams,
   body: updateUserSchema,
-  conflict: conflictResponse(adminConflicts.anonymized),
+  conflict: conflictResponse(adminConflicts.anonymized, adminConflicts.cpfTaken),
+  restricted: true,
   success: { status: 200, description: 'Usuário atualizado.', ...detail },
 });
 document({

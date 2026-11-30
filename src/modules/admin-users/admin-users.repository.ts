@@ -44,6 +44,7 @@ type AdminUserRow = Omit<AdminUser, 'deactivatedAt' | 'anonymizedAt' | 'createdA
 export interface LockedUser {
   id: string;
   email: string;
+  cpf: string | null;
   roles: Role[];
   deactivatedAt: Date | null;
   anonymizedAt: Date | null;
@@ -117,6 +118,7 @@ export class AdminUserRepository {
         .select({
           id: users.id,
           email: users.email,
+          cpf: users.cpf,
           roles: publicUserColumns.roles,
           deactivatedAt: users.deactivatedAt,
           anonymizedAt: users.anonymizedAt,
@@ -137,7 +139,7 @@ export class AdminUserRepository {
     return tx.$count(users, and(ne(users.id, exceptId), isNull(users.deactivatedAt), hasRole('admin')));
   }
 
-  async updateUser(tx: Transaction, id: string, changes: { fullName?: string; phone?: string | null }) {
+  async updateUser(tx: Transaction, id: string, changes: { fullName?: string; phone?: string | null; cpf?: string }) {
     await tx.update(users).set(changes).where(eq(users.id, id));
   }
 
