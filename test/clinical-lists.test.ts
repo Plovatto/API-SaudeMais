@@ -7,6 +7,7 @@ import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
 import { valueOf } from './support/lab.js';
 import { insertAppointment, REPORT_PATIENT } from './support/report-bookings.js';
 import { as, createAdmin, signUp } from './support/users.js';
+import { insertNote } from './support/visit-records.js';
 
 interface Entry {
   id: string;
@@ -66,10 +67,12 @@ beforeAll(async () => {
   otherVisit = await appointment('2026-11-18T13:00:00Z', 'completed', OTHER);
   ownVisit = await appointment('2026-11-10T13:00:00Z', 'completed', DOCTOR);
   await appointment('2026-11-27T13:00:00Z', 'pending', 'Dr. Recém Chegado');
-  await context.db.execute(sql`
-    insert into clinical_notes (booking_id, chief_complaint, findings, plan, patient_instructions, source_locale)
-    values (${otherVisit}, 'Dor no peito', 'Sem alterações', 'Observar', 'Repouso', 'pt')
-  `);
+  await insertNote(context.db, otherVisit, {
+    chiefComplaint: 'Dor no peito',
+    findings: 'Sem alterações',
+    plan: 'Observar',
+    patientInstructions: 'Repouso',
+  });
   const examTypeId = await valueOf<string>(context.db, sql`select id as value from exam_types order by code limit 1`);
   await context.db.execute(sql`
     insert into exam_requests (booking_id, patient_id, exam_type_id, note) values (${ownVisit}, ${patientId}, ${examTypeId}, null)

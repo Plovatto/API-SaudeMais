@@ -1,12 +1,13 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { agendaHelpers, UNKNOWN_ID, type Attending, type Item } from './support/agenda.js';
+import { UNKNOWN_ID, type Attending, type Item } from './support/agenda.js';
 import { clinicalNotesOfPatient } from '@/modules/visit-records/visit-records.repository.js';
 import { slot } from './support/bookings.js';
-import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
+import type { Clinic } from './support/doctors.js';
 import { offerOf, type Offer } from './support/exams.js';
 import { as, HOUR, signUp } from './support/users.js';
+import { setupVisitRecords, visitRecordsHelpers } from './support/visit-records.js';
 
 const PRIVATE = {
   chiefComplaint: 'Queixa secreta de cefaleia',
@@ -23,24 +24,14 @@ let hemograma: Offer;
 let glicemia: Offer;
 
 beforeAll(async () => {
-  context = await setupClinic();
-  const owner = await createDoctor(context, 'registro.medico@email.com', 'Dra. Registro Teste', '700031');
-  const other = await createDoctor(context, 'registro.colega@email.com', 'Dr. Colega Teste', '700032');
-  const strangerDoctor = await createDoctor(context, 'registro.estranho@email.com', 'Dr. Estranho Teste', '700033');
-  const patient = await signUp(context.app, 'registro.paciente@email.com');
-  party = { patient, doctor: owner.token, owner: owner.doctor };
-  colleague = { patient, doctor: other.token, owner: other.doctor };
-  stranger = strangerDoctor.token;
+  ({ context, party, colleague, stranger } = await setupVisitRecords('registro', 700031));
   hemograma = await offerOf(context, 'Unidade Central', 'hemograma');
   glicemia = await offerOf(context, 'Unidade Central', 'glicemia');
 }, 60_000);
 
-const { record, started, book, cancel } = agendaHelpers(() => context);
-
-const visitRecord = (token: string, id: string) =>
-  request(context.app).get(`/api/appointments/${id}/record`).set(as(token));
-const editNote = (token: string, id: string, body: Record<string, unknown>) =>
-  request(context.app).patch(`/api/appointments/${id}/record/note`).set(as(token)).send(body);
+const { agenda, visitRecord, editNote, countOf, ...helpers } = visitRecordsHelpers(() => context);
+const { record, started, book, cancel } = agenda;
+const completed = (body: Record<string, unknown> = {}, attending = party) => helpers.completed(attending, body);
 const carePlan = (token: string) => request(context.app).get('/api/patient/care-plan').set(as(token));
 const detail = (token: string, id: string) => request(context.app).get(`/api/appointments/${id}`).set(as(token));
 const bookExam = (token: string, offer: Offer, startsAt: string, examRequestId?: string) =>
@@ -59,25 +50,6 @@ const fullRecord = {
   examRequests: [] as { examTypeId: string; note?: string }[],
   followUp: { inDays: 30, note: 'Trazer os exames.' },
 };
-
-let counter = 0;
-async function completed(body: Record<string, unknown> = {}, attending = party): Promise<Item> {
-  counter += 1;
-  const minutes = 11 * 60 + (counter % 6) * 30;
-  const time = `${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, '0')}`;
-  const day = `2026-12-${String(14 + Math.floor(counter / 6)).padStart(2, '0')}`;
-  const awaiting = await started(attending, slot(day, time), slot('2026-11-19', time));
-  const response = await record(attending.doctor, 'complete', awaiting.id, { startsAt: awaiting.startsAt, ...body });
-  expect(response.status).toBe(200);
-  return awaiting;
-}
-
-const countOf = async (table: string, bookingId: string) =>
-  (
-    await context.db.execute<{ total: number }>(
-      sql`select count(*)::int as total from ${sql.identifier(table)} where booking_id = ${bookingId}`,
-    )
-  ).rows[0]?.total;
 
 describe('POST /api/appointments/:id/complete with a record', () => {
   it('saves the note, exam requests and follow-up with the completion and notifies the patient', async () => {

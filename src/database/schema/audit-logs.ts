@@ -53,6 +53,8 @@ export const auditActions = [
   'clinical_note.created',
   'clinical_note.updated',
   'clinical_note.read',
+  'clinical_note.history_read',
+  'clinical_note.addendum_created',
   'allergy.created',
   'allergy.updated',
   'allergy.confirmed',

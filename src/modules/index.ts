@@ -109,12 +109,19 @@ export function createModules(deps: ModulesDeps) {
     notifications: notifications.service,
   });
   const doctors = createDoctorsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const clinicalLists = createClinicalListsModule({
+    db: deps.db,
+    clock: deps.clock,
+    requireAuth: users.requireAuth,
+    freeText,
+  });
   const visitRecords = createVisitRecordsModule({
     db: deps.db,
     clock: deps.clock,
     requireAuth: users.requireAuth,
     notifications: notifications.service,
     freeText,
+    problems: clinicalLists.service,
   });
   const appointments = createAppointmentsModule({
     db: deps.db,
@@ -228,12 +235,6 @@ export function createModules(deps: ModulesDeps) {
     ],
   });
   const icdCodes = createIcdCodesModule({ db: deps.db, requireAuth: users.requireAuth });
-  const clinicalLists = createClinicalListsModule({
-    db: deps.db,
-    clock: deps.clock,
-    requireAuth: users.requireAuth,
-    freeText,
-  });
   const seed = createSeedModule({
     db: deps.db,
     users: users.service,

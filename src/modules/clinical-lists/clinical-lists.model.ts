@@ -301,6 +301,7 @@ export const clinicalSummarySchema = registry.register(
             findings: freeNote('Achados.'),
             plan: freeNote('Conduta.'),
             patientInstructions: freeNote('Orientações ao paciente.'),
+            assessment: freeNote('Avaliação.'),
           })
           .nullable()
           .openapi({ description: 'Evolução; nula sem registro ou quando o médico não pode lê-la.' }),

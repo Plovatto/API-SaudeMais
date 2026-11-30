@@ -6,15 +6,17 @@ import { clinicalDocuments } from '../../database/schema/clinical-documents.js';
 import { doctorSpecialties } from '../../database/schema/doctor-profiles.js';
 import { healthMetrics } from '../../database/schema/health-metrics.js';
 import { users } from '../../database/schema/users.js';
-import { clinicalNotes, examRequests, followUpRecommendations } from '../../database/schema/visit-records.js';
+import { clinicalNotes, clinicalNoteVersions, examRequests, followUpRecommendations } from '../../database/schema/visit-records.js';
 import { isoOrNull } from '../../lib/time.js';
 import { metricColumns } from '../appointments/appointments.repository.js';
 import { cancellationColumns, cancellationOf } from '../bookings/bookings.repository.js';
 import { catalogName, readerExamTypeColumns } from '../catalog/catalog.names.js';
 import {
+  currentNoteVersion,
   EXAM_REOPENED_BY,
   FOLLOW_UP_REOPENED_BY,
   noteFreeTexts,
+  noteTextColumns,
   notesFrom,
   requestNoteText,
   statusOf,
@@ -85,14 +87,12 @@ async function careRecords({ tx, now, locale }: ChartScope, ids: string[]) {
   const notes = await tx
     .select({
       bookingId: clinicalNotes.bookingId,
-      chiefComplaint: clinicalNotes.chiefComplaint,
-      findings: clinicalNotes.findings,
-      plan: clinicalNotes.plan,
-      patientInstructions: clinicalNotes.patientInstructions,
-      sourceLocale: clinicalNotes.sourceLocale,
-      updatedAt: clinicalNotes.updatedAt,
+      ...noteTextColumns,
+      version: clinicalNotes.version,
+      updatedAt: clinicalNoteVersions.createdAt,
     })
     .from(clinicalNotes)
+    .innerJoin(clinicalNoteVersions, currentNoteVersion)
     .where(inArray(clinicalNotes.bookingId, ids));
   const requests = await tx
     .select({
@@ -192,6 +192,8 @@ export async function readEncounters(scope: ChartScope, filter: EncounterFilter)
               findings: note.findings,
               plan: note.plan,
               patientInstructions: note.patientInstructions,
+              assessment: note.assessment,
+              edited: note.version > 1,
               updatedAt: note.updatedAt.toISOString(),
             }
           : null,
@@ -239,7 +241,7 @@ export async function readEncounters(scope: ChartScope, filter: EncounterFilter)
         });
       if (note)
         parts.push({
-          sources: noteFreeTexts(row.id, note, note.sourceLocale),
+          sources: noteFreeTexts(note.versionId, note, note.sourceLocale),
           put: (current, texts) => ({
             ...current,
             note: current.note && { ...current.note, ...notesFrom(texts) },

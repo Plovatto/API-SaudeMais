@@ -9,6 +9,9 @@ export const ICD10_CODE_PATTERN = '^[A-Z][0-9]{2}(\\.[0-9])?$';
 export const MAX_ICD_VERSION = 40;
 export const MAX_ICD_NAME = 300;
 
+export const diagnosisVerifications = ['hypothesis', 'confirmed'] as const;
+export type DiagnosisVerification = (typeof diagnosisVerifications)[number];
+
 export const icdCodes = pgTable(
   'icd_codes',
   {
