@@ -78,6 +78,7 @@ beforeAll(async () => {
   await appointment('2026-11-09T13:00:00Z', 'completed', '2026-11-07T13:00:00Z');
   await appointment('2026-11-09T14:00:00Z', 'completed', '2026-11-08T14:00:00Z');
   await appointment('2026-11-09T15:00:00Z', 'no_show', '2026-11-09T03:00:00Z');
+  await appointment('2026-11-09T16:00:00Z', 'confirmed', '2026-11-08T16:00:00Z');
   await appointment('2026-11-16T13:00:00Z', 'cancelled', '2026-11-15T13:00:00Z', true);
   await appointment('2026-11-21T13:00:00Z', 'pending', '2026-11-20T13:00:00Z');
   await appointment('2026-11-30T13:00:00Z', 'confirmed', '2026-11-20T13:00:00Z');
@@ -95,11 +96,12 @@ describe('GET /api/admin/reports/operations', () => {
       id: anaId,
       name: ANA,
       offered: 9,
-      booked: 4,
-      occupancy: 0.444,
+      booked: 5,
+      occupancy: 0.556,
       completed: 2,
       noShow: 1,
       noShowRate: 0.333,
+      awaitingRecord: 1,
       lateCancellations: 1,
       average: 4,
       ratings: 2,
@@ -134,10 +136,10 @@ describe('GET /api/admin/reports/operations', () => {
     expect(sum(body.units, 'offered')).toBe(sum(body.doctors, 'offered'));
     expect(insights.occupancy).toEqual({
       offered: sum(body.doctors, 'offered'),
-      booked: 4,
-      occupancy: Math.round((4 / sum(body.doctors, 'offered')) * 1000) / 1000,
+      booked: 5,
+      occupancy: Math.round((5 / sum(body.doctors, 'offered')) * 1000) / 1000,
     });
-    expect(unit).toMatchObject({ booked: 4, completed: 2, noShow: 1, lateCancellations: 1, average: 4, ratings: 2 });
+    expect(unit).toMatchObject({ booked: 5, completed: 2, noShow: 1, awaitingRecord: 1, lateCancellations: 1, average: 4, ratings: 2 });
     expect(body.doctors.map((row) => row.occupancy)).toEqual(
       [...body.doctors.map((row) => row.occupancy)].sort((a, b) => (b ?? -1) - (a ?? -1)),
     );
@@ -152,7 +154,7 @@ describe('GET /api/admin/reports/operations', () => {
     const body = (await operations(PERIOD).expect(200)).body as Operations;
 
     expect(body.leadTime).toEqual([
-      { kind: 'appointment', bookings: 5, averageHours: 26.4 },
+      { kind: 'appointment', bookings: 6, averageHours: 26 },
       { kind: 'exam', bookings: 0, averageHours: null },
     ]);
     expect(body.comments).toEqual([
@@ -182,7 +184,7 @@ describe('GET /api/admin/reports/operations', () => {
     await context.db.execute(sql`update users set deactivated_at = now() where id = ${anaId}`);
     try {
       const body = (await operations(PERIOD).expect(200)).body as Operations;
-      expect(body.doctors.find((row) => row.id === anaId)).toMatchObject({ offered: 0, booked: 4, occupancy: null });
+      expect(body.doctors.find((row) => row.id === anaId)).toMatchObject({ offered: 0, booked: 5, occupancy: null });
     } finally {
       await context.db.execute(sql`update users set deactivated_at = null where id = ${anaId}`);
     }
@@ -212,11 +214,12 @@ describe('GET /api/admin/reports/export with operations', () => {
       'Realizados',
       'Faltas',
       'Taxa de faltas',
+      'Aguardando registro',
       'Cancelamentos tardios',
     ]);
-    expect(occupancy.rows.find((row) => row[0] === ANA)).toEqual([ANA, 9, 4, 0.444, 2, 1, 0.333, 1]);
+    expect(occupancy.rows.find((row) => row[0] === ANA)).toEqual([ANA, 9, 5, 0.556, 2, 1, 0.333, 1, 1]);
     expect(workbook.section('Antecedência média por tipo').rows).toEqual([
-      ['Consultas', 5, 26.4],
+      ['Consultas', 6, 26],
       ['Exames', 0, '—'],
     ]);
     expect(satisfaction.rows).toEqual([[ANA, 2, 4, 0, 0, 1, 0, 1, 'Pontualidade, Atenção']]);

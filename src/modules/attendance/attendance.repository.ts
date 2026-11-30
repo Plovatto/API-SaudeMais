@@ -101,6 +101,7 @@ export class AttendanceRepository {
           endsAt: bookings.endsAt,
           rescheduleCount: bookings.rescheduleCount,
           attendanceConfirmedAt: bookings.attendanceConfirmedAt,
+          arrivedAt: bookings.arrivedAt,
           doctor: { fullName: doctorUsers.fullName, specialty: catalogName('specialty', locale) },
           examType: { id: examTypes.id, name: catalogName('exam_type', locale) },
           unit: { name: catalogName('unit', locale), address: units.address },

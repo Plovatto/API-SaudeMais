@@ -70,7 +70,7 @@ documentOperation({
   operationId: 'listDoctorPatientExamResults',
   tag: tags.doctor.name,
   summary: 'Ver os resultados de exame de um paciente',
-  description: `Resultados de exame do paciente \`patientId\`, do exame mais recente para o mais antigo, cada um com a versão atual e as anteriores. Exige que o médico logado tenha com o paciente uma consulta do tipo avaliação de exames (\`exam_review\`) confirmada ou concluída que já começou há no máximo 30 dias; sem esse vínculo, inclusive com um paciente inexistente, a resposta é 403 \`${noExamReview.code}\`, sem revelar se o paciente existe. ${auditNote}`,
+  description: `Resultados de exame do paciente \`patientId\`, do exame mais recente para o mais antigo, cada um com a versão atual e as anteriores. Exige que o médico logado tenha com o paciente uma consulta do tipo avaliação de exames (\`exam_review\`) confirmada ou concluída que já começou, ou cujo atendimento já foi iniciado, há no máximo 30 dias; sem esse vínculo, inclusive com um paciente inexistente, a resposta é 403 \`${noExamReview.code}\`, sem revelar se o paciente existe. ${auditNote}`,
   params: patientParams,
   query: paginationQuery,
   success: { status: 200, description: 'Página de resultados do paciente.', schema: examResultPageSchema },

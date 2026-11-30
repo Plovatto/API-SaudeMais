@@ -1,6 +1,6 @@
 import { and, eq, inArray, min, ne, notInArray, sql, type SQLWrapper } from 'drizzle-orm';
 import { readSnapshot, type Database, type Transaction } from '../../database/pg-client.js';
-import { bookingEvents, bookings, effectiveStatus } from '../../database/schema/bookings.js';
+import { bookingEvents, bookings, effectiveStatus, isAwaitingRecord } from '../../database/schema/bookings.js';
 import { CLINIC_TIME_ZONE, DAY, type DayRange } from '../../lib/time.js';
 import { slotDays } from '../../lib/time-slots.js';
 import { countWhere, startsWithin } from '../bookings/bookings.repository.js';
@@ -29,6 +29,7 @@ function dailyCounts(tx: Transaction, doctorId: string, range: DayRange, now: Da
       total: countWhere(ne(status, 'expired')),
       completed: countWhere(eq(bookings.status, 'completed')),
       noShow: countWhere(eq(bookings.status, 'no_show')),
+      awaitingRecord: countWhere(isAwaitingRecord(now)),
       cancelled: countWhere(eq(bookings.status, 'cancelled')),
       cancelledByPatient: cancelledBy('patient'),
       cancelledByDoctor: cancelledBy('doctor'),

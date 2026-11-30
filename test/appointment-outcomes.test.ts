@@ -7,7 +7,7 @@ import { createDoctor, setupClinic, type Clinic, type Doctor } from './support/d
 import { as, signUp, START } from './support/users.js';
 
 const NOT_RECORDABLE = 'Esta consulta mudou ou já foi registrada. Atualize a página.';
-const NOT_STARTED = 'Esta consulta ainda não começou. Conclua ou registre a falta a partir do horário de início.';
+const NOT_STARTED = 'Esta consulta ainda não começou. Inicie o atendimento ou conclua e registre a falta a partir do horário de início.';
 
 let context: Clinic;
 

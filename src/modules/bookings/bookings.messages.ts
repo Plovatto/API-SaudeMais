@@ -89,8 +89,26 @@ export const notStarted: FieldConflict = {
   code: 'NOT_STARTED',
   field: '_root',
   message: {
-    pt: 'Esta consulta ainda não começou. Conclua ou registre a falta a partir do horário de início.',
-    en: 'This appointment has not started yet. Complete it or record a no-show from the start time.',
+    pt: 'Esta consulta ainda não começou. Inicie o atendimento ou conclua e registre a falta a partir do horário de início.',
+    en: 'This appointment has not started yet. Start the visit, or complete it or record a no-show from the start time.',
+  },
+};
+
+export const arrivalNotOpen: FieldConflict = {
+  code: 'ARRIVAL_NOT_OPEN',
+  field: '_root',
+  message: {
+    pt: 'A chegada só pode ser registrada no dia da consulta, a partir de 1 hora antes do início.',
+    en: 'The arrival can only be recorded on the day of the appointment, from 1 hour before it starts.',
+  },
+};
+
+export const patientArrived: FieldConflict = {
+  code: 'PATIENT_ARRIVED',
+  field: '_root',
+  message: {
+    pt: 'A chegada deste paciente foi registrada. Desfaça a chegada antes de registrar a falta ou, se o atendimento já começou, conclua a consulta.',
+    en: 'This patient’s arrival was recorded. Undo the arrival before recording a no-show or, if the visit has started, complete it.',
   },
 };
 

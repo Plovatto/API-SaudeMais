@@ -144,6 +144,8 @@ describe('GET /api/patient/bookings', () => {
       hasResult: false,
       unit: carlos.unit,
       attendanceConfirmedAt: null,
+      arrivedAt: null,
+      startedAt: null,
       cancellation: null,
       actions: {
         canCancel: true,

@@ -1,4 +1,4 @@
-import { and, eq, type SQL } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
 import { runAfterCommit, type AfterCommit, type Database, type Transaction } from '../../database/pg-client.js';
 import { bookings, type BookingKind } from '../../database/schema/bookings.js';
 import { AppError, conflictError, unprocessable, unprocessableField, type FieldConflict } from '../../lib/app-error.js';
@@ -8,7 +8,15 @@ import { retryOnDeadlock } from '../../lib/pg-errors.js';
 import { unauthenticated } from '../../middleware/auth.js';
 import type { Delivery, NotificationsService } from '../notifications/notifications.service.js';
 import type { BookingActions } from './booking-policy.js';
-import { activeLimit, notStarted, patientIdentityIncomplete, rescheduleConflicts, sameSlot } from './bookings.messages.js';
+import {
+  activeLimit,
+  arrivalNotOpen,
+  notStarted,
+  patientArrived,
+  patientIdentityIncomplete,
+  rescheduleConflicts,
+  sameSlot,
+} from './bookings.messages.js';
 import {
   actionsAt,
   activeFutureCounts,
@@ -16,7 +24,6 @@ import {
   asPatient,
   cancelActiveFuture,
   completeEndedExams,
-  completeStaleAppointments,
   confirmPending,
   expirePending,
   hasActiveFuture,
@@ -25,6 +32,7 @@ import {
   ofAccount,
   recordStarted,
   seenBy,
+  stepVisit,
   type BookingSide,
   type ChangedBooking,
   type Canceller,
@@ -33,6 +41,7 @@ import {
   type Move,
   type PatientState,
   type SeenBooking,
+  type VisitStep,
 } from './bookings.repository.js';
 
 type Placement = Omit<Move, 'startsAt'>;
@@ -51,6 +60,9 @@ const rescheduleBlocks: Partial<Record<NonNullable<BookingActions['rescheduleBlo
 };
 
 const nothingAfterCommit: AfterCommit = () => undefined;
+
+const isConfirmed = async (tx: Transaction, scope: SQL | undefined) =>
+  (await tx.$count(bookings, and(eq(bookings.kind, 'appointment'), eq(bookings.status, 'confirmed'), scope))) > 0;
 
 function onNewStartsAt(error: unknown): unknown {
   if (!(error instanceof AppError) || error.fields?.startsAt === undefined) return error;
@@ -219,7 +231,25 @@ export class BookingsService {
   ): Promise<AfterCommit | undefined> {
     const scope = seenBy(doctorId, 'doctor', seen);
     if ((await recordStarted(tx, scope, outcome, doctorId, now)).length > 0) return nothingAfterCommit;
+    if (outcome === 'no_show' && (await isConfirmed(tx, and(isNotNull(bookings.arrivedAt), scope)))) {
+      throw conflictError(patientArrived);
+    }
     if (await hasActiveFuture(tx, and(eq(bookings.status, 'confirmed'), scope), now)) throw conflictError(notStarted);
+    return undefined;
+  }
+
+  async stepSeen(
+    tx: Transaction,
+    seen: SeenBooking,
+    doctorId: string,
+    step: VisitStep,
+    now: Date,
+  ): Promise<AfterCommit | undefined> {
+    const scope = seenBy(doctorId, 'doctor', seen);
+    if ((await stepVisit(tx, scope, step, doctorId, now)).length > 0) return nothingAfterCommit;
+    if (step === 'arrived' && (await isConfirmed(tx, and(isNull(bookings.arrivedAt), scope)))) {
+      throw conflictError(arrivalNotOpen);
+    }
     return undefined;
   }
 
@@ -235,10 +265,6 @@ export class BookingsService {
 
   completeEndedExams(): Promise<number> {
     return this.updateAsSystem(completeEndedExams);
-  }
-
-  completeStaleAppointments(): Promise<number> {
-    return this.updateAsSystem(completeStaleAppointments);
   }
 
   private async updateAsSystem(update: SystemUpdate, notice?: (booking: ChangedBooking) => Delivery): Promise<number> {
