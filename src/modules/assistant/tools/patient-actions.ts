@@ -127,24 +127,26 @@ export function registerPatientActions(registry: ToolRegistry, services: Service
 
   const proposeCancel: AssistantTool<{ bookingId: string; reason?: string | undefined }> = {
     name: 'propose_cancel_booking',
-    description: 'Propose cancelling an upcoming booking of the patient (id from list_bookings). The user confirms on a card.',
-    args: z.object({ bookingId: z.uuid(), reason: z.string().trim().max(500).optional() }),
+    description:
+      'Propose cancelling an upcoming booking of the patient (id from list_bookings). The reason is only kept for appointments. The user confirms on a card.',
+    args: z.object({ bookingId: z.uuid(), reason: cancelAppointmentSchema.shape.reason }),
     roles: PATIENT,
     modes: HELP,
     run: async ({ bookingId, reason }, { userId, locale }) => {
       const booking = await upcomingBooking(services, userId, bookingId);
       const { canCancel, cancelBlockedReason, lateCancellation } = booking.actions;
       if (!canCancel) return { response: { error: 'not_cancellable', reason: cancelBlockedReason } };
+      const kept = booking.kind === 'appointment' ? reason : undefined;
       return {
         response: { proposed: true, awaitingUserConfirmation: true, lateCancellation },
         pendingAction: proposal(
           'cancel_booking',
-          { bookingId, kind: booking.kind, startsAt: booking.startsAt, ...(reason && { reason }) },
+          { bookingId, kind: booking.kind, startsAt: booking.startsAt, ...(kept && { reason: kept }) },
           booking.kind === 'exam' ? proposalTitles.cancelExam : proposalTitles.cancelAppointment,
           [
             [kindLabels[booking.kind], bookingTitle(booking)],
             [fieldLabels.when, displayOf(booking.startsAt, locale)],
-            [fieldLabels.reason, reason],
+            [fieldLabels.reason, kept],
             [fieldLabels.notice, lateCancellation ? translate(itemTexts.lateCancellation, locale) : null],
           ],
           locale,

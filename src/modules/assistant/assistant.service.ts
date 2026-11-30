@@ -112,7 +112,7 @@ export class AssistantService {
   }
 
   async send(
-    userId: string,
+    { id: userId, ip }: Pick<AssistantUser, 'id' | 'ip'>,
     input: SendAssistantMessageInput,
   ): Promise<{ messages: AssistantMessageView[]; usage: AssistantUsageView }> {
     const provider = this.requireProvider();
@@ -123,7 +123,7 @@ export class AssistantService {
     const now = this.clock.now();
     return this.withConversation(userId, { mode, role }, now, (conversationId) =>
       this.withUsage(userId, mode, now, async (usage) => {
-        const saved = await this.converse(provider, userId, conversationId, input, now);
+        const saved = await this.converse(provider, { userId, ip }, conversationId, input, now);
         return { messages: await this.toViews(saved, now), usage };
       }),
     );
@@ -192,13 +192,13 @@ export class AssistantService {
 
   private async converse(
     provider: AiProvider,
-    userId: string,
+    { userId, ip }: Pick<ToolContext, 'userId' | 'ip'>,
     conversationId: string,
     { mode, role, text, context }: SendAssistantMessageInput,
     now: Date,
   ): Promise<StoredMessage[]> {
     const locale = currentLocale();
-    const toolContext: ToolContext = { userId, role, mode, locale, now };
+    const toolContext: ToolContext = { userId, role, mode, locale, now, ip };
     const instruction = systemInstruction({ mode, role, locale, at: now, ...(context && { context }) });
     const declarations = this.tools.declarationsFor(role, mode);
     const history = replayWindow(await this.repository.recentMessages(conversationId, ASSISTANT_CONTEXT_MESSAGES, false));

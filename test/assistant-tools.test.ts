@@ -34,6 +34,7 @@ const contextOf = (userId: string, role: Role, locale: Locale = 'pt') => ({
   mode: 'help' as const,
   locale,
   now: clinic.clock.now(),
+  ip: null,
 });
 
 async function run(name: string, args: Record<string, unknown>, userId: string, role: Role, locale: Locale = 'pt') {
@@ -241,6 +242,12 @@ describe('patient tools', () => {
     expect(results.cards?.[0]).toMatchObject({ type: 'list', items: [], empty: 'Nenhum resultado disponível.' });
     const documents = await run('list_documents', {}, patientId, 'patient');
     expect(documents.response).toEqual({ total: 0, items: [] });
+
+    const listed = await run('list_bookings', { scope: 'upcoming', kind: 'exam' }, patientId, 'patient');
+    const [exam] = (listed.response as { items: { id: string }[] }).items;
+    const cancel = await run('propose_cancel_booking', { bookingId: exam?.id, reason: 'Viagem' }, patientId, 'patient');
+    expect(cancel.pendingAction?.args).not.toHaveProperty('reason');
+    expect(cancel.pendingAction?.card.fields.map(({ label }) => label)).not.toContain('Motivo');
   });
 
   it('cancels, reschedules and confirms attendance only for the patient own bookings', async () => {
@@ -322,6 +329,7 @@ describe('doctor tools', () => {
     });
     const proposed = await run('propose_appointment_status', { appointmentId: booking.id, status: 'confirm' }, doctor.doctor.id, 'doctor');
     expect(proposed.pendingAction?.card.title).toBe('Confirmar consulta');
+    await expect(execute(proposed, carlos.id, 'doctor')).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(await execute(proposed, doctor.doctor.id, 'doctor')).toMatchObject({ title: 'Consulta confirmada' });
 
     const notices = await run('list_notifications', {}, otherId, 'patient');

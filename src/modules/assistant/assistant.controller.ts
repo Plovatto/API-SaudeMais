@@ -29,7 +29,7 @@ export function createAssistantController(service: AssistantService) {
     send: (async (req, res) => {
       const input = sendAssistantMessageSchema.parse(req.body);
       ensureRole(req, input.role);
-      res.json(await service.send(authOf(req).user.id, input));
+      res.json(await service.send({ id: authOf(req).user.id, ip: actorOf(req).ip }, input));
     }) satisfies RequestHandler,
     confirm: resolve('confirmed'),
     cancel: resolve('cancelled'),
