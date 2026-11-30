@@ -206,6 +206,7 @@ describe('assistant conversation', () => {
     expect(first?.options.systemInstruction).toContain('patient.home');
     expect(first?.options.systemInstruction).toContain('Brazilian Portuguese');
     expect(first?.options.systemInstruction).toContain('never nested lists');
+    expect(first?.options.systemInstruction).toContain('offer them only with suggest_replies');
     expect(first?.options.systemInstruction).toContain('call navigate so the screen shows up as a button');
     expect(second?.messages.map((message) => message.role)).toEqual(['user', 'model', 'user']);
     expect(second?.messages[2]?.parts).toEqual([

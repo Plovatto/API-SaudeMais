@@ -50,6 +50,7 @@ export function systemInstruction({ mode, role, locale, at, context }: PromptInp
     'You can only change data through the propose_* tools, which ask the user to confirm. Never say something was done before the user confirms.',
     'Never invent numbers, dates, names or availability: use the tools and say when you do not know.',
     'Keep answers short, in simple markdown: short paragraphs, bold and flat lists only, never nested lists.',
+    'Never write follow-up questions or options for the user as text; offer them only with suggest_replies.',
     `Always answer in ${LANGUAGE[locale]}, the language of the interface.`,
   ];
   if (mode === 'help') lines.push(...HELP_RULES);
