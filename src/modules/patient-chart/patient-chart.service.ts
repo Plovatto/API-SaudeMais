@@ -5,9 +5,9 @@ import { currentLocale } from '../../lib/locale-context.js';
 import { civilDateIn, CLINIC_TIME_ZONE } from '../../lib/time.js';
 import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { invalidCursor, noCareLink } from './patient-chart.messages.js';
-import type { PatientSummary, TimelinePage, TimelineQuery } from './patient-chart.model.js';
-import type { PatientChartRepository } from './patient-chart.repository.js';
-import { decodeCursor, type TimelineRow } from './patient-chart.keyset.js';
+import { decodeCursor, type ChartRow } from './patient-chart.keyset.js';
+import type { ChartExamPage, EncounterPage, EncountersQuery, ExamsQuery, PatientSummary } from './patient-chart.model.js';
+import type { ChartRead, PatientChartRepository } from './patient-chart.repository.js';
 
 export const forbidden = () => new AppError(403, noCareLink.code, noCareLink.message);
 
@@ -32,15 +32,25 @@ export class PatientChartService {
     return { ...found, patient: { ...patient, age: ageOn(birthDate, civilDateIn(CLINIC_TIME_ZONE, now)) } };
   }
 
-  async timeline(patientId: string, { cursor, limit }: TimelineQuery, actor: Actor): Promise<TimelinePage> {
-    const after = cursor === undefined ? undefined : decodeCursor(cursor);
-    if (cursor !== undefined && !after) throw invalidData({ cursor: invalidCursor });
-    const page = await this.repository.timeline(patientId, actor, this.clock.now(), currentLocale(), after, limit);
+  async encounters(patientId: string, { cursor, limit, filter }: EncountersQuery, actor: Actor): Promise<EncounterPage> {
+    const page = await this.repository.encounters(patientId, actor, this.readOf(cursor, limit), filter);
     if (!page) throw forbidden();
     return { items: await this.translate(page.rows), nextCursor: page.nextCursor };
   }
 
-  private async translate(rows: readonly TimelineRow[]) {
+  async exams(patientId: string, { cursor, limit, status }: ExamsQuery, actor: Actor): Promise<ChartExamPage> {
+    const page = await this.repository.exams(patientId, actor, this.readOf(cursor, limit), status);
+    if (!page) throw forbidden();
+    return { items: await this.translate(page.rows), nextCursor: page.nextCursor };
+  }
+
+  private readOf(cursor: string | undefined, limit: number): ChartRead {
+    const after = cursor === undefined ? undefined : decodeCursor(cursor);
+    if (cursor !== undefined && !after) throw invalidData({ cursor: invalidCursor });
+    return { now: this.clock.now(), locale: currentLocale(), after, limit };
+  }
+
+  private async translate<E>(rows: readonly ChartRow<E>[]): Promise<E[]> {
     const translated = await this.freeText.translate(rows.flatMap((row) => row.texts?.sources ?? []));
     let offset = 0;
     return rows.map(({ entry, texts }) => {
