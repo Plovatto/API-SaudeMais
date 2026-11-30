@@ -15,11 +15,12 @@ interface ClinicalListsModuleDeps {
 }
 
 export function createClinicalListsModule({ db, clock, requireAuth, freeText }: ClinicalListsModuleDeps) {
+  const service = new ClinicalListsService(db, freeText, clock);
   const router = createClinicalListsRouter({
-    controller: createClinicalListsController(new ClinicalListsService(db, freeText, clock)),
+    controller: createClinicalListsController(service),
     requireAuth,
     requirePatient: createRequireRole('patient'),
     requireDoctor: createRequireRole('doctor'),
   });
-  return { router };
+  return { router, service };
 }

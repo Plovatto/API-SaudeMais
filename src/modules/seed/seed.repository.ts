@@ -1,5 +1,5 @@
-import { and, count, eq, isNull, ne, notInArray } from 'drizzle-orm';
-import type { Database } from '../../database/pg-client.js';
+import { and, count, eq, inArray, isNull, ne, notInArray } from 'drizzle-orm';
+import type { Database, Transaction } from '../../database/pg-client.js';
 import { bookingEvents, bookings } from '../../database/schema/bookings.js';
 import { examTypes, specialties, unitExamOffers, unitHours, units } from '../../database/schema/catalog.js';
 import type { TranslatableEntity, TranslatableField } from '../../database/schema/content-translations.js';
@@ -7,6 +7,7 @@ import { doctorProfiles, doctorSpecialties } from '../../database/schema/doctor-
 import { doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { integrationClients } from '../../database/schema/integration-clients.js';
 import { emailPreferences } from '../../database/schema/email-preferences.js';
+import { icdCodes } from '../../database/schema/icd-codes.js';
 import { sessions } from '../../database/schema/sessions.js';
 import { userRoles, users, type Role } from '../../database/schema/users.js';
 import type { Locale } from '../../lib/locale.js';
@@ -15,10 +16,11 @@ import type { HealthMetricsInput } from '../appointments/appointments.model.js';
 import { saveTranslations } from '../content-translations/content-translations.repository.js';
 import { insertMetrics } from '../appointments/appointments.repository.js';
 import type { FieldTexts, SourceTexts } from '../content-translations/content-translations.texts.js';
-import { insertSpecialties } from '../doctors/doctor-specialties.js';
+import { insertSpecialties, type DoctorSpecialtyInput } from '../doctors/doctor-specialties.js';
 import { freeLanes, lanesInUse } from '../exam-bookings/exam-bookings.repository.js';
+import { ICD10_SYSTEM, ICD10_VERSION } from '../icd-codes/icd-codes.catalog.js';
 import type { PatientIdentity } from '../users/user.repository.js';
-import type { ExamTypeSeed, SampleResultSeed, SpecialtySeed, UnitSeed } from './seed.data.js';
+import { SPECIALTIES, type ExamTypeSeed, type SampleResultSeed, type SpecialtySeed, type UnitSeed } from './seed.data.js';
 
 interface SpecialtyRef {
   id: string;
@@ -34,6 +36,7 @@ interface UnitRef {
 interface DoctorProfileSeed {
   userId: string;
   specialty: SpecialtyRef;
+  specialties: DoctorSpecialtyInput[];
   unitId: string;
   registryNumber: string;
   registryUf: string;
@@ -64,6 +67,24 @@ export interface SampleBooking {
   results: readonly SampleResultSeed[];
 }
 
+async function insertSampleBooking(tx: Transaction, { booking, exam, events, metrics }: SampleBooking) {
+  const { startsAt, endsAt } = booking;
+  const offer = exam && { unitId: booking.unitId, examTypeId: exam.examTypeId };
+  const [lane] = offer
+    ? freeLanes(exam.capacity, await lanesInUse(tx, offer, { from: startsAt, to: endsAt }), startsAt, endsAt)
+    : [];
+  if (offer && lane === undefined) return undefined;
+  const [inserted] = await tx
+    .insert(bookings)
+    .values({ ...booking, ...offer, lane })
+    .onConflictDoNothing()
+    .returning({ id: bookings.id });
+  if (!inserted) return undefined;
+  await tx.insert(bookingEvents).values(events.map((event) => ({ ...event, bookingId: inserted.id })));
+  if (metrics) await insertMetrics(tx, inserted.id, metrics, endsAt);
+  return inserted.id;
+}
+
 export class SeedRepository {
   constructor(private readonly db: Database) {}
 
@@ -83,6 +104,11 @@ export class SeedRepository {
     const { name, sourceLocale, ...ref } = row;
     await this.ensureEnglish('specialty', row.id, sourceLocale, { name }, en);
     return ref;
+  }
+
+  specialtyNamed(name: string): Promise<SpecialtyRef | undefined> {
+    const seed = SPECIALTIES.find((specialty) => specialty.name === name);
+    return seed ? this.ensureSpecialty(seed) : Promise.resolve(undefined);
   }
 
   async ensureUnit({ hours, en, ...seed }: UnitSeed): Promise<UnitRef | undefined> {
@@ -243,20 +269,29 @@ export class SeedRepository {
         id: integrationClients.id,
         revokedAt: integrationClients.revokedAt,
         createdBy: integrationClients.createdBy,
+        scope: integrationClients.scope,
       })
       .from(integrationClients)
       .where(eq(integrationClients.name, name));
     return row;
   }
 
-  grantDoctorProfile({ userId, specialty, unitId, registryNumber, registryUf, now }: DoctorProfileSeed): Promise<void> {
+  grantDoctorProfile({
+    userId,
+    specialty,
+    specialties,
+    unitId,
+    registryNumber,
+    registryUf,
+    now,
+  }: DoctorProfileSeed): Promise<void> {
     return this.db.transaction(async (tx) => {
       const created = await tx
         .insert(doctorProfiles)
         .values({ userId, specialtyId: specialty.id, council: specialty.council, unitId, registryNumber, registryUf })
         .onConflictDoNothing({ target: doctorProfiles.userId })
         .returning({ userId: doctorProfiles.userId });
-      if (created.length > 0) await insertSpecialties(tx, userId, specialty.council, [{ specialtyId: specialty.id, rqe: null }]);
+      if (created.length > 0) await insertSpecialties(tx, userId, specialty.council, specialties);
       await tx.insert(userRoles).values({ userId, role: 'doctor', grantedAt: now }).onConflictDoNothing();
     });
   }
@@ -296,24 +331,39 @@ export class SeedRepository {
   createBookings(sampleBookings: SampleBooking[]): Promise<string[]> {
     return this.db.transaction(async (tx) => {
       const examCodes: string[] = [];
-      for (const { booking, exam, events, metrics } of sampleBookings) {
-        const { startsAt, endsAt } = booking;
-        const offer = exam && { unitId: booking.unitId, examTypeId: exam.examTypeId };
-        const [lane] = offer
-          ? freeLanes(exam.capacity, await lanesInUse(tx, offer, { from: startsAt, to: endsAt }), startsAt, endsAt)
-          : [];
-        if (offer && lane === undefined) continue;
-        const [inserted] = await tx
-          .insert(bookings)
-          .values({ ...booking, ...offer, lane })
-          .onConflictDoNothing()
-          .returning({ id: bookings.id });
-        if (!inserted) continue;
-        if (booking.publicCode) examCodes.push(booking.publicCode);
-        await tx.insert(bookingEvents).values(events.map((event) => ({ ...event, bookingId: inserted.id })));
-        if (metrics) await insertMetrics(tx, inserted.id, metrics, endsAt);
+      for (const sample of sampleBookings) {
+        const id = await insertSampleBooking(tx, sample);
+        if (id && sample.booking.publicCode) examCodes.push(sample.booking.publicCode);
       }
       return examCodes;
     });
+  }
+
+  createBooking(sample: SampleBooking): Promise<string | undefined> {
+    return this.db.transaction((tx) => insertSampleBooking(tx, sample));
+  }
+
+  async appointmentAt(patientId: string, doctorId: string, startsAt: Date): Promise<string | undefined> {
+    const [row] = await this.db
+      .select({ id: bookings.id })
+      .from(bookings)
+      .where(
+        and(
+          eq(bookings.kind, 'appointment'),
+          eq(bookings.patientId, patientId),
+          eq(bookings.doctorId, doctorId),
+          eq(bookings.startsAt, startsAt),
+        ),
+      );
+    return row?.id;
+  }
+
+  async icdCodeIds(codes: readonly string[]): Promise<Map<string, string>> {
+    if (codes.length === 0) return new Map();
+    const rows = await this.db
+      .select({ id: icdCodes.id, code: icdCodes.code })
+      .from(icdCodes)
+      .where(and(eq(icdCodes.codeSystem, ICD10_SYSTEM), eq(icdCodes.version, ICD10_VERSION), inArray(icdCodes.code, [...codes])));
+    return new Map(rows.map(({ code, id }) => [code, id]));
   }
 }

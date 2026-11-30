@@ -204,7 +204,10 @@ describe('sample metrics', () => {
     const { metrics } = (await request(clinic.app).get('/api/patient/home').set(as(token)).expect(200)).body as {
       metrics: { bloodPressure: unknown; weight: unknown };
     };
-    const total = await clinic.db.execute<{ total: number }>(sql`select count(*)::int as total from health_metrics`);
+    const total = await clinic.db.execute<{ total: number }>(sql`
+      select count(*)::int as total from health_metrics m join bookings b on b.id = m.booking_id
+      join users u on u.id = b.patient_id where u.email = ${EXAMPLE_PATIENT.email}
+    `);
 
     expect(metrics).toMatchObject({ bloodPressure: { systolic: 118, diastolic: 76 }, weight: { kg: 72.4 } });
     expect(total.rows[0]?.total).toBe(1);

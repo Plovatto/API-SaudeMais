@@ -108,14 +108,6 @@ export function createModules(deps: ModulesDeps) {
     requireAuth: users.requireAuth,
     notifications: notifications.service,
   });
-  const seed = createSeedModule({
-    db: deps.db,
-    users: users.service,
-    schedules: doctorSchedule.service,
-    clock: deps.clock,
-    lab: labIntegration.service,
-    sessions,
-  });
   const doctors = createDoctorsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const visitRecords = createVisitRecordsModule({
     db: deps.db,
@@ -241,6 +233,18 @@ export function createModules(deps: ModulesDeps) {
     clock: deps.clock,
     requireAuth: users.requireAuth,
     freeText,
+  });
+  const seed = createSeedModule({
+    db: deps.db,
+    users: users.service,
+    schedules: doctorSchedule.service,
+    clock: deps.clock,
+    lab: labIntegration.service,
+    sessions,
+    appointments: appointments.service,
+    clinicalLists: clinicalLists.service,
+    documents: clinicalDocuments.service,
+    signing: documentSigning.service,
   });
   const maintenance = createMaintenance({
     db: deps.db,

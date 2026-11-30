@@ -1,10 +1,22 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { activeFutureCounts, activeLimits } from '@/modules/bookings/bookings.repository.js';
+import { ensureIcdCatalog } from '@/modules/icd-codes/icd-codes.catalog.js';
+import { DEMO_CHARTS, EXAMPLE_PATIENT_DOCUMENTS } from '@/modules/seed/seed.clinical-data.js';
 import { EXAMPLE_DOCTOR, EXAMPLE_DOCTOR_PROFILE, EXAMPLE_PATIENT, SAMPLE_BOOKINGS } from '@/modules/seed/seed.data.js';
 import { seedTarget } from '@/modules/seed/seed-guard.js';
+import { DemoCertificateAuthority, ed25519PrivateKey, newDemoCa } from '@/sign-simulator/provider.js';
+import { MINUTE } from '@/lib/time.js';
 import { as, buildUsersApp, HOUR, login } from './support/users.js';
+
+const demoIcdCodes = [...new Set(DEMO_CHARTS.flatMap(({ problems }) => (problems ?? []).map(({ icd }) => icd)))];
+
+const loadDemoIcdCodes = (db: Awaited<ReturnType<typeof buildUsersApp>>['db']) =>
+  ensureIcdCatalog(
+    db,
+    demoIcdCodes.map((code) => ({ code, name: `Código ${code}` })),
+  );
 
 const tables = [
   'users',
@@ -114,6 +126,7 @@ describe('sample data', () => {
     await context.db.execute(
       sql`insert into units (name, address, phone) values ('Unidade Central', 'Rua das Flores, 10', '+5511999990000')`,
     );
+    await loadDemoIcdCodes(context.db);
 
     await expect(context.modules.seed.service.seed()).resolves.toEqual([]);
 
@@ -225,6 +238,7 @@ describe('example accounts', () => {
       (total, seed) => total + (seed.kind === 'exam' ? (seed.results?.length ?? 0) : 0),
       0,
     );
+    const documents = EXAMPLE_PATIENT_DOCUMENTS.flatMap((visit) => visit.documents).length;
 
     expect(await bookingsOf(context.db, EXAMPLE_PATIENT.email)).toEqual([
       'appointment:completed',
@@ -235,7 +249,7 @@ describe('example accounts', () => {
       'exam:completed',
       'exam:confirmed',
     ]);
-    expect(unread.body).toEqual({ count: results });
+    expect(unread.body).toEqual({ count: results + documents });
     const active = await activeFutureCounts(context.db, user.id, context.clock.now());
     const limits = await activeLimits(context.db);
     expect(active.appointment + active.exam).toBeLessThan(limits.maxActiveBookings);
@@ -312,6 +326,170 @@ describe('example accounts', () => {
     await context.modules.seed.service.seed();
 
     expect(await blockedDates()).toEqual(dates);
+  });
+});
+
+describe('phase 20 demo clinic', () => {
+  const ca = newDemoCa();
+  const caKey = ed25519PrivateKey(ca.privateKey);
+  if (!caKey) throw new Error('Invalid demo CA');
+  const authority = new DemoCertificateAuthority(caKey);
+
+  async function demo(signed = true, laterBy = 0) {
+    const context = await buildUsersApp(signed ? { signatureCaKeys: [ca.publicKey] } : {});
+    await loadDemoIcdCodes(context.db);
+    context.clock.advance(laterBy);
+    const warnings = await context.modules.seed.service.seed(signed ? { authority } : {});
+    return { ...context, warnings };
+  }
+
+  type Demo = Awaited<ReturnType<typeof demo>>;
+
+  const rows = async <T extends Record<string, unknown>>({ db }: Demo, query: SQL) => (await db.execute<T>(query)).rows;
+
+  const totals = (context: Demo) =>
+    rows<Record<string, number>>(
+      context,
+      sql`select
+        (select count(*)::int from bookings) as bookings,
+        (select count(*)::int from clinical_notes) as notes,
+        (select count(*)::int from clinical_documents) as documents,
+        (select count(*)::int from allergies) as allergies,
+        (select count(*)::int from problems) as problems,
+        (select count(*)::int from medications) as medications`,
+    );
+
+  it('gives the example doctor two specialties with their RQE', async () => {
+    const context = await demo();
+
+    const specialties = await rows<{ name: string; rqe: string | null }>(
+      context,
+      sql`select s.name, ds.rqe from doctor_specialties ds join specialties s on s.id = ds.specialty_id
+        join users u on u.id = ds.doctor_id where u.email = ${EXAMPLE_DOCTOR.email} order by ds.position`,
+    );
+
+    expect(specialties).toEqual([
+      { name: 'Clínica Geral', rqe: '41250' },
+      { name: 'Cardiologia', rqe: '41251' },
+    ]);
+  });
+
+  it('fills the agenda of the day with every visit state and a visit awaiting its record', async () => {
+    const context = await demo();
+
+    const agenda = await rows<{ patient: string; status: string; arrived: boolean; started: boolean; day: string }>(
+      context,
+      sql`select p.full_name as patient, b.status, b.arrived_at is not null as arrived, b.started_at is not null as started,
+          to_char(b.starts_at at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') as day
+        from bookings b join users p on p.id = b.patient_id join users d on d.id = b.doctor_id
+        where d.email = ${EXAMPLE_DOCTOR.email} and b.starts_at >= ${new Date('2026-11-19T03:00:00Z')}
+          and b.starts_at < ${new Date('2026-11-21T03:00:00Z')}
+        order by b.starts_at`,
+    );
+
+    expect(agenda).toEqual([
+      { patient: 'Helena Duarte', status: 'confirmed', arrived: false, started: false, day: '2026-11-19' },
+      { patient: 'Paulo Silva', status: 'completed', arrived: false, started: false, day: '2026-11-20' },
+      { patient: 'Ana Maria Silva', status: 'confirmed', arrived: false, started: false, day: '2026-11-20' },
+      { patient: 'Andreia Soares', status: 'confirmed', arrived: true, started: true, day: '2026-11-20' },
+      { patient: 'Lucas Oliveira', status: 'confirmed', arrived: true, started: false, day: '2026-11-20' },
+      { patient: 'Beatriz Neves', status: 'confirmed', arrived: false, started: false, day: '2026-11-20' },
+    ]);
+    expect(context.warnings).toEqual([]);
+  });
+
+  it('moves a visit of the day to a free slot when the example patient already holds it', async () => {
+    const context = await demo(true, 70 * MINUTE);
+
+    const paulo = await rows<{ starts: string; status: string }>(
+      context,
+      sql`select to_char(b.starts_at at time zone 'America/Sao_Paulo', 'HH24:MI') as starts, b.status
+        from bookings b join users p on p.id = b.patient_id
+        where p.email = 'paulo.silva@saudemais.test' and b.starts_at >= ${new Date('2026-11-20T03:00:00Z')}`,
+    );
+
+    expect(paulo).toEqual([{ starts: '07:30', status: 'completed' }]);
+    expect(context.warnings).toEqual([]);
+  });
+
+  it('records clinical notes, lists and documents through the clinical services', async () => {
+    const context = await demo();
+
+    const [total] = await totals(context);
+    const allergies = await rows<{ substance: string; severity: string; source: string; confirmed: boolean }>(
+      context,
+      sql`select substance::text, severity, source, confirmed_at is not null as confirmed from allergies order by substance`,
+    );
+    const statements = await rows<{ email: string; source: string }>(
+      context,
+      sql`select u.email, s.source from allergy_statements s join users u on u.id = s.patient_id order by u.email`,
+    );
+    const problems = await rows<{ code: string; status: string; verification: string }>(
+      context,
+      sql`select i.code, p.clinical_status as status, p.verification from problems p join icd_codes i on i.id = p.icd_code_id
+        join users u on u.id = p.patient_id where u.email = ${EXAMPLE_PATIENT.email} order by i.code`,
+    );
+    const medications = await rows<{ name: string; status: string; source: string }>(
+      context,
+      sql`select m.name, m.status, m.source from medications m join users u on u.id = m.patient_id
+        where u.email = ${EXAMPLE_PATIENT.email} order by m.name`,
+    );
+    const documents = await rows<{ kind: string; type: string | null; signed: boolean | null }>(
+      context,
+      sql`select d.kind, d.payload->>'type' as type,
+          case when s.document_id is null then null else s.signature is not null end as signed
+        from clinical_documents d left join document_signatures s on s.document_id = d.id
+        order by d.kind, d.payload->>'type', signed`,
+    );
+
+    expect(total).toMatchObject({ notes: 4 });
+    expect(allergies).toContainEqual({ substance: 'Dipirona', severity: 'severe', source: 'doctor', confirmed: true });
+    expect(allergies).toContainEqual({ substance: 'Camarão', severity: 'moderate', source: 'patient', confirmed: false });
+    expect(statements).toEqual([
+      { email: 'andreia.soares@saudemais.test', source: 'patient' },
+      { email: 'marcos.pereira@saudemais.test', source: 'doctor' },
+    ]);
+    expect(problems).toEqual([
+      { code: 'J30.4', status: 'active', verification: 'confirmed' },
+      { code: 'K21.9', status: 'active', verification: 'hypothesis' },
+      { code: 'N39.0', status: 'resolved', verification: 'confirmed' },
+    ]);
+    expect(medications).toEqual([
+      { name: 'Loratadina', status: 'in_use', source: 'doctor' },
+      { name: 'Nitrofurantoína', status: 'stopped', source: 'doctor' },
+      { name: 'Omeprazol', status: 'in_use', source: 'patient' },
+    ]);
+    expect(documents).toEqual([
+      { kind: 'attendance_declaration', type: null, signed: null },
+      { kind: 'certificate', type: null, signed: true },
+      { kind: 'certificate', type: null, signed: true },
+      { kind: 'prescription', type: 'antimicrobial', signed: true },
+      { kind: 'prescription', type: 'simple', signed: false },
+      { kind: 'prescription', type: 'simple', signed: true },
+      { kind: 'prescription', type: 'special_control', signed: false },
+    ]);
+  });
+
+  it('adds nothing on a second run', async () => {
+    const context = await demo();
+    const first = await totals(context);
+
+    context.clock.advance(24 * HOUR);
+    await context.modules.seed.service.seed({ authority });
+
+    expect(await totals(context)).toEqual(first);
+  });
+
+  it('leaves the documents waiting for the signature simulator when no demo CA is set', async () => {
+    const context = await demo(false);
+
+    const signatures = await rows<{ pending: number; signed: number }>(
+      context,
+      sql`select count(*) filter (where signature is null)::int as pending, count(signature)::int as signed from document_signatures`,
+    );
+
+    expect(signatures).toEqual([{ pending: 6, signed: 0 }]);
+    expect(context.warnings).toEqual([]);
   });
 });
 

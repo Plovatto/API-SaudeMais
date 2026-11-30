@@ -11,7 +11,7 @@ import { uuidParam } from '../../lib/params.js';
 import { searchText } from '../../lib/search.js';
 import { readerName } from '../catalog/catalog.model.js';
 import { doctorSpecialtySchema } from '../doctors/doctors.model.js';
-import { email, maskedCpf, optionalPhone, personName, phoneChange, publicUserSchema } from '../users/user.model.js';
+import { cpf, email, maskedCpf, optionalPhone, personName, phoneChange, publicUserSchema } from '../users/user.model.js';
 
 const ufs = [
   'AC',
@@ -180,10 +180,18 @@ export const createUserSchema = registry.register(
 export const updateUserSchema = registry.register(
   'UpdateUserRequest',
   z
-    .strictObject({ fullName: personName.optional(), phone: phoneChange })
-    .refine((data) => data.fullName !== undefined || data.phone !== undefined, {
+    .strictObject({
+      fullName: personName.optional(),
+      phone: phoneChange,
+      cpf: cpf.optional().openapi({
+        description:
+          'Correção do CPF da pessoa, com ou sem pontuação; precisa ser válido e não pertencer a outra conta. A auditoria guarda só os valores antigo e novo mascarados.',
+        example: '529.982.247-25',
+      }),
+    })
+    .refine((data) => data.fullName !== undefined || data.phone !== undefined || data.cpf !== undefined, {
       path: ['_root'],
-      ...localized({ pt: 'Envie o nome ou o telefone.', en: 'Send the name or the phone.' }),
+      ...localized({ pt: 'Envie o nome, o telefone ou o CPF.', en: 'Send the name, the phone or the CPF.' }),
     }),
 );
 
