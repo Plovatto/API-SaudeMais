@@ -252,6 +252,7 @@ export function createModules(deps: ModulesDeps) {
     db: deps.db,
     clock: deps.clock,
     requireAuth: users.requireAuth,
+    reports: adminReports.service,
     ...(deps.assistant && { config: deps.assistant }),
     help: {
       notifications: notifications.service,
