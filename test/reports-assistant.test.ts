@@ -65,6 +65,11 @@ const modelInsights = (metrics: string[]) =>
   );
 
 const VALID = ['appointments_total', 'exams_total', 'new_accounts'];
+const DRILL_DOWNS: Record<string, string> = {
+  appointments_total: 'Consultas por especialidade',
+  exams_total: 'Exames por tipo de exame',
+  new_accounts: 'Contas novas por dia',
+};
 
 const adminId = async () => {
   const [row] = await db.select({ id: users.id }).from(users).where(eq(users.email, `admin.relatorios.${accounts}@email.com`));
@@ -114,10 +119,10 @@ describe('reports summary', () => {
         title: `Título ${metric}`,
         body: `Veja agora: ${metric} ficou estável.`,
         tone: expect.stringMatching(/^(positive|negative|neutral)$/) as unknown,
-        prompt: `Detalhar ${metric}`,
+        prompt: DRILL_DOWNS[metric],
       })),
     );
-    expect(message).toMatchObject({ author: 'model', text: '' });
+    expect(message).toMatchObject({ author: 'model', text: 'O que mudou de 01/11/2026 a 20/11/2026 em relação ao período anterior:' });
 
     const [request] = provider.requests;
     expect(request?.options.tools).toEqual([]);
@@ -169,7 +174,7 @@ describe('reports summary', () => {
       tone: 'neutral',
       title: 'Consultas',
       text: 'Consultas: 0, sem mudança relevante contra 0 no período anterior.',
-      prompt: 'Por que consultas mudou?',
+      prompt: 'Consultas por especialidade',
     });
 
     const unknownMetric = insightsOf((await summarize().expect(200)).body);

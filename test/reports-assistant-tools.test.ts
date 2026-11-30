@@ -278,6 +278,12 @@ describe('rank', () => {
       error: 'unsupported_breakdown',
     });
   });
+
+  it('offers the supported cuts of the metric as replies when a breakdown is unsupported', async () => {
+    const outcome = await call('rank', { metric: 'no_show_rate', by: 'specialty', ...thisWeek });
+    expect(outcome.response).toMatchObject({ error: 'unsupported_breakdown', supported: ['unit', 'doctor'] });
+    expect(outcome.suggestions).toEqual(['Taxa de faltas por unidade', 'Taxa de faltas por médico']);
+  });
 });
 
 describe('peak_demand and overview', () => {

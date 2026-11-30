@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { drillDowns } from '@/modules/assistant/reports/reports.cards.js';
 import {
   fallbackInsights,
   parseInsights,
@@ -62,13 +63,13 @@ describe('reports summary movers', () => {
         tone: 'positive',
         title: 'New accounts',
         text: 'New accounts: 3 (+3) against 0 in the previous period.',
-        prompt: 'Why did new accounts change?',
+        prompt: 'New accounts by day',
       },
       {
         tone: 'negative',
         title: 'Cancellation rate',
         text: 'Cancellation rate: 20% (+10 p.p.) against 10% in the previous period.',
-        prompt: 'Why did cancellation rate change?',
+        prompt: 'Cancellation rate by doctor',
       },
     ]);
   });
@@ -78,16 +79,16 @@ describe('reports summary movers', () => {
     const item = (metric: string) => ({ metric, title: 'T', text: 'Texto', prompt: 'P?' });
     const answer = (metrics: string[]) => JSON.stringify({ items: metrics.map(item) });
 
-    expect(parseInsights(answer(['new_accounts', 'cancellation_rate', 'appointments_total']), facts)).toEqual([
-      { tone: 'positive', title: 'T', text: 'Texto', prompt: 'P?' },
-      { tone: 'negative', title: 'T', text: 'Texto', prompt: 'P?' },
-      { tone: 'positive', title: 'T', text: 'Texto', prompt: 'P?' },
+    expect(parseInsights(answer(['new_accounts', 'cancellation_rate', 'appointments_total']), facts, 'pt')).toEqual([
+      { tone: 'positive', title: 'T', text: 'Texto', prompt: 'Contas novas por dia' },
+      { tone: 'negative', title: 'T', text: 'Texto', prompt: 'Taxa de cancelamento por médico' },
+      { tone: 'positive', title: 'T', text: 'Texto', prompt: 'Consultas por especialidade' },
     ]);
-    expect(parseInsights(answer(['new_accounts', 'new_accounts', 'appointments_total']), facts)).toBeNull();
-    expect(parseInsights(answer(['new_accounts', 'reschedules', 'appointments_total']), facts)).toBeNull();
-    expect(parseInsights(answer(['new_accounts']), facts)).toBeNull();
-    expect(parseInsights('{"items": [', facts)).toBeNull();
-    expect(parseInsights('sem json', facts)).toBeNull();
+    expect(parseInsights(answer(['new_accounts', 'new_accounts', 'appointments_total']), facts, 'pt')).toBeNull();
+    expect(parseInsights(answer(['new_accounts', 'reschedules', 'appointments_total']), facts, 'pt')).toBeNull();
+    expect(parseInsights(answer(['new_accounts']), facts, 'pt')).toBeNull();
+    expect(parseInsights('{"items": [', facts, 'pt')).toBeNull();
+    expect(parseInsights('sem json', facts, 'pt')).toBeNull();
   });
 });
 
@@ -109,5 +110,14 @@ describe('summary cache', () => {
     expect(cache.get('key-0')).toBeUndefined();
     expect(cache.get('fresh')).toBeUndefined();
     expect(cache.get('tomorrow')).toEqual(card('tomorrow'));
+  });
+});
+
+describe('insight drill-downs', () => {
+  it('builds every follow-up from a supported breakdown or comparison of the metric', () => {
+    expect(drillDowns('no_show_rate', 'pt')).toEqual(['Taxa de faltas por unidade', 'Taxa de faltas por médico']);
+    expect(drillDowns('new_accounts', 'en')).toEqual(['New accounts by day', 'New accounts by week']);
+    expect(drillDowns('median_lead_time', 'pt')).toEqual(['Compare antecedência mediana com o mesmo período do ano passado']);
+    expect(drillDowns('appointments_total', 'pt', 'specialty')).toEqual(['Consultas por unidade', 'Consultas por médico']);
   });
 });

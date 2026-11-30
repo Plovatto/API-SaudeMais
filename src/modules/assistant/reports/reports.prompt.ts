@@ -19,8 +19,9 @@ export function reportsGuide({ at, period }: ReportsGuideInput): string[] {
     period
       ? `When the user does not name a period, use the one open on the report page: ${period.from} to ${period.to}.`
       : 'When the user does not name a period, use the last 30 days up to today.',
-    `Metric keys: ${metricKeys.join(', ')}. If a tool answers unsupported_breakdown, offer one of the supported dimensions it lists.`,
+    `Metric keys: ${metricKeys.join(', ')}.`,
+    'If a tool answers unsupported_breakdown, say in one short sentence that this cut is not available in the reports yet. When one of the supported dimensions it lists answers the question closely (such as doctor or unit instead of specialty), call the tool again with it and answer with that.',
     'Talk only about aggregated numbers and doctor, unit, specialty and exam type names; never about individual patients.',
-    'End every answer by calling suggest_replies with up to 3 short drill-down follow-ups (for example a breakdown by doctor or unit, or another comparison).',
+    'End every answer by calling suggest_replies with up to 3 short drill-down follow-ups the tools can answer (a supported breakdown of a metric key or another comparison); never suggest questions about data the tools do not have, such as acquisition channels or individual patients.',
   ];
 }
