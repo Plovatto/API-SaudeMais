@@ -237,3 +237,33 @@ export type AssistantButton = z.infer<typeof assistantButtonSchema>;
 export type AssistantCard = z.infer<typeof assistantCardSchema>;
 export type AssistantConfirmCard = z.infer<typeof assistantConfirmCardSchema>;
 export type AssistantResultCard = z.infer<typeof assistantResultCardSchema>;
+
+const keyOf = (value: unknown) => JSON.stringify(value);
+
+export function mergeCards(cards: readonly AssistantCard[]): AssistantCard[] {
+  const seen = new Set<string>();
+  const merged: AssistantCard[] = [];
+  let group: Extract<AssistantCard, { type: 'buttons' }> | null = null;
+  const actions = new Set<string>();
+  for (const card of cards) {
+    if (card.type === 'buttons') {
+      const fresh = card.buttons.filter((button) => {
+        const key = keyOf(button.action);
+        if (actions.has(key)) return false;
+        actions.add(key);
+        return true;
+      });
+      if (group) group.buttons.push(...fresh);
+      else if (fresh.length > 0) {
+        group = { type: 'buttons', buttons: [...fresh] };
+        merged.push(group);
+      }
+      continue;
+    }
+    const key = keyOf(card);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(card);
+  }
+  return merged;
+}

@@ -9,8 +9,8 @@ import { KeyedLock } from '../../lib/keyed-lock.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import { translate, type Message } from '../../lib/messages.js';
 import { CLINIC_TIME_ZONE, civilDateIn } from '../../lib/time.js';
-import type { AssistantCard, AssistantResultCard } from './assistant.cards.js';
-import { replayWindow, stripUrls, toAiMessages } from './assistant.history.js';
+import { mergeCards, type AssistantCard, type AssistantResultCard } from './assistant.cards.js';
+import { flattenLists, replayWindow, stripUrls, toAiMessages } from './assistant.history.js';
 import { actionNotFound, actionTexts, assistantErrors, emptyReply } from './assistant.messages.js';
 import {
   ASSISTANT_CONSENT_VERSION,
@@ -239,7 +239,7 @@ export class AssistantService {
       turn = await this.generate(provider, conversation, instruction, declarations);
     }
 
-    const stripped = stripUrls(turn.text).slice(0, MAX_ASSISTANT_TEXT);
+    const stripped = flattenLists(stripUrls(turn.text)).slice(0, MAX_ASSISTANT_TEXT);
     const reply = stripped || (cards.length === 0 && actions.length === 0 ? translate(emptyReply) : '');
     const saved = await this.repository.saveTurn(
       conversationId,
@@ -254,7 +254,7 @@ export class AssistantService {
           hidden: false,
           suggestions: [...new Set(suggestions.map(stripUrls).filter(Boolean))],
           cards: [
-            ...cards,
+            ...mergeCards(cards),
             ...actions.map(({ card }, index) => ({
               type: 'confirm' as const,
               actionId: actionIds[index] ?? '',

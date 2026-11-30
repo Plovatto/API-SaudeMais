@@ -27,6 +27,12 @@ export function stripUrls(text: string): string {
     .trim();
 }
 
+const NESTED_LIST_ITEM = /^[ \t]+(?:[-*+]|\d+[.)])[ \t]+/gm;
+
+export function flattenLists(text: string): string {
+  return text.replace(NESTED_LIST_ITEM, '- ');
+}
+
 export function replayWindow<T extends ReplayedMessage>(chronological: T[]): T[] {
   const start = chronological.findIndex((message) => message.author === 'user' && !message.hidden);
   return start < 0 ? [] : chronological.slice(start);
