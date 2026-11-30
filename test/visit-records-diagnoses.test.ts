@@ -25,7 +25,7 @@ beforeAll(async () => {
   diabetes = await valueOf<string>(context.db, sql`select id as value from icd_codes where code = 'E11.9'`);
 }, 60_000);
 
-const completed = (body: Record<string, unknown> = {}) => helpers.completed(party, body);
+const completed = (body: Record<string, unknown> = {}, status?: number) => helpers.completed(party, body, status);
 
 const history = (id: string) =>
   request(context.app).get(`/api/appointments/${id}/record/history`).set(as(party.doctor));
@@ -110,6 +110,33 @@ describe('ICD-10 codes of the assessment', () => {
     expect((await send([1, 2, 3, 4].map(() => ({ icdCodeId: UNKNOWN_ID, verification: 'confirmed' })))).status).toBe(400);
     expect((await send([{ icdCodeId: hypertension, verification: 'maybe' }])).status).toBe(400);
     expect(await countOf('clinical_note_versions', visit.id)).toBe(1);
+  });
+
+  it('adds only new codes of an edit to the problem list', async () => {
+    const visit = await completed({
+      record: { note: { assessment: 'Hipertensão', diagnoses: [{ icdCodeId: hypertension, verification: 'confirmed', addToProblems: false }] } },
+    });
+
+    const edited = await editNote(party.doctor, visit.id, {
+      diagnoses: [
+        { icdCodeId: hypertension, verification: 'hypothesis' },
+        { icdCodeId: diabetes, verification: 'hypothesis' },
+      ],
+    }).expect(200);
+
+    expect(edited.body).toMatchObject({ note: { version: 2 } });
+    expect((await problemsOf(visit.id)).filter((problem) => problem.origin_booking_id === visit.id)).toEqual([
+      { code: 'E11.9', verification: 'hypothesis', origin_booking_id: visit.id },
+    ]);
+  });
+
+  it('refuses an unknown code at completion without completing the visit', async () => {
+    const visit = await completed(
+      { record: { note: { assessment: 'Asma', diagnoses: [{ icdCodeId: UNKNOWN_ID, verification: 'confirmed' }] } } },
+      422,
+    );
+
+    expect(await countOf('clinical_note_versions', visit.id)).toBe(0);
   });
 
   it('refuses diagnoses added to a saved version later', async () => {

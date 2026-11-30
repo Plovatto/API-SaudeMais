@@ -121,12 +121,14 @@ export class VisitRecordsService {
     actor: Actor,
     visit: { patientId: string; appointmentId: string; now: Date },
     choices: readonly DiagnosisChoice[],
+    saved: readonly string[] = [],
   ) {
-    if (choices.length === 0) return;
-    if (!(await icdAvailable(tx, ...choices.map((choice) => choice.icdCodeId)))) {
+    const added = choices.filter((choice) => !saved.includes(choice.icdCodeId));
+    if (added.length === 0) return;
+    if (!(await icdAvailable(tx, ...added.map((choice) => choice.icdCodeId)))) {
       throw unprocessableField(visitRecordRules.icdUnavailable);
     }
-    const diagnoses = toProblems(choices);
+    const diagnoses = toProblems(added);
     if (diagnoses.length > 0) await this.problems.addFromVisit(tx, actor, { ...visit, diagnoses });
   }
 
@@ -158,6 +160,14 @@ export class VisitRecordsService {
     const dueOn = record.followUp
       ? civilDate(Date.parse(civilDateIn(CLINIC_TIME_ZONE, now)) + record.followUp.inDays * DAY)
       : null;
+    if (record.note) {
+      await this.recordDiagnoses(
+        tx,
+        actor,
+        { patientId: facts.patientId, appointmentId: bookingId, now },
+        record.note.diagnoses ?? [],
+      );
+    }
     await insertRecord(tx, {
       bookingId,
       authorId: actor.actorId,
@@ -169,12 +179,6 @@ export class VisitRecordsService {
       now,
     });
     if (record.note) {
-      await this.recordDiagnoses(
-        tx,
-        actor,
-        { patientId: facts.patientId, appointmentId: bookingId, now },
-        record.note.diagnoses ?? [],
-      );
       await auditNote(tx, actor, 'clinical_note.created', bookingId, { version: 1 });
     }
     const startsAt = facts.startsAt.toISOString();
@@ -292,7 +296,13 @@ export class VisitRecordsService {
       if (!joined(texts)) throw unprocessableField(visitRecordRules.noteRequired);
       const currentDiagnoses = locked.diagnoses.map(({ icd, verification }) => ({ icdCodeId: icd.id, verification }));
       const diagnoses = choices ? chosen(choices) : currentDiagnoses;
-      await this.recordDiagnoses(tx, actor, { patientId: locked.patientId, appointmentId: bookingId, now }, choices ?? []);
+      await this.recordDiagnoses(
+        tx,
+        actor,
+        { patientId: locked.patientId, appointmentId: bookingId, now },
+        choices ?? [],
+        currentDiagnoses.map((diagnosis) => diagnosis.icdCodeId),
+      );
       if (locked.note && sameTexts(current, texts) && sameDiagnoses(currentDiagnoses, diagnoses)) return;
       const version = (locked.note?.version ?? 0) + 1;
       if (version > MAX_NOTE_VERSIONS) throw conflictError(visitRecordConflicts.versionLimit);

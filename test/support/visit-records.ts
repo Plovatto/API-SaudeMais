@@ -40,7 +40,7 @@ export function visitRecordsHelpers(getContext: () => Clinic) {
       request(getContext().app).get(`/api/appointments/${id}/record`).set(as(token)),
     editNote: (token: string, id: string, body: Record<string, unknown>) =>
       request(getContext().app).patch(`/api/appointments/${id}/record/note`).set(as(token)).send(body),
-    async completed(attending: Attending, body: Record<string, unknown> = {}): Promise<Item> {
+    async completed(attending: Attending, body: Record<string, unknown> = {}, status = 200): Promise<Item> {
       counter += 1;
       const minutes = 11 * 60 + (counter % 6) * 30;
       const time = `${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, '0')}`;
@@ -50,7 +50,7 @@ export function visitRecordsHelpers(getContext: () => Clinic) {
         startsAt: awaiting.startsAt,
         ...body,
       });
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(status);
       return awaiting;
     },
     countOf: async (table: string, bookingId: string) =>
