@@ -7,8 +7,8 @@ import { ANONYMIZED_NAME } from '@/modules/privacy/privacy.repository.js';
 import { shownName } from '@/modules/users/user.repository.js';
 import { EXAMPLE_MULTI } from '@/modules/seed/seed.data.js';
 import { insertAppointment } from './support/report-bookings.js';
-import { createDoctor, doctorNamed, setupClinic, type Clinic, type Doctor } from './support/doctors.js';
-import { as, createAdmin, login, registerAndLogin, signUp } from './support/users.js';
+import { createDoctor, doctorNamed, listDoctors, setupClinic, type Clinic, type Doctor } from './support/doctors.js';
+import { as, createAdmin, createPatient, login, registerAndLogin, signUp } from './support/users.js';
 
 const MONDAY_FIRST_SLOT = '2026-11-23T11:00:00.000Z';
 const TUESDAY_FIRST_SLOT = '2026-11-24T11:00:00.000Z';
@@ -131,18 +131,74 @@ describe('POST /api/me/deletion', () => {
     expect((await request(context.app).get('/api/me').set(as(token))).status).toBe(200);
   });
 
-  it('refuses accounts with a doctor or admin role and the example account', async () => {
-    const { token: doctor } = await createDoctor(context, 'medica.exclusao@email.com', 'Dra. Helena Exclui', '445566');
-
-    const asDoctor = await deleteAccount(doctor);
-    const asAdmin = await deleteAccount(admin, { currentPassword: 'senha-segura-123' });
+  it('refuses the last active administrator and the example account', async () => {
+    const adminId = await userIdOf('admin.privacidade@email.com');
+    const others = await context.db.execute<{ id: string }>(sql`
+      update users set deactivated_at = now()
+      where id <> ${adminId} and deactivated_at is null
+        and exists (select 1 from user_roles r where r.user_id = users.id and r.role = 'admin')
+      returning id
+    `);
+    const asLastAdmin = await deleteAccount(admin);
+    for (const { id } of others.rows) await context.db.execute(sql`update users set deactivated_at = null where id = ${id}`);
     const asExample = await deleteAccount(example, { currentPassword: EXAMPLE_MULTI.password });
 
-    expect(asDoctor.status).toBe(409);
-    expect(asDoctor.body).toMatchObject({ code: 'ACCOUNT_DELETION_NOT_ALLOWED' });
-    expect(asAdmin.status).toBe(409);
+    expect(others.rows.length).toBeGreaterThan(0);
+    expect(asLastAdmin.status).toBe(409);
+    expect(asLastAdmin.body).toMatchObject({ code: 'ACCOUNT_DELETION_NOT_ALLOWED' });
     expect(asExample.status).toBe(403);
     expect(asExample.body).toMatchObject({ code: 'EXAMPLE_ACCOUNT_RESTRICTED' });
+  });
+
+  it('deletes an administrator account while another administrator is active', async () => {
+    const token = await createAdmin(context, 'admin.sai@email.com');
+    const id = await userIdOf('admin.sai@email.com');
+
+    const response = await deleteAccount(token);
+
+    expect(response.status).toBe(204);
+    const user = await context.db.execute<{ full_name: string; anonymized_at: Date | null }>(
+      sql`select full_name, anonymized_at from users where id = ${id}`,
+    );
+    expect(user.rows[0]?.full_name).toBe(ANONYMIZED_NAME);
+    expect(user.rows[0]?.anonymized_at).not.toBeNull();
+  });
+
+  it('deletes a doctor account, cancels the visits it would attend and keeps the name on the records', async () => {
+    const email = 'medica.exclusao@email.com';
+    const { token: doctorToken, doctor } = await createDoctor(context, email, 'Dra. Helena Exclui', '445566');
+    const id = await userIdOf(email);
+    const patient = await createPatient(context, 'paciente.da.helena@email.com');
+    const visit = (
+      await request(context.app)
+        .post('/api/appointments')
+        .set(as(patient))
+        .send({ doctorId: doctor.id, specialtyId: doctor.specialty.id, visitType: 'routine', startsAt: TUESDAY_FIRST_SLOT })
+        .expect(201)
+    ).body as { id: string };
+
+    const response = await deleteAccount(doctorToken);
+
+    expect(response.status).toBe(204);
+    const user = await context.db.execute<Record<string, unknown>>(
+      sql`select full_name, email, cpf, deactivated_at, anonymized_at from users where id = ${id}`,
+    );
+    expect(user.rows[0]).toMatchObject({ full_name: 'Dra. Helena Exclui', email: `deleted-${id}@anonymized.invalid`, cpf: null });
+    expect(user.rows[0]?.anonymized_at).not.toBeNull();
+    const cancelled = await context.db.execute<Record<string, unknown>>(
+      sql`select status, cancelled_by_role, cancel_reason from bookings where id = ${visit.id}`,
+    );
+    expect(cancelled.rows[0]).toEqual({
+      status: 'cancelled',
+      cancelled_by_role: 'doctor',
+      cancel_reason: 'O médico encerrou a conta na clínica.',
+    });
+    const patientNotice = await context.db.execute<{ type: string }>(sql`
+      select n.type from notifications n join bookings b on b.id = n.booking_id
+      where n.booking_id = ${visit.id} and n.user_id = b.patient_id and n.type = 'appointment_cancelled'
+    `);
+    expect(patientNotice.rows).toHaveLength(1);
+    expect((await listDoctors(context, patient, { search: 'Helena Exclui' })).body).toMatchObject({ total: 0 });
   });
 
   it('cancels future bookings, keeps the records under a pseudonymized account and says goodbye by e-mail', async () => {

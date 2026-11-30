@@ -13,14 +13,19 @@ export const deletionNotAllowed = {
   code: 'ACCOUNT_DELETION_NOT_ALLOWED',
   field: '_root',
   message: {
-    pt: 'Contas com perfil de médico ou de administrador não podem ser excluídas por aqui. Fale com a administração da clínica.',
-    en: 'Accounts with a doctor or administrator role cannot be deleted here. Please contact the clinic administration.',
+    pt: 'Você é o único administrador ativo. Dê o perfil de administrador a outra pessoa antes de excluir sua conta.',
+    en: 'You are the only active administrator. Give the administrator role to someone else before deleting your account.',
   },
 } satisfies FieldConflict;
 
 export const deletionCancelReason: Message = {
   pt: 'O paciente excluiu a conta.',
   en: 'The patient deleted their account.',
+};
+
+export const doctorDeletionCancelReason: Message = {
+  pt: 'O médico encerrou a conta na clínica.',
+  en: 'The doctor closed their account at the clinic.',
 };
 
 export const exportFileName: Message = { pt: 'meus-dados', en: 'my-data' };

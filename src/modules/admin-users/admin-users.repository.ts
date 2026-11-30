@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
 import { bookings } from '../../database/schema/bookings.js';
 import { settings, specialties, units } from '../../database/schema/catalog.js';
@@ -133,10 +133,6 @@ export class AdminUserRepository {
   async isActiveAdmin(db: Pick<Database, '$count'>, id: string): Promise<boolean> {
     const total = await db.$count(users, and(eq(users.id, id), isNull(users.deactivatedAt), hasRole('admin')));
     return total > 0;
-  }
-
-  async otherActiveAdmins(tx: Transaction, exceptId: string): Promise<number> {
-    return tx.$count(users, and(ne(users.id, exceptId), isNull(users.deactivatedAt), hasRole('admin')));
   }
 
   async updateUser(tx: Transaction, id: string, changes: { fullName?: string; phone?: string | null; cpf?: string }) {
