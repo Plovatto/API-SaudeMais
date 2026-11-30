@@ -13,6 +13,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { AiPart } from '../../lib/ai/provider.js';
 import { isOneOf, timestamps, timestamptz, uuidv7Id } from './columns.js';
 import { roles, users } from './users.js';
 
@@ -63,7 +64,7 @@ export const assistantMessages = pgTable(
     id: uuidv7Id(),
     conversationId: uuid('conversation_id').notNull(),
     author: text('author', { enum: assistantAuthors }).notNull(),
-    parts: jsonb('parts').$type<unknown[]>().notNull(),
+    parts: jsonb('parts').$type<AiPart[]>().notNull(),
     text: text('text'),
     cards: jsonb('cards').$type<unknown[]>().notNull().default([]),
     suggestions: jsonb('suggestions').$type<string[]>().notNull().default([]),
