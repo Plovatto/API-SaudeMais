@@ -53,6 +53,14 @@ export const adminConflicts = {
       en: 'The doctor has upcoming appointments; they must be canceled before the change.',
     },
   },
+  specialtyInUse: {
+    code: 'SPECIALTY_HAS_FUTURE_APPOINTMENTS',
+    field: 'specialties',
+    message: {
+      pt: 'O médico tem consultas futuras numa especialidade removida; cancele-as antes de remover a especialidade.',
+      en: 'The doctor has upcoming appointments in a removed specialty; cancel them before removing the specialty.',
+    },
+  },
   resetNotSent: {
     code: 'RESET_NOT_SENT',
     field: '_root',
@@ -66,8 +74,16 @@ export const adminConflicts = {
 export const unavailable = {
   specialty: {
     code: 'SPECIALTY_UNAVAILABLE',
-    field: 'specialtyId',
-    message: { pt: 'Escolha uma especialidade ativa.', en: 'Choose an active specialty.' },
+    field: 'specialties',
+    message: { pt: 'Escolha só especialidades ativas.', en: 'Choose active specialties only.' },
+  },
+  council: {
+    code: 'SPECIALTY_COUNCIL_MISMATCH',
+    field: 'specialties',
+    message: {
+      pt: 'Todas as especialidades precisam ser do mesmo conselho profissional.',
+      en: 'All specialties must belong to the same professional council.',
+    },
   },
   unit: {
     code: 'UNIT_UNAVAILABLE',
@@ -75,6 +91,15 @@ export const unavailable = {
     message: { pt: 'Escolha uma unidade ativa.', en: 'Choose an active unit.' },
   },
 } satisfies Record<string, FieldConflict>;
+
+export const specialtyLimit = (limit: number): FieldConflict => ({
+  code: 'SPECIALTY_LIMIT',
+  field: 'specialties',
+  message: {
+    pt: `Cada médico pode ter no máximo ${limit} ${limit === 1 ? 'especialidade' : 'especialidades'}.`,
+    en: `Each doctor may have at most ${limit} ${limit === 1 ? 'specialty' : 'specialties'}.`,
+  },
+});
 
 export const inDoctorProfile = (conflict: FieldConflict): FieldConflict => ({
   ...conflict,

@@ -1,5 +1,5 @@
 {
-  "id": "73402d78-63d9-40e0-bcd1-d3d9d8eb52a4",
+  "id": "8159e0a9-c221-4cbe-a886-1b5a4b4e7ff9",
   "prevId": "07cffdee-a93a-4a07-b842-7b6a60640048",
   "version": "7",
   "dialect": "postgresql",
@@ -1583,6 +1583,13 @@
           "notNull": true,
           "default": 180
         },
+        "max_doctor_specialties": {
+          "name": "max_doctor_specialties",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
+        },
         "updated_by": {
           "name": "updated_by",
           "type": "uuid",
@@ -1668,6 +1675,10 @@
         "settings_audit_retention_days_check": {
           "name": "settings_audit_retention_days_check",
           "value": "audit_retention_days between 30 and 1825"
+        },
+        "settings_max_doctor_specialties_check": {
+          "name": "settings_max_doctor_specialties_check",
+          "value": "max_doctor_specialties between 1 and 10"
         }
       },
       "isRLSEnabled": false
@@ -2355,11 +2366,11 @@
       "checkConstraints": {
         "content_translations_entity_type_check": {
           "name": "content_translations_entity_type_check",
-          "value": "entity_type in ('specialty', 'unit', 'exam_type', 'announcement', 'booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note_version', 'exam_request', 'follow_up', 'clinical_note_addendum')"
+          "value": "entity_type in ('specialty', 'unit', 'exam_type', 'announcement', 'booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note', 'exam_request', 'follow_up')"
         },
         "content_translations_field_check": {
           "name": "content_translations_field_check",
-          "value": "(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'exam_type' and field = 'preparation_notes' and (char_length(text) <= 1000 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'title' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'body' and (char_length(text) <= 500 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'booking' and field in ('notes', 'cancel_reason') and char_length(text) <= 2000) or (entity_type = 'doctor_time_off' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and char_length(text) <= 2000) or (entity_type = 'unit_closure' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'visit_rating' and field = 'comment' and char_length(text) <= 2000) or (entity_type = 'clinical_note_version' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions', 'assessment') and char_length(text) <= 8000) or (entity_type in ('exam_request', 'follow_up') and field = 'note' and char_length(text) <= 2000) or (entity_type = 'clinical_note_addendum' and field = 'text' and char_length(text) <= 8000)"
+          "value": "(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'exam_type' and field = 'preparation_notes' and (char_length(text) <= 1000 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'title' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'body' and (char_length(text) <= 500 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'booking' and field in ('notes', 'cancel_reason') and char_length(text) <= 2000) or (entity_type = 'doctor_time_off' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and char_length(text) <= 2000) or (entity_type = 'unit_closure' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'visit_rating' and field = 'comment' and char_length(text) <= 2000) or (entity_type = 'clinical_note' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions') and char_length(text) <= 8000) or (entity_type in ('exam_request', 'follow_up') and field = 'note' and char_length(text) <= 2000)"
         },
         "content_translations_locale_check": {
           "name": "content_translations_locale_check",
@@ -2379,7 +2390,7 @@
         },
         "content_translations_machine_only_check": {
           "name": "content_translations_machine_only_check",
-          "value": "not (entity_type in ('booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note_version', 'exam_request', 'follow_up', 'clinical_note_addendum')) or origin = 'machine'"
+          "value": "not (entity_type in ('booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note', 'exam_request', 'follow_up')) or origin = 'machine'"
         },
         "content_translations_text_check": {
           "name": "content_translations_text_check",
@@ -2445,6 +2456,13 @@
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
+        },
+        "primary_position": {
+          "name": "primary_position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "created_at": {
           "name": "created_at",
@@ -2534,10 +2552,35 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "doctor_profiles_primary_specialty_fkey": {
+          "name": "doctor_profiles_primary_specialty_fkey",
+          "tableFrom": "doctor_profiles",
+          "tableTo": "doctor_specialties",
+          "columnsFrom": [
+            "user_id",
+            "specialty_id",
+            "primary_position"
+          ],
+          "columnsTo": [
+            "doctor_id",
+            "specialty_id",
+            "position"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "doctor_profiles_user_council_key": {
+          "name": "doctor_profiles_user_council_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "council"
+          ]
+        },
         "doctor_profiles_registry_key": {
           "name": "doctor_profiles_registry_key",
           "nullsNotDistinct": false,
@@ -2558,9 +2601,158 @@
           "name": "doctor_profiles_registry_uf_check",
           "value": "registry_uf ~ '^[A-Z]{2}$'"
         },
+        "doctor_profiles_primary_position_check": {
+          "name": "doctor_profiles_primary_position_check",
+          "value": "primary_position = 0"
+        },
         "doctor_profiles_appointment_duration_min_check": {
           "name": "doctor_profiles_appointment_duration_min_check",
           "value": "appointment_duration_min in (15, 20, 30, 45, 60)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.doctor_specialties": {
+      "name": "doctor_specialties",
+      "schema": "",
+      "columns": {
+        "doctor_id": {
+          "name": "doctor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "specialty_id": {
+          "name": "specialty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "council": {
+          "name": "council",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rqe": {
+          "name": "rqe",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "doctor_specialties_specialty_doctor_idx": {
+          "name": "doctor_specialties_specialty_doctor_idx",
+          "columns": [
+            {
+              "expression": "specialty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "doctor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "doctor_specialties_specialty_council_fkey": {
+          "name": "doctor_specialties_specialty_council_fkey",
+          "tableFrom": "doctor_specialties",
+          "tableTo": "specialties",
+          "columnsFrom": [
+            "specialty_id",
+            "council"
+          ],
+          "columnsTo": [
+            "id",
+            "council"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "doctor_specialties_doctor_council_fkey": {
+          "name": "doctor_specialties_doctor_council_fkey",
+          "tableFrom": "doctor_specialties",
+          "tableTo": "doctor_profiles",
+          "columnsFrom": [
+            "doctor_id",
+            "council"
+          ],
+          "columnsTo": [
+            "user_id",
+            "council"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "doctor_specialties_pkey": {
+          "name": "doctor_specialties_pkey",
+          "columns": [
+            "doctor_id",
+            "specialty_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "doctor_specialties_doctor_position_key": {
+          "name": "doctor_specialties_doctor_position_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "doctor_id",
+            "position"
+          ]
+        },
+        "doctor_specialties_doctor_specialty_position_key": {
+          "name": "doctor_specialties_doctor_specialty_position_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "doctor_id",
+            "specialty_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "doctor_specialties_position_check": {
+          "name": "doctor_specialties_position_check",
+          "value": "position between 0 and 9"
+        },
+        "doctor_specialties_rqe_check": {
+          "name": "doctor_specialties_rqe_check",
+          "value": "rqe ~ '^[1-9][0-9]{0,5}$'"
         }
       },
       "isRLSEnabled": false
@@ -4639,21 +4831,14 @@
       },
       "isRLSEnabled": false
     },
-    "public.clinical_note_addenda": {
-      "name": "clinical_note_addenda",
+    "public.clinical_notes": {
+      "name": "clinical_notes",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
+        "booking_id": {
+          "name": "booking_id",
           "type": "uuid",
           "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "booking_id": {
-          "name": "booking_id",
-          "type": "uuid",
-          "primaryKey": false,
           "notNull": true
         },
         "booking_kind": {
@@ -4662,157 +4847,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'appointment'"
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_locale": {
-          "name": "source_locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pt'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "clinical_note_addenda_booking_id_created_at_idx": {
-          "name": "clinical_note_addenda_booking_id_created_at_idx",
-          "columns": [
-            {
-              "expression": "booking_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "clinical_note_addenda_booking_kind_fkey": {
-          "name": "clinical_note_addenda_booking_kind_fkey",
-          "tableFrom": "clinical_note_addenda",
-          "tableTo": "bookings",
-          "columnsFrom": [
-            "booking_id",
-            "booking_kind"
-          ],
-          "columnsTo": [
-            "id",
-            "kind"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "clinical_note_addenda_author_id_fkey": {
-          "name": "clinical_note_addenda_author_id_fkey",
-          "tableFrom": "clinical_note_addenda",
-          "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "clinical_note_addenda_booking_kind_check": {
-          "name": "clinical_note_addenda_booking_kind_check",
-          "value": "booking_kind = 'appointment'"
-        },
-        "clinical_note_addenda_text_check": {
-          "name": "clinical_note_addenda_text_check",
-          "value": "text is null or (char_length(text) <= 2000 and text ~ '\\S')"
-        },
-        "clinical_note_addenda_source_locale_check": {
-          "name": "clinical_note_addenda_source_locale_check",
-          "value": "source_locale in ('pt', 'en')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.clinical_note_versions": {
-      "name": "clinical_note_versions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "booking_id": {
-          "name": "booking_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "booking_kind": {
-          "name": "booking_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'appointment'"
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "prior_version": {
-          "name": "prior_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "generated": {
-            "as": "nullif(version - 1, 0)",
-            "type": "stored"
-          }
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
         },
         "chief_complaint": {
           "name": "chief_complaint",
@@ -4838,155 +4872,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "assessment": {
-          "name": "assessment",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "source_locale": {
           "name": "source_locale",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "default": "'pt'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "clinical_note_versions_booking_kind_fkey": {
-          "name": "clinical_note_versions_booking_kind_fkey",
-          "tableFrom": "clinical_note_versions",
-          "tableTo": "bookings",
-          "columnsFrom": [
-            "booking_id",
-            "booking_kind"
-          ],
-          "columnsTo": [
-            "id",
-            "kind"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "clinical_note_versions_prior_version_fkey": {
-          "name": "clinical_note_versions_prior_version_fkey",
-          "tableFrom": "clinical_note_versions",
-          "tableTo": "clinical_note_versions",
-          "columnsFrom": [
-            "booking_id",
-            "prior_version"
-          ],
-          "columnsTo": [
-            "booking_id",
-            "version"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "clinical_note_versions_author_id_fkey": {
-          "name": "clinical_note_versions_author_id_fkey",
-          "tableFrom": "clinical_note_versions",
-          "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "clinical_note_versions_pkey": {
-          "name": "clinical_note_versions_pkey",
-          "columns": [
-            "booking_id",
-            "version"
-          ]
-        }
-      },
-      "uniqueConstraints": {
-        "clinical_note_versions_id_key": {
-          "name": "clinical_note_versions_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "clinical_note_versions_booking_kind_check": {
-          "name": "clinical_note_versions_booking_kind_check",
-          "value": "booking_kind = 'appointment'"
-        },
-        "clinical_note_versions_version_check": {
-          "name": "clinical_note_versions_version_check",
-          "value": "version between 1 and 20"
-        },
-        "clinical_note_versions_chief_complaint_check": {
-          "name": "clinical_note_versions_chief_complaint_check",
-          "value": "chief_complaint is null or (char_length(chief_complaint) <= 2000 and chief_complaint ~ '\\S')"
-        },
-        "clinical_note_versions_findings_check": {
-          "name": "clinical_note_versions_findings_check",
-          "value": "findings is null or (char_length(findings) <= 4000 and findings ~ '\\S')"
-        },
-        "clinical_note_versions_plan_check": {
-          "name": "clinical_note_versions_plan_check",
-          "value": "plan is null or (char_length(plan) <= 4000 and plan ~ '\\S')"
-        },
-        "clinical_note_versions_patient_instructions_check": {
-          "name": "clinical_note_versions_patient_instructions_check",
-          "value": "patient_instructions is null or (char_length(patient_instructions) <= 2000 and patient_instructions ~ '\\S')"
-        },
-        "clinical_note_versions_assessment_check": {
-          "name": "clinical_note_versions_assessment_check",
-          "value": "assessment is null or (char_length(assessment) <= 4000 and assessment ~ '\\S')"
-        },
-        "clinical_note_versions_present_check": {
-          "name": "clinical_note_versions_present_check",
-          "value": "coalesce(chief_complaint, findings, plan, patient_instructions, assessment) is not null"
-        },
-        "clinical_note_versions_source_locale_check": {
-          "name": "clinical_note_versions_source_locale_check",
-          "value": "source_locale in ('pt', 'en')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.clinical_notes": {
-      "name": "clinical_notes",
-      "schema": "",
-      "columns": {
-        "booking_id": {
-          "name": "booking_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "booking_kind": {
-          "name": "booking_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'appointment'"
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
         },
         "created_at": {
           "name": "created_at",
@@ -5019,21 +4910,6 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
-        },
-        "clinical_notes_booking_id_version_fkey": {
-          "name": "clinical_notes_booking_id_version_fkey",
-          "tableFrom": "clinical_notes",
-          "tableTo": "clinical_note_versions",
-          "columnsFrom": [
-            "booking_id",
-            "version"
-          ],
-          "columnsTo": [
-            "booking_id",
-            "version"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5043,6 +4919,30 @@
         "clinical_notes_booking_kind_check": {
           "name": "clinical_notes_booking_kind_check",
           "value": "booking_kind = 'appointment'"
+        },
+        "clinical_notes_chief_complaint_check": {
+          "name": "clinical_notes_chief_complaint_check",
+          "value": "chief_complaint is null or (char_length(chief_complaint) <= 2000 and chief_complaint ~ '\\S')"
+        },
+        "clinical_notes_findings_check": {
+          "name": "clinical_notes_findings_check",
+          "value": "findings is null or (char_length(findings) <= 4000 and findings ~ '\\S')"
+        },
+        "clinical_notes_plan_check": {
+          "name": "clinical_notes_plan_check",
+          "value": "plan is null or (char_length(plan) <= 4000 and plan ~ '\\S')"
+        },
+        "clinical_notes_patient_instructions_check": {
+          "name": "clinical_notes_patient_instructions_check",
+          "value": "patient_instructions is null or (char_length(patient_instructions) <= 2000 and patient_instructions ~ '\\S')"
+        },
+        "clinical_notes_present_check": {
+          "name": "clinical_notes_present_check",
+          "value": "coalesce(chief_complaint, findings, plan, patient_instructions) is not null"
+        },
+        "clinical_notes_source_locale_check": {
+          "name": "clinical_notes_source_locale_check",
+          "value": "source_locale in ('pt', 'en')"
         }
       },
       "isRLSEnabled": false

@@ -14,7 +14,7 @@ import { localized, translate, type Message } from '../../lib/messages.js';
 import { uuidParam } from '../../lib/params.js';
 import { boundedText } from '../../lib/text.js';
 import { cancelBlockedReasons, rescheduleBlockedReasons } from '../bookings/booking-policy.js';
-import { doctorSchema } from '../doctors/doctors.model.js';
+import { doctorSchema, specialtyRefSchema } from '../doctors/doctors.model.js';
 import { ratingStateShape } from '../visit-ratings/visit-ratings.model.js';
 import { followUpIdField, visitRecordInput } from '../visit-records/visit-records.model.js';
 
@@ -34,7 +34,7 @@ export const bookAppointmentSchema = registry.register(
   'BookAppointmentRequest',
   z.strictObject({
     doctorId: uuidParam.openapi({ description: 'Médico escolhido.' }),
-    specialtyId: uuidParam.openapi({ description: 'Especialidade escolhida; precisa ser a do médico.' }),
+    specialtyId: uuidParam.openapi({ description: 'Especialidade escolhida; precisa ser uma das especialidades ativas do médico, e fica gravada no agendamento.' }),
     visitType,
     startsAt: instant(
       { pt: 'Envie o startsAt de uma vaga da lista.', en: 'Send the startsAt of a slot from the list.' },
@@ -298,7 +298,7 @@ export const appointmentSchema = registry.register(
     }),
     patient: person,
     doctor: person.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', fullName: 'Dr. Carlos Mendes' } }),
-    specialty: doctorSchema.shape.specialty,
+    specialty: specialtyRefSchema,
     unit: doctorSchema.shape.unit,
     attendanceConfirmedAt,
     cancellation: cancellationSchema,
