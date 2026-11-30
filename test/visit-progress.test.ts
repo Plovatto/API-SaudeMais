@@ -97,7 +97,7 @@ describe('visit progress: arrival, start and undo', () => {
       conflict('INVALID_STATE', VISIT_CHANGED),
     );
     expect((await record(doctor, 'no-show', visit.id, { startsAt: visit.startsAt })).body).toMatchObject({
-      code: 'NOT_STARTED',
+      code: 'PATIENT_ARRIVED',
     });
 
     const completed = await record(doctor, 'complete', visit.id, { startsAt: visit.startsAt });
@@ -192,6 +192,29 @@ describe('visit progress: arrival, start and undo', () => {
     ).toBe(401);
   });
 
+  it('opens the visit records of the patient to the doctor once the visit starts, even before its time', async () => {
+    const sharedPatient = await signUp(context.app, 'chegada.compartilhado@email.com');
+    const newcomer = await createDoctor(context, 'chegada.novo@email.com', 'Dra. Chegada Nova', '700103');
+    const confirmedFor = async (doctor: { token: string; doctor: Doctor }, day: string, at: string) => {
+      const booked = await book(sharedPatient, doctor.doctor, slot(day, '13:00'));
+      await confirm(doctor.token, booked.id, { startsAt: booked.startsAt }).expect(200);
+      await moveTo(booked.id, at);
+      return booked.id;
+    };
+    const earlier = await confirmedFor({ token: doctor, doctor: owner }, '2026-12-17', '2026-11-18T15:00:00.000Z');
+    const own = await confirmedFor(newcomer, '2026-12-17', '2026-11-20T12:50:00.000Z');
+    const readEarlier = (token: string) =>
+      request(context.app).get(`/api/appointments/${earlier}/record`).set(as(token));
+
+    expect((await readEarlier(newcomer.token)).status).toBe(404);
+    await step(newcomer.token, 'arrival', own, '2026-11-20T12:50:00.000Z').expect(200);
+    expect((await readEarlier(newcomer.token)).status).toBe(404);
+    await step(newcomer.token, 'start', own, '2026-11-20T12:50:00.000Z').expect(200);
+
+    expect((await readEarlier(newcomer.token)).status).toBe(200);
+    expect((await readEarlier(other)).status).toBe(404);
+  });
+
   it('keeps a passed confirmed visit as a pending record that is never a visit and cannot be rated', async () => {
     const visit = await confirmedAt('2026-11-18T13:00:00.000Z');
 
@@ -205,7 +228,7 @@ describe('visit progress: arrival, start and undo', () => {
 
     expect(ids(awaiting.items)).toContain(visit.id);
     expect(insights.status).toBe(200);
-    expect(insights.body).toMatchObject({ current: { awaitingRecord: 2, completed: 0 } });
+    expect(insights.body).toMatchObject({ current: { awaitingRecord: 3, completed: 0 } });
     expect(seen.body).toMatchObject({ status: 'confirmed', canRate: false, rateUntil: null });
     expect(rating.status).toBe(409);
     expect(rating.body).toMatchObject({ code: 'NOT_COMPLETED' });

@@ -28,7 +28,7 @@ documentOperation({
   operationId: 'getVisitRecord',
   tag: tags.doctor.name,
   summary: 'Ver o registro de uma consulta',
-  description: `Registro do atendimento: evolução clínica completa (queixa, achados e conduta, privados, e as orientações ao paciente), exames pedidos e retorno sugerido, cada um com a situação calculada pelo agendamento ligado. Abre para o médico que atendeu a consulta e para outro médico que tenha com o paciente uma consulta confirmada ou concluída que começou há no máximo 30 dias, a mesma regra dos resultados de exame sem exigir o tipo avaliação de exames; para os demais, responde como inexistente. \`canEdit\` só é verdadeiro para quem atendeu, até ${EDIT_WINDOW_HOURS} horas depois da conclusão. ${auditNote} Limite: 120 requisições por minuto por IP.`,
+  description: `Registro do atendimento: evolução clínica completa (queixa, achados e conduta, privados, e as orientações ao paciente), exames pedidos e retorno sugerido, cada um com a situação calculada pelo agendamento ligado. Abre para o médico que atendeu a consulta e para outro médico que tenha com o paciente uma consulta confirmada ou concluída que começou, ou cujo atendimento já foi iniciado, há no máximo 30 dias, a mesma regra dos resultados de exame sem exigir o tipo avaliação de exames; para os demais, responde como inexistente. \`canEdit\` só é verdadeiro para quem atendeu, até ${EDIT_WINDOW_HOURS} horas depois da conclusão. ${auditNote} Limite: 120 requisições por minuto por IP.`,
   params: idParams,
   success: { status: 200, description: 'Registro da consulta.', schema: visitRecordSchema },
   errors: { 403: forbiddenResponse, 404: notFoundResponse(appointmentNotFound) },

@@ -211,10 +211,10 @@ export class BookingsService {
   ): Promise<AfterCommit | undefined> {
     const scope = seenBy(doctorId, 'doctor', seen);
     if ((await recordStarted(tx, scope, outcome, doctorId, now)).length > 0) return nothingAfterCommit;
-    if (await hasActiveFuture(tx, and(eq(bookings.status, 'confirmed'), scope), now)) throw conflictError(notStarted);
     if (outcome === 'no_show' && (await isConfirmed(tx, and(isNotNull(bookings.arrivedAt), scope)))) {
       throw conflictError(patientArrived);
     }
+    if (await hasActiveFuture(tx, and(eq(bookings.status, 'confirmed'), scope), now)) throw conflictError(notStarted);
     return undefined;
   }
 

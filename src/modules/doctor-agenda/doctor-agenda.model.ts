@@ -109,9 +109,6 @@ export const doctorHomeSchema = registry.register(
     pending: z
       .array(doctorAppointmentSchema)
       .openapi({ description: 'Os próximos pedidos a confirmar, do mais próximo para o mais distante.' }),
-    awaitingRecord: z
-      .array(doctorAppointmentSchema)
-      .openapi({ description: 'As consultas mais antigas que aguardam registro, da mais antiga para a mais recente.' }),
     counts: countsSchema,
     lastNotification: nullableRef(notificationSchema).openapi({
       description: 'O aviso mais recente do perfil de médico, lido ou não.',

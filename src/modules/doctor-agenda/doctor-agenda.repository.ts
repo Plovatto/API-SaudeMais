@@ -131,7 +131,6 @@ export class DoctorAgendaRepository {
       async (tx) => ({
         today: await todayOf(tx, doctorId, day, now),
         pending: await first('pending', tx),
-        awaitingRecord: await first('awaiting', tx),
         counts: await countsOf(tx, doctorId, now),
       }),
       readSnapshot,

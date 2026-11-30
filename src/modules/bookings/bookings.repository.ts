@@ -226,7 +226,7 @@ export const attendedWithin = (doctorId: string, patientId: string, now: Date, w
     eq(bookings.doctorId, doctorId),
     eq(bookings.patientId, patientId),
     inArray(bookings.status, ['confirmed', 'completed']),
-    lte(bookings.startsAt, now),
+    or(lte(bookings.startsAt, now), isNotNull(bookings.startedAt)),
     gte(bookings.startsAt, new Date(now.getTime() - windowMs)),
   );
 

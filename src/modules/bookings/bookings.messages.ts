@@ -97,8 +97,8 @@ export const patientArrived: FieldConflict = {
   code: 'PATIENT_ARRIVED',
   field: '_root',
   message: {
-    pt: 'A chegada deste paciente foi registrada. Desfaça a chegada antes de registrar a falta.',
-    en: 'This patient’s arrival was recorded. Undo the arrival before recording a no-show.',
+    pt: 'A chegada deste paciente foi registrada. Desfaça a chegada antes de registrar a falta ou, se o atendimento já começou, conclua a consulta.',
+    en: 'This patient’s arrival was recorded. Undo the arrival before recording a no-show or, if the visit has started, complete it.',
   },
 };
 
