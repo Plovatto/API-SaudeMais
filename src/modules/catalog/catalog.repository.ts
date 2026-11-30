@@ -113,6 +113,7 @@ const policyColumns = {
   reminderLeadHours: settings.reminderLeadHours,
   notificationRetentionDays: settings.notificationRetentionDays,
   auditRetentionDays: settings.auditRetentionDays,
+  maxDoctorSpecialties: settings.maxDoctorSpecialties,
   updatedAt: settings.updatedAt,
 };
 

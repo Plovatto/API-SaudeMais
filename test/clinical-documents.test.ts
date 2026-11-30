@@ -342,10 +342,11 @@ describe('documentLayout', () => {
     appointmentStartsAt: START.toISOString(),
     doctor,
   };
-  const printable = (document: ClinicalDocument) => ({
+  const printable = (document: ClinicalDocument, rqe: string | null = null) => ({
     document,
     patientName: 'Paula',
     specialty: 'Clínica médica',
+    rqe,
     unit: { name: 'Unidade Centro', address: 'Rua A, 1' },
   });
   const certificateOf = (includeCid: boolean): ClinicalDocument => ({
@@ -368,6 +369,14 @@ describe('documentLayout', () => {
     expect(withCid.verification).toContain('https://app.test/en/verify?codigo=DOC-7F3K2Q');
     expect(without.verification).toContain('https://app.test/verificar?codigo=DOC-7F3K2Q');
     expect(without.note).toContain('ICP-Brasil');
+  });
+
+  it('shows the RQE of the booking specialty next to it only when the doctor has one', () => {
+    const withRqe = documentLayout(printable(certificateOf(false), '4521'), 'pt', 'https://app.test');
+    const without = documentLayout(printable(certificateOf(false)), 'pt', 'https://app.test');
+
+    expect(withRqe.header).toContainEqual(['Médico', 'Dra. Helena · CRM 123/SP · Clínica médica · RQE 4521']);
+    expect(without.header).toContainEqual(['Médico', 'Dra. Helena · CRM 123/SP · Clínica médica']);
   });
 
   it('marks revoked documents with the reason', () => {

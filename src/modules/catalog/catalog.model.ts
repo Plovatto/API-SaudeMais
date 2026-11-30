@@ -1,7 +1,13 @@
 import '../../docs/zod-extend.js';
 import { uuidParam } from '../../lib/params.js';
 import { z } from 'zod';
-import { DEFAULT_ACTIVE_LIMIT, examKinds, MAX_ACTIVE_LIMIT } from '../../database/schema/catalog.js';
+import {
+  DEFAULT_ACTIVE_LIMIT,
+  DEFAULT_DOCTOR_SPECIALTIES,
+  examKinds,
+  MAX_ACTIVE_LIMIT,
+  MAX_DOCTOR_SPECIALTIES,
+} from '../../database/schema/catalog.js';
 import { registry } from '../../docs/registry.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { searchText } from '../../lib/search.js';
@@ -287,6 +293,11 @@ const policyFields = {
     description: 'Dias em que os registros de auditoria são mantidos antes de serem apagados pela rotina de limpeza.',
     example: 180,
   }),
+  maxDoctorSpecialties: z.number().int().min(1).max(MAX_DOCTOR_SPECIALTIES).openapi({
+    description:
+      'Quantas especialidades cada médico pode ter. Baixar o limite não tira especialidades de ninguém: só impede que um médico acima dele ganhe novas.',
+    example: DEFAULT_DOCTOR_SPECIALTIES,
+  }),
 };
 
 export const policyInputSchema = registry.register(
@@ -295,6 +306,7 @@ export const policyInputSchema = registry.register(
     reminderLeadHours: true,
     notificationRetentionDays: true,
     auditRetentionDays: true,
+    maxDoctorSpecialties: true,
   }),
 );
 export const policySchema = registry.register('Policy', z.object({ ...policyFields, updatedAt: z.iso.datetime() }));

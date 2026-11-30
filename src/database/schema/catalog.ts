@@ -133,6 +133,8 @@ export const unitExamOffers = pgTable(
 export const DEFAULT_ACTIVE_LIMIT = 5;
 export const MAX_ACTIVE_LIMIT = 50;
 export const MAX_ACTIVE_CATALOG_ITEMS = 200;
+export const MAX_DOCTOR_SPECIALTIES = 10;
+export const DEFAULT_DOCTOR_SPECIALTIES = 2;
 
 export const settings = pgTable(
   'settings',
@@ -149,6 +151,7 @@ export const settings = pgTable(
     reminderLeadHours: smallint('reminder_lead_hours').notNull().default(24),
     notificationRetentionDays: smallint('notification_retention_days').notNull().default(90),
     auditRetentionDays: smallint('audit_retention_days').notNull().default(180),
+    maxDoctorSpecialties: smallint('max_doctor_specialties').notNull().default(DEFAULT_DOCTOR_SPECIALTIES),
     updatedBy: uuid('updated_by'),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
@@ -171,5 +174,9 @@ export const settings = pgTable(
     check('settings_reminder_lead_hours_check', sql`reminder_lead_hours between 1 and 168`),
     check('settings_notification_retention_days_check', sql`notification_retention_days between 7 and 730`),
     check('settings_audit_retention_days_check', sql`audit_retention_days between 30 and 1825`),
+    check(
+      'settings_max_doctor_specialties_check',
+      sql.raw(`max_doctor_specialties between 1 and ${MAX_DOCTOR_SPECIALTIES}`),
+    ),
   ],
 );

@@ -137,7 +137,12 @@ describe('example account', () => {
     const [doctor] = (
       await context.db.execute(sql`select user_id as id from doctor_profiles where user_id <> ${EXAMPLE_MULTI_ID} limit 1`)
     ).rows as { id: string }[];
-    const doctorProfile = { ...place, registryNumber: '654321', registryUf: 'SP' };
+    const doctorProfile = {
+      specialties: [{ specialtyId: place?.specialtyId }],
+      unitId: place?.unitId,
+      registryNumber: '654321',
+      registryUf: 'SP',
+    };
     refused.push(
       await post('/api/admin/users', { ...person, email: 'medico.visitante@email.com', role: 'doctor', doctorProfile }),
       await post(`/api/admin/users/${patient?.id}/doctor-profile`, doctorProfile),

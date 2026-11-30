@@ -271,6 +271,7 @@ const fullPolicy = {
   reminderLeadHours: 48,
   notificationRetentionDays: 30,
   auditRetentionDays: 365,
+  maxDoctorSpecialties: 3,
 };
 
 describe('booking policy', () => {
@@ -294,6 +295,7 @@ describe('booking policy', () => {
       reminderLeadHours: 24,
       notificationRetentionDays: 90,
       auditRetentionDays: 180,
+      maxDoctorSpecialties: 2,
       updatedAt: anyText,
     });
   });
@@ -303,6 +305,7 @@ describe('booking policy', () => {
       reminderLeadHours: _reminder,
       notificationRetentionDays: _notifications,
       auditRetentionDays: _audit,
+      maxDoctorSpecialties: _specialties,
       ...bookingRules
     } = fullPolicy;
     const response = await adminCall('put', '/api/admin/policy', bookingRules);
@@ -313,6 +316,7 @@ describe('booking policy', () => {
       reminderLeadHours: 24,
       notificationRetentionDays: 90,
       auditRetentionDays: 180,
+      maxDoctorSpecialties: 2,
     });
   });
 
@@ -333,6 +337,8 @@ describe('booking policy', () => {
     expect((await adminCall('put', '/api/admin/policy', { maxReschedules: 1 })).status).toBe(400);
     const { maxActiveExams: _left, ...withoutExams } = fullPolicy;
     expect((await adminCall('put', '/api/admin/policy', withoutExams)).status).toBe(400);
+    for (const maxDoctorSpecialties of [0, 11, 1.5])
+      expect((await adminCall('put', '/api/admin/policy', { ...fullPolicy, maxDoctorSpecialties })).status).toBe(400);
   });
 
   it.each(LIMIT_FIELDS.flatMap((field) => [0, 51, 2.5, '5'].map((value) => [field, value] as const)))(

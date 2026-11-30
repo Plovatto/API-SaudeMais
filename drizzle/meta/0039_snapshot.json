@@ -1,5 +1,5 @@
 {
-  "id": "b5706405-684f-43ba-8fac-15bdd636d543",
+  "id": "8159e0a9-c221-4cbe-a886-1b5a4b4e7ff9",
   "prevId": "07cffdee-a93a-4a07-b842-7b6a60640048",
   "version": "7",
   "dialect": "postgresql",
@@ -915,7 +915,7 @@
       "checkConstraints": {
         "booking_events_event_type_check": {
           "name": "booking_events_event_type_check",
-          "value": "event_type in ('created', 'rescheduled', 'confirmed', 'cancelled', 'completed', 'no_show', 'expired', 'result_received', 'attendance_confirmed', 'arrived', 'arrival_undone', 'started')"
+          "value": "event_type in ('created', 'rescheduled', 'confirmed', 'cancelled', 'completed', 'no_show', 'expired', 'result_received', 'attendance_confirmed')"
         },
         "booking_events_actor_type_check": {
           "name": "booking_events_actor_type_check",
@@ -932,10 +932,6 @@
         "booking_events_actor_check": {
           "name": "booking_events_actor_check",
           "value": "(actor_user_id is null) = (actor_type in ('system', 'integration'))"
-        },
-        "booking_events_visit_progress_check": {
-          "name": "booking_events_visit_progress_check",
-          "value": "not (event_type in ('arrived', 'arrival_undone', 'started')) or (from_status = 'confirmed' and to_status = 'confirmed')"
         },
         "booking_events_reschedule_check": {
           "name": "booking_events_reschedule_check",
@@ -1055,18 +1051,6 @@
         },
         "attendance_confirmed_at": {
           "name": "attendance_confirmed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "arrived_at": {
-          "name": "arrived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "started_at": {
-          "name": "started_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -1199,28 +1183,6 @@
           ],
           "isUnique": false,
           "where": "status in ('pending', 'confirmed')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "bookings_doctor_id_confirmed_starts_at_idx": {
-          "name": "bookings_doctor_id_confirmed_starts_at_idx",
-          "columns": [
-            {
-              "expression": "doctor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "starts_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "kind = 'appointment' and status = 'confirmed'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1404,10 +1366,6 @@
         "bookings_attendance_check": {
           "name": "bookings_attendance_check",
           "value": "attendance_confirmed_at is null or (status in ('confirmed', 'completed', 'no_show') and attendance_confirmed_at < starts_at)"
-        },
-        "bookings_visit_progress_check": {
-          "name": "bookings_visit_progress_check",
-          "value": "(arrived_at is null and started_at is null) or (kind = 'appointment' and status in ('confirmed', 'completed') and arrived_at is not null and arrived_at >= starts_at - interval '60 minutes' and (started_at is null or started_at >= arrived_at))"
         }
       },
       "isRLSEnabled": false
@@ -1604,6 +1562,13 @@
           "notNull": true,
           "default": 24
         },
+        "auto_complete_after_hours": {
+          "name": "auto_complete_after_hours",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 72
+        },
         "notification_retention_days": {
           "name": "notification_retention_days",
           "type": "smallint",
@@ -1617,6 +1582,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 180
+        },
+        "max_doctor_specialties": {
+          "name": "max_doctor_specialties",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
         },
         "updated_by": {
           "name": "updated_by",
@@ -1692,6 +1664,10 @@
           "name": "settings_reminder_lead_hours_check",
           "value": "reminder_lead_hours between 1 and 168"
         },
+        "settings_auto_complete_after_hours_check": {
+          "name": "settings_auto_complete_after_hours_check",
+          "value": "auto_complete_after_hours between 1 and 720"
+        },
         "settings_notification_retention_days_check": {
           "name": "settings_notification_retention_days_check",
           "value": "notification_retention_days between 7 and 730"
@@ -1699,6 +1675,10 @@
         "settings_audit_retention_days_check": {
           "name": "settings_audit_retention_days_check",
           "value": "audit_retention_days between 30 and 1825"
+        },
+        "settings_max_doctor_specialties_check": {
+          "name": "settings_max_doctor_specialties_check",
+          "value": "max_doctor_specialties between 1 and 10"
         }
       },
       "isRLSEnabled": false
@@ -2477,6 +2457,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "primary_position": {
+          "name": "primary_position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2565,10 +2552,35 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "doctor_profiles_primary_specialty_fkey": {
+          "name": "doctor_profiles_primary_specialty_fkey",
+          "tableFrom": "doctor_profiles",
+          "tableTo": "doctor_specialties",
+          "columnsFrom": [
+            "user_id",
+            "specialty_id",
+            "primary_position"
+          ],
+          "columnsTo": [
+            "doctor_id",
+            "specialty_id",
+            "position"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "doctor_profiles_user_council_key": {
+          "name": "doctor_profiles_user_council_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "council"
+          ]
+        },
         "doctor_profiles_registry_key": {
           "name": "doctor_profiles_registry_key",
           "nullsNotDistinct": false,
@@ -2589,9 +2601,158 @@
           "name": "doctor_profiles_registry_uf_check",
           "value": "registry_uf ~ '^[A-Z]{2}$'"
         },
+        "doctor_profiles_primary_position_check": {
+          "name": "doctor_profiles_primary_position_check",
+          "value": "primary_position = 0"
+        },
         "doctor_profiles_appointment_duration_min_check": {
           "name": "doctor_profiles_appointment_duration_min_check",
           "value": "appointment_duration_min in (15, 20, 30, 45, 60)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.doctor_specialties": {
+      "name": "doctor_specialties",
+      "schema": "",
+      "columns": {
+        "doctor_id": {
+          "name": "doctor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "specialty_id": {
+          "name": "specialty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "council": {
+          "name": "council",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rqe": {
+          "name": "rqe",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "doctor_specialties_specialty_doctor_idx": {
+          "name": "doctor_specialties_specialty_doctor_idx",
+          "columns": [
+            {
+              "expression": "specialty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "doctor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "doctor_specialties_specialty_council_fkey": {
+          "name": "doctor_specialties_specialty_council_fkey",
+          "tableFrom": "doctor_specialties",
+          "tableTo": "specialties",
+          "columnsFrom": [
+            "specialty_id",
+            "council"
+          ],
+          "columnsTo": [
+            "id",
+            "council"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "doctor_specialties_doctor_council_fkey": {
+          "name": "doctor_specialties_doctor_council_fkey",
+          "tableFrom": "doctor_specialties",
+          "tableTo": "doctor_profiles",
+          "columnsFrom": [
+            "doctor_id",
+            "council"
+          ],
+          "columnsTo": [
+            "user_id",
+            "council"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "doctor_specialties_pkey": {
+          "name": "doctor_specialties_pkey",
+          "columns": [
+            "doctor_id",
+            "specialty_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "doctor_specialties_doctor_position_key": {
+          "name": "doctor_specialties_doctor_position_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "doctor_id",
+            "position"
+          ]
+        },
+        "doctor_specialties_doctor_specialty_position_key": {
+          "name": "doctor_specialties_doctor_specialty_position_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "doctor_id",
+            "specialty_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "doctor_specialties_position_check": {
+          "name": "doctor_specialties_position_check",
+          "value": "position between 0 and 9"
+        },
+        "doctor_specialties_rqe_check": {
+          "name": "doctor_specialties_rqe_check",
+          "value": "rqe ~ '^[1-9][0-9]{0,5}$'"
         }
       },
       "isRLSEnabled": false
