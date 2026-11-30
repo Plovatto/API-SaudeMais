@@ -37,7 +37,7 @@ documentOperation({
   operationId: 'getAdminReportInsights',
   tag: tags.administration.name,
   summary: 'Ver os indicadores de uso',
-  description: `Complementa \`GET /api/admin/reports\` com os mesmos períodos e regras: mapa de calor de horários de maior procura (dia da semana ISO e hora de início no fuso de São Paulo, sem cancelados nem expirados), antecedência dos agendamentos em faixas com a mediana, os ${TOP_DOCTORS} médicos com mais consultas, todas as unidades com agendamentos, contas novas por intervalo, remarcações, a ocupação geral da grade e a tendência de satisfação por intervalo. Tudo lido no mesmo instante do banco. Só números e nomes de médicos e unidades, sem dados de pacientes. Limite: 30 requisições por minuto por IP.`,
+  description: `Complementa \`GET /api/admin/reports\` com os mesmos períodos e regras: mapa de calor de horários de maior procura (dia da semana ISO e hora de início no fuso de São Paulo, sem cancelados nem expirados), antecedência dos agendamentos em faixas com a mediana, os ${TOP_DOCTORS} médicos com mais consultas, todas as unidades com agendamentos, todas as especialidades com consultas e seus desfechos, contas novas por intervalo, remarcações, a ocupação geral da grade e a tendência de satisfação por intervalo. Tudo lido no mesmo instante do banco. Só números e nomes de médicos, unidades e especialidades, sem dados de pacientes. Limite: 30 requisições por minuto por IP.`,
   query: reportsQuery,
   success: { status: 200, description: 'Indicadores do período.', schema: adminInsightsSchema },
   errors: { 403: forbiddenResponse },

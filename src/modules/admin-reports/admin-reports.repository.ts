@@ -294,6 +294,23 @@ export class AdminReportsRepository {
           .innerJoin(units, eq(units.id, bookings.unitId))
           .groupBy(units.id)
           .orderBy(desc(count()), catalogNameOrder('unit', locale), asc(units.id)),
+        specialties: await within(
+          tx
+            .select({
+              id: specialties.id,
+              name: catalogName('specialty', locale),
+              total: count(),
+              completed: outcomes.completed,
+              noShow: outcomes.noShow,
+              cancelled: outcomes.cancelled,
+            })
+            .from(bookings)
+            .$dynamic(),
+          range,
+        )
+          .innerJoin(specialties, eq(specialties.id, bookings.specialtyId))
+          .groupBy(specialties.id)
+          .orderBy(desc(count()), catalogNameOrder('specialty', locale), asc(specialties.id)),
         signups: await tx
           .select({ bucket: bucketOf(users.createdAt, buckets), total: count() })
           .from(users)

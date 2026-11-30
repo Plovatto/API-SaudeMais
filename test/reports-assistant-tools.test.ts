@@ -280,9 +280,9 @@ describe('rank', () => {
   });
 
   it('offers the supported cuts of the metric as replies when a breakdown is unsupported', async () => {
-    const outcome = await call('rank', { metric: 'no_show_rate', by: 'specialty', ...thisWeek });
-    expect(outcome.response).toMatchObject({ error: 'unsupported_breakdown', supported: ['unit', 'doctor'] });
-    expect(outcome.suggestions).toEqual(['Taxa de faltas por unidade', 'Taxa de faltas por médico']);
+    const outcome = await call('rank', { metric: 'appointments_cancelled', by: 'unit', ...thisWeek });
+    expect(outcome.response).toMatchObject({ error: 'unsupported_breakdown', supported: ['specialty', 'doctor'] });
+    expect(outcome.suggestions).toEqual(['Consultas canceladas por especialidade', 'Consultas canceladas por médico']);
   });
 });
 

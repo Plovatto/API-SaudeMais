@@ -33,6 +33,7 @@ export interface DataShape {
   doctors?: { id: string; name: string; total: number; completed: number; cancelled: number; noShowRate: number | null; occupancy: number | null; average: number | null }[];
   units?: { id: string; name: string; appointments: number; exams: number }[];
   specialties?: { id: string; name: string; total: number }[];
+  specialtyOutcomes?: { id: string; name: string; total: number; completed: number; noShow: number; cancelled: number }[];
   heatmap?: { weekday: number; hour: number; total: number }[];
   occupancy?: number | null;
   medianHours?: number | null;
@@ -81,6 +82,7 @@ export function reportsData(period: Period, shape: DataShape = {}): ReportsData 
         appointments: count,
         exams,
       })),
+      specialties: shape.specialtyOutcomes ?? [],
       signups: {
         total: (shape.signups ?? []).reduce((sum, value) => sum + value, 0),
         series: starts.map((start, index) => ({ start, total: shape.signups?.[index] ?? 0 })),

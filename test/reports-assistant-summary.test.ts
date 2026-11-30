@@ -69,7 +69,7 @@ describe('reports summary movers', () => {
         tone: 'negative',
         title: 'Cancellation rate',
         text: 'Cancellation rate: 20% (+10 p.p.) against 10% in the previous period.',
-        prompt: 'Cancellation rate by doctor',
+        prompt: 'Cancellation rate by specialty',
       },
     ]);
   });
@@ -81,7 +81,7 @@ describe('reports summary movers', () => {
 
     expect(parseInsights(answer(['new_accounts', 'cancellation_rate', 'appointments_total']), facts, 'pt')).toEqual([
       { tone: 'positive', title: 'T', text: 'Texto', prompt: 'Contas novas por dia' },
-      { tone: 'negative', title: 'T', text: 'Texto', prompt: 'Taxa de cancelamento por médico' },
+      { tone: 'negative', title: 'T', text: 'Texto', prompt: 'Taxa de cancelamento por especialidade' },
       { tone: 'positive', title: 'T', text: 'Texto', prompt: 'Consultas por especialidade' },
     ]);
     expect(parseInsights(answer(['new_accounts', 'new_accounts', 'appointments_total']), facts, 'pt')).toBeNull();
@@ -115,7 +115,11 @@ describe('summary cache', () => {
 
 describe('insight drill-downs', () => {
   it('builds every follow-up from a supported breakdown or comparison of the metric', () => {
-    expect(drillDowns('no_show_rate', 'pt')).toEqual(['Taxa de faltas por unidade', 'Taxa de faltas por médico']);
+    expect(drillDowns('no_show_rate', 'pt')).toEqual([
+      'Taxa de faltas por especialidade',
+      'Taxa de faltas por unidade',
+      'Taxa de faltas por médico',
+    ]);
     expect(drillDowns('new_accounts', 'en')).toEqual(['New accounts by day', 'New accounts by week']);
     expect(drillDowns('median_lead_time', 'pt')).toEqual(['Compare antecedência mediana com o mesmo período do ano passado']);
     expect(drillDowns('appointments_total', 'pt', 'specialty')).toEqual(['Consultas por unidade', 'Consultas por médico']);

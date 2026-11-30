@@ -224,6 +224,12 @@ export const adminInsightsSchema = registry.register(
       .openapi({
         description: 'Todas as unidades com agendamentos no período, da maior para a menor; empates pelo nome.',
       }),
+    specialties: z
+      .array(z.object({ id: z.uuid(), name: readerName('Cardiologia'), ...outcomeShape }))
+      .openapi({
+        description:
+          'Todas as especialidades com consultas no período, em qualquer situação, da maior para a menor; empates pelo nome. Exames não têm especialidade e ficam de fora.',
+      }),
     signups: z
       .object({
         total: countSchema('Contas criadas no período.', 18),

@@ -34,6 +34,10 @@ const data = reportsData(week, {
     { id: 'd2', name: 'Dr. Bruno', total: 0, completed: 0, cancelled: 0, noShowRate: null, occupancy: null, average: null },
   ],
   specialties: [{ id: 's1', name: 'Cardiologia', total: 18 }],
+  specialtyOutcomes: [
+    { id: 's1', name: 'Cardiologia', total: 18, completed: 9, noShow: 3, cancelled: 4 },
+    { id: 's2', name: 'Pediatria', total: 2, completed: 0, noShow: 0, cancelled: 2 },
+  ],
   occupancy: 0.625,
   medianHours: 72.5,
   reschedules: 4,
@@ -100,6 +104,18 @@ describe('reports metric catalog', () => {
       top: 5,
     });
     expect(breakdownOf('grid_occupancy', 'doctor', data)?.rows[0]?.value).toBe(75);
+  });
+
+  it('breaks the appointment outcomes down by specialty', () => {
+    expect(breakdownOf('no_show_rate', 'specialty', data)).toEqual({
+      rows: [
+        { key: 's1', label: 'Cardiologia', value: 25 },
+        { key: 's2', label: 'Pediatria', value: null },
+      ],
+    });
+    expect(breakdownOf('cancellation_rate', 'specialty', data)?.rows.map(({ value }) => value)).toEqual([22.2, 100]);
+    expect(breakdownOf('appointments_completed', 'specialty', data)?.rows.map(({ value }) => value)).toEqual([9, 0]);
+    expect(breakdownOf('appointments_cancelled', 'specialty', data)?.rows.map(({ value }) => value)).toEqual([4, 2]);
   });
 });
 
