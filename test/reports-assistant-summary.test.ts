@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { fallbackInsights, parseInsights, scoreOf, topMovers } from '@/modules/assistant/reports/reports.summary.js';
+import {
+  fallbackInsights,
+  parseInsights,
+  scoreOf,
+  SUMMARY_CACHE_SIZE,
+  SummaryCache,
+  topMovers,
+} from '@/modules/assistant/reports/reports.summary.js';
 import { reportsData } from './support/reports-data.js';
 
 const current = reportsData(
@@ -81,5 +88,26 @@ describe('reports summary movers', () => {
     expect(parseInsights(answer(['new_accounts']), facts)).toBeNull();
     expect(parseInsights('{"items": [', facts)).toBeNull();
     expect(parseInsights('sem json', facts)).toBeNull();
+  });
+});
+
+describe('summary cache', () => {
+  const card = (from: string) => ({ type: 'insights' as const, period: { from, to: from }, items: [] });
+
+  it('drops the least recently read summary when full and every summary of another day', () => {
+    const cache = new SummaryCache();
+    const keys = Array.from({ length: SUMMARY_CACHE_SIZE }, (_, index) => `key-${index}`);
+    for (const key of keys) cache.set(key, '2026-11-20', card(key));
+    expect(cache.get('key-0')).toEqual(card('key-0'));
+
+    cache.set('fresh', '2026-11-20', card('fresh'));
+    expect(cache.get('key-0')).toEqual(card('key-0'));
+    expect(cache.get('key-1')).toBeUndefined();
+    expect(cache.get('fresh')).toEqual(card('fresh'));
+
+    cache.set('tomorrow', '2026-11-21', card('tomorrow'));
+    expect(cache.get('key-0')).toBeUndefined();
+    expect(cache.get('fresh')).toBeUndefined();
+    expect(cache.get('tomorrow')).toEqual(card('tomorrow'));
   });
 });

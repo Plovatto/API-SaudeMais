@@ -187,7 +187,7 @@ describe('reports summary', () => {
     provider.answer(pending.promise);
 
     const first = summarize().then((response) => response);
-    await new Promise((done) => setTimeout(done, 200));
+    await expect.poll(() => provider.requests.length).toBe(1);
     expect((await summarize().expect(409)).body).toMatchObject({ code: 'ASSISTANT_BUSY' });
     pending.resolve(modelInsights(VALID));
 
