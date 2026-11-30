@@ -7,6 +7,7 @@ import type { FreeTextTranslator } from '@/modules/content-translations/content-
 import { DoctorScheduleRepository } from '@/modules/doctor-schedule/doctor-schedule.repository.js';
 import { DEFAULT_SCHEDULE, DoctorScheduleService } from '@/modules/doctor-schedule/doctor-schedule.service.js';
 import { EXAMPLE_DOCTOR } from '@/modules/seed/seed.data.js';
+import { withPrimarySpecialty } from './support/doctors.js';
 import { as, buildUsersApp, login, registerAndLogin, registerAndVerify } from './support/users.js';
 
 type Context = Awaited<ReturnType<typeof buildUsersApp>>;
@@ -31,11 +32,13 @@ async function withDoctor(): Promise<Context & { token: string; doctorId: string
   const context = await buildUsersApp();
   await context.modules.seed.service.seed();
   await registerAndLogin(context.app);
-  await context.db.execute(sql`
-    insert into doctor_profiles (user_id, specialty_id, council, unit_id, registry_number, registry_uf)
-    select u.id, s.id, s.council, un.id, '12345', 'SP' from users u, specialties s, units un
-    where u.email = 'ana.silva@email.com' and s.name = 'Clínica Geral' and un.name = 'Unidade Central'
-  `);
+  await context.db.execute(
+    withPrimarySpecialty(sql`
+      insert into doctor_profiles (user_id, specialty_id, council, unit_id, registry_number, registry_uf)
+      select u.id, s.id, s.council, un.id, '12345', 'SP' from users u, specialties s, units un
+      where u.email = 'ana.silva@email.com' and s.name = 'Clínica Geral' and un.name = 'Unidade Central'
+    `),
+  );
   await context.db.execute(sql`
     insert into user_roles (user_id, role, granted_at) select id, 'doctor', now() from users
     where email = 'ana.silva@email.com'

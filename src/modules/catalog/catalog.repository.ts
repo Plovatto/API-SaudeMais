@@ -114,6 +114,7 @@ const policyColumns = {
   autoCompleteAfterHours: settings.autoCompleteAfterHours,
   notificationRetentionDays: settings.notificationRetentionDays,
   auditRetentionDays: settings.auditRetentionDays,
+  maxDoctorSpecialties: settings.maxDoctorSpecialties,
   updatedAt: settings.updatedAt,
 };
 
