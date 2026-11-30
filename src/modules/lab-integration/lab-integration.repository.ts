@@ -3,7 +3,7 @@ import type { Database, Transaction } from '../../database/pg-client.js';
 import { bookings } from '../../database/schema/bookings.js';
 import { examTypes } from '../../database/schema/catalog.js';
 import { examResults, examResultVersions, type ResultPayload } from '../../database/schema/exam-results.js';
-import { integrationClients } from '../../database/schema/integration-clients.js';
+import { integrationClients, type IntegrationScope } from '../../database/schema/integration-clients.js';
 import { recordAudit, type Actor, type AuditActor } from '../../lib/audit.js';
 import { pageOf, type Page, type Pagination } from '../../lib/pagination.js';
 import { isoOrNull, type DayRange } from '../../lib/time.js';
@@ -12,6 +12,7 @@ import type { IntegrationClient, Worklist } from './lab-integration.model.js';
 
 interface NewClient {
   name: string;
+  scope: IntegrationScope;
   keyPrefix: string;
   apiKeyHash: string;
   createdAt: Date;
@@ -24,6 +25,7 @@ const clientColumns = {
   id: integrationClients.id,
   name: integrationClients.name,
   keyPrefix: integrationClients.keyPrefix,
+  scope: integrationClients.scope,
   createdAt: integrationClients.createdAt,
   lastUsedAt: integrationClients.lastUsedAt,
   revokedAt: integrationClients.revokedAt,
@@ -33,6 +35,7 @@ interface ClientRow {
   id: string;
   name: string;
   keyPrefix: string;
+  scope: IntegrationScope;
   createdAt: Date;
   lastUsedAt: Date | null;
   revokedAt: Date | null;
@@ -86,11 +89,17 @@ export class LabIntegrationRepository {
     });
   }
 
-  async activeClient(apiKeyHash: string) {
+  async activeClient(apiKeyHash: string, scope: IntegrationScope) {
     const [row] = await this.db
       .select({ id: integrationClients.id, lastUsedAt: integrationClients.lastUsedAt })
       .from(integrationClients)
-      .where(and(eq(integrationClients.apiKeyHash, apiKeyHash), isNull(integrationClients.revokedAt)));
+      .where(
+        and(
+          eq(integrationClients.apiKeyHash, apiKeyHash),
+          eq(integrationClients.scope, scope),
+          isNull(integrationClients.revokedAt),
+        ),
+      );
     return row;
   }
 

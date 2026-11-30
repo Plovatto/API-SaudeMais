@@ -42,3 +42,12 @@ const labApiKey = registry.registerComponent('securitySchemes', 'labApiKey', {
 });
 
 export const labKeySecurity: OperationSecurity = { security: [{ [labApiKey.name]: [] }] };
+
+const signatureApiKey = registry.registerComponent('securitySchemes', 'signatureApiKey', {
+  type: 'apiKey',
+  in: 'header',
+  name: 'X-Api-Key',
+  description: 'Chave de API do provedor de assinatura (escopo `signature`, prefixo `ssig_`), criada pelo administrador e exibida uma única vez.',
+});
+
+export const signatureKeySecurity: OperationSecurity = { security: [{ [signatureApiKey.name]: [] }] };

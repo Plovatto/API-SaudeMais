@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { IntegrationScope } from '../../database/schema/integration-clients.js';
 import { runAfterCommit, type AfterCommit, type Transaction } from '../../database/pg-client.js';
 import { conflictError, notFound, unprocessableField } from '../../lib/app-error.js';
 import { recordAudit, type Actor, type AuditActor } from '../../lib/audit.js';
@@ -32,7 +33,8 @@ import type {
 import type { LabIntegrationRepository } from './lab-integration.repository.js';
 
 const ISSUED_AT_SKEW = 5 * MINUTE;
-const API_KEY_PATTERN = /^slab_[0-9a-f]{8}_(.+)$/;
+const API_KEY_PREFIXES: Record<IntegrationScope, string> = { lab: 'slab', signature: 'ssig' };
+const API_KEY_PATTERN = /^(slab|ssig)_[0-9a-f]{8}_(.+)$/;
 
 interface Publication {
   receipt: ResultReceipt;
@@ -44,9 +46,9 @@ interface Publisher {
   ip: string | null;
 }
 
-function newApiKey() {
+function newApiKey(scope: IntegrationScope) {
   const keyPrefix = randomBytes(4).toString('hex');
-  const apiKey = `slab_${keyPrefix}_${createSessionToken().token}`;
+  const apiKey = `${API_KEY_PREFIXES[scope]}_${keyPrefix}_${createSessionToken().token}`;
   return { keyPrefix, apiKey, apiKeyHash: hashToken(apiKey) };
 }
 
@@ -67,11 +69,11 @@ export class LabIntegrationService {
     return this.repository.clientPage(pagination);
   }
 
-  async createClient({ name }: CreateClientInput, actor: AuditActor): Promise<CreatedClient> {
+  async createClient({ name, scope }: CreateClientInput, actor: AuditActor): Promise<CreatedClient> {
     refuseExampleEscalation(actor.actorId);
-    const { apiKey, ...key } = newApiKey();
+    const { apiKey, ...key } = newApiKey(scope);
     const client = await withConstraintConflicts(
-      () => this.repository.createClient({ name, ...key, createdAt: this.clock.now() }, actor),
+      () => this.repository.createClient({ name, scope, ...key, createdAt: this.clock.now() }, actor),
       clientConflicts,
     );
     return { ...client, apiKey };
@@ -84,10 +86,10 @@ export class LabIntegrationService {
     return client;
   }
 
-  async authenticate(apiKey: string): Promise<string | null> {
-    const secret = API_KEY_PATTERN.exec(apiKey)?.[1];
-    if (!secret || !isWellFormedToken(secret)) return null;
-    const client = await this.repository.activeClient(hashToken(apiKey));
+  async authenticate(apiKey: string, scope: IntegrationScope): Promise<string | null> {
+    const [, prefix, secret] = API_KEY_PATTERN.exec(apiKey) ?? [];
+    if (prefix !== API_KEY_PREFIXES[scope] || !secret || !isWellFormedToken(secret)) return null;
+    const client = await this.repository.activeClient(hashToken(apiKey), scope);
     if (!client) return null;
     const now = this.clock.now();
     if (!client.lastUsedAt || now.getTime() - client.lastUsedAt.getTime() >= TOUCH_INTERVAL) {

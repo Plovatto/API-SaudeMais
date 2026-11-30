@@ -4,6 +4,7 @@ import { runMigrations } from '@/database/migrate.js';
 import { createDb } from '@/database/pg-client.js';
 import { ClinicalDocumentsRepository } from '@/modules/clinical-documents/clinical-documents.repository.js';
 import { ClinicalDocumentsService } from '@/modules/clinical-documents/clinical-documents.service.js';
+import { SignatureVerifier } from '@/modules/document-signing/document-signing.verifier.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
 import { fixedClock } from '../test/support/fixed-clock.js';
 import { START } from '../test/support/users.js';
@@ -15,7 +16,10 @@ interface Appointment {
   patient_id: string;
 }
 
-const prescription = { items: [{ medication: 'Dipirona 1 g', dosage: 'Se dor', instructions: null, quantity: null }] };
+const prescription = {
+  type: 'simple' as const,
+  items: [{ medication: 'Dipirona 1 g', dosage: 'Se dor', instructions: null, quantity: null }],
+};
 const certificate = { startDate: '2026-11-20', days: 2, includeCid: false, cid: null, note: null };
 const declaration = { startsAt: '2026-11-20T11:00:00.000Z', endsAt: '2026-11-20T11:30:00.000Z', note: null };
 
@@ -39,6 +43,7 @@ describe('clinical_documents on PostgreSQL', () => {
       context.modules.notifications.service,
       clock,
       'https://app.saudemais.test',
+      new SignatureVerifier([]),
     );
     const completed = await pool.query<Appointment>(
       "select id, doctor_id, patient_id from bookings where kind = 'appointment' and status = 'completed' order by starts_at limit 1",
@@ -78,7 +83,17 @@ describe('clinical_documents on PostgreSQL', () => {
     ['prescription', {}],
     ['prescription', { items: 'Dipirona' }],
     ['prescription', { items: [] }],
-    ['prescription', { items: Array.from({ length: 21 }, () => prescription.items[0]) }],
+    ['prescription', { ...prescription, items: Array.from({ length: 21 }, () => prescription.items[0]) }],
+    ['prescription', { items: prescription.items }],
+    ['prescription', { ...prescription, type: 'controlled' }],
+    ['prescription', { ...prescription, patientAddress: 'Rua A, 10' }],
+    ['prescription', { ...prescription, type: 'antimicrobial', patientSex: 'female' }],
+    ['prescription', { ...prescription, type: 'antimicrobial', patientAge: 1.5, patientSex: 'female' }],
+    ['prescription', { ...prescription, type: 'antimicrobial', patientAge: 131, patientSex: 'female' }],
+    ['prescription', { ...prescription, type: 'antimicrobial', patientAge: 30, patientSex: 'other' }],
+    ['prescription', { ...prescription, type: 'antimicrobial', patientAge: '30', patientSex: 'male' }],
+    ['prescription', { ...prescription, type: 'special_control', patientAddress: 'Rua' }],
+    ['prescription', { ...prescription, type: 'special_control', patientAddress: 'Rua A, 10', patientAge: 30 }],
     ['certificate', { ...certificate, days: 0 }],
     ['certificate', { ...certificate, days: 91 }],
     ['certificate', { ...certificate, days: 1.5 }],
@@ -98,6 +113,8 @@ describe('clinical_documents on PostgreSQL', () => {
 
   it('accepts each kind with its payload', async () => {
     await insert('prescription', prescription);
+    await insert('prescription', { ...prescription, type: 'antimicrobial', patientAge: 30, patientSex: 'male' });
+    await insert('prescription', { ...prescription, type: 'special_control', patientAddress: 'Rua A, 10' });
     await insert('certificate', certificate);
     await insert('certificate', { ...certificate, includeCid: true, cid: 'J11' });
     await insert('attendance_declaration', declaration);
