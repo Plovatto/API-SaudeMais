@@ -1,26 +1,26 @@
-# Como contribuir
+# Contributing
 
-## Reportando problemas
+## Reporting issues
 
-Abra uma [issue](https://github.com/Plovatto/API-SaudeMais/issues) descrevendo o problema, os passos para reproduzir e o comportamento esperado. Falhas de segurança devem ser reportadas pela [política de segurança](SECURITY.md).
+Open an [issue](https://github.com/Plovatto/API-SaudeMais/issues) describing the problem, the steps to reproduce it and the expected behavior. Security flaws must be reported through the [security policy](SECURITY.md).
 
-## Organização
+## Organization
 
-O trabalho é planejado no [quadro do projeto](https://github.com/users/Plovatto/projects/2). Cada tarefa é uma issue ligada ao milestone da sua fase, e cada issue corresponde a uma branch e a um pull request.
+Work is planned on the [project board](https://github.com/users/Plovatto/projects/2). Each task is an issue linked to the milestone of its phase, and each issue maps to one branch and one pull request.
 
-## Enviando alterações
+## Submitting changes
 
-1. Crie uma branch a partir da `main` atualizada, com o prefixo do tipo da alteração e o sufixo `-api`: `feature/`, `fix/`, `chore/`, `docs/`, `test/`, `refactor/`, `perf/` ou `ci/`. Exemplo: `feature/appointments-booking-api`.
-2. Use commits no padrão [gitmoji](https://gitmoji.dev/) com [Conventional Commits](https://www.conventionalcommits.org/), em inglês e minúsculas, por exemplo `:bug: fix: reject overlapping schedule ranges`.
-3. Funcionalidades novas e correções devem vir acompanhadas de testes.
-4. Antes de abrir o pull request, rode `npm run lint`, `npm run typecheck`, `npm test` e `npm run build`.
-5. Abra o pull request para a `main` seguindo o modelo (o que foi feito, detalhes e testes) e ligue a issue com `Closes #n`.
-6. O merge é feito com merge commit, depois que o CI passar.
+1. Create a branch from an up-to-date `main`, with the type of change as prefix and the `-api` suffix: `feature/`, `fix/`, `chore/`, `docs/`, `test/`, `refactor/`, `perf/` or `ci/`. Example: `feature/appointments-booking-api`.
+2. Write commits in the [gitmoji](https://gitmoji.dev/) style with [Conventional Commits](https://www.conventionalcommits.org/), in English and lowercase, for example `:bug: fix: reject overlapping schedule ranges`.
+3. New features and fixes must come with tests.
+4. Before opening the pull request, run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`.
+5. Open the pull request against `main` following the template (what changed, details and tests) and link the issue with `Closes #n`.
+6. Pull requests are merged with a merge commit, after CI passes.
 
-## Atualizações de dependências
+## Dependency updates
 
-Os pull requests do Dependabot (`dependabot/...`) são a exceção às regras de nome de branch e de issue vinculada: entram depois que o CI passar.
+Dependabot pull requests (`dependabot/...`) are the exception to the branch naming and linked issue rules: they are merged once CI passes.
 
-## Mudanças no contrato da API
+## API contract changes
 
-Alterações em rotas, corpos ou respostas recebem o rótulo `api-contract` e devem ser compatíveis com a versão do [front-end](https://github.com/Plovatto/SaudeMais) já publicada.
+Changes to routes, request bodies or responses get the `api-contract` label and must be compatible with the deployed version of the [front end](https://github.com/Plovatto/SaudeMais).
