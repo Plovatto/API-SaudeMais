@@ -16,16 +16,33 @@ import { as, createAdmin, createPatient, START } from './support/users.js';
 const NOW = new Date('2026-11-20T12:00:00.000Z');
 const API_KEY = `slab_7f3k2q9a_${'a'.repeat(43)}`;
 const ENV = { LAB_API_URL: 'https://api.saudemais.test', LAB_API_KEY: API_KEY };
-const entry = (examTypeCode: string, examCode = 'EX-7F3K2Q') => ({
+const IMAGING = ['ultrassom', 'raio_x', 'ultrassom_tireoide', 'ressonancia_joelho', 'eletroencefalograma'];
+const entry = (
+  examTypeCode: string,
+  examCode = 'EX-7F3K2Q',
+  kind: 'lab' | 'imaging' = IMAGING.includes(examTypeCode) ? 'imaging' : 'lab',
+) => ({
   examCode,
   examTypeCode,
+  kind,
   startsAt: '2026-11-19T13:00:00.000Z',
 });
 const simulated = (examTypeCode: string, examCode?: string, amendChance = 0) =>
   simulationOf(entry(examTypeCode, examCode), NOW, amendChance);
 
 describe('result models', () => {
-  it.each(['hemograma', 'glicemia', 'colesterol'])('fills %s with valid lab items', (code) => {
+  const NUMERIC_LAB = [
+    'hemograma',
+    'glicemia',
+    'colesterol',
+    'vitamina_d',
+    'psa',
+    'creatinina',
+    'ferritina',
+    'transaminases',
+  ];
+
+  it.each(NUMERIC_LAB)('fills %s with valid lab items', (code) => {
     const result = simulated(code)?.result;
     expect(resultInputSchema.parse(result)).toEqual(result);
     expect(result).toMatchObject({ externalId: 'SIM-EX-7F3K2Q', examCode: 'EX-7F3K2Q', status: 'final' });
@@ -37,15 +54,31 @@ describe('result models', () => {
     }
   });
 
-  it.each(['ultrassom', 'raio_x'])('writes a %s report', (code) => {
+  it.each(['urina_tipo_1', 'urocultura', 'papanicolau'])('fills %s with text items a patient can read', (code) => {
+    const result = simulated(code)?.result;
+    expect(resultInputSchema.parse(result)).toEqual(result);
+    expect(result?.items?.some((item) => typeof item.value === 'string')).toBe(true);
+    for (const item of result?.items ?? []) expect(item.referenceRange).toBeTruthy();
+  });
+
+  it.each(IMAGING)('writes a %s report', (code) => {
     const result = simulated(code)?.result;
     expect(resultInputSchema.parse(result)).toEqual(result);
     expect(result?.items).toBeUndefined();
     expect(result?.report).toMatch(/Achados:\n- [\s\S]+\n\nImpressão: .+\.$/);
   });
 
-  it('skips exam types without a model', () => {
-    expect(simulated('densitometria')).toBeUndefined();
+  it.each(['lab', 'imaging'] as const)('falls back to a generic %s model for unknown exam types', (kind) => {
+    const result = simulationOf(entry('densitometria', undefined, kind), NOW, 0)?.result;
+    expect(resultInputSchema.parse(result)).toEqual(result);
+    expect(result?.[kind === 'lab' ? 'items' : 'report']).toBeTruthy();
+    if (kind === 'imaging') expect(result?.report).toMatch(/^LAUDO DE DENSITOMETRIA/);
+  });
+
+  it('follows the exam type kind when the model is of the other kind', () => {
+    const result = simulationOf(entry('papanicolau', undefined, 'imaging'), NOW, 0)?.result;
+    expect(result?.items).toBeUndefined();
+    expect(result?.report).toBeTruthy();
   });
 
   it('gives the same result to the same exam and varies across exams', () => {
@@ -59,16 +92,32 @@ describe('result models', () => {
     expect(reports.size).toBeGreaterThan(1);
   });
 
-  it('issues the result after the exam and never after now', () => {
-    const { issuedAt } = simulated('hemograma')?.result ?? {};
-    expect(Date.parse(issuedAt ?? '')).toBeGreaterThan(Date.parse(entry('hemograma').startsAt));
-    const early = simulationOf({ ...entry('hemograma'), startsAt: '2026-11-20T11:30:00.000Z' }, NOW, 0);
-    expect(Date.parse(early?.result.issuedAt ?? '')).toBeLessThanOrEqual(NOW.getTime());
+  it('holds the result until 1 to 4 hours after the exam and then issues it at the current instant', () => {
+    const startsAt = Date.parse(entry('hemograma').startsAt);
+    const at = (minutes: number) => new Date(startsAt + minutes * 60_000);
+    expect(simulationOf(entry('hemograma'), at(59), 0)).toBeUndefined();
+    expect(simulationOf(entry('hemograma'), at(240), 0)?.result.issuedAt).toBe(at(240).toISOString());
+    const codes = Array.from({ length: 40 }, (_, index) => `EX-${String(index).padStart(6, 'B')}`);
+    const readiness = codes.map((code) =>
+      [59, 120, 239].map((minutes) => simulationOf(entry('hemograma', code), at(minutes), 0) !== undefined),
+    );
+    for (const flags of readiness) expect(flags).toEqual([...flags].sort());
+    expect(readiness.some(([, middle]) => middle)).toBe(true);
+    expect(readiness.some(([, middle]) => !middle)).toBe(true);
+  });
+
+  it('backfills a pending exam with an issue time no later than now', () => {
+    const fresh = { ...entry('hemograma'), startsAt: '2026-11-20T11:30:00.000Z' };
+    expect(simulationOf(fresh, NOW, 0)).toBeUndefined();
+    expect(Date.parse(simulationOf(fresh, NOW, 0, true)?.result.issuedAt ?? '')).toBeLessThanOrEqual(NOW.getTime());
+    const issued = Date.parse(simulationOf(entry('hemograma'), NOW, 0, true)?.result.issuedAt ?? '');
+    expect(issued).toBeGreaterThan(Date.parse(entry('hemograma').startsAt));
+    expect(issued).toBeLessThan(NOW.getTime());
   });
 
   it('amends only when asked, with the same externalId and different content', () => {
     expect(simulated('hemograma', undefined, 0)?.amendment).toBeUndefined();
-    for (const code of ['hemograma', 'raio_x']) {
+    for (const code of ['hemograma', 'raio_x', 'urocultura']) {
       const { result, amendment } = simulated(code, undefined, 1) ?? {};
       expect(resultInputSchema.parse(amendment)).toEqual(amendment);
       expect(amendment).toMatchObject({
@@ -170,16 +219,18 @@ describe('lab client', () => {
 });
 
 describe('simulator configuration', () => {
-  it('defaults to yesterday in São Paulo and to no amendments', () => {
+  it('defaults to yesterday and today in São Paulo, to no amendments and to no backfill', () => {
     expect(parseSimulatorConfig([], ENV, new Date('2026-11-20T02:30:00.000Z'))).toEqual({
       apiUrl: ENV.LAB_API_URL,
       apiKey: API_KEY,
-      date: '2026-11-18',
+      dates: ['2026-11-18', '2026-11-19'],
       amendChance: 0,
+      backfill: false,
     });
-    expect(parseSimulatorConfig(['--date=2026-11-10', '--amend-chance=0.1'], ENV, NOW)).toMatchObject({
-      date: '2026-11-10',
+    expect(parseSimulatorConfig(['--date=2026-11-10', '--amend-chance=0.1', '--backfill'], ENV, NOW)).toMatchObject({
+      dates: ['2026-11-10'],
       amendChance: 0.1,
+      backfill: true,
     });
   });
 
@@ -204,13 +255,19 @@ describe('simulator configuration', () => {
 });
 
 describe('simulate', () => {
-  const config: SimulatorConfig = { apiUrl: ENV.LAB_API_URL, apiKey: API_KEY, date: '2026-11-19', amendChance: 0 };
+  const config: SimulatorConfig = {
+    apiUrl: ENV.LAB_API_URL,
+    apiKey: API_KEY,
+    dates: ['2026-11-19'],
+    amendChance: 0,
+    backfill: false,
+  };
   const clock = { now: () => NOW };
 
   it('counts each outcome and logs only exam codes', async () => {
     const worklist = [
       entry('hemograma', 'EX-AAAAAA'),
-      entry('densitometria', 'EX-BBBBBB'),
+      { ...entry('densitometria', 'EX-BBBBBB'), startsAt: '2026-11-20T11:45:00.000Z' },
       entry('raio_x', 'EX-CCCCCC'),
     ];
     const publish = vi
@@ -222,15 +279,27 @@ describe('simulate', () => {
 
     const tally = await simulate(config, { client, clock, logger });
 
-    expect(tally).toEqual({ created: 1, unchanged: 0, amended: 0, skipped: 1, failed: 1 });
+    expect(tally).toEqual({ created: 1, unchanged: 0, amended: 0, pending: 1, failed: 1 });
     expect(client.worklist).toHaveBeenCalledWith('2026-11-19');
     const logs = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
-    expect(logs.map(({ msg, ...rest }) => [msg, rest.examTypeCode ?? rest.code ?? rest.created])).toEqual([
-      ['No result model for this exam type; skipped', 'densitometria'],
+    expect(logs.map(({ msg, ...rest }) => [msg, rest.code ?? rest.created])).toEqual([
       ['Lab result was not published', 'RESULT_EXISTS'],
       ['Lab simulation finished', 1],
     ]);
-    expect(logs[1]).toMatchObject({ examCode: 'EX-CCCCCC', failed: 409 });
+    expect(logs[0]).toMatchObject({ examCode: 'EX-CCCCCC', failed: 409 });
+  });
+
+  it('reads every configured day and publishes a backfilled exam that is not ready yet', async () => {
+    const pending = { ...entry('hemograma', 'EX-DDDDDD'), startsAt: '2026-11-20T11:45:00.000Z' };
+    const worklist = vi.fn((date: string) => Promise.resolve(date === '2026-11-19' ? [] : [pending]));
+    const publish = vi.fn<LabClient['publish']>().mockResolvedValue('created');
+    const deps = { client: { worklist, publish }, clock, logger: captureLogger().logger };
+    const days = { ...config, dates: ['2026-11-19', '2026-11-20'] };
+
+    expect(await simulate(days, deps)).toMatchObject({ created: 0, pending: 1 });
+    expect(worklist.mock.calls.map(([date]) => date)).toEqual(['2026-11-19', '2026-11-20']);
+    expect(await simulate({ ...days, backfill: true }, deps)).toMatchObject({ created: 1, pending: 0 });
+    expect(publish).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -256,8 +325,9 @@ describe('simulator against the API', () => {
     labConfig = {
       apiUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
       apiKey: (created.body as { apiKey: string }).apiKey,
-      date: '2026-11-19',
+      dates: ['2026-11-19'],
       amendChance: 0,
+      backfill: false,
     };
   }, 60_000);
 
@@ -277,8 +347,8 @@ describe('simulator against the API', () => {
       ),
     );
 
-    expect(await run(labConfig)).toEqual({ created: 2, unchanged: 0, amended: 0, skipped: 0, failed: 0 });
-    expect(await run(labConfig)).toEqual({ created: 0, unchanged: 0, amended: 0, skipped: 0, failed: 0 });
+    expect(await run(labConfig)).toEqual({ created: 2, unchanged: 0, amended: 0, pending: 0, failed: 0 });
+    expect(await run(labConfig)).toEqual({ created: 0, unchanged: 0, amended: 0, pending: 0, failed: 0 });
 
     const stored = await context.db.execute<{
       public_code: string;
@@ -294,7 +364,7 @@ describe('simulator against the API', () => {
       [exams[1]?.code, 'completed', ['report']],
     ]);
     const resent = simulationOf(
-      { examCode: exams[0]?.code ?? '', examTypeCode: 'hemograma', startsAt: '2026-11-19T12:00:00.000Z' },
+      { examCode: exams[0]?.code ?? '', examTypeCode: 'hemograma', kind: 'lab', startsAt: '2026-11-19T12:00:00.000Z' },
       START,
       0,
     );
@@ -308,11 +378,11 @@ describe('simulator against the API', () => {
       startsAt: new Date('2026-11-18T15:00:00.000Z'),
     });
 
-    expect(await run({ ...labConfig, date: '2026-11-18', amendChance: 1 })).toEqual({
+    expect(await run({ ...labConfig, dates: ['2026-11-18'], amendChance: 1 })).toEqual({
       created: 1,
       unchanged: 0,
       amended: 1,
-      skipped: 0,
+      pending: 0,
       failed: 0,
     });
   });

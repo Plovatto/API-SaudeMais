@@ -215,6 +215,7 @@ describe('GET /api/integrations/lab/worklist', () => {
     expect(items.find((item) => item.examCode === completed.code)).toEqual({
       examCode: completed.code,
       examTypeCode: 'ultrassom',
+      kind: 'imaging',
       startsAt: '2026-11-20T11:00:00.000Z',
     });
     expect(codes.indexOf(midnight.code)).toBeLessThan(codes.indexOf(started.code));

@@ -112,6 +112,7 @@ export class LabIntegrationRepository {
       .select({
         examCode: sql<string>`${bookings.publicCode}`,
         examTypeCode: examTypes.code,
+        kind: examTypes.kind,
         startsAt: bookings.startsAt,
       })
       .from(bookings)

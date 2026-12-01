@@ -21,7 +21,7 @@ API do Saúde+, um sistema de agendamento de consultas e exames para pacientes, 
 - Reagendamento e cancelamento conforme a política, com cancelamento tardio dentro da janela
 - Política de agendamento editável pelo administrador: janelas, reagendamentos, horizonte, antecedência e limites de agendamentos ativos por paciente (total, consultas e exames); os limites de segurança, como login e redefinição de senha, ficam fixos no código
 - Confirmação, conclusão com pressão e peso e registro de falta pelo médico
-- Resultados de exame recebidos de um laboratório por chave de API, em versões imutáveis, com um simulador diário
+- Resultados de exame recebidos de um laboratório por chave de API, em versões imutáveis, com um simulador que publica os resultados a cada 2h30
 - Notificações por perfil e relatórios do administrador
 - Manutenção automática que deixa o banco do Neon desligar quando não há uso
 - Documentação interativa (Swagger UI) gerada a partir dos schemas Zod
@@ -225,7 +225,7 @@ sudo saudemais job source-locales
 | `sudo saudemais deploy <image>` | Publica uma imagem específica e pausa as atualizações             |
 | `sudo saudemais job <nome>`     | Roda `source-locales`, `machine-translations` ou um simulador     |
 
-O job `machine-translations` sobe um segundo processo com os modelos de tradução; rode-o fora do horário de uso. O simulador do laboratório roda todos os dias às 09:00 UTC e o de assinatura, de hora em hora.
+O job `machine-translations` sobe um segundo processo com os modelos de tradução; rode-o fora do horário de uso. O simulador do laboratório roda a cada 2h30 (publica cada resultado de 1 a 4 horas depois do exame) e o de assinatura, de hora em hora.
 
 ## Testes
 

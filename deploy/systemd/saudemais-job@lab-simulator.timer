@@ -1,9 +1,9 @@
 [Unit]
-Description=Daily lab simulator
+Description=Lab simulator every 2h30
 
 [Timer]
-OnCalendar=*-*-* 09:00:00 UTC
-Persistent=true
+OnBootSec=5min
+OnUnitActiveSec=150min
 
 [Install]
 WantedBy=timers.target
