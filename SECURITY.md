@@ -1,15 +1,15 @@
-# Política de segurança
+# Security policy
 
-## Versões suportadas
+## Supported versions
 
-Apenas a versão mais recente da branch `main`, que é a versão publicada, recebe correções de segurança.
+Only the latest version of the `main` branch, which is the deployed version, receives security fixes.
 
-## Como reportar uma vulnerabilidade
+## Reporting a vulnerability
 
-Reporte vulnerabilidades de forma privada pelo [reporte privado de vulnerabilidades](https://github.com/Plovatto/API-SaudeMais/security/advisories/new) do GitHub.
+Report vulnerabilities privately through GitHub's [private vulnerability reporting](https://github.com/Plovatto/API-SaudeMais/security/advisories/new).
 
-Não abra issues públicas para falhas de segurança. Inclua detalhes suficientes para reproduzir o problema, o commit afetado e o impacto esperado.
+Do not open public issues for security flaws. Include enough detail to reproduce the problem, the affected commit and the expected impact.
 
-## Dados
+## Data
 
-O ambiente publicado é de demonstração. Não cadastre dados reais de saúde.
+The deployed environment is for demonstration only. Do not enter real health data.
