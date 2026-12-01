@@ -38,3 +38,17 @@ export const resultPdfNote = (printedAt: string): Message => ({
 });
 
 export const resultFileStem = (publicCode: string): Message => ({ pt: `laudo-${publicCode}`, en: `report-${publicCode}` });
+
+export const rangeSummary = (outOfRange: number, total: number): Message => {
+  if (outOfRange === 0)
+    return { pt: 'Todos os resultados dentro da faixa de referência', en: 'All results within the reference range' };
+  return {
+    pt: `${outOfRange} de ${total} ${total === 1 ? 'resultado' : 'resultados'} fora da faixa de referência`,
+    en: `${outOfRange} of ${total} ${total === 1 ? 'result' : 'results'} outside the reference range`,
+  };
+};
+
+export const resultPageFooter = (publicCode: string, page: number, pages: number): Message => ({
+  pt: `Saúde+ · ${publicCode} · Página ${page} de ${pages}`,
+  en: `Saúde+ · ${publicCode} · Page ${page} of ${pages}`,
+});
