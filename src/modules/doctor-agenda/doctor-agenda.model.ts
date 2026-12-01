@@ -53,14 +53,12 @@ const doctorAppointmentSchema = registry.register(
       specialty: true,
       unit: true,
       attendanceConfirmedAt: true,
-      arrivedAt: true,
-      startedAt: true,
       cancellation: true,
     })
     .extend({
       status: appointmentSchema.shape.status.openapi({
         description:
-          'Situação da consulta. Pedido pendente cujo horário já chegou aparece como `expired`; consulta `confirmed` no histórico já começou e aguarda o registro do médico. `arrivedAt` e `startedAt` mostram se o paciente está na sala de espera ou em atendimento.',
+          'Situação da consulta. Pedido pendente cujo horário já chegou aparece como `expired`; consulta `confirmed` no histórico já começou e aguarda o registro do médico.',
       }),
       patient: person.extend({
         phone: z.string().nullable().openapi({

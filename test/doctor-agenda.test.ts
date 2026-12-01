@@ -121,8 +121,6 @@ describe('GET /api/doctor/appointments', () => {
       specialty: owner.specialty,
       unit: owner.unit,
       attendanceConfirmedAt: null,
-      arrivedAt: null,
-      startedAt: null,
       cancellation: null,
       actions: { ...NO_ACTIONS, canConfirm: true, canCancel: true },
     });

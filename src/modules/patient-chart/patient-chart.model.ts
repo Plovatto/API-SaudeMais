@@ -86,7 +86,7 @@ export const patientSummarySchema = registry.register(
         noShow: countSchema('Faltas registradas com qualquer médico da clínica.', 1),
         upcoming: countSchema('Consultas pendentes ou confirmadas que ainda não começaram.', 1),
         awaitingRecord: countSchema(
-          'Consultas confirmadas cujo horário já passou e que ainda não foram concluídas nem marcadas como falta, inclusive as em atendimento.',
+          'Consultas confirmadas cujo horário já passou e que ainda não foram concluídas nem marcadas como falta.',
           0,
         ),
       })

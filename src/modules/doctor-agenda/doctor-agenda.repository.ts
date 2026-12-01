@@ -21,7 +21,7 @@ import {
   noStatusTotals,
   startsWithin,
   statusTotals,
-  visitViewOf,
+  viewOf,
 } from '../bookings/bookings.repository.js';
 import type { UntranslatedPage } from '../bookings/bookings.texts.js';
 import type { AgendaTab, DoctorAppointmentPage, DoctorAppointmentsQuery } from './doctor-agenda.model.js';
@@ -79,7 +79,7 @@ async function list(tx: Transaction, { doctorId, tab, from, to, search, now, loc
   return {
     ...page,
     items: page.items.map((row) => {
-      const { booking, locales } = visitViewOf(row);
+      const { booking, locales } = viewOf(row);
       return { booking: { ...booking, actions: doctorActions(row, now) }, locales, names: [row.patient.fullName] };
     }),
   };

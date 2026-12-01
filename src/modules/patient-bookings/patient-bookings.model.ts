@@ -12,7 +12,6 @@ import {
   cancellationSchema,
   metricFields,
   person,
-  visitProgressShape,
   visitType,
 } from '../appointments/appointments.model.js';
 import { readerName } from '../catalog/catalog.model.js';
@@ -73,7 +72,6 @@ const patientBookingSchema = registry.register(
     }),
     unit: doctorSchema.shape.unit,
     attendanceConfirmedAt,
-    ...visitProgressShape,
     cancellation: cancellationSchema,
     actions: bookingActionsSchema,
     ...ratingStateShape,

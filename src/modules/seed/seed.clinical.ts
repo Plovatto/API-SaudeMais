@@ -55,7 +55,7 @@ export interface ClinicalDemoScope {
 
 interface ClinicalDemoDeps {
   repository: SeedRepository;
-  appointments: Pick<AppointmentsService, 'step' | 'record'>;
+  appointments: Pick<AppointmentsService, 'record'>;
   clinicalLists: ClinicalListsService;
   documents: Pick<ClinicalDocumentsService, 'issue'>;
   signing: Pick<DocumentSigningService, 'requests' | 'submit'>;
@@ -91,11 +91,11 @@ export class ClinicalDemo {
     }
   }
 
-  private startsOf({ slot, step }: DemoVisit, durationMin: number, now: Date): Date[] {
+  private startsOf({ slot }: DemoVisit, durationMin: number, now: Date): Date[] {
     if (!('fromNowMin' in slot)) return [sampleStart(now, slot)];
     const first = Math.floor(now.getTime() / SLOT) * SLOT + slot.fromNowMin * MINUTE;
     const gap = Math.max(SLOT, durationMin * MINUTE);
-    const shift = step === 'confirmed' ? gap : -gap;
+    const shift = slot.fromNowMin > 0 ? gap : -gap;
     return Array.from({ length: SLOT_ATTEMPTS }, (_, attempt) => new Date(first + attempt * shift));
   }
 
@@ -143,8 +143,6 @@ export class ClinicalDemo {
     const { id, startsAt, endsAt, past } = booked;
     const actor = { actorId: doctor.id, ip: null };
     const seen = { startsAt: startsAt.toISOString() };
-    if (visit.step === 'arrived' || visit.step === 'started') await this.deps.appointments.step(id, actor, 'arrived', seen);
-    if (visit.step === 'started') await this.deps.appointments.step(id, actor, 'started', seen);
     if (visit.step === 'completed') {
       const record = await this.recordOf(visit, examTypeIds);
       if (past) {

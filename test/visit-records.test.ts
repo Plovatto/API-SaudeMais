@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { UNKNOWN_ID, type Attending, type Item } from './support/agenda.js';
 import { clinicalNotesOfPatient } from '@/modules/visit-records/visit-records.repository.js';
 import { slot } from './support/bookings.js';
-import type { Clinic } from './support/doctors.js';
+import { createDoctor, type Clinic } from './support/doctors.js';
 import { offerOf, type Offer } from './support/exams.js';
 import { as, HOUR, signUp } from './support/users.js';
 import { setupVisitRecords, visitRecordsHelpers } from './support/visit-records.js';
@@ -30,7 +30,7 @@ beforeAll(async () => {
 }, 60_000);
 
 const { agenda, visitRecord, editNote, countOf, ...helpers } = visitRecordsHelpers(() => context);
-const { record, started, book, cancel } = agenda;
+const { record, started, book, cancel, confirm, moveTo } = agenda;
 const completed = (body: Record<string, unknown> = {}, attending = party) => helpers.completed(attending, body);
 const carePlan = (token: string) => request(context.app).get('/api/patient/care-plan').set(as(token));
 const detail = (token: string, id: string) => request(context.app).get(`/api/appointments/${id}`).set(as(token));
@@ -122,6 +122,18 @@ describe('GET /api/appointments/:id/record', () => {
       sql`select actor_type from audit_logs where action = 'clinical_note.read' and entity_id = ${visit.id}`,
     );
     expect(audits.rows).toHaveLength(1);
+  });
+
+  it('opens for another doctor only once their confirmed visit with the patient has started', async () => {
+    const visit = await completed({ record: { note: { plan: 'Plano anterior' } } });
+    const newcomer = await createDoctor(context, 'registro.novo@email.com', 'Dra. Registro Nova', '700039');
+    const own = await book(party.patient, newcomer.doctor, slot('2026-12-23', '12:00'));
+    await confirm(newcomer.token, own.id, { startsAt: own.startsAt }).expect(200);
+
+    expect((await visitRecord(newcomer.token, visit.id)).status).toBe(404);
+    await moveTo(own.id, slot('2026-11-17', '12:00'));
+
+    expect((await visitRecord(newcomer.token, visit.id)).status).toBe(200);
   });
 
   it('answers 404 to other doctors and 403 to patients', async () => {

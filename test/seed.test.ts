@@ -407,12 +407,12 @@ describe('phase 20 demo clinic', () => {
     ]);
   });
 
-  it('fills the agenda of the day with every visit state and a visit awaiting its record', async () => {
+  it('fills the agenda of the day with confirmed and completed visits and a visit awaiting its record', async () => {
     const context = await demo();
 
-    const agenda = await rows<{ patient: string; status: string; arrived: boolean; started: boolean; day: string }>(
+    const agenda = await rows<{ patient: string; status: string; day: string }>(
       context,
-      sql`select p.full_name as patient, b.status, b.arrived_at is not null as arrived, b.started_at is not null as started,
+      sql`select p.full_name as patient, b.status,
           to_char(b.starts_at at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') as day
         from bookings b join users p on p.id = b.patient_id join users d on d.id = b.doctor_id
         where d.email = ${EXAMPLE_DOCTOR.email} and b.starts_at >= ${new Date('2026-11-19T03:00:00Z')}
@@ -421,12 +421,12 @@ describe('phase 20 demo clinic', () => {
     );
 
     expect(agenda).toEqual([
-      { patient: 'Helena Duarte', status: 'confirmed', arrived: false, started: false, day: '2026-11-19' },
-      { patient: 'Paulo Silva', status: 'completed', arrived: false, started: false, day: '2026-11-20' },
-      { patient: 'Ana Maria Silva', status: 'confirmed', arrived: false, started: false, day: '2026-11-20' },
-      { patient: 'Andreia Soares', status: 'confirmed', arrived: true, started: true, day: '2026-11-20' },
-      { patient: 'Lucas Oliveira', status: 'confirmed', arrived: true, started: false, day: '2026-11-20' },
-      { patient: 'Beatriz Neves', status: 'confirmed', arrived: false, started: false, day: '2026-11-20' },
+      { patient: 'Helena Duarte', status: 'confirmed', day: '2026-11-19' },
+      { patient: 'Paulo Silva', status: 'completed', day: '2026-11-20' },
+      { patient: 'Ana Maria Silva', status: 'confirmed', day: '2026-11-20' },
+      { patient: 'Andreia Soares', status: 'confirmed', day: '2026-11-20' },
+      { patient: 'Lucas Oliveira', status: 'confirmed', day: '2026-11-20' },
+      { patient: 'Beatriz Neves', status: 'confirmed', day: '2026-11-20' },
     ]);
     expect(context.warnings).toEqual([]);
   });

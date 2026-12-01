@@ -7,7 +7,7 @@ import { createDoctor, setupClinic, type Clinic, type Doctor } from './support/d
 import { as, signUp, START } from './support/users.js';
 
 const NOT_RECORDABLE = 'Esta consulta mudou ou já foi registrada. Atualize a página.';
-const NOT_STARTED = 'Esta consulta ainda não começou. Inicie o atendimento ou conclua e registre a falta a partir do horário de início.';
+const NOT_STARTED = 'Esta consulta ainda não começou. Conclua ou registre a falta a partir do horário de início.';
 
 let context: Clinic;
 
@@ -183,5 +183,80 @@ describe('POST /api/appointments/:id/complete and /no-show', () => {
       expect(response.status, JSON.stringify(body)).toBe(400);
       expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
     }
+  });
+
+  const storedProgress = async (id: string) =>
+    (
+      await context.db.execute<{ status: string; arrived: boolean; started: boolean }>(
+        sql`select status, arrived_at is not null as arrived, started_at is not null as started from bookings where id = ${id}`,
+      )
+    ).rows[0];
+
+  const withStoredProgress = (id: string) =>
+    context.db.execute(sql`update bookings set arrived_at = starts_at, started_at = starts_at where id = ${id}`);
+
+  it('records either outcome on appointments that still hold stored visit progress', async () => {
+    const completed = await started(slot('2026-12-14', '11:00'), slot('2026-11-13', '11:00'));
+    const missed = await started(slot('2026-12-14', '11:30'), slot('2026-11-13', '11:30'));
+    await withStoredProgress(completed.id);
+    await withStoredProgress(missed.id);
+
+    await record(doctor, 'complete', completed.id, { startsAt: completed.startsAt }).expect(200);
+    const noShow = await record(doctor, 'no-show', missed.id, { startsAt: missed.startsAt });
+
+    expect(noShow.status).toBe(200);
+    expect(noShow.body).toMatchObject({ status: 'no_show', doctorActions: NO_ACTIONS });
+    expect(await storedProgress(completed.id)).toEqual({ status: 'completed', arrived: true, started: true });
+    expect(await storedProgress(missed.id)).toEqual({ status: 'no_show', arrived: false, started: false });
+  });
+
+  it('cancels or reschedules a future appointment that still holds stored visit progress', async () => {
+    const traveller = await signUp(context.app, 'remarcado@email.com');
+    const confirmedFor = async (startsAt: string) => {
+      const booked = await book(traveller, owner, startsAt);
+      await confirm(doctor, booked.id, { startsAt }).expect(200);
+      await withStoredProgress(booked.id);
+      return booked;
+    };
+    const cancelled = await confirmedFor(slot('2026-12-15', '11:00'));
+    const moved = await confirmedFor(slot('2026-12-15', '11:30'));
+
+    await cancel(traveller, cancelled.id, cancelled.startsAt);
+    await request(context.app)
+      .post(`/api/appointments/${moved.id}/reschedule`)
+      .set(as(traveller))
+      .send({ startsAt: moved.startsAt, newStartsAt: slot('2026-12-16', '11:00') })
+      .expect(200);
+
+    expect(await storedProgress(cancelled.id)).toEqual({ status: 'cancelled', arrived: false, started: false });
+    expect(await storedProgress(moved.id)).toEqual({ status: 'pending', arrived: false, started: false });
+  });
+
+  it('keeps a passed confirmed visit as a pending record that is never a visit and cannot be rated', async () => {
+    const attending = await createDoctor(context, 'registro.pendente@email.com', 'Dra. Registro Pendente', '700008');
+    const visitor = await signUp(context.app, 'pendente@email.com');
+    const visit = await startedFor(
+      { patient: visitor, doctor: attending.token, owner: attending.doctor },
+      slot('2026-12-17', '11:00'),
+      slot('2026-11-18', '10:00'),
+    );
+
+    const awaiting = (await list(attending.token, { tab: 'awaiting' }).expect(200)).body as AgendaPage;
+    const insights = await request(context.app)
+      .get('/api/doctor/insights')
+      .query({ days: '7' })
+      .set(as(attending.token));
+    const seen = await request(context.app).get(`/api/appointments/${visit.id}`).set(as(visitor)).expect(200);
+    const rating = await request(context.app)
+      .post(`/api/patient/bookings/${visit.id}/rating`)
+      .set(as(visitor))
+      .send({ score: 5, tags: [] });
+
+    expect(ids(awaiting.items)).toContain(visit.id);
+    expect(insights.status).toBe(200);
+    expect(insights.body).toMatchObject({ current: { awaitingRecord: 1, completed: 0 } });
+    expect(seen.body).toMatchObject({ status: 'confirmed', canRate: false, rateUntil: null });
+    expect(rating.status).toBe(409);
+    expect(rating.body).toMatchObject({ code: 'NOT_COMPLETED' });
   });
 });
