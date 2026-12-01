@@ -8,7 +8,7 @@ type NoteTexts = Omit<ClinicalNoteInput, 'diagnoses'>;
 
 export const SAMPLE_SIGNER = 'Assinador de exemplo';
 
-export type DemoVisitStep = 'confirmed' | 'arrived' | 'started' | 'completed';
+export type DemoVisitStep = 'confirmed' | 'completed';
 
 export type DemoSlot = { fromNowMin: number } | { dayOffset: number; minute: number };
 
@@ -186,8 +186,8 @@ export const DEMO_VISITS: readonly DemoVisit[] = [
       { kind: 'certificate', sign: true, content: { days: 2, includeCid: true, cid: 'J06.9', note: 'Repouso domiciliar.' } },
     ],
   },
-  { patient: ANDREIA, slot: { fromNowMin: -30 }, visitType: 'routine', step: 'started' },
-  { patient: LUCAS, slot: { fromNowMin: 30 }, visitType: 'first_visit', step: 'arrived' },
+  { patient: ANDREIA, slot: { fromNowMin: -30 }, visitType: 'routine', step: 'confirmed' },
+  { patient: LUCAS, slot: { fromNowMin: 30 }, visitType: 'first_visit', step: 'confirmed' },
   { patient: BEATRIZ, slot: { fromNowMin: 90 }, visitType: 'routine', step: 'confirmed' },
 ];
 

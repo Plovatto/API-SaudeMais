@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import type { z } from 'zod';
 import { idParams } from '../../lib/params.js';
 import { actorOf, authOf } from '../../middleware/auth.js';
-import type { Outcome, VisitStep } from '../bookings/bookings.repository.js';
+import type { Outcome } from '../bookings/bookings.repository.js';
 import {
   bookAppointmentSchema,
   cancelAppointmentSchema,
@@ -26,11 +26,6 @@ export function createAppointmentsController(service: AppointmentsService) {
       const { id } = idParams.parse(req.params);
       res.json(await service.record(id, actorOf(req), outcome, schema.parse(req.body)));
     }) satisfies RequestHandler;
-  const step = (visitStep: VisitStep) =>
-    (async (req, res) => {
-      const { id } = idParams.parse(req.params);
-      res.json(await service.step(id, actorOf(req), visitStep, recordAppointmentSchema.parse(req.body)));
-    }) satisfies RequestHandler;
   return {
     book: (async (req, res) => {
       res.status(201).json(await service.book(authOf(req).user.id, bookAppointmentSchema.parse(req.body)));
@@ -48,9 +43,6 @@ export function createAppointmentsController(service: AppointmentsService) {
     }) satisfies RequestHandler,
     complete: record('completed', completeAppointmentSchema),
     noShow: record('no_show', recordAppointmentSchema),
-    arrive: step('arrived'),
-    undoArrival: step('arrival_undone'),
-    start: step('started'),
     reschedule: (async (req, res) => {
       const { id } = idParams.parse(req.params);
       res.json(await service.reschedule(id, authOf(req).user.id, rescheduleSchema.parse(req.body)));

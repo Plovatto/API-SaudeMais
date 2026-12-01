@@ -36,14 +36,6 @@ export const appointmentConflicts = {
       en: 'This appointment has changed or can no longer be confirmed. Refresh the page.',
     },
   },
-  visitChanged: {
-    code: 'INVALID_STATE',
-    field: '_root',
-    message: {
-      pt: 'Esta consulta mudou ou o atendimento já avançou. Atualize a página.',
-      en: 'This appointment has changed or the visit has already moved on. Refresh the page.',
-    },
-  },
   notRecordable: {
     code: 'INVALID_STATE',
     field: '_root',

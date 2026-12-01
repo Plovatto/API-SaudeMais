@@ -51,7 +51,7 @@ function agendaPeriod(today: string, from: string | undefined, to: string | unde
   return { from: start, to: end > last ? last : end };
 }
 
-function agendaSummary({ id, startsAt, status, patient, visitType, specialty, arrivedAt, actions }: AgendaItem) {
+function agendaSummary({ id, startsAt, status, patient, visitType, specialty, actions }: AgendaItem) {
   return {
     id,
     startsAt: localOf(startsAt),
@@ -59,7 +59,6 @@ function agendaSummary({ id, startsAt, status, patient, visitType, specialty, ar
     patient: { id: patient.id, name: patient.fullName },
     visitType,
     specialty: specialty.name,
-    arrived: arrivedAt !== null,
     canConfirm: actions.canConfirm,
     canComplete: actions.canComplete,
     canNoShow: actions.canNoShow,

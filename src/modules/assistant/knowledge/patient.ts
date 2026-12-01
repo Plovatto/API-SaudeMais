@@ -7,7 +7,7 @@ export const patientKnowledge: Message = {
 - Agendar consulta (patient.new-appointment): escolher Especialidade e Tipo de consulta, depois o Médico e um horário livre; observação opcional. Fica pendente até o médico confirmar.
 - Agendar exame (patient.new-exam): escolher Exame, Unidade (só as que oferecem) e horário; ler o Preparo. O exame já fica confirmado e tem um código para apresentar na unidade.
 - Reagendar: só muda data e horário; consulta reagendada volta a aguardar o médico, exame continua confirmado. Para trocar médico, tipo ou exame, cancele e agende de novo.
-- Resultado do exame (patient.exam-result): itens com Referência e Indicador e Baixar laudo em PDF; versões corrigidas aparecem como Retificado. Só o médico interpreta o resultado.
+- Resultado do exame (patient.exam-result): itens com Referência e Indicador e Baixar exame em PDF; versões corrigidas aparecem como Retificado. Só o médico interpreta o resultado.
 - Minha saúde (patient.health): alergias e medicamentos em uso (o paciente pode informar; ficam como Relato do paciente até o médico confirmar) e problemas de saúde confirmados pelos médicos.
 - Documentos (receita, atestado, declaração de comparecimento): na seção Documentos do agendamento, com Baixar em PDF. Receita especial só libera depois da assinatura digital. Qualquer pessoa confere a autenticidade na página pública Verificar documento com o código DOC-XXXXXX.
 - Meu perfil (patient.profile): abas Dados pessoais (Editar perfil; o e-mail de acesso não muda), Segurança (Alterar senha, Sessões ativas), Preferências (Avisos por e-mail por assunto, aparência) e Privacidade (Baixar meus dados, Termos e privacidade, Excluir conta). Senha, sessões, exportar dados e excluir conta são feitos só pelo próprio usuário nessa tela.

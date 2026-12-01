@@ -21,7 +21,7 @@ import {
   countWhere,
   hasResult,
   splitActions,
-  visitViewOf,
+  viewOf,
 } from '../bookings/bookings.repository.js';
 import { catalogName } from '../catalog/catalog.names.js';
 import { MAX_PENDING_RATINGS } from '../visit-ratings/visit-ratings.model.js';
@@ -88,7 +88,7 @@ async function viewsOf(tx: Transaction, rows: BookingRow[], now: Date): Promise<
   return rows.map((row) => {
     const { rest, state, comment } = splitRating(row, now);
     const { view, actions } = splitActions(rest, row.kind, actionsOf);
-    const { booking, locales } = visitViewOf(view);
+    const { booking, locales } = viewOf(view);
     return { booking: { ...booking, actions, ...state }, locales, names: [row.doctor?.fullName], comment };
   });
 }

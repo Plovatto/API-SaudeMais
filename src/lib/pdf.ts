@@ -37,6 +37,11 @@ export interface PdfColumn {
 
 type PdfCell = string | { text: string; color?: string; bold?: boolean };
 
+export interface PdfTableStyle {
+  headerFill?: string;
+  rowFill?: (index: number) => string | undefined;
+}
+
 export function openPdf(info: PDFKit.DocumentInfo) {
   const doc = new PDFDocument({ size: 'A4', margin: PDF_MARGIN, bufferPages: true, info: { Author: BRAND, ...info } });
   const chunks: Buffer[] = [];
@@ -69,12 +74,63 @@ export function openPdf(info: PDFKit.DocumentInfo) {
     if (doc.y + height > bottom()) doc.addPage();
   };
 
-  const table = (columns: PdfColumn[], rows: PdfCell[][], total?: PdfCell[]) => {
+  const fill = (top: number, height: number, color: string, radius = 0) => {
+    doc.roundedRect(PDF_MARGIN, top, width, height, radius).fill(color);
+  };
+
+  const banner = (subtitle: string, kind: string, reference: string) => {
+    const side = 150;
+    doc.font('Helvetica').fontSize(9);
+    const subtitleWidth = width - side - 12;
+    const height = 74 + doc.heightOfString(printable(subtitle), { width: subtitleWidth });
+    doc.rect(0, 0, doc.page.width, height).fill(PDF_COLORS.brand);
+    doc.font('Helvetica-Bold').fontSize(20).fillColor('#ffffff').text(BRAND, PDF_MARGIN, 30);
+    doc.font('Helvetica').fontSize(9).text(printable(subtitle), PDF_MARGIN, 56, { width: subtitleWidth });
+    const right = PDF_MARGIN + width - side;
+    doc.font('Helvetica').fontSize(9).text(printable(kind), right, 35, { width: side, align: 'right' });
+    doc.font('Helvetica-Bold').fontSize(13).text(printable(reference), right, 50, { width: side, align: 'right' });
+    doc.x = PDF_MARGIN;
+    doc.y = height + 24;
+  };
+
+  const facts = (items: [label: string, value: string][]) => {
+    const inset = 14;
+    const columnWidth = (width - inset * 3) / 2;
+    const rows = Array.from({ length: Math.ceil(items.length / 2) }, (_, index) => items.slice(index * 2, index * 2 + 2));
+    const heights = rows.map((row) => {
+      doc.font('Helvetica-Bold').fontSize(10);
+      return 12 + Math.max(...row.map(([, value]) => doc.heightOfString(printable(value), { width: columnWidth })));
+    });
+    const height = heights.reduce((sum, rowHeight) => sum + rowHeight + 10, inset * 2 - 10);
+    const top = doc.y;
+    fill(top, height, PDF_COLORS.band, 8);
+    let y = top + inset;
+    rows.forEach((row, index) => {
+      row.forEach(([label, value], column) => {
+        const x = PDF_MARGIN + inset + column * (columnWidth + inset);
+        doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.mute).text(printable(label), x, y, { width: columnWidth });
+        doc.font('Helvetica-Bold').fontSize(10).fillColor(PDF_COLORS.ink).text(printable(value), x, y + 12, { width: columnWidth });
+      });
+      y += (heights[index] ?? 0) + 10;
+    });
+    doc.x = PDF_MARGIN;
+    doc.y = top + height;
+  };
+
+  const table = (columns: PdfColumn[], rows: PdfCell[][], total?: PdfCell[], style: PdfTableStyle = {}) => {
     const tableHeader = () => {
+      if (style.headerFill) {
+        fill(doc.y, 22, style.headerFill, 4);
+        doc.y += 7;
+      }
       const top = doc.y;
       doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.mute);
       for (const { label, x, width: columnWidth, align } of columns) {
         doc.text(printable(label), x, top, { width: columnWidth, align, lineBreak: false });
+      }
+      if (style.headerFill) {
+        doc.y = top + 22;
+        return;
       }
       doc.y = top + 13;
       rule(PDF_COLORS.ink);
@@ -82,8 +138,8 @@ export function openPdf(info: PDFKit.DocumentInfo) {
     };
     const styleOf = (cell: PdfCell, strong: boolean) =>
       typeof cell === 'string' ? { text: cell, color: PDF_COLORS.ink, bold: strong } : { color: PDF_COLORS.ink, bold: strong, ...cell };
-    const fits = (row: PdfCell[], strong: boolean) => {
-      const height = Math.max(
+    const heightOf = (row: PdfCell[], strong: boolean) =>
+      Math.max(
         0,
         ...row.map((cell, index) => {
           const { text, bold } = styleOf(cell, strong);
@@ -91,8 +147,7 @@ export function openPdf(info: PDFKit.DocumentInfo) {
           return doc.heightOfString(printable(text), { width: (columns[index] ?? { width }).width });
         }),
       );
-      return doc.y + Math.max(ROW_ROOM, height + 10) <= bottom();
-    };
+    const fits = (row: PdfCell[], strong: boolean) => doc.y + Math.max(ROW_ROOM, heightOf(row, strong) + 10) <= bottom();
     const line = (row: PdfCell[], strong: boolean) => {
       const top = doc.y;
       let end = top;
@@ -112,6 +167,8 @@ export function openPdf(info: PDFKit.DocumentInfo) {
     tableHeader();
     rows.forEach((row, index) => {
       if (!fits(row, false)) pageBreak();
+      const background = style.rowFill?.(index);
+      if (background) fill(doc.y - 4, heightOf(row, false) + 8, background);
       line(row, false);
       if (index < rows.length - 1) {
         rule();
@@ -150,5 +207,5 @@ export function openPdf(info: PDFKit.DocumentInfo) {
     return done;
   };
 
-  return { doc, width, pair, header, keepSpace, table, finish };
+  return { doc, width, pair, header, banner, facts, fill, keepSpace, table, finish };
 }

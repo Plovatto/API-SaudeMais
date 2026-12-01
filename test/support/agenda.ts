@@ -32,9 +32,6 @@ export const NO_ACTIONS = {
   canCancel: false,
   canComplete: false,
   canNoShow: false,
-  canMarkArrival: false,
-  canUndoArrival: false,
-  canStart: false,
 };
 export const RECORDABLE = { ...NO_ACTIONS, canComplete: true, canNoShow: true };
 

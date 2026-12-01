@@ -96,8 +96,6 @@ describe('POST /api/appointments', () => {
       specialty: carlos.specialty,
       unit: carlos.unit,
       attendanceConfirmedAt: null,
-      arrivedAt: null,
-      startedAt: null,
       cancellation: null,
       createdAt: START.toISOString(),
       patientActions: {
