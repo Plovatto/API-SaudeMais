@@ -1,0 +1,11 @@
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api:8080
+}
