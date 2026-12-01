@@ -1,0 +1,8 @@
+[Unit]
+Description=Hourly signature simulator
+
+[Timer]
+OnCalendar=hourly
+
+[Install]
+WantedBy=timers.target

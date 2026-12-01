@@ -117,3 +117,31 @@ jobs:
       - name: Container logs
         if: always()
         run: docker logs api || true
+
+  publish:
+    name: publish image
+    if: github.event_name == 'push'
+    needs: [quality, database, docker]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/plovatto/api-saudemais
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sign in to the registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - run: >
+          docker build
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          --label "org.opencontainers.image.revision=$GITHUB_SHA"
+          --tag "$IMAGE:$GITHUB_SHA"
+          --tag "$IMAGE:latest"
+          .
+      - run: docker push --all-tags "$IMAGE"

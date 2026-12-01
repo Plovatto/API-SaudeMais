@@ -144,7 +144,7 @@ GEMINI_API_KEY=
 
 ## Tradução de Conteúdo
 
-A API tem um motor de tradução próprio em `src/translation/`, que roda no servidor e sem serviço externo. Ele está disponível na injeção de dependências dos módulos e ainda não é usado por nenhuma rota.
+A API tem um motor de tradução próprio em `src/translation/`, que roda no servidor e sem serviço externo. Ele é usado pela sugestão de tradução das rotas administrativas, pela tradução de textos livres e pelo preenchimento das traduções automáticas.
 
 - **Provedor** (`TRANSLATION_PROVIDER`): `auto` (padrão) usa o Bergamot quando todos os modelos fixados no manifesto estão em `TRANSLATION_MODELS_DIR` com o tamanho esperado e, se faltar algum, desliga a tradução; `bergamot` força o [Bergamot](https://browser.mt/) (WebAssembly, `@mkljczk/bergamot-translator`, modelos do Firefox Translations, num `worker_thread` separado); `none` devolve sempre o texto original (padrão dos testes). O SHA-256 de cada arquivo é conferido ao carregar o modelo; se não bater, o texto fica no original.
 - **Pares**: pt↔en e es↔en; pt↔es passa pelo inglês. Cada direção é carregada no primeiro uso e liberada depois de `TRANSLATION_IDLE_UNLOAD_MINUTES` minutos sem uso (padrão 15); sem nenhuma em uso, o worker é encerrado e a memória volta ao sistema. Textos longos vão em lotes de frases (até 400 caracteres por chamada) e textos acima de 5.000 caracteres não são traduzidos. Erros e demoras (10 s por chamada, com o worker reiniciado depois, e 15 s no total por pedido) vão para o log e o texto inteiro fica no idioma original, nunca meio traduzido.
@@ -171,11 +171,61 @@ http://localhost:3001/docs/openapi.json (OpenAPI 3.1)
 
 ## Deploy
 
-A API roda em Docker na [Northflank](https://northflank.com/), com o banco no [Neon](https://neon.tech/) (PostgreSQL 18, conexão direta).
+A API roda em Docker numa VM Ubuntu 24.04 (ARM), atrás do [Caddy](https://caddyserver.com/) com HTTPS automático, com o banco no [Neon](https://neon.tech/) (PostgreSQL 18, conexão direta).
 
 O `Dockerfile` tem três estágios (build, modelos de tradução e runtime) e usuário sem privilégios. A imagem já define `NODE_ENV=production` e escuta na porta `8080`. Em produção, `TRUST_PROXY_HOPS`, `CORS_ORIGIN` (só a origem do front, ex.: `https://saudemais.plovatto.dev`), `APP_PUBLIC_URL` (endereço do front usado nos links dos e-mails), `DATABASE_URL` e `MAIL_DRIVER=smtp` com `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` são obrigatórias. `SMTP_HOST` e `SMTP_PORT` têm padrão `smtp.gmail.com` e `465`.
 
-A manutenção (pedidos expirados, conclusões automáticas, lembretes e limpeza, inclusive dos pedidos de cadastro vencidos) roda dentro da própria API. O simulador do laboratório é um job agendado com a mesma imagem, comando `node dist/scripts/lab-simulator.js`, frequência `0 9 * * *` (UTC, 06:00 em São Paulo) e as variáveis `LAB_API_URL` e `LAB_API_KEY`. O simulador de assinatura pode rodar do mesmo jeito, com `node dist/scripts/sign-simulator.js` a cada poucos minutos e as variáveis `SIGN_API_URL`, `SIGN_API_KEY` e `SIGN_CA_PRIVATE_KEY`. Para rodar a manutenção como job em vez de dentro da API, use o comando `node dist/jobs/run.js maintenance` e defina `MAINTENANCE_SCHEDULER=false` no serviço.
+A manutenção (pedidos expirados, conclusões automáticas, lembretes e limpeza, inclusive dos pedidos de cadastro vencidos) roda dentro da própria API. Para rodá-la como job, defina `MAINTENANCE_SCHEDULER=false` e use `sudo saudemais job maintenance`.
+
+### Publicação
+
+Depois que o CI passa na `main`, o job `publish` envia a imagem ARM para `ghcr.io/plovatto/api-saudemais`. A VM procura uma imagem nova a cada poucos minutos e a publica; se o healthcheck falhar, volta para a anterior. As migrations rodam antes do healthcheck e não são desfeitas, então cada uma precisa continuar compatível com a versão anterior. Nenhuma porta é aberta para o GitHub e nenhum segredo fica nele. O pacote precisa estar público no GHCR.
+
+### Preparar uma VM
+
+Libere no firewall do provedor a porta 22 só para o seu IP e as portas 80 e 443 para todos. Com acesso por chave SSH:
+
+```bash
+git clone https://github.com/Plovatto/API-SaudeMais.git
+sudo bash API-SaudeMais/deploy/setup.sh
+```
+
+O script atualiza o sistema, liga as atualizações automáticas (com reinício às 07:00 UTC quando necessário), restringe o SSH a chaves e ao seu usuário, configura `ufw`, `fail2ban`, 2 GB de swap e histórico de uso (`sar -r`), instala o Docker e o comando `saudemais`. Pode ser rodado de novo, e é assim que mudanças em `deploy/` chegam à VM (`git pull` antes).
+
+Na Oracle Cloud, as imagens Ubuntu já trazem regras de `iptables`; revise o passo do `ufw` antes de rodar o script.
+
+### Configuração
+
+Os segredos ficam só na VM, em `/etc/saudemais/`, legíveis apenas pelo root. Os valores são lidos literalmente, sem aspas:
+
+| Arquivo    | Conteúdo                                                                            |
+| ---------- | ----------------------------------------------------------------------------------- |
+| `site.env` | `API_DOMAIN`, o domínio que o Caddy atende (o DNS precisa apontar para a VM)        |
+| `api.env`  | Variáveis da API; `NODE_ENV`, `PORT` e `TRUST_PROXY_HOPS` já vêm do Compose         |
+| `jobs.env` | Variáveis dos simuladores; sem a chave correspondente, o simulador é ignorado       |
+
+Com um proxy na frente do Caddy (como o do Cloudflare), `TRUST_PROXY_HOPS` e os proxies confiáveis do Caddy precisam ser revistos.
+
+As atualizações começam pausadas. Depois de preencher os arquivos:
+
+```bash
+sudo saudemais resume
+sudo saudemais job source-locales
+```
+
+### Operação
+
+| Comando                         | Descrição                                                         |
+| ------------------------------- | ----------------------------------------------------------------- |
+| `sudo saudemais status`         | Containers, memória, swap, disco e imagem em uso                  |
+| `sudo saudemais logs api`       | Acompanha os logs                                                 |
+| `sudo saudemais up`             | Aplica mudanças de configuração                                   |
+| `sudo saudemais rollback`       | Volta para a imagem anterior e pausa as atualizações              |
+| `sudo saudemais resume`         | Retoma as atualizações, ignorando a imagem desfeita pelo rollback |
+| `sudo saudemais deploy <image>` | Publica uma imagem específica e pausa as atualizações             |
+| `sudo saudemais job <nome>`     | Roda `source-locales`, `machine-translations` ou um simulador     |
+
+O job `machine-translations` sobe um segundo processo com os modelos de tradução; rode-o fora do horário de uso. O simulador do laboratório roda todos os dias às 09:00 UTC e o de assinatura, de hora em hora.
 
 ## Testes
 
@@ -226,6 +276,7 @@ src/
 ├── translation/       # Detecção de idioma, glossário médico e motor de tradução
 └── server.ts          # Ponto de entrada: migrations, contas iniciais e servidor
 
+deploy/                # Preparação da VM, Docker Compose, Caddy e publicação
 drizzle/               # Migrations SQL versionadas
 scripts/               # Download dos modelos de tradução e avaliação
 test/                  # Testes em PGlite
