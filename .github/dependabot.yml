@@ -35,6 +35,15 @@ updates:
     commit-message:
       prefix: ":arrow_up: ci"
 
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: monthly
+    labels:
+      - chore
+    commit-message:
+      prefix: ":arrow_up: chore"
+
   - package-ecosystem: docker
     directory: /
     schedule:
