@@ -74,6 +74,7 @@ export const worklistSchema = registry.register(
     z.object({
       examCode,
       examTypeCode: examTypeSchema.shape.code,
+      kind: examTypeSchema.shape.kind,
       startsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:00:00.000Z' }),
     }),
   ),

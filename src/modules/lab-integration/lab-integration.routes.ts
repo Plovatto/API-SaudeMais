@@ -86,7 +86,7 @@ documentOperation({
   tag: tags.integrations.name,
   auth: labKeySecurity,
   summary: 'Ver os exames que aguardam resultado',
-  description: `Exames do dia \`date\` (fuso de São Paulo) que podem receber resultado e ainda não têm: confirmados cujo horário já começou ou concluídos. Exames cancelados, futuros ou com resultado ficam de fora. Cada exame vem só com o código público, o código do tipo de exame e o início, sem dados do paciente, em ordem de horário. ${labLimitNote}`,
+  description: `Exames do dia \`date\` (fuso de São Paulo) que podem receber resultado e ainda não têm: confirmados cujo horário já começou ou concluídos. Exames cancelados, futuros ou com resultado ficam de fora. Cada exame vem só com o código público, o código do tipo de exame, a categoria (\`lab\` ou \`imaging\`) e o início, sem dados do paciente, em ordem de horário. ${labLimitNote}`,
   query: worklistQuery,
   success: { status: 200, description: 'Exames que aguardam resultado.', schema: worklistSchema },
   errors: { 401: invalidKeyResponse },

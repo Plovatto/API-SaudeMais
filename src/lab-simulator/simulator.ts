@@ -14,14 +14,16 @@ const configSchema = z.object({
     error: 'Use the key created in Admin > Integrações, which starts with slab_',
   }),
   date: civilDay.optional(),
+  backfill: z.boolean().default(false),
   amendChance: z.coerce.number({ error: 'Use a number from 0 to 1' }).min(0).max(1).default(0),
 });
 
 export interface SimulatorConfig {
   apiUrl: string;
   apiKey: string;
-  date: string;
+  dates: string[];
   amendChance: number;
+  backfill: boolean;
 }
 
 export function parseSimulatorConfig(
@@ -31,24 +33,26 @@ export function parseSimulatorConfig(
 ): SimulatorConfig {
   const { values } = parseArgs({
     args,
-    options: { date: { type: 'string' }, 'amend-chance': { type: 'string' } },
+    options: { date: { type: 'string' }, 'amend-chance': { type: 'string' }, backfill: { type: 'boolean' } },
     strict: true,
   });
-  const { LAB_API_URL, LAB_API_KEY, date, amendChance } = parseConfig(
+  const { LAB_API_URL, LAB_API_KEY, date, amendChance, backfill } = parseConfig(
     configSchema,
     {
       LAB_API_URL: env.LAB_API_URL || undefined,
       LAB_API_KEY: env.LAB_API_KEY || undefined,
       date: values.date,
       amendChance: values['amend-chance'],
+      backfill: values.backfill,
     },
     'lab simulator',
   );
   return {
     apiUrl: LAB_API_URL,
     apiKey: LAB_API_KEY,
-    date: date ?? civilDate(wallClockIn(CLINIC_TIME_ZONE, now) - DAY),
+    dates: date ? [date] : [civilDate(wallClockIn(CLINIC_TIME_ZONE, now) - DAY), civilDate(wallClockIn(CLINIC_TIME_ZONE, now))],
     amendChance,
+    backfill,
   };
 }
 
@@ -58,28 +62,34 @@ interface SimulatorDeps {
   logger: Logger;
 }
 
-export async function simulate({ date, amendChance }: SimulatorConfig, { client, clock, logger }: SimulatorDeps) {
-  const tally = { created: 0, unchanged: 0, amended: 0, skipped: 0, failed: 0 };
-  const worklist = await client.worklist(date);
-  for (const entry of worklist) {
-    const simulation = simulationOf(entry, clock.now(), amendChance);
-    if (!simulation) {
-      logger.warn({ examTypeCode: entry.examTypeCode }, 'No result model for this exam type; skipped');
-      tally.skipped += 1;
-      continue;
-    }
-    for (const result of [simulation.result, simulation.amendment]) {
-      if (!result) continue;
-      const outcome = await client.publish(result);
-      if (typeof outcome === 'string') {
-        tally[outcome] += 1;
+export async function simulate(
+  { dates, amendChance, backfill }: SimulatorConfig,
+  { client, clock, logger }: SimulatorDeps,
+) {
+  const tally = { created: 0, unchanged: 0, amended: 0, pending: 0, failed: 0 };
+  let exams = 0;
+  for (const date of dates) {
+    const worklist = await client.worklist(date);
+    exams += worklist.length;
+    for (const entry of worklist) {
+      const simulation = simulationOf(entry, clock.now(), amendChance, backfill);
+      if (!simulation) {
+        tally.pending += 1;
         continue;
       }
-      logger.warn({ examCode: result.examCode, ...outcome }, 'Lab result was not published');
-      tally.failed += 1;
-      break;
+      for (const result of [simulation.result, simulation.amendment]) {
+        if (!result) continue;
+        const outcome = await client.publish(result);
+        if (typeof outcome === 'string') {
+          tally[outcome] += 1;
+          continue;
+        }
+        logger.warn({ examCode: result.examCode, ...outcome }, 'Lab result was not published');
+        tally.failed += 1;
+        break;
+      }
     }
   }
-  logger.info({ date, exams: worklist.length, ...tally }, 'Lab simulation finished');
+  logger.info({ dates, exams, ...tally }, 'Lab simulation finished');
   return tally;
 }
