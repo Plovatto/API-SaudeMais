@@ -5,8 +5,12 @@ import type { Clock } from '../lib/clock.js';
 import { parseConfig } from '../lib/simulator-config.js';
 import { civilDate, CLINIC_TIME_ZONE, DAY, wallClockIn } from '../lib/time.js';
 import { civilDay } from '../modules/doctors/doctors.model.js';
+import { isDeliveryFailure } from '../lib/integration-client.js';
+import type { ResultInput, Worklist } from '../modules/lab-integration/lab-integration.model.js';
 import type { LabClient } from './client.js';
+import { imageOf } from './images.js';
 import { simulationOf } from './models.js';
+import { seededRandom } from './random.js';
 
 const configSchema = z.object({
   LAB_API_URL: z.url({ protocol: /^https?$/, error: 'Set the API base URL, like https://api.example.com' }),
@@ -57,9 +61,30 @@ export function parseSimulatorConfig(
 }
 
 interface SimulatorDeps {
-  client: Pick<LabClient, 'worklist' | 'publish'>;
+  client: Pick<LabClient, 'worklist' | 'publish'> & Partial<Pick<LabClient, 'uploadImage'>>;
   clock: Clock;
   logger: Logger;
+}
+
+async function uploadImages(
+  { examCode, examTypeCode, kind }: Worklist[number],
+  client: SimulatorDeps['client'],
+  logger: Logger,
+): Promise<ResultInput['images'] | 'unavailable'> {
+  if (kind !== 'imaging' || !client.uploadImage) return undefined;
+  const random = seededRandom(`${examCode}:images`);
+  const uploaded: NonNullable<ResultInput['images']> = [];
+  for (let remaining = 1 + Math.floor(random() * 2); remaining > 0; remaining -= 1) {
+    const image = imageOf(examTypeCode, random);
+    if (!image) return undefined;
+    const outcome = await client.uploadImage(examCode, image);
+    if (isDeliveryFailure(outcome)) {
+      logger.warn({ examCode, ...outcome }, 'Lab image was not uploaded; publishing without images');
+      return outcome.code === 'IMAGES_UNAVAILABLE' ? 'unavailable' : uploaded.length > 0 ? uploaded : undefined;
+    }
+    uploaded.push(outcome);
+  }
+  return uploaded;
 }
 
 export async function simulate(
@@ -68,6 +93,7 @@ export async function simulate(
 ) {
   const tally = { created: 0, unchanged: 0, amended: 0, pending: 0, failed: 0 };
   let exams = 0;
+  let imagesAvailable = true;
   for (const date of dates) {
     const worklist = await client.worklist(date);
     exams += worklist.length;
@@ -77,9 +103,12 @@ export async function simulate(
         tally.pending += 1;
         continue;
       }
+      const images = imagesAvailable ? await uploadImages(entry, client, logger) : undefined;
+      if (images === 'unavailable') imagesAvailable = false;
+      const attached = Array.isArray(images) ? { images } : {};
       for (const result of [simulation.result, simulation.amendment]) {
         if (!result) continue;
-        const outcome = await client.publish(result);
+        const outcome = await client.publish({ ...result, ...attached });
         if (typeof outcome === 'string') {
           tally[outcome] += 1;
           continue;

@@ -52,6 +52,20 @@ export class IntegrationClient {
     return typeof code === 'string' ? { failed: response.status, code } : { failed: response.status };
   }
 
+  protected async upload(url: string, body: Uint8Array, headers: Record<string, string>): Promise<boolean> {
+    try {
+      const response = await this.fetch(url, {
+        method: 'PUT',
+        body,
+        headers,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
   private async send(path: string, init: RequestInit = {}): Promise<Response> {
     const request = () =>
       this.fetch(new URL(path, this.options.apiUrl), {

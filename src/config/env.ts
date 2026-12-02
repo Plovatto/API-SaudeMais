@@ -49,6 +49,11 @@ const envSchema = z.object({
     .default([]),
   ASSISTANT_ENABLED: z.enum(['true', 'false']).default('false'),
   GEMINI_API_KEY: z.string().min(1).optional(),
+  OBJECT_STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  OBJECT_STORAGE_REGION: z.string().min(1).default('auto'),
+  OBJECT_STORAGE_BUCKET: z.string().min(1).optional(),
+  OBJECT_STORAGE_ACCESS_KEY_ID: z.string().min(1).optional(),
+  OBJECT_STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
 });
 
 export interface Env {
@@ -77,6 +82,11 @@ export interface Env {
   SIGNATURE_CA_PUBLIC_KEYS: string[];
   ASSISTANT_ENABLED: boolean;
   GEMINI_API_KEY?: string | undefined;
+  OBJECT_STORAGE_ENDPOINT?: string | undefined;
+  OBJECT_STORAGE_REGION: string;
+  OBJECT_STORAGE_BUCKET?: string | undefined;
+  OBJECT_STORAGE_ACCESS_KEY_ID?: string | undefined;
+  OBJECT_STORAGE_SECRET_ACCESS_KEY?: string | undefined;
 }
 
 const DEV_CORS_ORIGIN = 'http://localhost:5173';
@@ -113,6 +123,13 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
   }
   if (cleaned.ASSISTANT_ENABLED === 'true' && cleaned.GEMINI_API_KEY === undefined) {
     problems.push('GEMINI_API_KEY: Required when ASSISTANT_ENABLED is true');
+  }
+
+  const storageSettings = ['OBJECT_STORAGE_BUCKET', 'OBJECT_STORAGE_ACCESS_KEY_ID', 'OBJECT_STORAGE_SECRET_ACCESS_KEY'] as const;
+  if (storageSettings.some((name) => cleaned[name] !== undefined)) {
+    for (const name of storageSettings) {
+      if (cleaned[name] === undefined) problems.push(`${name}: Required when image storage is configured`);
+    }
   }
 
   if (!parsed.success || problems.length > 0) {

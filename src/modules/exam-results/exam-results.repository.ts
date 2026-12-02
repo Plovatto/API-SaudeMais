@@ -6,6 +6,7 @@ import {
   examResults,
   examResultVersions,
   type resultStatuses,
+  type ResultPayloadImage,
   type ResultPayloadItem,
 } from '../../database/schema/exam-results.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
@@ -20,7 +21,10 @@ import { parseReferenceRange } from './reference-range.js';
 const REVIEW_WINDOW = 30 * DAY;
 
 export type StoredItem = Omit<ResultItemView, 'about'>;
-export type StoredVersion = Omit<ExamResultVersion, 'items'> & { items: StoredItem[] | null };
+export type StoredVersion = Omit<ExamResultVersion, 'items' | 'images'> & {
+  items: StoredItem[] | null;
+  images: ResultPayloadImage[];
+};
 export type StoredResult = Omit<ExamResult, 'current' | 'previous'> & {
   resultId: string;
   current: StoredVersion;
@@ -73,7 +77,7 @@ async function versionsOf(tx: Transaction, resultIds: string[]) {
     .orderBy(desc(examResultVersions.version));
   const byResult = new Map<string, StoredVersion[]>();
   for (const { resultId, issuedAt, receivedAt, payload, ...version } of rows) {
-    const { items, report = null } = payload;
+    const { items, report = null, images = [] } = payload;
     const versions = byResult.get(resultId) ?? [];
     versions.push({
       ...version,
@@ -81,6 +85,7 @@ async function versionsOf(tx: Transaction, resultIds: string[]) {
       receivedAt: receivedAt.toISOString(),
       items: items?.map(describeItem) ?? null,
       report,
+      images,
     });
     byResult.set(resultId, versions);
   }

@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { Database } from '../../database/pg-client.js';
 import type { Clock } from '../../lib/clock.js';
+import type { ObjectStorage } from '../../lib/object-storage.js';
 import { createRequireRole } from '../../middleware/auth.js';
 import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { createExamResultsController } from './exam-results.controller.js';
@@ -13,10 +14,11 @@ interface ExamResultsModuleDeps {
   clock: Clock;
   requireAuth: RequestHandler;
   freeText: FreeTextTranslator;
+  storage?: ObjectStorage | undefined;
 }
 
-export function createExamResultsModule({ db, clock, requireAuth, freeText }: ExamResultsModuleDeps) {
-  const service = new ExamResultsService(new ExamResultsRepository(db), freeText, clock);
+export function createExamResultsModule({ db, clock, requireAuth, freeText, storage }: ExamResultsModuleDeps) {
+  const service = new ExamResultsService(new ExamResultsRepository(db), freeText, clock, storage);
   const router = createExamResultsRouter({
     controller: createExamResultsController(service),
     requireAuth,

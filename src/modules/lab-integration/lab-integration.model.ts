@@ -1,6 +1,6 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
-import { resultFlags, resultStatuses } from '../../database/schema/exam-results.js';
+import { resultFlags, resultImageTypes, resultStatuses } from '../../database/schema/exam-results.js';
 import { integrationScopes } from '../../database/schema/integration-clients.js';
 import { registry } from '../../docs/registry.js';
 import { localized } from '../../lib/messages.js';
@@ -93,6 +93,51 @@ export const resultItemSchema = z.strictObject({
   flag: z.enum(resultFlags).openapi({ description: 'Indicador do valor em relação à faixa de referência.' }),
 });
 
+export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_RESULT_IMAGES = 4;
+
+const imageSpec = {
+  contentType: z.enum(resultImageTypes).openapi({ description: 'Tipo da imagem: PNG ou JPEG.', example: 'image/png' }),
+  sizeBytes: z
+    .int(localized({ pt: 'Informe o tamanho em bytes.', en: 'Send the size in bytes.' }))
+    .min(1)
+    .max(MAX_IMAGE_BYTES, localized({ pt: 'Cada imagem pode ter até 2 MB.', en: 'Each image can be up to 2 MB.' }))
+    .openapi({ description: 'Tamanho do arquivo em bytes, de 1 a 2 MB.', example: 48213 }),
+};
+
+export const resultImageSchema = z.strictObject({
+  objectKey: boundedText({ pt: 'A chave do objeto', en: 'The object key' }, 1, 200).openapi({
+    description: 'Chave recebida em `POST /api/integrations/lab/result-images`, depois de enviar o arquivo à URL de envio.',
+    example: 'exam-results/EX-7F3K2Q/0198f0c0-0000-7000-8000-000000000c01.png',
+  }),
+  ...imageSpec,
+  sha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/, localized({ pt: 'Use o SHA-256 em hexadecimal minúsculo.', en: 'Use the lowercase hex SHA-256.' }))
+    .openapi({ description: 'SHA-256 do arquivo, em hexadecimal.', example: 'a'.repeat(64) }),
+  description: boundedText({ pt: 'A descrição', en: 'The description' }, 1, 200).openapi({
+    description: 'Texto alternativo da imagem, mostrado a quem não a enxerga.',
+    example: 'Ilustração de demonstração de uma radiografia de tórax.',
+  }),
+});
+
+export const imageUploadRequestSchema = registry.register(
+  'LabImageUploadRequest',
+  z.strictObject({ examCode, ...imageSpec }),
+);
+
+export const imageUploadSchema = registry.register(
+  'LabImageUpload',
+  z.object({
+    objectKey: z.string().openapi({ example: 'exam-results/EX-7F3K2Q/0198f0c0-0000-7000-8000-000000000c01.png' }),
+    uploadUrl: z.url().openapi({ description: 'URL pré-assinada para enviar o arquivo com PUT.' }),
+    headers: z
+      .object({ 'Content-Type': z.enum(resultImageTypes) })
+      .openapi({ description: 'Cabeçalhos que o PUT precisa enviar exatamente assim.' }),
+    expiresAt: z.iso.datetime().openapi({ example: '2026-11-23T11:10:00.000Z' }),
+  }),
+);
+
 export const resultInputSchema = registry.register(
   'LabResultRequest',
   z
@@ -118,6 +163,12 @@ export const resultInputSchema = registry.register(
       report: boundedText({ pt: 'O laudo', en: 'The report' }, 1, 10000, { multiline: true })
         .optional()
         .openapi({ description: 'Laudo em texto do exame de imagem.', example: 'Fígado de dimensões normais.' }),
+      images: z
+        .array(resultImageSchema)
+        .min(1, localized({ pt: 'Envie pelo menos uma imagem.', en: 'Send at least one image.' }))
+        .max(MAX_RESULT_IMAGES, localized({ pt: 'Envie no máximo 4 imagens.', en: 'Send at most 4 images.' }))
+        .optional()
+        .openapi({ description: 'Imagens do exame de imagem, já enviadas ao armazenamento; vão junto do laudo.' }),
     })
     .refine(({ items, report }) => (items === undefined) !== (report === undefined), {
       path: ['items'],
@@ -145,5 +196,8 @@ export type CreateClientInput = z.infer<typeof createClientSchema>;
 export type IntegrationClient = z.infer<typeof integrationClientSchema>;
 export type CreatedClient = z.infer<typeof createdClientSchema>;
 export type Worklist = z.infer<typeof worklistSchema>;
+export type ResultImageInput = z.infer<typeof resultImageSchema>;
+export type ImageUploadRequest = z.infer<typeof imageUploadRequestSchema>;
+export type ImageUpload = z.infer<typeof imageUploadSchema>;
 export type ResultInput = z.infer<typeof resultInputSchema>;
 export type ResultReceipt = z.infer<typeof resultReceiptSchema>;

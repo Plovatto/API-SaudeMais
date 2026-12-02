@@ -15,9 +15,20 @@ export interface ResultPayloadItem {
   flag: (typeof resultFlags)[number];
 }
 
+export const resultImageTypes = ['image/png', 'image/jpeg'] as const;
+
+export interface ResultPayloadImage {
+  objectKey: string;
+  contentType: (typeof resultImageTypes)[number];
+  sizeBytes: number;
+  sha256: string;
+  description: string;
+}
+
 export interface ResultPayload {
   items?: ResultPayloadItem[];
   report?: string;
+  images?: ResultPayloadImage[];
 }
 
 export const examResults = pgTable(

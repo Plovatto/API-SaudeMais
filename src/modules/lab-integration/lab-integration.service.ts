@@ -1,9 +1,10 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { IntegrationScope } from '../../database/schema/integration-clients.js';
 import { runAfterCommit, type AfterCommit, type Transaction } from '../../database/pg-client.js';
-import { conflictError, notFound, unprocessableField } from '../../lib/app-error.js';
+import { AppError, conflictError, notFound, unprocessableField } from '../../lib/app-error.js';
 import { recordAudit, type Actor, type AuditActor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
+import type { ObjectStorage } from '../../lib/object-storage.js';
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
 import { refuseExampleEscalation } from '../../lib/example-account.js';
 import type { Pagination } from '../../lib/pagination.js';
@@ -17,6 +18,9 @@ import {
   clientConflicts,
   clientNotFound,
   examNotFound,
+  imageNotUploaded,
+  imagesNeedReport,
+  imagesUnavailable,
   issuedInFuture,
   notEligible,
   resultConflicts,
@@ -25,6 +29,8 @@ import {
 import type {
   CreateClientInput,
   CreatedClient,
+  ImageUpload,
+  ImageUploadRequest,
   IntegrationClient,
   ResultInput,
   ResultReceipt,
@@ -33,6 +39,8 @@ import type {
 import type { LabIntegrationRepository } from './lab-integration.repository.js';
 
 const ISSUED_AT_SKEW = 5 * MINUTE;
+const UPLOAD_TTL_SECONDS = 600;
+const IMAGE_EXTENSIONS = { 'image/png': 'png', 'image/jpeg': 'jpg' } as const;
 const API_KEY_PREFIXES: Record<IntegrationScope, string> = { lab: 'slab', signature: 'ssig' };
 const API_KEY_PATTERN = /^(slab|ssig)_[0-9a-f]{8}_(.+)$/;
 
@@ -52,17 +60,26 @@ function newApiKey(scope: IntegrationScope) {
   return { keyPrefix, apiKey, apiKeyHash: hashToken(apiKey) };
 }
 
-function payloadOf(kind: keyof typeof wrongFormat, { items, report }: Pick<ResultInput, 'items' | 'report'>) {
-  if (kind === 'lab' && items) return { items };
-  if (kind === 'imaging' && report !== undefined) return { report };
+function payloadOf(
+  kind: keyof typeof wrongFormat,
+  { items, report, images }: Pick<ResultInput, 'items' | 'report' | 'images'>,
+) {
+  if (kind === 'lab' && items) {
+    if (images) throw unprocessableField(imagesNeedReport);
+    return { items };
+  }
+  if (kind === 'imaging' && report !== undefined) return images ? { report, images } : { report };
   throw unprocessableField(wrongFormat[kind]);
 }
+
+const imagePrefix = (examCode: string) => `exam-results/${examCode}/`;
 
 export class LabIntegrationService {
   constructor(
     private readonly repository: LabIntegrationRepository,
     private readonly notifications: NotificationsService,
     private readonly clock: Clock,
+    private readonly storage?: ObjectStorage,
   ) {}
 
   clientPage(pagination: Pagination) {
@@ -103,13 +120,46 @@ export class LabIntegrationService {
     return this.repository.worklist(day, this.clock.now());
   }
 
+  async requestImageUpload({ examCode, contentType }: ImageUploadRequest): Promise<ImageUpload> {
+    const storage = this.requireStorage();
+    const now = this.clock.now();
+    const exam = await this.repository.examOf(examCode, now);
+    if (!exam) throw notFound(examNotFound);
+    if (!exam.eligible) throw unprocessableField(notEligible);
+    if (exam.kind !== 'imaging') throw unprocessableField(imagesNeedReport);
+    const objectKey = `${imagePrefix(examCode)}${randomUUID()}.${IMAGE_EXTENSIONS[contentType]}`;
+    return {
+      objectKey,
+      uploadUrl: await storage.presignUpload(objectKey, contentType, UPLOAD_TTL_SECONDS),
+      headers: { 'Content-Type': contentType },
+      expiresAt: new Date(now.getTime() + UPLOAD_TTL_SECONDS * 1000).toISOString(),
+    };
+  }
+
   async publish(input: ResultInput, publisher: Publisher): Promise<ResultReceipt> {
+    await this.confirmImages(input);
     const { receipt, afterCommit } = await withConstraintConflicts(
       () => retryOnDeadlock(() => this.repository.transaction((tx) => this.receive(tx, input, publisher))),
       resultConflicts,
     );
     runAfterCommit(afterCommit);
     return receipt;
+  }
+
+  private requireStorage(): ObjectStorage {
+    if (!this.storage) throw new AppError(503, 'IMAGES_UNAVAILABLE', imagesUnavailable);
+    return this.storage;
+  }
+
+  private async confirmImages({ examCode, images }: ResultInput): Promise<void> {
+    if (!images) return;
+    const storage = this.requireStorage();
+    for (const image of images) {
+      const stored = image.objectKey.startsWith(imagePrefix(examCode)) ? await storage.inspect(image.objectKey) : null;
+      if (stored?.sizeBytes !== image.sizeBytes || stored.contentType !== image.contentType) {
+        throw unprocessableField(imageNotUploaded);
+      }
+    }
   }
 
   private async receive(
