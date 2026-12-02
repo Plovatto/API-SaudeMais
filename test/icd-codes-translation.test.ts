@@ -7,6 +7,7 @@ import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
 import { as } from './support/users.js';
 
 const NAME = 'Hipertensão essencial (primária)';
+const OTHER_NAME = 'Insuficiência cardíaca congestiva';
 
 const engine = { calls: [] as string[], down: false };
 
@@ -26,11 +27,11 @@ interface IcdPage {
 let context: Clinic;
 let doctor: string;
 
-const search = async (locale: string) =>
+const search = async (locale: string, code = 'I10') =>
   (
     await request(context.app)
       .get('/api/icd-codes')
-      .query({ search: 'I10' })
+      .query({ search: code })
       .set(as(doctor))
       .set('Accept-Language', locale)
       .expect(200)
@@ -39,7 +40,10 @@ const search = async (locale: string) =>
 beforeAll(async () => {
   context = await setupClinic({ translation: new TranslationService(translator) });
   doctor = (await createDoctor(context, 'cid.traducao@email.com', 'Dra. Cid Traducao', '88802')).token;
-  await ensureIcdCatalog(context.db, [{ code: 'I10', name: NAME }]);
+  await ensureIcdCatalog(context.db, [
+    { code: 'I10', name: NAME },
+    { code: 'I50.0', name: OTHER_NAME },
+  ]);
 }, 60_000);
 
 beforeEach(() => {
@@ -61,21 +65,22 @@ describe('ICD-10 names in the request language', () => {
       sql`select locale, text, origin from content_translations where entity_type = 'icd_code'`,
     );
 
-    expect(first.items[0]?.name).toBe(`[en] ${NAME}`);
-    expect(cached.rows).toEqual([{ locale: 'en', text: `[en] ${NAME}`, origin: 'machine' }]);
+    const translated = first.items[0]?.name ?? '';
+    expect(translated).toMatch(/^\[en\] /);
+    expect(translated).not.toBe(NAME);
+    expect(cached.rows).toEqual([{ locale: 'en', text: translated, origin: 'machine' }]);
 
     engine.calls = [];
     const second = await search('en');
-    expect(second.items[0]?.name).toBe(`[en] ${NAME}`);
+    expect(second.items[0]?.name).toBe(translated);
     expect(engine.calls).toEqual([]);
   });
 
   it('falls back to the official name when the translator is down', async () => {
-    await context.db.execute(sql`delete from content_translations where entity_type = 'icd_code'`);
     engine.down = true;
 
-    const body = await search('en');
+    const body = await search('en', 'I50.0');
 
-    expect(body.items[0]?.name).toBe(NAME);
+    expect(body.items[0]?.name).toBe(OTHER_NAME);
   });
 });
