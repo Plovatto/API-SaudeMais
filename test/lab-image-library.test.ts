@@ -34,6 +34,7 @@ describe('image library', () => {
     ['tomografia_torax', 'tomografia de tórax'],
     ['tomografia_cranio', 'tomografia de crânio'],
     ['endoscopia', 'endoscopia digestiva'],
+    ['densitometria', 'densitometria óssea'],
     ['holter', 'traçado de eletrocardiograma'],
   ])('uses a library picture for %s', (code, label) => {
     expect(libraryEntryOf(code)?.label).toBe(label);
@@ -43,7 +44,7 @@ describe('image library', () => {
     expect(image?.description).toContain('inteligência artificial');
   });
 
-  it.each(['densitometria', 'raio_x_panoramico', 'eletroencefalograma', 'espirometria', 'exame_novo_qualquer'])(
+  it.each(['raio_x_panoramico', 'eletroencefalograma', 'espirometria', 'exame_novo_qualquer'])(
     'draws a picture by code for %s, which has no library picture',
     (code) => {
       const images = imagesOf('EX-7F3K2Q', code);
