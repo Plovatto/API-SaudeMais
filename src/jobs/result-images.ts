@@ -12,7 +12,6 @@ import { uploadObject, type ObjectStorage } from '../lib/object-storage.js';
 
 const BACKFILL_LOCK = 727_006;
 const BATCH = 50;
-const CONTENT_TYPE = 'image/png' as const;
 
 export interface ResultImagesReport {
   attached: number;
@@ -63,15 +62,15 @@ export function createResultImagesBackfill(db: Database, storage: ObjectStorage 
       for (const { resultId, version, examCode, examTypeCode } of batch) {
         const rows: InferInsertModel<typeof examResultImages>[] = [];
         for (const [position, image] of imagesOf(examCode, examTypeCode).entries()) {
-          const objectKey = `exam-results/${examCode}/${randomUUID()}.png`;
-          await send(objectKey, CONTENT_TYPE, image.png);
+          const objectKey = `exam-results/${examCode}/${randomUUID()}.${image.extension}`;
+          await send(objectKey, image.contentType, image.data);
           rows.push({
             resultId,
             version,
             position,
             objectKey,
-            contentType: CONTENT_TYPE,
-            sizeBytes: image.png.length,
+            contentType: image.contentType,
+            sizeBytes: image.data.length,
             sha256: image.sha256,
             description: image.description,
           });

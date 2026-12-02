@@ -1,12 +1,7 @@
-import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
+import { generatedImage, type GeneratedImage } from './generated-image.js';
+import { libraryImagesOf } from './library.js';
 import { seededRandom, type Random } from './random.js';
-
-export interface GeneratedImage {
-  png: Buffer;
-  sha256: string;
-  description: string;
-}
 
 type Family = 'xray' | 'ultrasound' | 'slice' | 'trace';
 
@@ -116,7 +111,7 @@ export function familyOf(examTypeCode: string) {
 
 export function imagesOf(examCode: string, examTypeCode: string): GeneratedImage[] {
   const random = seededRandom(`${examCode}:images`);
-  return Array.from({ length: 1 + Math.floor(random() * 2) }, () => imageOf(examTypeCode, random));
+  return libraryImagesOf(examTypeCode, random) ?? Array.from({ length: 1 + Math.floor(random() * 2) }, () => imageOf(examTypeCode, random));
 }
 
 export function imageOf(examTypeCode: string, random: Random): GeneratedImage {
@@ -126,10 +121,9 @@ export function imageOf(examTypeCode: string, random: Random): GeneratedImage {
   for (let y = 0; y < SIZE; y += 1) {
     for (let x = 0; x < SIZE; x += 1) pixels[y * SIZE + x] = clamp(shade(x, y) + (random() - 0.5) * 34);
   }
-  const png = encodePng(pixels);
-  return {
-    png,
-    sha256: createHash('sha256').update(png).digest('hex'),
-    description: `Ilustração de demonstração de ${label}, gerada por código; não é um exame real.`,
-  };
+  return generatedImage(
+    encodePng(pixels),
+    'image/png',
+    `Ilustração de demonstração de ${label}, gerada por código; não é um exame real.`,
+  );
 }

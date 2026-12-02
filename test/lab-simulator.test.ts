@@ -397,8 +397,8 @@ describe('demonstration images', () => {
     'draws a small valid PNG for %s',
     (code) => {
       const generated = imageOf(code, seededRandom(code));
-      expect(generated.png.subarray(0, 8).toString('hex')).toBe(PNG_SIGNATURE);
-      expect(generated.png.length).toBeLessThan(2 * 1024 * 1024);
+      expect(generated.data.subarray(0, 8).toString('hex')).toBe(PNG_SIGNATURE);
+      expect(generated.data.length).toBeLessThan(2 * 1024 * 1024);
       expect(generated.sha256).toMatch(/^[0-9a-f]{64}$/);
       expect(generated.description).toMatch(/Ilustração de demonstração/);
     },
@@ -420,7 +420,7 @@ describe('demonstration images', () => {
     ['exame_novo_qualquer', 'slice'],
   ])('draws a picture for every imaging exam: %s uses the %s style', (code, family) => {
     expect(familyOf(code)[1]).toBe(family);
-    expect(imageOf(code, seededRandom(code)).png.length).toBeGreaterThan(100);
+    expect(imageOf(code, seededRandom(code)).data.length).toBeGreaterThan(100);
   });
 
   it('gives an exam the same one or two pictures every time', () => {
@@ -496,14 +496,14 @@ describe('simulate with images', () => {
 
     const outcome = await client.uploadImage('EX-7F3K2Q', generated);
 
-    expect(outcome).toMatchObject({ objectKey: 'exam-results/EX-7F3K2Q/x.png', sizeBytes: generated.png.length });
+    expect(outcome).toMatchObject({ objectKey: 'exam-results/EX-7F3K2Q/x.png', sizeBytes: generated.data.length });
     const [, put] = fetch.mock.calls[1] ?? [];
     expect(put).toMatchObject({ method: 'PUT', headers: { 'Content-Type': 'image/png' } });
     expect(JSON.stringify(put?.headers)).not.toContain('slab_');
     expect(JSON.parse((fetch.mock.calls[0]?.[1]?.body as string) ?? '{}')).toEqual({
       examCode: 'EX-7F3K2Q',
       contentType: 'image/png',
-      sizeBytes: generated.png.length,
+      sizeBytes: generated.data.length,
     });
   });
 });
