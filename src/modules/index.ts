@@ -5,7 +5,12 @@ import { createMaintenance } from '../jobs/maintenance.js';
 import { systemClock, type Clock } from '../lib/clock.js';
 import { createS3ObjectStorage, type ObjectStorage } from '../lib/object-storage.js';
 import type { MailQueue } from '../mail/index.js';
-import { createTranslationService, noneTranslator, TranslationService } from '../translation/index.js';
+import {
+  builtInGlossarySource,
+  createTranslationService,
+  noneTranslator,
+  TranslationService,
+} from '../translation/index.js';
 import { createAdminAuditModule } from './admin-audit/index.js';
 import { createAdminHomeModule } from './admin-home/index.js';
 import { createAdminReportsModule } from './admin-reports/index.js';
@@ -39,7 +44,6 @@ import { createPatientChartModule } from './patient-chart/index.js';
 import { createPrivacyModule } from './privacy/index.js';
 import { createSeedModule } from './seed/index.js';
 import { createSignUpModule } from './sign-up/index.js';
-import { createTranslationGlossaryModule } from './translation-glossary/index.js';
 import { accountDataExport, sessionsDataExport } from './users/user.data-export.js';
 import { createUnitClosuresModule } from './unit-closures/index.js';
 import { createUsersModule, type SessionPolicy } from './users/index.js';
@@ -82,12 +86,11 @@ export function createModules(deps: ModulesDeps) {
     users: users.service,
     notifications: notifications.service,
   });
-  const glossary = createTranslationGlossaryModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const contentTranslations = createContentTranslationsModule({
     db: deps.db,
     clock: deps.clock,
     translation,
-    glossary: glossary.store,
+    glossary: builtInGlossarySource,
     requireAuth: users.requireAuth,
   });
   const { freeText, prefill } = contentTranslations;
@@ -310,7 +313,6 @@ export function createModules(deps: ModulesDeps) {
     email,
     maintenance,
     translation,
-    glossary,
     freeText,
     prefill,
     privacy,
@@ -328,7 +330,6 @@ export function createModules(deps: ModulesDeps) {
       adminAudit.router,
       announcements.router,
       contentTranslations.router,
-      glossary.router,
       doctorSchedule.router,
       doctors.router,
       appointments.router,
