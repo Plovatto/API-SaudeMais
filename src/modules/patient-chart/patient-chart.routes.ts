@@ -18,10 +18,10 @@ import {
 } from './patient-chart.model.js';
 
 const path = '/api/doctor/patients/{patientId}';
-const careLink = `Exige que o médico logado tenha com o paciente um pedido de consulta a confirmar que ainda não começou ou uma consulta confirmada ou concluída que começou há no máximo ${CARE_LINK_DAYS} dias (ou que ainda vai começar); sem esse vínculo, inclusive com um paciente inexistente, a resposta é 403 \`${noCareLink.code}\`, sem revelar se o paciente existe. Cada leitura fica na auditoria como \`patient_chart.read\`, só com o paciente e a parte lida, nunca com dados de saúde. Limite: 120 requisições por minuto por IP.`;
+const careLink = `Requires the signed-in doctor to have with the patient an appointment request awaiting confirmation that has not started yet, or a confirmed or completed appointment that started at most ${CARE_LINK_DAYS} days ago (or that has yet to start); without this link, including for a nonexistent patient, the response is 403 \`${noCareLink.code}\`, without revealing whether the patient exists. Each read is recorded in the audit log as \`patient_chart.read\`, with only the patient and the part read, never health data. Limit: 120 requests per minute per IP.`;
 const errors = {
   403: errorResponse(
-    `Sem o perfil de médico (\`FORBIDDEN\`) ou sem vínculo de atendimento com o paciente (\`${noCareLink.code}\`).`,
+    `Not a doctor (\`FORBIDDEN\`) or no care link with the patient (\`${noCareLink.code}\`).`,
     noCareLink,
   ),
 };
@@ -31,27 +31,27 @@ documentOperation({
   path: `${path}/summary`,
   operationId: 'getDoctorPatientSummary',
   tag: tags.doctor.name,
-  summary: 'Ver o resumo de um paciente',
-  description: `Cabeçalho do prontuário do paciente \`patientId\`: nome, idade, telefone e e-mail, os totais de consultas concluídas, faltas e próximas consultas na clínica, a pressão e o peso mais recentes e as séries de medidas para os gráficos de tendência. ${careLink}`,
+  summary: 'View a patient summary',
+  description: `Chart header of patient \`patientId\`: name, age, phone and e-mail, the totals of completed appointments, no-shows and upcoming appointments at the clinic, the most recent blood pressure and weight, and the measurement series for the trend charts. ${careLink}`,
   params: patientParams,
-  success: { status: 200, description: 'Resumo do paciente.', schema: patientSummarySchema },
+  success: { status: 200, description: 'Patient summary.', schema: patientSummarySchema },
   errors,
 });
 
-const pagination = `A paginação é por cursor, estável mesmo com novos registros: envie em \`cursor\` o \`nextCursor\` da resposta anterior até ele vir nulo; cursor alterado responde 400. Até ${CHART_PAGE} itens por resposta.`;
+const pagination = `Pagination is cursor-based and stays stable even with new records: send the \`nextCursor\` of the previous response in \`cursor\` until it comes back null; a tampered cursor responds 400. Up to ${CHART_PAGE} items per response.`;
 const recordRule =
-  'Evoluções, pedidos de exame e retornos de outros médicos só aparecem para quem atendeu o paciente nos últimos 30 dias (a mesma regra de `GET /api/appointments/{id}/record`); os do próprio médico aparecem sempre. Os textos livres vêm traduzidos para o idioma pedido.';
+  'Notes, exam requests and follow-ups from other doctors only appear to those who saw the patient in the last 30 days (the same rule as `GET /api/appointments/{id}/record`); those of the doctor themself always appear. Free-text fields come translated into the requested language.';
 
 documentOperation({
   method: 'get',
   path: `${path}/encounters`,
   operationId: 'listDoctorPatientEncounters',
   tag: tags.doctor.name,
-  summary: 'Ver os atendimentos de um paciente',
-  description: `Histórico do paciente \`patientId\` agrupado por atendimento, do mais recente para o mais antigo: um item por consulta com qualquer médico da clínica (data, tipo, especialidade, médico e situação) com o que foi registrado nela (evolução SOAP, exames pedidos com a situação de cada um, retorno sugerido, medidas e, nas consultas do médico logado, os documentos emitidos, sem o conteúdo) e um item por exame agendado, com a chegada do resultado (sem os valores). ${recordRule} Consulta de outro médico sem esse vínculo vem com \`restricted\` e sem os registros. Cada evolução mostrada fica na auditoria como \`clinical_note.read\`. Os dados de cancelamento só aparecem nas consultas do médico logado. Filtro \`filter\`: todos, só as consultas com o médico logado ou só as das especialidades dele. ${pagination} ${careLink}`,
+  summary: 'List the encounters of a patient',
+  description: `History of patient \`patientId\` grouped by encounter, from newest to oldest: one item per appointment with any doctor of the clinic (date, type, specialty, doctor and status) with what was recorded at it (SOAP note, requested exams with the status of each, suggested follow-up, measurements and, on appointments of the signed-in doctor, the issued documents, without the content) and one item per booked exam, with the arrival of the result (without the values). ${recordRule} An appointment with another doctor without this link comes with \`restricted\` and without the records. Each note shown is recorded in the audit log as \`clinical_note.read\`. Cancellation details only appear on appointments of the signed-in doctor. \`filter\` parameter: all, only the appointments with the signed-in doctor or only those in that doctor's specialties. ${pagination} ${careLink}`,
   params: patientParams,
   query: encountersQuery,
-  success: { status: 200, description: 'Página de atendimentos.', schema: encounterPageSchema },
+  success: { status: 200, description: 'Page of encounters.', schema: encounterPageSchema },
   errors,
 });
 
@@ -60,11 +60,11 @@ documentOperation({
   path: `${path}/exams`,
   operationId: 'listDoctorPatientExams',
   tag: tags.doctor.name,
-  summary: 'Ver os exames de um paciente',
-  description: `Exames do paciente \`patientId\`, do mais recente para o mais antigo: cada pedido de exame com a etapa (em aberto, agendado ou com resultado), o médico e a consulta que pediram, o exame agendado que o atende e a chegada do resultado, e os exames agendados sem pedido. Exames cancelados sem pedido ficam de fora. Os valores do resultado seguem a regra de \`GET /api/doctor/patients/{patientId}/exam-results\`. ${recordRule} Filtro \`status\` pela etapa. ${pagination} ${careLink}`,
+  summary: 'List the exams of a patient',
+  description: `Exams of patient \`patientId\`, from newest to oldest: each exam request with its stage (open, booked or with a result), the doctor and appointment that requested it, the booked exam that fulfills it and the arrival of the result, plus the booked exams without a request. Cancelled exams without a request are left out. The result values follow the rule of \`GET /api/doctor/patients/{patientId}/exam-results\`. ${recordRule} \`status\` parameter filters by stage. ${pagination} ${careLink}`,
   params: patientParams,
   query: examsQuery,
-  success: { status: 200, description: 'Página de exames.', schema: chartExamPageSchema },
+  success: { status: 200, description: 'Page of exams.', schema: chartExamPageSchema },
   errors,
 });
 

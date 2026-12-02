@@ -16,7 +16,7 @@ export const deletionRequestSchema = registry.register(
       .max(32)
       .refine((value) => confirmationWords.has(value.trim().toUpperCase()), localized(confirmationMismatch))
       .openapi({
-        description: `Palavra de confirmação digitada pela pessoa: \`${DELETION_CONFIRMATION_WORD.pt}\` ou \`${DELETION_CONFIRMATION_WORD.en}\`, sem diferenciar maiúsculas.`,
+        description: `Confirmation word typed by the person: \`${DELETION_CONFIRMATION_WORD.pt}\` or \`${DELETION_CONFIRMATION_WORD.en}\`, case-insensitive.`,
         example: DELETION_CONFIRMATION_WORD.pt,
       }),
   }),
@@ -26,7 +26,7 @@ export const consentsSchema = registry.register(
   'Consents',
   z.object({
     currentVersion: z.string().openapi({
-      description: 'Versão em vigor dos termos de uso e da política de privacidade.',
+      description: 'Version of the terms of use and privacy policy currently in force.',
       example: '2026-11-13',
     }),
     acceptances: z
@@ -36,7 +36,7 @@ export const consentsSchema = registry.register(
           acceptedAt: z.iso.datetime(),
         }),
       )
-      .openapi({ description: 'Aceites da conta, do mais recente para o mais antigo. Conta criada pela clínica pode não ter nenhum.' }),
+      .openapi({ description: 'Acceptances recorded for the account, newest first. An account created by the clinic may have none.' }),
   }),
 );
 

@@ -16,17 +16,17 @@ documentOperation({
   path: '/api/patient/bookings/{id}/rating',
   operationId: 'rateVisit',
   tag: tags.patient.name,
-  summary: 'Avaliar um atendimento',
-  description: `Guarda a avaliação do paciente para uma consulta ou exame concluído: nota de 1 a 5, etiquetas fixas e comentário opcional, que é traduzido na leitura para quem lê em outro idioma. Só o paciente do agendamento avalia, só depois de concluído (\`NOT_COMPLETED\`) e até ${RATING_WINDOW_DAYS} dias da conclusão (\`RATING_WINDOW_CLOSED\`). Cada agendamento aceita uma avaliação, que não muda depois de enviada; a segunda tentativa, mesmo simultânea, recebe \`ALREADY_RATED\`. Os relatórios do administrador mostram as notas por médico e unidade e os comentários sem identificar o paciente. Para os demais usuários, o agendamento responde como inexistente. Limite: 60 requisições por minuto por IP.`,
+  summary: 'Rate a visit',
+  description: `Stores the patient rating for a completed appointment or exam: a score from 1 to 5, fixed tags and an optional comment, which is translated on read for anyone reading in another language. Only the patient of the booking can rate, only after it is completed (\`NOT_COMPLETED\`) and within ${RATING_WINDOW_DAYS} days of completion (\`RATING_WINDOW_CLOSED\`). Each booking accepts one rating, which does not change after being submitted; a second attempt, even a simultaneous one, receives \`ALREADY_RATED\`. The admin reports show the scores by doctor and unit and the comments without identifying the patient. For all other users, the booking responds as nonexistent. Limit: 60 requests per minute per IP.`,
   params: idParams,
   body: rateVisitSchema,
-  success: { status: 201, description: 'Avaliação guardada.', schema: visitRatingSchema },
+  success: { status: 201, description: 'Rating stored.', schema: visitRatingSchema },
   errors: {
     403: forbiddenResponse,
     404: notFoundResponse(ratedBookingNotFound),
     409: {
       ...conflictResponse(ratingConflicts.alreadyRated, ratingConflicts.notCompleted, ratingConflicts.windowClosed),
-      description: `O agendamento já foi avaliado (\`ALREADY_RATED\`), ainda não foi concluído (\`NOT_COMPLETED\`) ou a conclusão foi há mais de ${RATING_WINDOW_DAYS} dias (\`RATING_WINDOW_CLOSED\`).`,
+      description: `The booking has already been rated (\`ALREADY_RATED\`), is not completed yet (\`NOT_COMPLETED\`) or was completed more than ${RATING_WINDOW_DAYS} days ago (\`RATING_WINDOW_CLOSED\`).`,
     },
   },
 });

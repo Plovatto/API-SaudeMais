@@ -15,10 +15,10 @@ documentOperation({
   path: suggestPath,
   operationId: 'adminSuggestTranslation',
   tag: tags.administration.name,
-  summary: 'Sugerir tradução',
-  description: `Traduz o texto automaticamente, no próprio servidor (nenhum texto sai dele), para o administrador revisar antes de salvar como tradução de catálogo ou comunicado. Não grava nada. Responde \`text: null\` quando a tradução automática está desligada, o idioma não foi detectado ou o texto já está no idioma pedido. Limite: ${SUGGESTIONS_PER_MINUTE} requisições por minuto por IP.`,
+  summary: 'Suggest a translation',
+  description: `Translates the text automatically, on the server itself (no text leaves it), for the administrator to review before saving it as a catalog or announcement translation. Saves nothing. Responds \`text: null\` when machine translation is turned off, the language was not detected or the text is already in the requested language. Limit: ${SUGGESTIONS_PER_MINUTE} requests per minute per IP.`,
   body: suggestTranslationSchema,
-  success: { status: 200, description: 'Sugestão de tradução.', schema: translationSuggestionSchema },
+  success: { status: 200, description: 'Translation suggestion.', schema: translationSuggestionSchema },
   errors: { 403: forbiddenResponse },
 });
 

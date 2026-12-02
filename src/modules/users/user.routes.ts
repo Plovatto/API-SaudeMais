@@ -47,15 +47,15 @@ documentOperation({
   path: '/api/users/login',
   operationId: 'login',
   tag: tags.accounts.name,
-  summary: 'Entrar',
+  summary: 'Sign in',
   description:
-    'Confere e-mail e senha e devolve um token de sessão. Um cadastro cujo e-mail ainda não foi confirmado não tem conta e recebe a mesma resposta de e-mail inexistente. Sem "Lembrar de mim", a sessão expira após 12 horas sem uso; com ele, dura 7 dias. Nenhuma sessão passa de 7 dias. Senha errada e e-mail inexistente recebem a mesma resposta. Limites: 30 tentativas por IP e 5 senhas erradas por e-mail e IP a cada 15 minutos, e 50 senhas erradas por e-mail por hora. Esse último limite não vale para um IP que já tem sessão da conta, para que errar a senha de alguém não tranque essa pessoa no aparelho que ela usa.',
+    'Checks the e-mail and password and returns a session token. A sign-up whose e-mail has not been confirmed yet has no account and gets the same response as a nonexistent e-mail. Without "Remember me", the session expires after 12 hours without use; with it, it lasts 7 days. No session lasts more than 7 days. A wrong password and a nonexistent e-mail get the same response. Limits: 30 attempts per IP and 5 wrong passwords per e-mail and IP every 15 minutes, and 50 wrong passwords per e-mail per hour. This last limit does not apply to an IP that already has a session for the account, so that getting someone else password wrong does not lock that person out on the device they use.',
   auth: publicSecurity,
   body: loginSchema,
-  success: { status: 200, description: 'Login feito.', schema: loginResponseSchema },
+  success: { status: 200, description: 'Signed in.', schema: loginResponseSchema },
   errors: {
-    401: errorResponse(`E-mail ou senha incorretos (\`${invalidCredentials.code}\`).`, invalidCredentials),
-    403: errorResponse(`Conta desativada (\`${userInactive.code}\`). Só aparece com a senha correta.`, userInactive),
+    401: errorResponse(`Incorrect e-mail or password (\`${invalidCredentials.code}\`).`, invalidCredentials),
+    403: errorResponse(`Account deactivated (\`${userInactive.code}\`). Only shown with the correct password.`, userInactive),
     503: serverBusyResponse,
   },
 });
@@ -65,9 +65,9 @@ documentOperation({
   path: '/api/users/logout',
   operationId: 'logout',
   tag: tags.accounts.name,
-  summary: 'Sair',
-  description: 'Encerra a sessão do token enviado. As outras sessões da conta continuam valendo.',
-  success: { status: 204, description: 'Sessão encerrada.' },
+  summary: 'Sign out',
+  description: 'Ends the session of the token sent. The account other sessions remain valid.',
+  success: { status: 204, description: 'Session ended.' },
 });
 
 documentOperation({
@@ -75,10 +75,10 @@ documentOperation({
   path: '/api/me',
   operationId: 'getProfile',
   tag: tags.profile.name,
-  summary: 'Ver os próprios dados',
+  summary: 'View your own data',
   description:
-    'Devolve os dados e os perfis da conta dona do token, com a data de nascimento e a data da última troca de senha. Limite: 120 leituras de perfil por minuto por IP.',
-  success: { status: 200, description: 'Dados da conta.', schema: profileSchema },
+    'Returns the data and roles of the account that owns the token, with the date of birth and the date of the last password change. Limit: 120 profile reads per minute per IP.',
+  success: { status: 200, description: 'Account data.', schema: profileSchema },
 });
 
 documentOperation({
@@ -86,14 +86,14 @@ documentOperation({
   path: '/api/me',
   operationId: 'updateProfile',
   tag: tags.profile.name,
-  summary: 'Alterar dados pessoais e de identificação',
+  summary: 'Update personal and identification data',
   description:
-    'Altera só os campos enviados; se um deles é recusado, nada muda. A data de nascimento não pode ser no futuro (fuso de São Paulo) nem antes de 1900, e não pode ser removida. O CPF só pode ser informado enquanto a conta não tem um: depois de salvo, só a equipe da clínica corrige, para que a conta não troque de identidade. O sexo pode ser corrigido, mas não removido. O e-mail não pode ser alterado nesta versão. Limites: 120 requisições de perfil por minuto por IP e 10 alterações recusadas por conta a cada hora.',
+    'Updates only the fields sent; if one of them is refused, nothing changes. The date of birth cannot be in the future (São Paulo time zone) or before 1900, and cannot be removed. The CPF can only be provided while the account has none: once saved, only the clinic staff can correct it, so that the account does not change identity. The sex can be corrected but not removed. The e-mail cannot be changed in this version. Limits: 120 profile requests per minute per IP and 10 refused changes per account every hour.',
   body: updateProfileSchema,
-  success: { status: 200, description: 'Dados atualizados.', schema: profileSchema },
+  success: { status: 200, description: 'Data updated.', schema: profileSchema },
   errors: {
     409: errorResponse(
-      `CPF já usado em outra conta (\`${cpfUnavailable.code}\`, sem dizer qual) ou diferente do CPF já salvo (\`${cpfLocked.code}\`).`,
+      `CPF already used by another account (\`${cpfUnavailable.code}\`, without saying which) or different from the CPF already saved (\`${cpfLocked.code}\`).`,
       fieldErrorExample(cpfUnavailable),
     ),
   },
@@ -104,15 +104,15 @@ documentOperation({
   path: '/api/me/password',
   operationId: 'changePassword',
   tag: tags.profile.name,
-  summary: 'Trocar a senha',
+  summary: 'Change the password',
   description:
-    'Exige a senha atual. Depois da troca, todas as outras sessões da conta são encerradas; a sessão atual continua. Limites: 10 tentativas por IP e 5 senhas atuais erradas por conta a cada 15 minutos.',
+    'Requires the current password. After the change, all other sessions of the account are ended; the current session continues. Limits: 10 attempts per IP and 5 wrong current passwords per account every 15 minutes.',
   body: changePasswordSchema,
-  success: { status: 204, description: 'Senha trocada.' },
+  success: { status: 204, description: 'Password changed.' },
   errors: {
     403: exampleAccountResponse,
     422: errorResponse(
-      `Senha atual incorreta (\`${invalidCurrentPassword.code}\`).`,
+      `Incorrect current password (\`${invalidCurrentPassword.code}\`).`,
       fieldErrorExample(invalidCurrentPassword),
     ),
     503: serverBusyResponse,
@@ -124,10 +124,10 @@ documentOperation({
   path: '/api/me/sessions',
   operationId: 'listSessions',
   tag: tags.profile.name,
-  summary: 'Listar sessões ativas',
+  summary: 'List active sessions',
   description:
-    'Lista as sessões que ainda valem, da usada mais recentemente para a mais antiga, marcando a atual. Limite: 120 requisições de perfil por minuto por IP.',
-  success: { status: 200, description: 'Sessões ativas.', schema: z.array(sessionSchema) },
+    'Lists the sessions that are still valid, from the most recently used to the oldest, marking the current one. Limit: 120 profile requests per minute per IP.',
+  success: { status: 200, description: 'Active sessions.', schema: z.array(sessionSchema) },
 });
 
 documentOperation({
@@ -135,9 +135,9 @@ documentOperation({
   path: '/api/me/sessions',
   operationId: 'logoutEverywhere',
   tag: tags.profile.name,
-  summary: 'Sair de todas as sessões',
-  description: 'Encerra todas as sessões da conta, inclusive a atual.',
-  success: { status: 204, description: 'Sessões encerradas.' },
+  summary: 'Sign out of all sessions',
+  description: 'Ends all sessions of the account, including the current one.',
+  success: { status: 204, description: 'Sessions ended.' },
 });
 
 documentOperation({
@@ -145,9 +145,9 @@ documentOperation({
   path: '/api/me/sessions/others',
   operationId: 'endOtherSessions',
   tag: tags.profile.name,
-  summary: 'Encerrar as outras sessões',
-  description: 'Encerra todas as sessões da conta menos a atual. Limite: 60 requisições de sessão por minuto por IP.',
-  success: { status: 204, description: 'Outras sessões encerradas.' },
+  summary: 'End the other sessions',
+  description: 'Ends all sessions of the account except the current one. Limit: 60 session requests per minute per IP.',
+  success: { status: 204, description: 'Other sessions ended.' },
 });
 
 documentOperation({
@@ -155,14 +155,14 @@ documentOperation({
   path: '/api/me/sessions/{id}',
   operationId: 'endSession',
   tag: tags.profile.name,
-  summary: 'Encerrar uma sessão',
+  summary: 'End a session',
   description:
-    'Encerra uma sessão da própria conta, como a de um aparelho que a pessoa não reconhece. A sessão atual não pode ser encerrada por aqui: use o logout. Sessão de outra conta responde 404, sem revelar se existe. Limite: 60 requisições de sessão por minuto por IP.',
+    'Ends a session of the own account, such as one on a device the person does not recognize. The current session cannot be ended here: use sign out. A session from another account answers 404, without revealing whether it exists. Limit: 60 session requests per minute per IP.',
   params: idParams,
-  success: { status: 204, description: 'Sessão encerrada.' },
+  success: { status: 204, description: 'Session ended.' },
   errors: {
     404: notFoundResponse(sessionNotFound),
-    422: errorResponse(`É a sessão em uso (\`${currentSession.code}\`).`, currentSession),
+    422: errorResponse(`This is the session in use (\`${currentSession.code}\`).`, currentSession),
   },
 });
 

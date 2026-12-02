@@ -20,7 +20,7 @@ export const SUMMARIES_PER_MINUTE = 20;
 export const reportsSummaryRequestSchema = registry.register(
   'AssistantReportsSummaryRequest',
   withPeriodRules(z.strictObject(periodShape), MAX_REPORT_DAYS).openapi({
-    description: `Período do resumo, no fuso de São Paulo, com no máximo ${MAX_REPORT_DAYS} dias e terminando até hoje.`,
+    description: `Period of the summary, in São Paulo time zone, spanning at most ${MAX_REPORT_DAYS} days and ending today at the latest.`,
     example: { from: '2026-11-01', to: '2026-11-20' },
   }),
 );
@@ -28,7 +28,7 @@ export const reportsSummaryRequestSchema = registry.register(
 export const reportsSummarySchema = registry.register(
   'AssistantReportsSummary',
   z.object({
-    message: assistantMessageSchema.openapi({ description: 'Mensagem do assistente com o cartão `insights`.' }),
+    message: assistantMessageSchema.openapi({ description: 'Assistant message with the `insights` card.' }),
     usage: assistantUsageSchema,
   }),
 );
@@ -38,21 +38,21 @@ documentOperation({
   path,
   operationId: 'summarizeAssistantReports',
   tag: tags.assistant.name,
-  summary: 'Resumir o que mudou nos relatórios',
-  description: `Compara os principais indicadores do período (consultas, exames, taxas de cancelamento e de faltas, contas novas, nota média, ocupação da grade, antecedência mediana e remarcações) com o período anterior de mesmo tamanho, escolhe no servidor as maiores variações e pede ao modelo, sem ferramentas, que as escreva em ${MIN_INSIGHTS} a ${MAX_INSIGHTS} tópicos no idioma da requisição. Os números são sempre calculados no servidor e o tom (positivo, negativo ou neutro) vem da direção boa de cada indicador; se o modelo falhar ou responder fora do formato, os tópicos saem de um texto padrão. A resposta vira uma mensagem com o cartão \`insights\` na conversa de relatórios. O resumo fica em memória por período, idioma e dia de São Paulo: repetir no mesmo dia não chama o modelo nem conta no limite; um resumo novo conta 1 no limite diário de ${ASSISTANT_DAILY_LIMITS.reports} dos relatórios, devolvido se a gravação falhar. Só para administradores com o aviso aceito. Limite: ${SUMMARIES_PER_MINUTE} resumos por minuto por conta.`,
+  summary: 'Summarize what changed in the reports',
+  description: `Compares the period's main indicators (appointments, exams, cancellation and no-show rates, new accounts, average rating, schedule occupancy, median lead time and reschedules) with the previous period of the same length, picks the largest changes on the server and asks the model, without tools, to write them as ${MIN_INSIGHTS} to ${MAX_INSIGHTS} bullet points in the request language. The numbers are always computed on the server and the tone (positive, negative or neutral) comes from the good direction of each indicator; if the model fails or answers outside the format, the bullet points come from default text. The response becomes a message with the \`insights\` card in the reports conversation. The summary is kept in memory per period, language and São Paulo day: repeating it on the same day does not call the model or count toward the limit; a new summary counts 1 toward the reports daily limit of ${ASSISTANT_DAILY_LIMITS.reports}, given back if saving fails. Only for administrators who have accepted the notice. Limit: ${SUMMARIES_PER_MINUTE} summaries per minute per account.`,
   body: reportsSummaryRequestSchema,
-  success: { status: 200, description: 'Mensagem com o resumo e uso do dia.', schema: reportsSummarySchema },
+  success: { status: 200, description: 'Message with the summary and usage for the day.', schema: reportsSummarySchema },
   errors: {
     403: forbiddenResponse,
     409: assistantErrorDoc(
-      'Falta aceitar o aviso de primeiro uso (`ASSISTANT_CONSENT_REQUIRED`), outra mensagem da conversa de relatórios ainda está em andamento (`ASSISTANT_BUSY`) ou a conversa foi apagada durante o resumo (`ASSISTANT_CONVERSATION_RESET`).',
+      'The first-use notice has not been accepted (`ASSISTANT_CONSENT_REQUIRED`), another message in the reports conversation is still in progress (`ASSISTANT_BUSY`) or the conversation was deleted during the summary (`ASSISTANT_CONVERSATION_RESET`).',
       'consentRequired',
     ),
     429: assistantErrorDoc(
-      'Limite de mensagens do dia atingido (`ASSISTANT_DAILY_LIMIT`) ou muitas requisições seguidas (`TOO_MANY_REQUESTS`).',
+      'Daily message limit reached (`ASSISTANT_DAILY_LIMIT`) or too many requests in a row (`TOO_MANY_REQUESTS`).',
       'dailyLimit',
     ),
-    503: assistantErrorDoc('O assistente está desligado no servidor (`ASSISTANT_DISABLED`).', 'disabled'),
+    503: assistantErrorDoc('The assistant is turned off on the server (`ASSISTANT_DISABLED`).', 'disabled'),
   },
 });
 

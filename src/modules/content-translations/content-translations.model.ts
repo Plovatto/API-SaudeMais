@@ -10,9 +10,9 @@ import { translationLanguages } from '../../translation/index.js';
 import { sameLanguages, translationInRequestLocale } from './content-translations.messages.js';
 
 export const translatedOnRead =
-  ' Vem no idioma da requisição (`Accept-Language`): texto escrito em outro idioma chega com tradução automática feita no próprio servidor (uma tradução revisada vence a automática) ou, se a tradução não estiver disponível, no original.';
+  ' Returned in the request language (`Accept-Language`): text written in another language arrives with a machine translation made on the server itself (a reviewed translation wins over the machine one) or, if no translation is available, in the original.';
 
-export const localeSchema = z.enum(locales).openapi({ description: 'Idioma: `pt` ou `en`.', example: 'en' });
+export const localeSchema = z.enum(locales).openapi({ description: 'Language: `pt` or `en`.', example: 'en' });
 
 type TextFields = Record<string, z.ZodType<string | null, string | null>>;
 
@@ -35,7 +35,7 @@ export function translationsInput<S extends TextFields>(fields: S, example: Reco
     .optional()
     .openapi({
       description:
-        'Textos revisados em outros idiomas, por idioma. Os campos principais valem para o idioma da requisição (`Accept-Language`); aqui vão os demais, nunca o da requisição (400). Se o idioma aqui for o original do cadastro, altera o texto original. `null` ou texto em branco apaga a tradução do campo e volta a mostrar o original. Traduzir um campo cujo original está vazio responde 400.',
+        'Reviewed texts in other languages, by language. The main fields apply to the request language (`Accept-Language`); the others go here, never the request language (400). If the language here is the catalog entry\'s original, it changes the original text. `null` or blank text erases the field\'s translation and shows the original again. Translating a field whose original is empty responds 400.',
       example: { en: example },
     });
 }
@@ -45,14 +45,14 @@ export function translationDetails<const F extends readonly [string, ...string[]
     .object(Object.fromEntries(fields.map((field) => [field, z.string().optional()])) as Record<F[number], z.ZodOptional<z.ZodString>>)
     .optional();
   return {
-    sourceLocale: localeSchema.openapi({ description: 'Idioma em que o cadastro foi criado (texto original).', example: 'pt' }),
+    sourceLocale: localeSchema.openapi({ description: 'Language in which the catalog entry was created (original text).', example: 'pt' }),
     translations: z.object({ pt: texts, en: texts }).openapi({
-      description: 'Texto de cada campo traduzível em cada idioma disponível, incluindo o original.',
+      description: 'Text of each translatable field in each available language, including the original.',
       example: { en: example },
     }),
     staleTranslations: z
       .array(z.object({ locale: localeSchema, field: z.enum(fields) }))
-      .openapi({ description: 'Traduções revisadas feitas sobre um texto original que mudou depois; continuam aparecendo até serem revisadas de novo.' }),
+      .openapi({ description: 'Reviewed translations made on an original text that changed afterwards; they keep showing until they are reviewed again.' }),
   };
 }
 
@@ -63,8 +63,8 @@ export const suggestTranslationSchema = registry.register(
       text: boundedText({ pt: 'O texto', en: 'The text' }, 1, MAX_TRANSLATION_TEXT, { multiline: true }).openapi({
         example: 'Jejum de 8 horas.',
       }),
-      from: localeSchema.optional().openapi({ description: 'Idioma do texto, quando conhecido; ajuda a detecção.', example: 'pt' }),
-      to: localeSchema.openapi({ description: 'Idioma da sugestão.', example: 'en' }),
+      from: localeSchema.optional().openapi({ description: 'Language of the text, when known; helps detection.', example: 'pt' }),
+      to: localeSchema.openapi({ description: 'Language of the suggestion.', example: 'en' }),
     })
     .refine(({ from, to }) => from !== to, { path: ['to'], ...localized(sameLanguages) }),
 );
@@ -73,10 +73,10 @@ export const translationSuggestionSchema = registry.register(
   'TranslationSuggestion',
   z.object({
     text: z.string().nullable().openapi({
-      description: 'Sugestão de tradução automática, para revisar antes de salvar. `null` quando não há tradução automática disponível ou o texto já está no idioma pedido.',
+      description: 'Machine translation suggestion, to review before saving. `null` when no machine translation is available or the text is already in the requested language.',
       example: '8-hour fast.',
     }),
-    from: z.enum(translationLanguages).nullable().openapi({ description: 'Idioma detectado no texto, ou `null` se não deu para detectar.', example: 'pt' }),
+    from: z.enum(translationLanguages).nullable().openapi({ description: 'Language detected in the text, or `null` if it could not be detected.', example: 'pt' }),
   }),
 );
 

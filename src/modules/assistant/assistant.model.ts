@@ -25,11 +25,11 @@ export const USAGE_RETENTION_DAYS = 90;
 
 const mode = z
   .enum(assistantModes, localized({ pt: 'Escolha um modo válido.', en: 'Choose a valid mode.' }))
-  .openapi({ description: 'Ajuda geral (`help`) ou perguntas sobre os relatórios (`reports`, só administradores).', example: 'help' });
+  .openapi({ description: 'General help (`help`) or questions about the reports (`reports`, administrators only).', example: 'help' });
 
 const role = z
   .enum(roles, localized({ pt: 'Informe o perfil da área aberta.', en: 'Enter the role of the open area.' }))
-  .openapi({ description: 'Perfil da área aberta no cliente; precisa ser um perfil da conta.', example: 'patient' });
+  .openapi({ description: 'Role of the area open in the client; must be one of the account\'s roles.', example: 'patient' });
 
 const areaShape = { mode, role };
 
@@ -44,12 +44,12 @@ export const assistantAreaQuery = reportsForAdmins(z.strictObject(areaShape));
 
 const contextSchema = z
   .strictObject({
-    screen: z.enum(assistantScreens).optional().openapi({ description: 'Tela aberta no cliente.', example: 'patient.home' }),
+    screen: z.enum(assistantScreens).optional().openapi({ description: 'Screen open in the client.', example: 'patient.home' }),
     period: reportPeriod
       .optional()
-      .openapi({ description: 'Período aberto na página de relatórios.' }),
+      .openapi({ description: 'Period open on the reports page.' }),
   })
-  .openapi({ description: 'O que o usuário está vendo, para o assistente entender a pergunta.' });
+  .openapi({ description: 'What the user is looking at, so the assistant can understand the question.' });
 
 export const sendAssistantMessageSchema = registry.register(
   'SendAssistantMessageRequest',
@@ -57,13 +57,13 @@ export const sendAssistantMessageSchema = registry.register(
     z.strictObject({
       ...areaShape,
       text: boundedText({ pt: 'A mensagem', en: 'The message' }, 1, MAX_ASSISTANT_INPUT, { multiline: true }).openapi({
-        description: 'Pergunta ou pedido do usuário.',
-        example: 'Quais são meus próximos agendamentos?',
+        description: 'Question or request from the user.',
+        example: 'What are my upcoming bookings?',
       }),
       context: contextSchema.optional(),
     }),
   ).openapi({
-    example: { mode: 'help', role: 'patient', text: 'Quais são meus próximos agendamentos?', context: { screen: 'patient.home' } },
+    example: { mode: 'help', role: 'patient', text: 'What are my upcoming bookings?', context: { screen: 'patient.home' } },
   }),
 );
 
@@ -71,25 +71,25 @@ export const assistantUsageSchema = registry.register(
   'AssistantUsage',
   z
     .object({
-      used: countSchema('Mensagens enviadas hoje neste modo (dia no fuso de São Paulo).', 3),
-      limit: countSchema('Limite diário de mensagens deste modo.', ASSISTANT_DAILY_LIMITS.help),
+      used: countSchema('Messages sent today in this mode (day in São Paulo time zone).', 3),
+      limit: countSchema('Daily message limit for this mode.', ASSISTANT_DAILY_LIMITS.help),
     })
-    .openapi({ description: 'Uso do dia; confirmar e cancelar ações não contam.' }),
+    .openapi({ description: 'Usage for the day; confirming and cancelling actions do not count.' }),
 );
 
 export const assistantMessageSchema = registry.register(
   'AssistantMessage',
   z.object({
     id: z.uuid(),
-    author: z.enum(assistantAuthors).openapi({ description: 'Quem escreveu: o usuário (`user`) ou o assistente (`model`).' }),
+    author: z.enum(assistantAuthors).openapi({ description: 'Who wrote it: the user (`user`) or the assistant (`model`).' }),
     text: z.string().openapi({
-      description: 'Texto em markdown simples, sem links; pode ser vazio quando a mensagem só traz cartões.',
-      example: 'Você tem uma consulta amanhã às 14:00.',
+      description: 'Text in simple markdown, without links; may be empty when the message only carries cards.',
+      example: 'You have an appointment tomorrow at 2:00 PM.',
     }),
     cards: z.array(assistantCardSchema),
     suggestions: z
       .array(z.string())
-      .openapi({ description: `Até ${MAX_SUGGESTIONS} respostas sugeridas para o usuário tocar.`, example: ['Remarcar'] }),
+      .openapi({ description: `Up to ${MAX_SUGGESTIONS} suggested replies for the user to tap.`, example: ['Reschedule'] }),
     createdAt: z.iso.datetime(),
   }),
 );
@@ -97,17 +97,17 @@ export const assistantMessageSchema = registry.register(
 export const assistantStateSchema = registry.register(
   'AssistantState',
   z.object({
-    enabled: z.boolean().openapi({ description: 'Se o assistente está ligado no servidor.', example: true }),
+    enabled: z.boolean().openapi({ description: 'Whether the assistant is turned on on the server.', example: true }),
     consentRequired: z
       .boolean()
-      .openapi({ description: 'Se o usuário ainda precisa aceitar o aviso de primeiro uso.', example: false }),
+      .openapi({ description: 'Whether the user still needs to accept the first-use notice.', example: false }),
     usage: assistantUsageSchema,
     messages: z.array(assistantMessageSchema).openapi({
-      description: `Últimas ${ASSISTANT_STATE_MESSAGES} mensagens da conversa, da mais antiga para a mais nova.`,
+      description: `Last ${ASSISTANT_STATE_MESSAGES} messages of the conversation, oldest to newest.`,
     }),
     suggestions: z.array(z.string()).openapi({
       description:
-        'Sugestões da última resposta do assistente; com a conversa vazia, perguntas iniciais do perfil no idioma da requisição.',
+        'Suggestions from the assistant\'s last reply; with an empty conversation, starter questions for the role in the request language.',
     }),
   }),
 );
@@ -116,7 +116,7 @@ export const assistantReplySchema = registry.register(
   'AssistantReply',
   z.object({
     messages: z.array(assistantMessageSchema).openapi({
-      description: 'Mensagens novas: a do usuário e a resposta do assistente.',
+      description: 'New messages: the user\'s and the assistant\'s reply.',
     }),
     usage: assistantUsageSchema,
   }),
@@ -125,7 +125,7 @@ export const assistantReplySchema = registry.register(
 export const assistantActionResultSchema = registry.register(
   'AssistantActionResult',
   z.object({
-    messages: z.array(assistantMessageSchema).openapi({ description: 'Mensagem do assistente com o cartão de resultado.' }),
+    messages: z.array(assistantMessageSchema).openapi({ description: 'Assistant message with the result card.' }),
   }),
 );
 

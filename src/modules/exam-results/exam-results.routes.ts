@@ -18,17 +18,17 @@ import {
 const patientPath = '/api/patient/exam-results';
 const doctorPath = '/api/doctor/patients';
 const auditNote =
-  'Cada resultado devolvido fica na auditoria como `exam_result.read`, só com o exame e a versão atual, nunca com o conteúdo. Limite: 120 requisições por minuto por IP.';
+  'Each result returned is recorded in the audit log as `exam_result.read`, with only the exam and the current version, never the content. Limit: 120 requests per minute per IP.';
 
 documentOperation({
   method: 'get',
   path: patientPath,
   operationId: 'listPatientExamResults',
   tag: tags.patient.name,
-  summary: 'Listar os resultados de exame',
-  description: `Resultados de exame do paciente logado, do exame mais recente para o mais antigo, cada um com o tipo de exame, as datas e um resumo da versão atual: quantos itens há e quais estão fora da referência (indicador diferente de \`normal\`). Exame de imagem vem com \`summary\` nulo. Para os itens, o laudo e as versões anteriores, use \`GET ${patientPath}/{bookingId}\`. ${auditNote}`,
+  summary: 'List the exam results',
+  description: `Exam results of the logged-in patient, from the most recent exam to the oldest, each with the exam type, the dates and a summary of the current version: how many items there are and which are outside the reference (flag other than \`normal\`). An imaging exam comes with a null \`summary\`. For the items, the result report and the previous versions, use \`GET ${patientPath}/{bookingId}\`. ${auditNote}`,
   query: paginationQuery,
-  success: { status: 200, description: 'Página de resultados do paciente.', schema: examResultSummaryPageSchema },
+  success: { status: 200, description: 'Page of the patient results.', schema: examResultSummaryPageSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -37,16 +37,16 @@ documentOperation({
   path: `${patientPath}/{bookingId}/pdf`,
   operationId: 'downloadPatientExamResultPdf',
   tag: tags.patient.name,
-  summary: 'Baixar o laudo em PDF',
-  description: `Gera o laudo em PDF da versão atual do exame \`bookingId\` do paciente logado: unidade, nome do paciente, código do exame, datas e os itens com valor, referência e indicador, ou o laudo do exame de imagem. Rótulos, datas e números seguem o idioma da requisição (\`Accept-Language\`). Responde como anexo (\`Content-Disposition: attachment; filename=laudo-<código>.pdf\`, ou \`report-<código>.pdf\` em inglês). Exame de outra pessoa, consulta ou exame sem resultado respondem 404. Cada laudo gerado fica na auditoria como \`exam_result.read\`, como na leitura. Limite: 20 laudos por minuto por IP.`,
+  summary: 'Download the result report as PDF',
+  description: `Generates the PDF result report of the current version of the exam \`bookingId\` of the logged-in patient: unit, patient name, exam code, dates and the items with value, reference and flag, or the result report of the imaging exam. Labels, dates and numbers follow the request language (\`Accept-Language\`). Responds as an attachment (\`Content-Disposition: attachment; filename=report-<code>.pdf\`, or \`laudo-<code>.pdf\` in Portuguese). Another person's exam, an appointment or an exam without a result respond 404. Each report generated is recorded in the audit log as \`exam_result.read\`, as on read. Limit: 20 reports per minute per IP.`,
   params: bookingParams,
   success: {
     status: 200,
-    description: 'Laudo em PDF.',
+    description: 'PDF result report.',
     file: {
       mediaTypes: ['application/pdf'],
-      disposition: 'Sempre `attachment`, com o nome `laudo-<código do exame>.pdf` (em inglês, `report-<código do exame>.pdf`).',
-      example: 'attachment; filename=laudo-EX-7F3K2Q.pdf',
+      disposition: 'Always `attachment`, named `report-<exam code>.pdf` (in Portuguese, `laudo-<exam code>.pdf`).',
+      example: 'attachment; filename=report-EX-7F3K2Q.pdf',
     },
   },
   errors: { 403: forbiddenResponse, 404: notFoundResponse(resultNotFound) },
@@ -57,10 +57,10 @@ documentOperation({
   path: `${patientPath}/{bookingId}`,
   operationId: 'getPatientExamResult',
   tag: tags.patient.name,
-  summary: 'Ver o resultado de um exame',
-  description: `Resultado do exame \`bookingId\` do paciente logado: o cabeçalho do exame, a versão atual (a de maior número) com os itens e o indicador de cada valor ou o laudo, e as versões anteriores, imutáveis, também com o conteúdo, da mais nova para a mais antiga. Exame de outra pessoa, consulta ou exame ainda sem resultado respondem 404. O administrador não tem rota para ver resultados. ${auditNote}`,
+  summary: 'Get the result of an exam',
+  description: `Result of the exam \`bookingId\` of the logged-in patient: the exam header, the current version (the one with the highest number) with the items and the flag of each value or the result report, and the previous versions, immutable, also with their content, from newest to oldest. Another person's exam, an appointment or an exam without a result yet respond 404. The administrator has no route to view results. ${auditNote}`,
   params: bookingParams,
-  success: { status: 200, description: 'Resultado do exame.', schema: examResultSchema },
+  success: { status: 200, description: 'Exam result.', schema: examResultSchema },
   errors: { 403: forbiddenResponse, 404: notFoundResponse(resultNotFound) },
 });
 
@@ -69,14 +69,14 @@ documentOperation({
   path: `${doctorPath}/{patientId}/exam-results`,
   operationId: 'listDoctorPatientExamResults',
   tag: tags.doctor.name,
-  summary: 'Ver os resultados de exame de um paciente',
-  description: `Resultados de exame do paciente \`patientId\`, do exame mais recente para o mais antigo, cada um com a versão atual e as anteriores. Exige que o médico logado tenha com o paciente uma consulta do tipo avaliação de exames (\`exam_review\`) confirmada ou concluída que já começou há no máximo 30 dias; sem esse vínculo, inclusive com um paciente inexistente, a resposta é 403 \`${noExamReview.code}\`, sem revelar se o paciente existe. ${auditNote}`,
+  summary: 'List the exam results of a patient',
+  description: `Exam results of the patient \`patientId\`, from the most recent exam to the oldest, each with the current version and the previous ones. Requires the logged-in doctor to have with the patient a confirmed or completed exam review appointment (\`exam_review\`) that started at most 30 days ago; without that link, including for a nonexistent patient, the response is 403 \`${noExamReview.code}\`, without revealing whether the patient exists. ${auditNote}`,
   params: patientParams,
   query: paginationQuery,
-  success: { status: 200, description: 'Página de resultados do paciente.', schema: examResultPageSchema },
+  success: { status: 200, description: 'Page of the patient results.', schema: examResultPageSchema },
   errors: {
     403: errorResponse(
-      `Sem o perfil de médico (\`FORBIDDEN\`) ou sem consulta de avaliação de exames com o paciente nos últimos 30 dias (\`${noExamReview.code}\`).`,
+      `Without a doctor profile (\`FORBIDDEN\`) or without an exam review appointment with the patient in the last 30 days (\`${noExamReview.code}\`).`,
       noExamReview,
     ),
   },

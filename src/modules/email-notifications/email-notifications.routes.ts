@@ -10,18 +10,18 @@ import type { EmailNotificationsService } from './email-notifications.service.js
 
 const path = '/api/me/email-preferences';
 const preferencesSchema = z.array(emailPreferenceSchema);
-const limitNote = 'Limite: 120 requisições de perfil por minuto por IP.';
+const limitNote = 'Limit: 120 profile requests per minute per IP.';
 const deliveryNote =
-  'Os e-mails saem junto com os avisos do app e o lembrete sai com a antecedência definida na política em `reminderLeadHours`, 24 horas por padrão (até 10 minutos a mais, para cobrir o intervalo entre as rodadas da manutenção) de consultas e exames confirmados. Contas desativadas não recebem e-mail.';
+  'E-mails go out together with the app notifications, and the reminder for confirmed appointments and exams goes out with the lead time defined in the policy at `reminderLeadHours`, 24 hours by default (up to 10 minutes more, to cover the interval between maintenance rounds). Deactivated accounts do not receive e-mail.';
 
 documentOperation({
   method: 'get',
   path,
   operationId: 'listEmailPreferences',
   tag: tags.profile.name,
-  summary: 'Ver os avisos por e-mail',
-  description: `Lista os avisos por e-mail dos perfis da conta, cada um com o perfil a que pertence e se está ligado. Sem escolha gravada, o aviso vem ligado. ${deliveryNote} ${limitNote}`,
-  success: { status: 200, description: 'Avisos por e-mail da conta.', schema: preferencesSchema },
+  summary: 'View e-mail notifications',
+  description: `Lists the e-mail notifications of the account roles, each with the role it belongs to and whether it is on. Without a stored choice, the notification comes on. ${deliveryNote} ${limitNote}`,
+  success: { status: 200, description: 'E-mail notifications of the account.', schema: preferencesSchema },
 });
 
 documentOperation({
@@ -29,12 +29,12 @@ documentOperation({
   path,
   operationId: 'updateEmailPreferences',
   tag: tags.profile.name,
-  summary: 'Ligar ou desligar avisos por e-mail',
-  description: `Grava a escolha de cada aviso enviado e devolve a lista completa. Avisos não enviados ficam como estavam. Só aceita avisos dos perfis da conta. ${limitNote}`,
+  summary: 'Turn e-mail notifications on or off',
+  description: `Stores the choice for each notification sent and returns the full list. Notifications not sent stay as they were. Only accepts notifications of the account roles. ${limitNote}`,
   body: updateEmailPreferencesSchema,
-  success: { status: 200, description: 'Avisos por e-mail atualizados.', schema: preferencesSchema },
+  success: { status: 200, description: 'E-mail notifications updated.', schema: preferencesSchema },
   errors: {
-    422: errorResponse(`Aviso de um perfil que a conta não tem (\`${topicNotAvailable.code}\`).`, topicNotAvailable),
+    422: errorResponse(`Notification of a role the account does not have (\`${topicNotAvailable.code}\`).`, topicNotAvailable),
   },
 });
 

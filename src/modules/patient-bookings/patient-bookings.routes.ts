@@ -15,10 +15,10 @@ documentOperation({
   path: `${path}/home`,
   operationId: 'getPatientHome',
   tag: tags.patient.name,
-  summary: 'Ver o início do paciente',
+  summary: 'View the patient home',
   description:
-    'Os 3 próximos agendamentos, os totais das abas agendados e realizados, até 3 atendimentos concluídos que ainda podem ser avaliados (`pendingRatings`), o aviso mais recente do perfil de paciente e os cartões de pressão e peso, cada um com a medida mais recente registrada pelo médico ao concluir uma consulta (nulo enquanto não houver). Cada agendamento traz as ações permitidas e a avaliação (`rating`, `canRate`, `rateUntil`), como na lista. Limite: 120 requisições por minuto por IP.',
-  success: { status: 200, description: 'Início do paciente.', schema: patientHomeSchema },
+    'The next 3 bookings, the totals of the upcoming and past tabs, up to 3 completed visits that can still be rated (`pendingRatings`), the most recent notice of the patient profile and the blood pressure and weight cards, each with the most recent measurement recorded by the doctor when completing an appointment (null when there is none). Each booking carries the allowed actions and the rating (`rating`, `canRate`, `rateUntil`), as in the list. Limit: 120 requests per minute per IP.',
+  success: { status: 200, description: 'Patient home.', schema: patientHomeSchema },
   errors,
 });
 
@@ -27,11 +27,11 @@ documentOperation({
   path: `${path}/bookings`,
   operationId: 'listPatientBookings',
   tag: tags.patient.name,
-  summary: 'Listar os agendamentos do paciente',
+  summary: 'List the patient bookings',
   description:
-    'Consultas e exames do paciente logado na aba escolhida em `scope`, com filtros por tipo e por situação. Cada item traz o que o paciente pode fazer (`actions`), calculado pela política de agendamento, para o cliente não repetir as regras. `counts` traz os totais das duas abas, sem os filtros. Limite: 120 requisições por minuto por IP.',
+    'Appointments and exams of the logged-in patient on the tab chosen in `scope`, with filters by type and by status. Each item carries what the patient can do (`actions`), computed from the booking policy, so the client does not repeat the rules. `counts` carries the totals of both tabs, without the filters. Limit: 120 requests per minute per IP.',
   query: patientBookingsQuery,
-  success: { status: 200, description: 'Página de agendamentos.', schema: patientBookingPageSchema },
+  success: { status: 200, description: 'Page of bookings.', schema: patientBookingPageSchema },
   errors,
 });
 

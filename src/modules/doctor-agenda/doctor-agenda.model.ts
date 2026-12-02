@@ -23,19 +23,19 @@ export const doctorAppointmentsQuery = paginationQuery
       .default('pending')
       .openapi({
         description:
-          'Aba da agenda: a confirmar (`pending`, pedidos pendentes que ainda não começaram) e confirmadas (`confirmed`, confirmadas que ainda não começaram) e aguardando registro (`awaiting`, confirmadas que já começaram), das mais próximas para as mais distantes; histórico (`history`, todo o resto, inclusive as confirmadas que já começaram e aguardam registro), das mais recentes para as mais antigas; todas (`all`, em qualquer situação), das mais antigas para as mais recentes.',
+          'Schedule tab: to confirm (`pending`, pending requests that have not started yet), confirmed (`confirmed`, confirmed appointments that have not started yet) and awaiting record (`awaiting`, confirmed appointments that have already started), from nearest to farthest; history (`history`, everything else, including confirmed appointments that have already started and await a record), from most recent to oldest; all (`all`, in any status), from oldest to most recent.',
       }),
     from: civilDay.optional().openapi({
-      description: 'Só consultas que começam neste dia ou depois, no fuso de São Paulo.',
+      description: 'Only appointments that start on this day or later, in the São Paulo time zone.',
       example: '2026-11-23',
     }),
     to: civilDay.optional().openapi({
       description:
-        'Só consultas que começam neste dia ou antes, incluído, no fuso de São Paulo. Não pode ser anterior a `from`.',
+        'Only appointments that start on this day or before, inclusive, in the São Paulo time zone. It cannot be earlier than `from`.',
       example: '2026-11-29',
     }),
     search: searchText.openapi({
-      description: 'Parte do nome do paciente, sem distinguir acentos nem maiúsculas.',
+      description: 'Part of the patient name, ignoring accents and letter case.',
       example: 'joao',
     }),
   })
@@ -58,12 +58,12 @@ const doctorAppointmentSchema = registry.register(
     .extend({
       status: appointmentSchema.shape.status.openapi({
         description:
-          'Situação da consulta. Pedido pendente cujo horário já chegou aparece como `expired`; consulta `confirmed` no histórico já começou e aguarda o registro do médico.',
+          'Appointment status. A pending request whose time has arrived appears as `expired`; a `confirmed` appointment in the history has already started and awaits the doctor\'s record.',
       }),
       patient: person.extend({
         phone: z.string().nullable().openapi({
           description:
-            'Telefone do paciente; só em consultas pendentes, confirmadas, concluídas ou com falta registrada, e nulo nas canceladas e nas não confirmadas a tempo.',
+            'Patient phone number; only on pending, confirmed, completed or no-show appointments, and null on cancelled ones and those not confirmed in time.',
           example: '+5511987654321',
         }),
       }),
@@ -73,15 +73,15 @@ const doctorAppointmentSchema = registry.register(
 
 const countsSchema = z
   .object({
-    pending: countSchema('Pedidos a confirmar.', 2),
-    confirmed: countSchema('Confirmadas que ainda não começaram.', 5),
+    pending: countSchema('Requests to confirm.', 2),
+    confirmed: countSchema('Confirmed appointments that have not started yet.', 5),
     awaiting: countSchema(
-      'Registros pendentes: confirmadas que já começaram e aguardam o médico concluir ou registrar a falta, porque nada é concluído automaticamente; também contam no histórico.',
+      'Pending records: confirmed appointments that have already started and await the doctor to complete them or record the no-show, because nothing is completed automatically; they also count in the history.',
       1,
     ),
-    history: countSchema('Consultas no histórico.', 12),
+    history: countSchema('Appointments in the history.', 12),
   })
-  .openapi({ description: 'Totais das abas da agenda, sem os filtros `from`, `to` e `search`.' });
+  .openapi({ description: 'Totals of the schedule tabs, without the `from`, `to` and `search` filters.' });
 
 export const doctorAppointmentPageSchema = registry.register(
   'DoctorAppointmentPage',
@@ -93,23 +93,23 @@ export const doctorHomeSchema = registry.register(
   z.object({
     today: z
       .object({
-        date: z.iso.date().openapi({ description: 'Dia de hoje no fuso de São Paulo.', example: '2026-11-20' }),
-        total: countSchema('Todas as consultas de hoje.', 8),
-        pending: countSchema('Pedidos de hoje ainda a confirmar.', 1),
-        confirmed: countSchema('Confirmadas de hoje que ainda não começaram.', 4),
-        awaitingRecord: countSchema('Confirmadas de hoje que já começaram e aguardam registro.', 1),
-        completed: countSchema('Concluídas hoje.', 1),
-        noShow: countSchema('Faltas de hoje.', 0),
-        cancelled: countSchema('Canceladas de hoje.', 1),
-        expired: countSchema('Pedidos de hoje que não foram confirmados a tempo.', 0),
+        date: z.iso.date().openapi({ description: 'Today in the São Paulo time zone.', example: '2026-11-20' }),
+        total: countSchema('All of today\'s appointments.', 8),
+        pending: countSchema('Today\'s requests still to be confirmed.', 1),
+        confirmed: countSchema('Today\'s confirmed appointments that have not started yet.', 4),
+        awaitingRecord: countSchema('Today\'s confirmed appointments that have already started and await a record.', 1),
+        completed: countSchema('Completed today.', 1),
+        noShow: countSchema('Today\'s no-shows.', 0),
+        cancelled: countSchema('Cancelled today.', 1),
+        expired: countSchema('Today\'s requests that were not confirmed in time.', 0),
       })
-      .openapi({ description: 'Resumo das consultas de hoje no fuso de São Paulo, pela situação atual.' }),
+      .openapi({ description: 'Summary of today\'s appointments in the São Paulo time zone, by current status.' }),
     pending: z
       .array(doctorAppointmentSchema)
-      .openapi({ description: 'Os próximos pedidos a confirmar, do mais próximo para o mais distante.' }),
+      .openapi({ description: 'The next requests to confirm, from nearest to farthest.' }),
     counts: countsSchema,
     lastNotification: nullableRef(notificationSchema).openapi({
-      description: 'O aviso mais recente do perfil de médico, lido ou não.',
+      description: 'The most recent notice of the doctor profile, read or not.',
     }),
   }),
 );

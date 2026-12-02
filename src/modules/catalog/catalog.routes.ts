@@ -58,13 +58,13 @@ const specialtyConflict = conflictResponse(uniqueConflicts.specialties_name_key,
 const unitConflict = conflictResponse(uniqueConflicts.units_name_key);
 const examTypeConflict = conflictResponse(uniqueConflicts.exam_types_code_key, uniqueConflicts.exam_types_name_key);
 const limitResponse = (entity: CatalogEntity) =>
-  errorResponse(`Limite de itens ativos do cadastro atingido (\`${CATALOG_LIMIT_CODE}\`).`, {
+  errorResponse(`Active catalog entry limit reached (\`${CATALOG_LIMIT_CODE}\`).`, {
     message: catalogLimitMessages[entity],
     code: CATALOG_LIMIT_CODE,
   });
-const limitNote = ` Cada cadastro aceita no máximo ${MAX_ACTIVE_CATALOG_ITEMS} itens ativos; acima disso, criar ou reativar é recusado (\`${CATALOG_LIMIT_CODE}\`).`;
+const limitNote = ` Each catalog accepts at most ${MAX_ACTIVE_CATALOG_ITEMS} active entries; beyond that, creating or reactivating is refused (\`${CATALOG_LIMIT_CODE}\`).`;
 const deactivationNote =
-  ' Desativar é recusado (`IN_USE`) enquanto houver agendamento futuro ativo ligado ao cadastro.';
+  ' Deactivating is refused (`IN_USE`) while an active future booking is linked to the catalog entry.';
 
 interface Operation extends Omit<OperationDoc, 'tag' | 'errors' | 'success'> {
   method: 'get' | 'post' | 'patch' | 'put';
@@ -89,74 +89,74 @@ function document({ admin = true, entity = 'unit', conflict, restricted, limited
   });
 }
 
-const localeNote = ` Nomes e orientações vêm ${inReaderLanguage}.`;
-const pageNote = `Lista paginada, em ordem alfabética no idioma da requisição, incluindo os inativos. \`search\` procura no nome original e nas traduções revisadas. Cada item traz \`sourceLocale\`, os textos em cada idioma (\`translations\`) e as traduções desatualizadas (\`staleTranslations\`).${localeNote}`;
+const localeNote = ` Names and instructions come ${inReaderLanguage}.`;
+const pageNote = `Paginated list, in alphabetical order in the request language, including inactive entries. \`search\` looks in the original name and in the reviewed translations. Each item carries \`sourceLocale\`, the texts in each language (\`translations\`) and the outdated translations (\`staleTranslations\`).${localeNote}`;
 const writeNote =
-  ' Os textos traduzíveis enviados nos campos principais valem para o idioma da requisição; `translations` traz os revisados dos demais idiomas. Num cadastro criado em outro idioma, os campos principais gravam a tradução revisada do idioma da requisição, e o original só muda por `translations`. Ao mudar o original, as traduções revisadas continuam valendo, mas aparecem em `staleTranslations` até serem salvas de novo.';
+  ' Translatable texts sent in the main fields apply to the request language; `translations` carries the reviewed texts for the other languages. For a catalog entry created in another language, the main fields store the reviewed translation for the request language, and the original only changes through `translations`. When the original changes, the reviewed translations stay valid but appear in `staleTranslations` until they are saved again.';
 
 document({
   method: 'get',
   path: '/api/specialties',
   operationId: 'listSpecialties',
   admin: false,
-  summary: 'Listar especialidades ativas',
-  description: `Especialidades disponíveis para agendar, em ordem alfabética.${localeNote}`,
-  success: { status: 200, description: 'Especialidades ativas.', schema: z.array(specialtySchema) },
+  summary: 'List active specialties',
+  description: `Specialties available for booking, in alphabetical order.${localeNote}`,
+  success: { status: 200, description: 'Active specialties.', schema: z.array(specialtySchema) },
 });
 document({
   method: 'get',
   path: '/api/units',
   operationId: 'listUnits',
   admin: false,
-  summary: 'Listar unidades ativas',
-  description: `Unidades ativas com os horários. Com \`examTypeId\`, só as que oferecem o exame no momento. Endereço e telefone nunca são traduzidos.${localeNote}`,
+  summary: 'List active units',
+  description: `Active units with their hours. With \`examTypeId\`, only the units that currently offer the exam. Address and phone are never translated.${localeNote}`,
   query: unitsQuery,
-  success: { status: 200, description: 'Unidades ativas.', schema: z.array(unitSchema) },
+  success: { status: 200, description: 'Active units.', schema: z.array(unitSchema) },
 });
 document({
   method: 'get',
   path: '/api/exam-types',
   operationId: 'listExamTypes',
   admin: false,
-  summary: 'Listar tipos de exame ativos',
-  description: `Exames disponíveis para agendar, com duração e orientações de preparo.${localeNote}`,
-  success: { status: 200, description: 'Tipos de exame ativos.', schema: z.array(examTypeSchema) },
+  summary: 'List active exam types',
+  description: `Exams available for booking, with duration and preparation instructions.${localeNote}`,
+  success: { status: 200, description: 'Active exam types.', schema: z.array(examTypeSchema) },
 });
 document({
   method: 'get',
   path: '/api/admin/specialties',
   operationId: 'adminListSpecialties',
-  summary: 'Listar especialidades',
+  summary: 'List specialties',
   description: pageNote,
   query: catalogPageQuery,
-  success: { status: 200, description: 'Página de especialidades.', schema: specialtyPageSchema },
+  success: { status: 200, description: 'Page of specialties.', schema: specialtyPageSchema },
 });
 document({
   method: 'post',
   path: '/api/admin/specialties',
   operationId: 'adminCreateSpecialty',
-  summary: 'Criar especialidade',
+  summary: 'Create specialty',
   description:
-    'Cria uma especialidade ativa com o conselho e a duração padrão da consulta (30 minutos se omitida). O idioma da requisição vira o idioma original.' +
+    'Creates an active specialty with its council and the default appointment duration (30 minutes if omitted). The request language becomes the original language.' +
     writeNote +
     limitNote,
   entity: 'specialty',
   limited: true,
   body: createSpecialtySchema,
-  success: { status: 201, description: 'Especialidade criada.', schema: adminSpecialtySchema },
+  success: { status: 201, description: 'Specialty created.', schema: adminSpecialtySchema },
   conflict: specialtyConflict,
 });
 document({
   method: 'patch',
   path: '/api/admin/specialties/{id}',
   operationId: 'adminUpdateSpecialty',
-  summary: 'Alterar ou ativar e desativar especialidade',
-  description: `Altera só os campos enviados. A nova duração vale para agendamentos futuros criados depois da mudança.${writeNote}${deactivationNote}${limitNote}`,
+  summary: 'Update, activate or deactivate specialty',
+  description: `Updates only the fields sent. The new duration applies to future bookings created after the change.${writeNote}${deactivationNote}${limitNote}`,
   params: idParams,
   entity: 'specialty',
   limited: true,
   body: updateSpecialtySchema,
-  success: { status: 200, description: 'Especialidade atualizada.', schema: adminSpecialtySchema },
+  success: { status: 200, description: 'Specialty updated.', schema: adminSpecialtySchema },
   conflict: conflictResponse(uniqueConflicts.specialties_name_key, councilInUse, inUse),
   restricted: true,
 });
@@ -164,35 +164,35 @@ document({
   method: 'get',
   path: '/api/admin/units',
   operationId: 'adminListUnits',
-  summary: 'Listar unidades',
+  summary: 'List units',
   description: pageNote,
   query: catalogPageQuery,
-  success: { status: 200, description: 'Página de unidades.', schema: unitPageSchema },
+  success: { status: 200, description: 'Page of units.', schema: unitPageSchema },
 });
 document({
   method: 'post',
   path: '/api/admin/units',
   operationId: 'adminCreateUnit',
-  summary: 'Criar unidade',
+  summary: 'Create unit',
   description:
-    'Cria uma unidade ativa com endereço, telefone e o horário de cada dia em que abre. O idioma da requisição vira o idioma original.' +
+    'Creates an active unit with address, phone and the hours for each day it is open. The request language becomes the original language.' +
     writeNote +
     limitNote,
   limited: true,
   body: createUnitSchema,
-  success: { status: 201, description: 'Unidade criada.', schema: adminUnitSchema },
+  success: { status: 201, description: 'Unit created.', schema: adminUnitSchema },
   conflict: unitConflict,
 });
 document({
   method: 'patch',
   path: '/api/admin/units/{id}',
   operationId: 'adminUpdateUnit',
-  summary: 'Alterar ou ativar e desativar unidade',
-  description: `Altera só os campos enviados. \`hours\`, quando enviado, substitui todos os horários da unidade.${writeNote}${deactivationNote}${limitNote}`,
+  summary: 'Update, activate or deactivate unit',
+  description: `Updates only the fields sent. \`hours\`, when sent, replaces all of the unit's hours.${writeNote}${deactivationNote}${limitNote}`,
   params: idParams,
   limited: true,
   body: updateUnitSchema,
-  success: { status: 200, description: 'Unidade atualizada.', schema: adminUnitSchema },
+  success: { status: 200, description: 'Unit updated.', schema: adminUnitSchema },
   conflict: conflictResponse(uniqueConflicts.units_name_key, inUse),
   restricted: true,
 });
@@ -200,77 +200,77 @@ document({
   method: 'get',
   path: '/api/admin/exam-types',
   operationId: 'adminListExamTypes',
-  summary: 'Listar tipos de exame',
+  summary: 'List exam types',
   description: pageNote,
   query: catalogPageQuery,
-  success: { status: 200, description: 'Página de tipos de exame.', schema: examTypePageSchema },
+  success: { status: 200, description: 'Page of exam types.', schema: examTypePageSchema },
 });
 document({
   method: 'post',
   path: '/api/admin/exam-types',
   operationId: 'adminCreateExamType',
-  summary: 'Criar tipo de exame',
+  summary: 'Create exam type',
   description:
-    'Cria um tipo de exame ativo, laboratorial ou de imagem, com código estável, duração e preparo. O idioma da requisição vira o idioma original.' +
+    'Creates an active exam type, laboratory or imaging, with a stable code, duration and preparation. The request language becomes the original language.' +
     writeNote +
     limitNote,
   entity: 'exam_type',
   limited: true,
   body: createExamTypeSchema,
-  success: { status: 201, description: 'Tipo de exame criado.', schema: adminExamTypeSchema },
+  success: { status: 201, description: 'Exam type created.', schema: adminExamTypeSchema },
   conflict: examTypeConflict,
 });
 document({
   method: 'patch',
   path: '/api/admin/exam-types/{id}',
   operationId: 'adminUpdateExamType',
-  summary: 'Alterar ou ativar e desativar tipo de exame',
-  description: `Altera só os campos enviados. Apagar o preparo (\`preparationNotes: null\` no idioma original) apaga também as traduções dele.${writeNote}${deactivationNote}${limitNote}`,
+  summary: 'Update, activate or deactivate exam type',
+  description: `Updates only the fields sent. Clearing the preparation (\`preparationNotes: null\` in the original language) also deletes its translations.${writeNote}${deactivationNote}${limitNote}`,
   params: idParams,
   entity: 'exam_type',
   limited: true,
   body: updateExamTypeSchema,
-  success: { status: 200, description: 'Tipo de exame atualizado.', schema: adminExamTypeSchema },
+  success: { status: 200, description: 'Exam type updated.', schema: adminExamTypeSchema },
   conflict: conflictResponse(uniqueConflicts.exam_types_code_key, uniqueConflicts.exam_types_name_key, inUse),
 });
 document({
   method: 'get',
   path: '/api/admin/units/{id}/exam-offers',
   operationId: 'adminListExamOffers',
-  summary: 'Listar exames oferecidos pela unidade',
-  description: 'Exames que a unidade faz, com a capacidade por horário e se a oferta está ativa. O nome do exame vem no idioma da requisição.',
+  summary: 'List exams offered by the unit',
+  description: 'Exams the unit performs, with the capacity per time slot and whether the offer is active. The exam name comes in the request language.',
   params: idParams,
-  success: { status: 200, description: 'Ofertas da unidade.', schema: z.array(examOfferSchema) },
+  success: { status: 200, description: 'Unit offers.', schema: z.array(examOfferSchema) },
 });
 document({
   method: 'put',
   path: '/api/admin/units/{id}/exam-offers/{examTypeId}',
   operationId: 'adminSaveExamOffer',
-  summary: 'Oferecer um exame na unidade',
+  summary: 'Offer an exam at the unit',
   description:
-    'Cria ou altera a oferta do exame na unidade. Um tipo de exame inativo só pode ter oferta inativa. Desativar a oferta é recusado (`IN_USE`) enquanto houver exame futuro ativo nela, e reduzir `capacityPerSlot` também é recusado (`IN_USE`) quando algum exame confirmado que ainda não terminou ocupa um lugar acima da nova capacidade. Devolve todas as ofertas da unidade.',
+    'Creates or updates the exam offer at the unit. An inactive exam type can only have an inactive offer. Deactivating the offer is refused (`IN_USE`) while an active future exam depends on it, and reducing `capacityPerSlot` is also refused (`IN_USE`) when a confirmed exam that has not finished yet occupies a place above the new capacity. Returns all of the unit offers.',
   params: offerParams,
   body: saveOfferSchema,
-  success: { status: 200, description: 'Ofertas da unidade.', schema: z.array(examOfferSchema) },
+  success: { status: 200, description: 'Unit offers.', schema: z.array(examOfferSchema) },
   conflict: conflictResponse(examTypeInactive, inUse, capacityInUse),
 });
 document({
   method: 'get',
   path: '/api/admin/policy',
   operationId: 'adminGetPolicy',
-  summary: 'Ver a política de agendamento',
+  summary: 'View the booking policy',
   description:
-    'Janelas de cancelamento tardio, limite de reagendamentos, horizonte, antecedência mínima e limites de agendamentos ativos futuros por paciente (total, consultas e exames), além das rotinas automáticas: antecedência do lembrete por e-mail, prazo para concluir consultas sem desfecho e retenção de notificações e de registros de auditoria. Os limites de segurança, como tentativas de login e de redefinição de senha, ficam fixos no código e não aparecem aqui.',
-  success: { status: 200, description: 'Política em vigor.', schema: policySchema },
+    'Late cancellation windows, reschedule limit, horizon, minimum notice and limits of future active bookings per patient (total, appointments and exams), plus the automatic jobs: reminder e-mail notice, deadline to close appointments with no outcome, and retention of notifications and audit records. Security limits, such as login and password reset attempts, are fixed in the code and are not shown here.',
+  success: { status: 200, description: 'Policy in effect.', schema: policySchema },
 });
 document({
   method: 'put',
   path: '/api/admin/policy',
   operationId: 'adminUpdatePolicy',
-  summary: 'Alterar a política de agendamento',
-  description: `Substitui todos os valores da política e registra \`policy.updated\` na auditoria. Vale para as próximas ações de pacientes e médicos: baixar um limite de agendamentos ativos não cancela nada, só impede novos agendamentos enquanto o paciente estiver no limite. Cada limite de agendamentos ativos fica entre 1 e ${MAX_ACTIVE_LIMIT}. O limite por tipo e o limite total valem juntos, então o menor dos dois é o que bloqueia primeiro. As rotinas valem a partir da próxima execução: reduzir a retenção apaga na limpeza seguinte o que ficar mais antigo que o novo prazo, e os registros de auditoria só são apagados depois de \`auditRetentionDays\` dias.`,
+  summary: 'Update the booking policy',
+  description: `Replaces all policy values and records \`policy.updated\` in the audit log. It applies to the next patient and doctor actions: lowering an active booking limit cancels nothing, it only blocks new bookings while the patient is at the limit. Each active booking limit is between 1 and ${MAX_ACTIVE_LIMIT}. The per-type limit and the total limit apply together, so the lower of the two blocks first. The jobs apply from their next run: reducing retention deletes, in the next cleanup, whatever becomes older than the new period, and audit records are only deleted after \`auditRetentionDays\` days.`,
   body: policyInputSchema,
-  success: { status: 200, description: 'Política atualizada.', schema: policySchema },
+  success: { status: 200, description: 'Policy updated.', schema: policySchema },
 });
 
 interface CatalogRouterDeps {

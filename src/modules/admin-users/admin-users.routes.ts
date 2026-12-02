@@ -39,7 +39,7 @@ import {
 const userMissing = notFoundResponse(userNotFound);
 const unavailableResponse = ({ code, field, message }: FieldConflict) =>
   errorResponse(
-    'Especialidade nova ou unidade inativa ou inexistente (`SPECIALTY_UNAVAILABLE`, `UNIT_UNAVAILABLE`), especialidades de conselhos diferentes (`SPECIALTY_COUNCIL_MISMATCH`) ou especialidade nova numa lista acima do limite da política (`SPECIALTY_LIMIT`).',
+    'New specialty or unit that is inactive or does not exist (`SPECIALTY_UNAVAILABLE`, `UNIT_UNAVAILABLE`), specialties from different councils (`SPECIALTY_COUNCIL_MISMATCH`) or a new specialty in a list above the policy limit (`SPECIALTY_LIMIT`).',
     { message, code, fields: { [field]: message } },
   );
 
@@ -71,119 +71,119 @@ document({
   method: 'get',
   path: '/api/admin/users',
   operationId: 'adminListUsers',
-  summary: 'Listar usuários',
+  summary: 'List users',
   description:
-    'Lista paginada em ordem alfabética. `search` procura no nome (sem distinguir acentos) e no e-mail; `role` e `status` filtram por perfil e por conta ativa ou desativada. Nunca mostra senhas, observações nem resultados.',
+    'Paginated list in alphabetical order. `search` looks in the name (ignoring accents) and in the e-mail; `role` and `status` filter by role and by active or deactivated account. Never shows passwords, notes or results.',
   query: usersQuery,
-  success: { status: 200, description: 'Página de usuários.', schema: adminUserPageSchema },
+  success: { status: 200, description: 'Page of users.', schema: adminUserPageSchema },
 });
 document({
   method: 'post',
   path: '/api/admin/users',
   operationId: 'adminCreateUser',
-  summary: 'Cadastrar usuário',
-  description: `Cria uma conta de paciente, médico ou administrador. Toda conta também é paciente; para \`doctor\`, envie \`doctorProfile\` (o conselho vem da especialidade). A conta nasce sem senha utilizável: entrar antes de criar a senha responde \`INVALID_CREDENTIALS\`. Depois de salvar, a pessoa recebe por e-mail um link válido por ${WELCOME_TOKEN_HOURS} horas para criar a senha em \`POST /api/password-reset/confirm\`; esse link conta nos limites por conta de \`POST /api/admin/users/{id}/password-reset\`. Pedidos de cadastro ainda não confirmados com o mesmo e-mail deixam de valer. Fica no registro de auditoria (\`user.created\`) e, ao contrário do autocadastro, não gera o aviso \`user_registered\` para os administradores.`,
+  summary: 'Register user',
+  description: `Creates a patient, doctor or admin account. Every account is also a patient; for \`doctor\`, send \`doctorProfile\` (the council comes from the specialty). The account starts without a usable password: signing in before creating the password answers \`INVALID_CREDENTIALS\`. After saving, the person receives by e-mail a link valid for ${WELCOME_TOKEN_HOURS} hours to create the password at \`POST /api/password-reset/confirm\`; this link counts toward the per-account limits of \`POST /api/admin/users/{id}/password-reset\`. Sign-up requests not yet confirmed for the same e-mail stop being valid. It is recorded in the audit log (\`user.created\`) and, unlike self sign-up, does not raise the \`user_registered\` notice for the admins.`,
   body: createUserSchema,
   conflict: conflictResponse(emailConflicts.users_email_key, inDoctorProfile(adminConflicts.registryTaken)),
   unprocessable: inDoctorProfile(unavailable.specialty),
   busy: true,
   restricted: true,
-  success: { status: 201, description: 'Usuário cadastrado.', ...detail },
+  success: { status: 201, description: 'User registered.', ...detail },
 });
 document({
   method: 'get',
   path: '/api/admin/users/{id}',
   operationId: 'adminGetUser',
-  summary: 'Ver um usuário',
-  description: 'Dados da conta, perfis e, quando houver, o perfil médico.',
+  summary: 'View a user',
+  description: 'Account data, roles and, when there is one, the doctor profile.',
   params: idParams,
-  success: { status: 200, description: 'Usuário.', ...detail },
+  success: { status: 200, description: 'User.', ...detail },
 });
 document({
   method: 'patch',
   path: '/api/admin/users/{id}',
   operationId: 'adminUpdateUser',
-  summary: 'Alterar nome, telefone ou CPF',
+  summary: 'Update name, phone or CPF',
   description:
-    'Altera só os campos enviados. O e-mail não muda, e o administrador nunca vê nem define senhas. `cpf` corrige o CPF da pessoa (ou registra o primeiro, em contas criadas pelo administrador): precisa ser válido e não pertencer a outra conta (`CPF_TAKEN`); a auditoria (`user.updated`) guarda só os valores antigo e novo mascarados, e enviar o CPF já salvo não muda nada. A conta de exemplo não corrige CPF (`EXAMPLE_ACCOUNT_RESTRICTED`).',
+    'Updates only the fields sent. The e-mail does not change, and the admin never sees or sets passwords. `cpf` corrects the person CPF (or records the first one, for accounts created by the admin): it must be valid and not belong to another account (`CPF_TAKEN`); the audit log (`user.updated`) stores only the old and new values, masked, and sending the CPF already saved changes nothing. The example account cannot have its CPF corrected (`EXAMPLE_ACCOUNT_RESTRICTED`).',
   params: idParams,
   body: updateUserSchema,
   conflict: conflictResponse(adminConflicts.anonymized, adminConflicts.cpfTaken),
   restricted: true,
-  success: { status: 200, description: 'Usuário atualizado.', ...detail },
+  success: { status: 200, description: 'User updated.', ...detail },
 });
 document({
   method: 'get',
   path: '/api/admin/users/{id}/deactivation-impact',
   operationId: 'adminDeactivationImpact',
-  summary: 'Ver o impacto de desativar',
-  description: 'Quantos agendamentos futuros seriam cancelados se a conta fosse desativada.',
+  summary: 'View the impact of deactivating',
+  description: 'How many future bookings would be cancelled if the account were deactivated.',
   params: idParams,
-  success: { status: 200, description: 'Agendamentos afetados.', schema: deactivationImpactSchema },
+  success: { status: 200, description: 'Affected bookings.', schema: deactivationImpactSchema },
 });
 document({
   method: 'post',
   path: '/api/admin/users/{id}/deactivate',
   operationId: 'adminDeactivateUser',
-  summary: 'Desativar conta',
+  summary: 'Deactivate account',
   description:
-    'Bloqueia o login e encerra todas as sessões; cancela os agendamentos ativos futuros da pessoa, como paciente e como médico, e avisa a outra parte (`appointment_cancelled`). Não é possível desativar a própria conta nem o último administrador. Repetir não tem efeito.',
+    'Blocks sign-in and ends all sessions; cancels the person active future bookings, as patient and as doctor, and notifies the other party (`appointment_cancelled`). It is not possible to deactivate your own account or the last admin. Repeating has no effect.',
   params: idParams,
   conflict: conflictResponse(adminConflicts.selfOrLastAdmin, adminConflicts.anonymized),
   restricted: true,
-  success: { status: 200, description: 'Conta desativada.', ...detail },
+  success: { status: 200, description: 'Account deactivated.', ...detail },
 });
 document({
   method: 'post',
   path: '/api/admin/users/{id}/reactivate',
   operationId: 'adminReactivateUser',
-  summary: 'Reativar conta',
-  description: 'Libera o login de novo. Repetir não tem efeito. Conta que a própria pessoa excluiu não volta.',
+  summary: 'Reactivate account',
+  description: 'Allows sign-in again. Repeating has no effect. An account the person deleted themselves does not come back.',
   params: idParams,
   conflict: conflictResponse(adminConflicts.anonymized),
   restricted: true,
-  success: { status: 200, description: 'Conta reativada.', ...detail },
+  success: { status: 200, description: 'Account reactivated.', ...detail },
 });
 document({
   method: 'post',
   path: '/api/admin/users/{id}/password-reset',
   operationId: 'adminSendPasswordReset',
-  summary: 'Enviar link de redefinição de senha',
+  summary: 'Send password reset link',
   description:
-    'Envia ao e-mail da conta um link para a própria pessoa criar a senha, com os mesmos limites do pedido feito por ela.',
+    'Sends to the account e-mail a link for the person to create the password themselves, with the same limits as a request made by them.',
   params: idParams,
   conflict: conflictResponse(adminConflicts.resetNotSent, adminConflicts.inactive, adminConflicts.anonymized),
-  success: { status: 202, description: 'Link enviado.' },
+  success: { status: 202, description: 'Link sent.' },
 });
 document({
   method: 'post',
   path: '/api/admin/users/{id}/roles/{role}',
   operationId: 'adminGrantRole',
-  summary: 'Tornar administrador',
-  description: 'Concede o perfil de administrador. Para médicos, use o perfil médico. Repetir não tem efeito.',
+  summary: 'Make admin',
+  description: 'Grants the admin role. For doctors, use the doctor profile. Repeating has no effect.',
   params: roleParams,
   conflict: conflictResponse(adminConflicts.inactive, adminConflicts.anonymized),
   restricted: true,
-  success: { status: 200, description: 'Perfil concedido.', ...detail },
+  success: { status: 200, description: 'Role granted.', ...detail },
 });
 document({
   method: 'delete',
   path: '/api/admin/users/{id}/roles/{role}',
   operationId: 'adminRevokeRole',
-  summary: 'Tirar o perfil de administrador',
-  description: 'Não é possível tirar o perfil da própria conta nem do último administrador ativo.',
+  summary: 'Remove the admin role',
+  description: 'It is not possible to remove the role from your own account or from the last active admin.',
   params: roleParams,
   conflict: conflictResponse(adminConflicts.selfOrLastAdmin, adminConflicts.anonymized),
   restricted: true,
-  success: { status: 200, description: 'Perfil removido.', ...detail },
+  success: { status: 200, description: 'Role removed.', ...detail },
 });
 document({
   method: 'post',
   path: '/api/admin/users/{id}/doctor-profile',
   operationId: 'adminCreateDoctorProfile',
-  summary: 'Tornar médico',
+  summary: 'Make doctor',
   description:
-    'Cria o perfil médico com as especialidades (em ordem, a primeira é a principal, cada uma com RQE opcional), unidade e registro profissional, e concede o perfil de médico. O conselho vem das especialidades, que precisam ser todas do mesmo conselho, e a lista não pode passar de `maxDoctorSpecialties` da política.',
+    'Creates the doctor profile with the specialties (in order, the first is the main one, each with an optional RQE), unit and professional registration, and grants the doctor role. The council comes from the specialties, which must all belong to the same council, and the list cannot exceed the policy `maxDoctorSpecialties`.',
   params: idParams,
   body: doctorProfileInputSchema,
   conflict: conflictResponse(
@@ -194,15 +194,15 @@ document({
   ),
   unprocessable: unavailable.specialty,
   restricted: true,
-  success: { status: 201, description: 'Perfil médico criado.', ...detail },
+  success: { status: 201, description: 'Doctor profile created.', ...detail },
 });
 document({
   method: 'patch',
   path: '/api/admin/users/{id}/doctor-profile',
   operationId: 'adminUpdateDoctorProfile',
-  summary: 'Alterar perfil médico',
+  summary: 'Update doctor profile',
   description:
-    'Altera só os campos enviados. `specialties` substitui a lista inteira, na ordem enviada (a primeira passa a ser a principal); especialidades que o médico já tem continuam valendo mesmo se desativadas no catálogo, e as novas precisam estar ativas. Acrescentar especialidade é recusado quando a lista fica acima de `maxDoctorSpecialties` (um médico que já está acima do limite pode reordenar ou remover, mas não ganhar novas). Remover uma especialidade com consultas futuras dele nela é recusado (`SPECIALTY_HAS_FUTURE_APPOINTMENTS`), e trocar a unidade é recusado enquanto houver consultas futuras.',
+    'Updates only the fields sent. `specialties` replaces the whole list, in the order sent (the first becomes the main one); specialties the doctor already has remain valid even if deactivated in the catalog, and new ones must be active. Adding a specialty is refused when the list ends up above `maxDoctorSpecialties` (a doctor already above the limit can reorder or remove, but not gain new ones). Removing a specialty that has future appointments of theirs is refused (`SPECIALTY_HAS_FUTURE_APPOINTMENTS`), and changing the unit is refused while there are future appointments.',
   params: idParams,
   body: updateDoctorProfileSchema,
   notFound: doctorProfileNotFound,
@@ -214,20 +214,20 @@ document({
   ),
   unprocessable: unavailable.specialty,
   restricted: true,
-  success: { status: 200, description: 'Perfil médico atualizado.', ...detail },
+  success: { status: 200, description: 'Doctor profile updated.', ...detail },
 });
 document({
   method: 'delete',
   path: '/api/admin/users/{id}/doctor-profile',
   operationId: 'adminDeleteDoctorProfile',
-  summary: 'Remover perfil médico',
+  summary: 'Remove doctor profile',
   description:
-    'Tira o perfil de médico da conta; os dados do registro ficam guardados para o histórico e podem voltar a valer com um novo POST. As consultas ativas futuras que ele atende são canceladas e os pacientes recebem o aviso `appointment_cancelled`.',
+    'Removes the doctor role from the account; the registration data is kept for the history and can become valid again with a new POST. The active future appointments they attend are cancelled and the patients receive the `appointment_cancelled` notice.',
   params: idParams,
   notFound: doctorProfileNotFound,
   conflict: conflictResponse(adminConflicts.anonymized),
   restricted: true,
-  success: { status: 200, description: 'Perfil médico removido.', ...detail },
+  success: { status: 200, description: 'Doctor profile removed.', ...detail },
 });
 
 interface AdminUserRouterDeps {

@@ -15,18 +15,18 @@ import { verifyEmailSchema } from './sign-up.model.js';
 import { SIGN_UP_MAIL_LIMITS } from './sign-up.repository.js';
 import { CONFIRMATION_HOURS, type SignUpService } from './sign-up.service.js';
 
-const LIMITS = `no máximo ${SIGN_UP_MAIL_LIMITS.perNetworkPerDay} por dia para cada endereço vindos da mesma rede (/24 no IPv4, /64 no IPv6), ${SIGN_UP_MAIL_LIMITS.perAddressPerDay} por dia para cada endereço no total e um por minuto`;
+const LIMITS = `at most ${SIGN_UP_MAIL_LIMITS.perNetworkPerDay} per day for each address coming from the same network (/24 on IPv4, /64 on IPv6), ${SIGN_UP_MAIL_LIMITS.perAddressPerDay} per day for each address in total and one per minute`;
 
 documentOperation({
   method: 'post',
   path: '/api/users/register',
   operationId: 'registerUser',
   tag: tags.accounts.name,
-  summary: 'Pedir a criação de uma conta',
-  description: `Recebe o pedido de uma conta de paciente. A resposta é sempre 202, sem corpo, antes de qualquer consulta, exista ou não uma conta com o e-mail, para não revelar quem tem conta; o e-mail é comparado sem distinguir maiúsculas. Nenhuma conta é criada aqui: o pedido fica guardado com os próprios dados (nome, telefone, CPF, sexo, data de nascimento, senha e aceite dos termos de uso e da política de privacidade em vigor) e o e-mail recebe um link válido por ${CONFIRMATION_HOURS} horas para \`POST /api/users/verify-email\`. Cada pedido tem o seu link, e um novo pedido para o mesmo e-mail nunca altera os dados de outro. Se o e-mail já tem conta, nada muda nela e o dono recebe um aviso com o endereço de entrada e o da página "Esqueci a senha". Para pedir outro link, basta enviar o cadastro de novo. A data de nascimento não pode ser no futuro (fuso de São Paulo) nem de mais de 120 anos atrás; esse erro volta como 400, sem consultar nenhuma conta. Se o CPF já pertence a outra conta, a resposta e o e-mail são os mesmos, e só a confirmação deixa de valer. Os e-mails não repetem nada do que foi digitado e seguem limites por destinatário, contados à parte para confirmações e avisos (${LIMITS}); fora deles nada é enviado nem guardado. Pedidos não confirmados são apagados depois que vencem. Limite: 10 pedidos por hora por IP.`,
+  summary: 'Request account creation',
+  description: `Receives a request for a patient account. The response is always 202, with no body, sent before any lookup, whether or not an account exists with the e-mail, so it does not reveal who has an account; the e-mail is compared case-insensitively. No account is created here: the request is stored with its own data (name, phone, CPF, sex, birth date, password and acceptance of the terms of use and privacy policy in force) and the e-mail receives a link valid for ${CONFIRMATION_HOURS} hours for \`POST /api/users/verify-email\`. Each request has its own link, and a new request for the same e-mail never changes the data of another. If the e-mail already has an account, nothing changes on it and its owner receives a notice with the sign-in address and the one for the "Forgot password" page. To request another link, just submit the sign-up again. The birth date cannot be in the future (São Paulo time zone) or more than 120 years ago; that error comes back as 400, without looking up any account. If the CPF already belongs to another account, the response and the e-mail are the same, and only the confirmation stops being valid. The e-mails do not repeat anything that was typed and follow per-recipient limits, counted separately for confirmations and notices (${LIMITS}); beyond them nothing is sent or stored. Unconfirmed requests are deleted after they expire. Limit: 10 requests per hour per IP.`,
   auth: publicSecurity,
   body: registerSchema,
-  success: { status: 202, description: 'Pedido recebido. A confirmação ou o aviso segue por e-mail.' },
+  success: { status: 202, description: 'Request received. The confirmation or the notice follows by e-mail.' },
 });
 
 documentOperation({
@@ -34,15 +34,15 @@ documentOperation({
   path: '/api/users/verify-email',
   operationId: 'verifyEmail',
   tag: tags.accounts.name,
-  summary: 'Confirmar o e-mail, criar a conta e entrar',
+  summary: 'Confirm the e-mail, create the account and sign in',
   description:
-    'Cria a conta de paciente com os dados do pedido do link e já abre uma sessão, como o login sem "Lembrar de mim". Basta o link: a senha é a escolhida naquele pedido. Os outros pedidos pendentes do mesmo e-mail deixam de valer. Os administradores recebem o aviso `user_registered`. Se o e-mail já tem conta, ou se o CPF do pedido passou a pertencer a outra conta, o link não vale, com a mesma resposta de link vencido, para não revelar quem tem conta. Limite: 20 tentativas por IP a cada 15 minutos.',
+    'Creates the patient account with the data from the link\'s request and opens a session right away, like signing in without "Remember me". The link is enough: the password is the one chosen in that request. The other pending requests for the same e-mail stop being valid. Administrators receive the `user_registered` notice. If the e-mail already has an account, or if the request\'s CPF now belongs to another account, the link is not valid, with the same response as an expired link, so it does not reveal who has an account. Limit: 20 attempts per IP every 15 minutes.',
   auth: publicSecurity,
   body: verifyEmailSchema,
-  success: { status: 200, description: 'Conta criada e login feito.', schema: loginResponseSchema },
+  success: { status: 200, description: 'Account created and signed in.', schema: loginResponseSchema },
   errors: {
     400: errorResponse(
-      `Dados inválidos, ou link inválido, usado ou vencido, ou e-mail ou CPF que já tem conta (\`${invalidVerificationToken.code}\`).`,
+      `Invalid data, or invalid, used or expired link, or an e-mail or CPF that already has an account (\`${invalidVerificationToken.code}\`).`,
       { ...invalidVerificationToken, fields: { token: invalidVerificationToken.message } },
     ),
   },

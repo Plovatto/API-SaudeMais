@@ -17,11 +17,11 @@ documentOperation({
   path,
   operationId: 'listNotifications',
   tag: tags.notifications.name,
-  summary: 'Listar avisos',
+  summary: 'List notifications',
   description:
-    'Avisos da conta para o perfil da área aberta (`role`), do mais novo para o mais antigo, lidos e não lidos. `role` precisa ser um perfil da conta. Limite: 120 leituras por minuto por IP.',
+    'Notifications of the account for the role of the open area (`role`), newest first, read and unread. `role` must be a role of the account. Limit: 120 reads per minute per IP.',
   query: notificationsQuery,
-  success: { status: 200, description: 'Página de avisos.', schema: notificationPageSchema },
+  success: { status: 200, description: 'Page of notifications.', schema: notificationPageSchema },
   errors: roleErrors,
 });
 
@@ -30,11 +30,11 @@ documentOperation({
   path: `${path}/unread-count`,
   operationId: 'countUnreadNotifications',
   tag: tags.notifications.name,
-  summary: 'Contar avisos não lidos',
+  summary: 'Count unread notifications',
   description:
-    'Quantos avisos não lidos o perfil da área aberta (`role`) tem. O número fica guardado na memória do servidor por até 10 minutos, para a consulta periódica não acordar o banco; avisos criados pela própria API atualizam o número na hora, e os criados por tarefas agendadas aparecem quando ele vence. Consulte só com a aba visível, a cada 2 minutos e ao voltar o foco. Limite: 120 leituras por minuto por IP.',
+    'How many unread notifications the role of the open area (`role`) has. The number is kept in server memory for up to 10 minutes, so the periodic query does not wake the database; notifications created by the API itself update the number at once, and those created by scheduled jobs appear when it expires. Query only while the tab is visible, every 2 minutes and when focus returns. Limit: 120 reads per minute per IP.',
   query: areaQuery,
-  success: { status: 200, description: 'Total de avisos não lidos.', schema: unreadCountSchema },
+  success: { status: 200, description: 'Total of unread notifications.', schema: unreadCountSchema },
   errors: roleErrors,
 });
 
@@ -43,11 +43,11 @@ documentOperation({
   path: `${path}/{id}/read`,
   operationId: 'readNotification',
   tag: tags.notifications.name,
-  summary: 'Marcar um aviso como lido',
+  summary: 'Mark a notification as read',
   description:
-    'Marca o aviso como lido. Repetir não tem efeito e mantém o horário da primeira leitura. Aviso de outra conta responde como inexistente. Limite: 60 requisições por minuto por IP.',
+    'Marks the notification as read. Repeating has no effect and keeps the time of the first read. A notification of another account is reported as nonexistent. Limit: 60 requests per minute per IP.',
   params: idParams,
-  success: { status: 204, description: 'Aviso lido.' },
+  success: { status: 204, description: 'Notification read.' },
   errors: { 404: notFoundResponse(notificationNotFound) },
 });
 
@@ -56,11 +56,11 @@ documentOperation({
   path: `${path}/read-all`,
   operationId: 'readAllNotifications',
   tag: tags.notifications.name,
-  summary: 'Marcar todos os avisos como lidos',
+  summary: 'Mark all notifications as read',
   description:
-    'Marca como lidos todos os avisos do perfil da área aberta (`role`); os dos outros perfis da conta não mudam. Limite: 60 requisições por minuto por IP.',
+    'Marks as read all notifications of the role of the open area (`role`); those of the other roles of the account do not change. Limit: 60 requests per minute per IP.',
   query: areaQuery,
-  success: { status: 204, description: 'Avisos lidos.' },
+  success: { status: 204, description: 'Notifications read.' },
   errors: roleErrors,
 });
 
