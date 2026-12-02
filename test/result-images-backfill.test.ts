@@ -93,7 +93,7 @@ describe('result images backfill', () => {
     expect(images.length).toBeGreaterThanOrEqual(1);
     expect(images.length).toBeLessThanOrEqual(2);
     for (const image of images) {
-      expect(image.contentType).toBe('image/png');
+      expect(image.contentType).toBe('image/jpeg');
       expect(image.description).toMatch(/Ilustração de demonstração/);
       expect(image.url).toContain(`exam-results/${bareImaging.code}/`);
     }
