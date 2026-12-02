@@ -5,9 +5,10 @@ import { createDb, createPool, type Database } from '../database/pg-client.js';
 import { createMailer, MailQueue } from '../mail/index.js';
 import { createModulesFromEnv, objectStorageOf } from '../modules/index.js';
 import { createResultImagesBackfill } from './result-images.js';
+import { createSimulatedImageResultsReset } from './simulated-image-results.js';
 import { createSourceLocaleBackfill } from './source-locales.js';
 
-const jobs: Record<string, (db: Database, pool: pg.Pool) => Promise<unknown>> = {
+const jobs: Record<string, (db: Database, pool: pg.Pool, flags: string[]) => Promise<unknown>> = {
   maintenance: async (db) => {
     const mail = new MailQueue(createMailer(env, logger), logger);
     const { maintenance, email } = createModulesFromEnv(env, db, mail);
@@ -16,6 +17,8 @@ const jobs: Record<string, (db: Database, pool: pg.Pool) => Promise<unknown>> = 
     await mail.drain();
   },
   'result-images': (db, pool) => createResultImagesBackfill(db, objectStorageOf(env)).runExclusive(pool),
+  'reset-simulated-images': (db, pool, flags) =>
+    createSimulatedImageResultsReset(db).runExclusive(pool, flags.includes('--apply')),
   'source-locales': (db, pool) => createSourceLocaleBackfill(db).runExclusive(pool),
   'machine-translations': async (db, pool) => {
     const { prefill, translation } = createModulesFromEnv(env, db, new MailQueue(createMailer(env, logger), logger));
@@ -27,7 +30,7 @@ const jobs: Record<string, (db: Database, pool: pg.Pool) => Promise<unknown>> = 
   },
 };
 
-const [job = ''] = process.argv.slice(2);
+const [job = '', ...flags] = process.argv.slice(2);
 const work = jobs[job];
 if (!work) {
   logger.fatal({ job }, `Unknown job; available: ${Object.keys(jobs).join(', ')}`);
@@ -37,7 +40,7 @@ if (!work) {
 const pool = createPool(env.DATABASE_URL);
 
 try {
-  await work(createDb(pool), pool);
+  await work(createDb(pool), pool, flags);
 } catch (err) {
   logger.fatal({ err, job }, 'Job failed');
   process.exitCode = 1;
