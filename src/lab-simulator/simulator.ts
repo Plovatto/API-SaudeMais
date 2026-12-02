@@ -8,9 +8,8 @@ import { civilDay } from '../modules/doctors/doctors.model.js';
 import { isDeliveryFailure } from '../lib/integration-client.js';
 import type { ResultInput, Worklist } from '../modules/lab-integration/lab-integration.model.js';
 import type { LabClient } from './client.js';
-import { imageOf } from './images.js';
+import { imagesOf } from './images.js';
 import { simulationOf } from './models.js';
-import { seededRandom } from './random.js';
 
 const configSchema = z.object({
   LAB_API_URL: z.url({ protocol: /^https?$/, error: 'Set the API base URL, like https://api.example.com' }),
@@ -72,11 +71,8 @@ async function uploadImages(
   logger: Logger,
 ): Promise<ResultInput['images'] | 'unavailable'> {
   if (kind !== 'imaging' || !client.uploadImage) return undefined;
-  const random = seededRandom(`${examCode}:images`);
   const uploaded: NonNullable<ResultInput['images']> = [];
-  for (let remaining = 1 + Math.floor(random() * 2); remaining > 0; remaining -= 1) {
-    const image = imageOf(examTypeCode, random);
-    if (!image) return undefined;
+  for (const image of imagesOf(examCode, examTypeCode)) {
     const outcome = await client.uploadImage(examCode, image);
     if (isDeliveryFailure(outcome)) {
       logger.warn({ examCode, ...outcome }, 'Lab image was not uploaded; publishing without images');

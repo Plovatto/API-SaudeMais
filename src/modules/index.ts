@@ -355,7 +355,7 @@ export function createModules(deps: ModulesDeps) {
   };
 }
 
-function objectStorageOf(
+export function objectStorageOf(
   config: Pick<
     Env,
     | 'OBJECT_STORAGE_ENDPOINT'

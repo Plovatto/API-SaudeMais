@@ -3,7 +3,8 @@ import { logger } from '../config/logger.js';
 import type pg from 'pg';
 import { createDb, createPool, type Database } from '../database/pg-client.js';
 import { createMailer, MailQueue } from '../mail/index.js';
-import { createModulesFromEnv } from '../modules/index.js';
+import { createModulesFromEnv, objectStorageOf } from '../modules/index.js';
+import { createResultImagesBackfill } from './result-images.js';
 import { createSourceLocaleBackfill } from './source-locales.js';
 
 const jobs: Record<string, (db: Database, pool: pg.Pool) => Promise<unknown>> = {
@@ -14,6 +15,7 @@ const jobs: Record<string, (db: Database, pool: pg.Pool) => Promise<unknown>> = 
     await email.notifier.settled();
     await mail.drain();
   },
+  'result-images': (db, pool) => createResultImagesBackfill(db, objectStorageOf(env)).runExclusive(pool),
   'source-locales': (db, pool) => createSourceLocaleBackfill(db).runExclusive(pool),
   'machine-translations': async (db, pool) => {
     const { prefill, translation } = createModulesFromEnv(env, db, new MailQueue(createMailer(env, logger), logger));
