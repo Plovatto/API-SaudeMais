@@ -16,6 +16,7 @@ const doctorUsers = alias(users, 'doctor_users');
 const wantsEmail = (topic: EmailTopic) => and(
   isNull(users.deactivatedAt),
   ne(users.id, EXAMPLE_ACCOUNT_ID),
+  sql`lower(${users.email}) not like '%.test'`,
   sql`not exists (select 1 from ${emailPreferences} where ${emailPreferences.userId} = ${users.id} and ${emailPreferences.topic} = ${topic} and not ${emailPreferences.enabled})`,
 );
 

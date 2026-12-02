@@ -329,12 +329,19 @@ describe('reminders', () => {
     expect(await remindedAt(quiet)).not.toBeNull();
   });
 
-  it('e-mails the example patient like any other account', async () => {
+  it('never e-mails addresses of the reserved .test domain, the example patient included, but still marks the reminder', async () => {
+    const demo = 'paciente.demo@saudemais.test';
+    await createPatient(context, demo);
+    const reminded = await appointment(demo, 'confirmed', later(3 * HOUR));
     const example = await appointment(EXAMPLE_PATIENT.email, 'confirmed', later(4 * HOUR));
+    await appointment(demo, 'pending', later(-2 * HOUR));
 
-    expect((await runMaintenance()).remindersSent).toBe(1);
+    expect((await runMaintenance()).remindersSent).toBe(0);
+    await context.modules.email.notifier.settled();
 
-    expect(sentTo(EXAMPLE_PATIENT.email)).toHaveLength(1);
+    expect(sentTo(demo)).toEqual([]);
+    expect(sentTo(EXAMPLE_PATIENT.email)).toEqual([]);
+    expect(await remindedAt(reminded)).not.toBeNull();
     expect(await remindedAt(example)).not.toBeNull();
   });
 
