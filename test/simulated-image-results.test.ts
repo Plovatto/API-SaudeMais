@@ -19,6 +19,7 @@ let drawnAmongOthers: Exam;
 let artificial: Exam;
 let manual: Exam;
 let plain: Exam;
+let attached: Exam;
 let labExam: Exam;
 
 const upload = async (exam: Exam) => {
@@ -48,6 +49,18 @@ async function publishWithImage(exam: Exam, externalId: string, description: str
     images: [{ objectKey, contentType: 'image/png', sizeBytes: 1000, sha256: 'a'.repeat(64), description }],
   });
 }
+
+const attach = async (exam: Exam, sha256: string, description: string) => {
+  const objectKey = await upload(exam);
+  await context.db.execute(sql`
+    insert into exam_result_images (result_id, version, position, object_key, content_type, size_bytes, sha256, description)
+    select r.id, 1, 0, ${objectKey}, 'image/png', 1000, ${sha256}, ${description}
+    from exam_results r join bookings b on b.id = r.booking_id where b.public_code = ${exam.code}
+  `);
+};
+
+const attachedImages = async () =>
+  rowsOf<{ description: string }>(context.db, sql`select description from exam_result_images`);
 
 const resultCodes = async () =>
   (
@@ -80,6 +93,7 @@ beforeAll(async () => {
   manual = await exam('raio_x', 3);
   plain = await exam('ultrassom', 4);
   labExam = await exam('hemograma', 5);
+  attached = await exam('raio_x', 6);
   await publishWithImage(drawn, `SIM-${drawn.code}`, DRAWN);
   const second = await upload(drawnAmongOthers);
   const third = await upload(drawnAmongOthers);
@@ -93,6 +107,9 @@ beforeAll(async () => {
   await publishWithImage(artificial, `SIM-${artificial.code}`, AI);
   await publishWithImage(manual, `LAB-${manual.code}`, DRAWN);
   await publish(plain, `SIM-${plain.code}`, { report: 'Sem imagem.' });
+  await publish(attached, `LAB-${attached.code}`, { report: 'Laudo.' });
+  await attach(attached, 'd'.repeat(64), DRAWN);
+  await attach(plain, 'e'.repeat(64), AI);
   await publish(labExam, `SIM-${labExam.code}`, { items: [{ name: 'Hemoglobina', value: 13.8, flag: 'normal' }] });
 }, 90_000);
 
@@ -102,7 +119,7 @@ describe('simulated image results reset', () => {
 
     const report = await createSimulatedImageResultsReset(context.db).run(false);
 
-    expect(report).toMatchObject({ applied: false, matched: 2, deleted: 0 });
+    expect(report).toMatchObject({ applied: false, matched: 2, deleted: 0, detachedImages: 1 });
     expect(report.examples.sort()).toEqual([drawn.code, drawnAmongOthers.code].sort());
     expect(await resultCodes()).toEqual(before);
   });
@@ -110,8 +127,11 @@ describe('simulated image results reset', () => {
   it('deletes only simulated imaging results with a picture drawn by code, and sends the exam back to the worklist', async () => {
     const report = await createSimulatedImageResultsReset(context.db).run(true);
 
-    expect(report).toMatchObject({ applied: true, matched: 2, deleted: 2 });
-    expect(await resultCodes()).toEqual([artificial.code, manual.code, plain.code, labExam.code].sort());
+    expect(report).toMatchObject({ applied: true, matched: 2, deleted: 2, detachedImages: 1 });
+    expect(await resultCodes()).toEqual(
+      [artificial.code, manual.code, plain.code, labExam.code, attached.code].sort(),
+    );
+    expect(await attachedImages()).toEqual([{ description: AI }]);
     const worklist = (
       await request(context.app)
         .get('/api/integrations/lab/worklist')
@@ -120,12 +140,14 @@ describe('simulated image results reset', () => {
         .expect(200)
     ).body as { examCode: string }[];
     expect(worklist.map((item) => item.examCode).sort()).toEqual([drawn.code, drawnAmongOthers.code].sort());
+    expect(worklist.map((item) => item.examCode)).not.toContain(attached.code);
   });
 
   it('does nothing the second time', async () => {
     expect(await createSimulatedImageResultsReset(context.db).run(true)).toMatchObject({
       matched: 0,
       deleted: 0,
+      detachedImages: 0,
     });
   });
 });
