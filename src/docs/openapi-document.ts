@@ -15,8 +15,8 @@ export function generateOpenApiDocument(): OpenApiDocument {
       contact: { name: 'Plovatto', url: 'https://github.com/Plovatto' },
       license: { name: 'MIT', identifier: 'MIT' },
     },
-    servers: [{ url: '/', description: 'Servidor desta página' }],
+    servers: [{ url: '/', description: 'Server of this page' }],
     tags: [...tagList],
-    externalDocs: { description: 'Código-fonte e instruções', url: 'https://github.com/Plovatto/API-SaudeMais' },
+    externalDocs: { description: 'Source code and instructions', url: 'https://github.com/Plovatto/API-SaudeMais' },
   });
 }

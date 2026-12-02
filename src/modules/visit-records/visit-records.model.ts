@@ -23,44 +23,44 @@ const noteFields = {
   chiefComplaint: noteText(
     { pt: 'A queixa principal', en: 'The chief complaint' },
     NOTE_LIMITS.chiefComplaint,
-    'Queixa principal, nas palavras do médico. Privada: só médicos veem.',
-    'Dor de cabeça há três dias.',
+    'Chief complaint, in the words of the doctor. Private: only doctors see it.',
+    'Headache for three days.',
   ),
   findings: noteText(
     { pt: 'Os achados', en: 'The findings' },
     NOTE_LIMITS.findings,
-    'Achados do exame clínico. Privados: só médicos veem.',
-    'Pressão elevada, sem outros achados.',
+    'Findings of the clinical examination. Private: only doctors see them.',
+    'Elevated blood pressure, no other findings.',
   ),
   plan: noteText(
     { pt: 'A conduta', en: 'The plan' },
     NOTE_LIMITS.plan,
-    'Conduta e raciocínio clínico. Privada: só médicos veem.',
-    'Pedir hemograma e reavaliar em 30 dias.',
+    'Plan and clinical reasoning. Private: only doctors see it.',
+    'Order a complete blood count and reassess in 30 days.',
   ),
   patientInstructions: noteText(
     { pt: 'As orientações', en: 'The instructions' },
     NOTE_LIMITS.patientInstructions,
-    'Orientações ao paciente; é o único campo da evolução que o paciente vê.',
-    'Beber bastante água e evitar sal.',
+    'Instructions to the patient; the only field of the note that the patient sees.',
+    'Drink plenty of water and avoid salt.',
   ),
   assessment: noteText(
     { pt: 'A avaliação', en: 'The assessment' },
     NOTE_LIMITS.assessment,
-    'Avaliação: hipóteses e diagnósticos, o "A" do SOAP. Privada: só médicos veem.',
-    'Hipertensão arterial sem controle; descartar causa secundária.',
+    'Assessment: hypotheses and diagnoses, the "A" of SOAP. Private: only doctors see it.',
+    'Uncontrolled arterial hypertension; rule out a secondary cause.',
   ),
 };
 
 const diagnosisInput = z.strictObject({
-  icdCodeId: uuidParam.openapi({ description: 'Código CID-10 da busca `GET /api/icd-codes`.' }),
+  icdCodeId: uuidParam.openapi({ description: 'ICD-10 code from the `GET /api/icd-codes` search.' }),
   verification: z.enum(diagnosisVerifications).openapi({
-    description: 'Hipótese (`hypothesis`) ou diagnóstico confirmado (`confirmed`).',
+    description: 'Hypothesis (`hypothesis`) or confirmed diagnosis (`confirmed`).',
     example: 'hypothesis',
   }),
   addToProblems: z.boolean().optional().openapi({
     description:
-      'Se o código entra na lista de problemas do paciente (padrão: sim), com a mesma verificação. Um problema ativo com o mesmo código não é duplicado.',
+      'Whether the code is added to the patient problem list (default: yes), with the same verification. An active problem with the same code is not duplicated.',
     example: true,
   }),
 });
@@ -88,10 +88,10 @@ export const clinicalNoteInput = registry.register(
   z
     .strictObject({
       ...noteFields,
-      diagnoses: diagnosesField.openapi({ description: `Até ${MAX_DIAGNOSES} códigos CID-10 da avaliação.` }),
+      diagnoses: diagnosesField.openapi({ description: `Up to ${MAX_DIAGNOSES} ICD-10 codes for the assessment.` }),
     })
     .refine(hasAnyText, localized(noteRequired))
-    .openapi({ description: 'Evolução clínica da consulta. Campos vazios ficam sem texto.' }),
+    .openapi({ description: 'Clinical note of the appointment. Empty fields are left without text.' }),
 );
 
 export const updateClinicalNoteSchema = registry.register(
@@ -100,12 +100,12 @@ export const updateClinicalNoteSchema = registry.register(
     .strictObject({
       ...noteFields,
       diagnoses: diagnosesField.openapi({
-        description: `Os códigos CID-10 da avaliação, até ${MAX_DIAGNOSES}; ausente mantém os atuais e lista vazia tira todos.`,
+        description: `The ICD-10 codes of the assessment, up to ${MAX_DIAGNOSES}; omitted keeps the current ones and an empty list removes them all.`,
       }),
     })
     .openapi({
       description:
-        'Campos da evolução a mudar. Campo ausente fica como está; texto vazio apaga o campo. A evolução precisa continuar com pelo menos um campo preenchido.',
+        'Fields of the note to change. An omitted field stays as is; empty text clears the field. The note must keep at least one filled field.',
     }),
 );
 
@@ -115,8 +115,8 @@ const requestNote = (description: string, example: string) =>
     .openapi({ description, example });
 
 const examRequestInput = z.strictObject({
-  examTypeId: uuidParam.openapi({ description: 'Tipo de exame ativo do catálogo.' }),
-  note: requestNote('Observação para o paciente sobre este exame.', 'Fazer em jejum de 8 horas.'),
+  examTypeId: uuidParam.openapi({ description: 'Active exam type from the catalog.' }),
+  note: requestNote('Note to the patient about this exam.', 'Fast for 8 hours beforehand.'),
 });
 
 const followUpInput = z.strictObject({
@@ -124,8 +124,8 @@ const followUpInput = z.strictObject({
     .int(localized({ pt: 'Informe o prazo em dias inteiros.', en: 'Enter the time frame in whole days.' }))
     .min(FOLLOW_UP_DAYS.min, localized({ pt: 'O retorno é de 7 a 365 dias.', en: 'The follow-up is 7 to 365 days away.' }))
     .max(FOLLOW_UP_DAYS.max, localized({ pt: 'O retorno é de 7 a 365 dias.', en: 'The follow-up is 7 to 365 days away.' }))
-    .openapi({ description: 'Em quantos dias, contados da conclusão, o paciente deve voltar.', example: 30 }),
-  note: requestNote('Observação para o paciente sobre o retorno.', 'Trazer os resultados dos exames.'),
+    .openapi({ description: 'In how many days, counted from completion, the patient should return.', example: 30 }),
+  note: requestNote('Note to the patient about the follow-up.', 'Bring the exam results.'),
 });
 
 export const visitRecordInput = registry.register(
@@ -147,8 +147,8 @@ export const visitRecordInput = registry.register(
           localized({ pt: 'Peça cada tipo de exame uma vez.', en: 'Request each exam type only once.' }),
         )
         .optional()
-        .openapi({ description: 'Exames pedidos ao paciente, um por tipo de exame.' }),
-      followUp: followUpInput.optional().openapi({ description: 'Retorno sugerido ao paciente.' }),
+        .openapi({ description: 'Exams requested for the patient, one per exam type.' }),
+      followUp: followUpInput.optional().openapi({ description: 'Follow-up suggested to the patient.' }),
     })
     .superRefine((record, ctx) => {
       if (!record.note && !record.examRequests?.length && !record.followUp) {
@@ -163,7 +163,7 @@ export const visitRecordInput = registry.register(
     })
     .openapi({
       description:
-        'Registro do atendimento: evolução clínica, pedidos de exame e retorno sugerido, gravados na mesma transação da conclusão.',
+        'Record of the visit: clinical note, exam requests and suggested follow-up, stored in the same transaction as the completion.',
     }),
 );
 
@@ -171,21 +171,21 @@ export const requestStatuses = ['requested', 'scheduled', 'done'] as const;
 
 export const requestStatus = z.enum(requestStatuses).openapi({
   description:
-    'Situação, calculada pelo agendamento ligado: em aberto (`requested`, também quando o agendamento foi cancelado, expirou ou teve falta), agendado (`scheduled`) ou realizado (`done`).',
+    'Status, computed from the linked booking: open (`requested`, also when the booking was cancelled, expired or was a no-show), booked (`scheduled`) or performed (`done`).',
   example: 'requested',
 });
 
-const named = z.object({ id: z.uuid(), name: z.string().openapi({ example: 'Hemograma completo' }) });
+const named = z.object({ id: z.uuid(), name: z.string().openapi({ example: 'Complete blood count' }) });
 const doctorRef = z.object({ id: z.uuid(), fullName: z.string().openapi({ example: 'Dr. Carlos Mendes' }) });
 export const freeNote = (description: string) =>
   z.string().nullable().openapi({ description: `${description}${translatedOnRead}` });
 
 const noteTexts = {
-  chiefComplaint: freeNote('Queixa principal.'),
-  findings: freeNote('Achados.'),
-  plan: freeNote('Conduta.'),
-  patientInstructions: freeNote('Orientações ao paciente.'),
-  assessment: freeNote('Avaliação.'),
+  chiefComplaint: freeNote('Chief complaint.'),
+  findings: freeNote('Findings.'),
+  plan: freeNote('Plan.'),
+  patientInstructions: freeNote('Instructions to the patient.'),
+  assessment: freeNote('Assessment.'),
 };
 
 const noteDiagnoses = z.array(
@@ -193,9 +193,9 @@ const noteDiagnoses = z.array(
     icd: icdCodeSchema,
     verification: z.enum(diagnosisVerifications).openapi({ example: 'confirmed' }),
   }),
-).openapi({ description: 'Códigos CID-10 da avaliação, na ordem informada.' });
+).openapi({ description: 'ICD-10 codes of the assessment, in the order given.' });
 
-const noteVersionField = z.int().min(1).openapi({ description: 'Número da versão, a partir de 1.', example: 2 });
+const noteVersionField = z.int().min(1).openapi({ description: 'Version number, starting at 1.', example: 2 });
 
 const clinicalNoteSchema = registry.register(
   'ClinicalNote',
@@ -203,12 +203,12 @@ const clinicalNoteSchema = registry.register(
     .object({
       ...noteTexts,
       diagnoses: noteDiagnoses,
-      version: noteVersionField.openapi({ description: 'Versão atual da evolução, a partir de 1.' }),
-      edited: z.boolean().openapi({ description: 'Se a evolução foi editada depois de gravada (versão maior que 1).' }),
+      version: noteVersionField.openapi({ description: 'Current version of the note, starting at 1.' }),
+      edited: z.boolean().openapi({ description: 'Whether the note was edited after being saved (version greater than 1).' }),
       createdAt: z.iso.datetime(),
-      updatedAt: z.iso.datetime().openapi({ description: 'Quando a versão atual foi gravada.' }),
+      updatedAt: z.iso.datetime().openapi({ description: 'When the current version was saved.' }),
     })
-    .openapi({ description: 'Versão atual da evolução clínica; só médicos veem os campos privados.' }),
+    .openapi({ description: 'Current version of the clinical note; only doctors see the private fields.' }),
 );
 
 const noteAddendumSchema = registry.register(
@@ -217,10 +217,10 @@ const noteAddendumSchema = registry.register(
     .object({
       id: z.uuid(),
       author: doctorRef,
-      text: freeNote('Texto do adendo.'),
+      text: freeNote('Text of the addendum.'),
       createdAt: z.iso.datetime(),
     })
-    .openapi({ description: 'Adendo à evolução: texto imutável com autor e data, acrescentado depois do prazo de edição.' }),
+    .openapi({ description: 'Addendum to the note: immutable text with author and date, added after the editing window.' }),
 );
 
 export const noteHistorySchema = registry.register(
@@ -233,11 +233,11 @@ export const noteHistorySchema = registry.register(
           author: doctorRef,
           ...noteTexts,
           diagnoses: noteDiagnoses,
-          createdAt: z.iso.datetime().openapi({ description: 'Quando esta versão foi gravada.' }),
+          createdAt: z.iso.datetime().openapi({ description: 'When this version was saved.' }),
         }),
       )
-      .openapi({ description: 'Todas as versões da evolução, da mais nova para a mais antiga.' }),
-    addenda: z.array(noteAddendumSchema).openapi({ description: 'Adendos, do mais antigo para o mais novo.' }),
+      .openapi({ description: 'All versions of the note, from newest to oldest.' }),
+    addenda: z.array(noteAddendumSchema).openapi({ description: 'Addenda, from oldest to newest.' }),
   }),
 );
 
@@ -245,8 +245,8 @@ export const addendumInput = registry.register(
   'ClinicalNoteAddendumInput',
   z.strictObject({
     text: boundedText({ pt: 'O adendo', en: 'The addendum' }, 1, ADDENDUM_LIMIT, { multiline: true }).openapi({
-      description: 'Texto do adendo. Depois de gravado, não muda nem sai.',
-      example: 'Paciente retornou com o resultado do hemograma, sem alterações.',
+      description: 'Text of the addendum. Once saved, it cannot be changed or removed.',
+      example: 'The patient returned with the blood count result, with no abnormalities.',
     }),
   }),
 );
@@ -254,30 +254,30 @@ export const addendumInput = registry.register(
 const recordedExamRequest = z.object({
   id: z.uuid(),
   examType: named,
-  note: freeNote('Observação do médico.'),
+  note: freeNote('Note from the doctor.'),
   status: requestStatus,
 });
 
 const recordedFollowUp = z.object({
-  dueOn: z.iso.date().openapi({ description: 'Data limite sugerida para o retorno.', example: '2026-12-20' }),
-  specialty: named.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', name: 'Cardiologia' } }),
-  note: freeNote('Observação do médico.'),
+  dueOn: z.iso.date().openapi({ description: 'Suggested deadline for the follow-up.', example: '2026-12-20' }),
+  specialty: named.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', name: 'Cardiology' } }),
+  note: freeNote('Note from the doctor.'),
   status: requestStatus,
 });
 
 export const visitRecordSchema = registry.register(
   'VisitRecord',
   z.object({
-    note: nullableRef(clinicalNoteSchema).openapi({ description: 'Evolução; nula quando não foi registrada.' }),
-    addenda: z.array(noteAddendumSchema).openapi({ description: 'Adendos à evolução, do mais antigo para o mais novo.' }),
-    examRequests: z.array(recordedExamRequest).openapi({ description: 'Exames pedidos na consulta.' }),
-    followUp: recordedFollowUp.nullable().openapi({ description: 'Retorno sugerido; nulo quando não houve.' }),
+    note: nullableRef(clinicalNoteSchema).openapi({ description: 'Note; null when none was recorded.' }),
+    addenda: z.array(noteAddendumSchema).openapi({ description: 'Addenda to the note, from oldest to newest.' }),
+    examRequests: z.array(recordedExamRequest).openapi({ description: 'Exams requested at the appointment.' }),
+    followUp: recordedFollowUp.nullable().openapi({ description: 'Suggested follow-up; null when there was none.' }),
     editableUntil: z.iso.datetime().nullable().openapi({
-      description: `Até quando o médico que atendeu pode editar a evolução: ${EDIT_WINDOW_HOURS} horas depois da conclusão. Nulo se a consulta não foi concluída.`,
+      description: `Until when the doctor who saw the patient can edit the note: ${EDIT_WINDOW_HOURS} hours after completion. Null if the appointment was not completed.`,
     }),
-    canEdit: z.boolean().openapi({ description: 'Se quem vê pode editar a evolução agora.' }),
+    canEdit: z.boolean().openapi({ description: 'Whether the viewer can edit the note now.' }),
     canAddend: z.boolean().openapi({
-      description: `Se quem vê pode acrescentar um adendo agora: só quem atendeu, com a evolução registrada, depois do prazo de edição ou do limite de versões, até ${MAX_ADDENDA} adendos.`,
+      description: `Whether the viewer can add an addendum now: only the doctor who saw the patient, with the note recorded, after the editing window or the version limit, up to ${MAX_ADDENDA} addenda.`,
     }),
   }),
 );
@@ -288,34 +288,34 @@ export const carePlanSchema = registry.register(
     examRequests: z
       .array(
         z.object({
-          id: z.uuid().openapi({ description: 'Envie como `examRequestId` ao agendar o exame.' }),
+          id: z.uuid().openapi({ description: 'Send as `examRequestId` when booking the exam.' }),
           examType: named.extend({ kind: z.enum(examKinds).openapi({ example: 'lab' }) }),
           doctor: doctorRef,
-          requestedAt: z.iso.datetime().openapi({ description: 'Início da consulta em que o exame foi pedido.' }),
-          note: freeNote('Observação do médico.'),
+          requestedAt: z.iso.datetime().openapi({ description: 'Start of the appointment at which the exam was requested.' }),
+          note: freeNote('Note from the doctor.'),
         }),
       )
-      .openapi({ description: 'Exames pedidos e ainda não agendados, do mais novo para o mais antigo.' }),
+      .openapi({ description: 'Exams requested and not yet booked, from newest to oldest.' }),
     followUps: z
       .array(
         z.object({
-          id: z.uuid().openapi({ description: 'Envie como `followUpId` ao pedir a consulta de retorno.' }),
+          id: z.uuid().openapi({ description: 'Send as `followUpId` when requesting the follow-up appointment.' }),
           doctor: doctorRef,
-          specialty: named.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', name: 'Cardiologia' } }),
+          specialty: named.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', name: 'Cardiology' } }),
           dueOn: z.iso.date().openapi({ example: '2026-12-20' }),
-          note: freeNote('Observação do médico.'),
+          note: freeNote('Note from the doctor.'),
         }),
       )
-      .openapi({ description: 'Retornos sugeridos ainda não agendados, do prazo mais próximo para o mais distante.' }),
+      .openapi({ description: 'Suggested follow-ups not yet booked, from the nearest deadline to the furthest.' }),
   }),
 );
 
 export const examRequestIdField = uuidParam.optional().openapi({
-  description: 'Pedido de exame em aberto que este agendamento atende; o tipo de exame precisa ser o do pedido.',
+  description: 'Open exam request that this booking fulfills; the exam type must be the one of the request.',
 });
 
 export const followUpIdField = uuidParam.optional().openapi({
-  description: 'Retorno sugerido em aberto que esta consulta atende; exige `visitType` `follow_up` e a especialidade do retorno.',
+  description: 'Open suggested follow-up that this appointment fulfills; requires `visitType` `follow_up` and the specialty of the follow-up.',
 });
 
 export type VisitRecordInput = z.infer<typeof visitRecordInput>;

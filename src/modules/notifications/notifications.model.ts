@@ -11,7 +11,7 @@ export const areaQuery = z.strictObject({
     pt: 'Informe o perfil da área aberta.',
     en: 'Enter the role of the open area.',
   })).openapi({
-    description: 'Perfil da área aberta no cliente; precisa ser um perfil da conta.',
+    description: 'Role of the area open in the client; must be a role of the account.',
     example: 'patient',
   }),
 });
@@ -22,13 +22,13 @@ export const notificationSchema = registry.register(
   'Notification',
   z.object({
     id: z.uuid(),
-    type: z.enum(notificationTypes).openapi({ description: 'Tipo do aviso; o cliente monta o texto a partir dele.' }),
+    type: z.enum(notificationTypes).openapi({ description: 'Notification type; the client builds the text from it.' }),
     params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).openapi({
       description:
-        'Dados para montar o texto. Em `user_registered`, `fullName` é o nome atual da conta, lido na hora. Nunca traz observações, motivos nem resultados de exame.',
+        'Data to build the text. In `user_registered`, `fullName` is the current name of the account, read at that moment. Never carries notes, reasons or exam results.',
       example: { userId: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', fullName: 'Ana Maria Silva' },
     }),
-    bookingId: z.uuid().nullable().openapi({ description: 'Agendamento do aviso; nulo só em `user_registered`.' }),
+    bookingId: z.uuid().nullable().openapi({ description: 'Booking of the notification; null only in `user_registered`.' }),
     readAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),
   }),

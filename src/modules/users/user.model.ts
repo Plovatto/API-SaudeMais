@@ -26,7 +26,7 @@ export function normalizeEmail(value: string): string {
 }
 
 export const personName = boundedText({ pt: 'O nome', en: 'The name' }, 2, 120).openapi({
-  description: 'Nome completo, de 2 a 120 caracteres.',
+  description: 'Full name, from 2 to 120 characters.',
   example: 'Ana Maria Silva',
 });
 
@@ -47,7 +47,7 @@ export const phoneNumber = z
   .pipe(z.string().regex(E164, phoneError));
 
 const phoneDescription = {
-  description: 'Telefone com DDD. Números brasileiros sem código do país ganham `+55`; é gravado em E.164.',
+  description: 'Phone number with area code. Brazilian numbers without a country code get `+55`; it is stored in E.164.',
   example: '(11) 98765-4321',
 };
 
@@ -59,7 +59,7 @@ export const optionalPhone = z
 export const phoneChange = z
   .union([z.null(), z.literal('').transform(() => null), phoneNumber])
   .optional()
-  .openapi({ ...phoneDescription, description: `${phoneDescription.description} Envie \`null\` para remover.` });
+  .openapi({ ...phoneDescription, description: `${phoneDescription.description} Send \`null\` to remove it.` });
 
 export const cpf = z
   .string()
@@ -67,13 +67,13 @@ export const cpf = z
   .transform(cpfDigits)
   .refine(isValidCpf, localized(invalidCpf))
   .openapi({
-    description: 'CPF com ou sem pontuação; é gravado só com os 11 dígitos, depois de conferir os dígitos verificadores.',
+    description: 'CPF with or without punctuation; it is stored with only the 11 digits, after checking the check digits.',
     example: '529.982.247-25',
   });
 
 export const sex = z.enum(sexes, localized(invalidSex)).openapi({
   description:
-    'Sexo clínico, usado na leitura de exames e na prescrição: `female` (feminino), `male` (masculino) ou `intersex` (intersexo). Não é identidade de gênero.',
+    'Clinical sex, used to read exams and for prescriptions: `female`, `male` or `intersex`. It is not gender identity.',
   example: 'female',
 });
 
@@ -81,13 +81,13 @@ export const birthDate = z.iso
   .date(localized(invalidBirthDate))
   .refine((value) => value >= EARLIEST_BIRTH_DATE, localized(invalidBirthDate))
   .openapi({
-    description: `Data de nascimento (AAAA-MM-DD), de no máximo ${MAX_AGE_YEARS} anos atrás até hoje no fuso de São Paulo.`,
+    description: `Date of birth (YYYY-MM-DD), from at most ${MAX_AGE_YEARS} years ago up to today in the São Paulo time zone.`,
     example: '1986-03-12',
   });
 
 export const maskedCpf = z.string().nullable().openapi({
   description:
-    'CPF mascarado, com só os seis dígitos do meio à mostra (`***.982.247-**`); nulo enquanto a conta não tem CPF.',
+    'Masked CPF, with only the six middle digits visible (`***.982.247-**`); null while the account has no CPF.',
   example: '***.982.247-**',
 });
 
@@ -101,7 +101,7 @@ export const password = z
     pt: 'A senha pode ter até 128 caracteres.',
     en: 'The password can have up to 128 characters.',
   }))
-  .openapi({ example: 'senha-segura-123' });
+  .openapi({ example: 'secure-password-123' });
 
 type Confirmation = { password: string; passwordConfirmation: string };
 
@@ -124,7 +124,7 @@ export const registerSchema = registry.register(
       sex,
       birthDate,
       password,
-      passwordConfirmation: z.string().openapi({ example: 'senha-segura-123' }),
+      passwordConfirmation: z.string().openapi({ example: 'secure-password-123' }),
       acceptTerms: z
         .literal(true, {
           ...localized({
@@ -133,7 +133,7 @@ export const registerSchema = registry.register(
           }),
         })
         .openapi({
-          description: 'Aceite dos termos de uso e da política de privacidade em vigor.',
+          description: 'Acceptance of the terms of use and the privacy policy in effect.',
         }),
     })
     .refine(...passwordConfirmationMatches),
@@ -146,17 +146,17 @@ export const updateProfileSchema = registry.register(
       fullName: personName.optional(),
       phone: phoneChange,
       birthDate: birthDate.optional().openapi({
-        description: `Data de nascimento (AAAA-MM-DD), de no máximo ${MAX_AGE_YEARS} anos atrás até hoje no fuso de São Paulo. Uma data já salva continua aceita. Não pode ser removida.`,
+        description: `Date of birth (YYYY-MM-DD), from at most ${MAX_AGE_YEARS} years ago up to today in the São Paulo time zone. A date already saved is still accepted. It cannot be removed.`,
         example: '1986-03-12',
       }),
       cpf: cpf.optional().openapi({
         description:
-          'CPF com ou sem pontuação. Só pode ser informado enquanto a conta não tem CPF; depois de salvo, reenviar o mesmo número não muda nada e outro número é recusado.',
+          'CPF with or without punctuation. It can only be provided while the account has no CPF; once saved, resending the same number changes nothing and a different number is refused.',
         example: '529.982.247-25',
       }),
       sex: sex.optional(),
       locale: z.enum(locales).optional().openapi({
-        description: 'Idioma escolhido para a interface, os e-mails e as exportações: `pt` (português) ou `en` (inglês).',
+        description: 'Language chosen for the interface, e-mails and exports: `pt` (Portuguese) or `en` (English).',
         example: 'en',
       }),
     })
@@ -183,7 +183,7 @@ export const currentPassword = z
   .string()
   .min(1, localized({ pt: 'Informe a senha atual.', en: 'Enter the current password.' }))
   .max(128)
-  .openapi({ example: 'senha-segura-123' });
+  .openapi({ example: 'secure-password-123' });
 
 export const changePasswordSchema = registry.register(
   'ChangePasswordRequest',
@@ -191,7 +191,7 @@ export const changePasswordSchema = registry.register(
     .strictObject({
       currentPassword,
       password,
-      passwordConfirmation: z.string().openapi({ example: 'nova-senha-segura-456' }),
+      passwordConfirmation: z.string().openapi({ example: 'new-secure-password-456' }),
     })
     .refine(...passwordConfirmationMatches),
 );
@@ -200,7 +200,7 @@ export const sessionSchema = registry.register(
   'Session',
   z.object({
     id: z.uuid(),
-    current: z.boolean().openapi({ description: 'Se é a sessão que fez esta requisição.' }),
+    current: z.boolean().openapi({ description: 'Whether this is the session that made this request.' }),
     userAgent: z.string().nullable().openapi({ example: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)' }),
     createdAt: z.iso.datetime(),
     lastUsedAt: z.iso.datetime(),
@@ -215,9 +215,9 @@ export const loginSchema = registry.register(
     password: z.string().min(1, localized({
       pt: 'Informe a senha.',
       en: 'Enter the password.',
-    })).max(128).openapi({ example: 'senha-segura-123' }),
+    })).max(128).openapi({ example: 'secure-password-123' }),
     remember: z.boolean().default(false).openapi({
-      description: '"Lembrar de mim": a sessão dura 7 dias em vez de 12 horas sem uso.',
+      description: '"Remember me": the session lasts 7 days instead of 12 hours without use.',
     }),
   }),
 );
@@ -231,11 +231,11 @@ export const publicUserSchema = registry.register(
     phone: z.string().nullable().openapi({ example: '+5511987654321' }),
     locale: z.enum(locales).nullable().openapi({
       description:
-        'Idioma escolhido pela pessoa: `pt` (português) ou `en` (inglês). Nulo enquanto ela não escolheu; nesse caso e-mails e exportações saem em português.',
+        'Language chosen by the person: `pt` (Portuguese) or `en` (English). Null until they choose one; in that case e-mails and exports are in Portuguese.',
       example: 'pt',
     }),
     roles: z.array(z.enum(roles)).openapi({
-      description: 'Perfis que a conta possui.',
+      description: 'Roles the account has.',
       example: ['patient'],
     }),
   }),
@@ -244,20 +244,20 @@ export const publicUserSchema = registry.register(
 export const profileSchema = registry.register(
   'Profile',
   publicUserSchema.extend({
-    birthDate: z.iso.date().nullable().openapi({ description: 'Data de nascimento, se informada.', example: '1986-03-12' }),
+    birthDate: z.iso.date().nullable().openapi({ description: 'Date of birth, if provided.', example: '1986-03-12' }),
     cpf: z
       .string()
       .nullable()
-      .openapi({ description: 'CPF completo, só com os 11 dígitos; nulo se a conta ainda não tem CPF.', example: '52998224725' }),
-    sex: z.enum(sexes).nullable().openapi({ description: 'Sexo clínico; nulo se ainda não informado.', example: 'female' }),
+      .openapi({ description: 'Full CPF, with only the 11 digits; null if the account has no CPF yet.', example: '52998224725' }),
+    sex: z.enum(sexes).nullable().openapi({ description: 'Clinical sex; null if not provided yet.', example: 'female' }),
     identityComplete: z.boolean().openapi({
       description:
-        'Se a conta já tem CPF, sexo e data de nascimento. Sem eles, agendar consultas e exames é recusado com `PATIENT_IDENTITY_INCOMPLETE`.',
+        'Whether the account already has CPF, sex and date of birth. Without them, booking appointments and exams is refused with `PATIENT_IDENTITY_INCOMPLETE`.',
     }),
     passwordChangedAt: z.iso
       .datetime()
       .nullable()
-      .openapi({ description: 'Última troca de senha; nula se a senha nunca foi trocada.' }),
+      .openapi({ description: 'Last password change; null if the password was never changed.' }),
   }),
 );
 
@@ -265,10 +265,10 @@ export const loginResponseSchema = registry.register(
   'LoginResponse',
   z.object({
     token: z.string().openapi({
-      description: 'Token de sessão, enviado depois como `Authorization: Bearer <token>`.',
+      description: 'Session token, sent afterwards as `Authorization: Bearer <token>`.',
     }),
     expiresAt: z.iso.datetime().openapi({
-      description: 'Quando a sessão expira se não for usada antes.',
+      description: 'When the session expires if not used before.',
     }),
     user: publicUserSchema,
   }),

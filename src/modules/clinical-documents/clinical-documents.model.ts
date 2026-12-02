@@ -52,16 +52,16 @@ const instant = (description: string, example: string) =>
 
 const prescriptionItem = z.strictObject({
   medication: boundedText({ pt: 'O medicamento', en: 'The medication' }, 1, 120).openapi({
-    example: 'Amoxicilina 500 mg',
+    example: 'Amoxicillin 500 mg',
   }),
   dosage: boundedText({ pt: 'A posologia', en: 'The dosage' }, 1, 120).openapi({
-    example: '1 cápsula de 8 em 8 horas',
+    example: '1 capsule every 8 hours',
   }),
   instructions: optionalText(
     boundedText({ pt: 'As orientações', en: 'The instructions' }, 1, 300, { multiline: true }),
-  ).openapi({ example: 'Tomar por 7 dias, mesmo se os sintomas melhorarem.' }),
+  ).openapi({ example: 'Take for 7 days, even if the symptoms improve.' }),
   quantity: optionalText(boundedText({ pt: 'A quantidade', en: 'The quantity' }, 1, 60)).openapi({
-    example: '1 caixa com 21 cápsulas',
+    example: '1 box with 21 capsules',
   }),
 });
 
@@ -75,7 +75,7 @@ const allTypeFields = ['patientAge', 'patientSex', 'patientAddress'] as const;
 const prescriptionFields = z.strictObject({
   type: z.enum(prescriptionTypes, localized(documentRules.prescriptionType)).default('simple').openapi({
     description:
-      '`simple` (receita comum), `antimicrobial` (antimicrobiano: 2 vias, validade de 10 dias, pede idade e sexo do paciente) ou `special_control` (controle especial: 2 vias, validade de 30 dias, pede o endereço do paciente e só é liberada ao paciente depois de assinada).',
+      '`simple` (regular prescription), `antimicrobial` (antimicrobial: 2 copies, 10-day validity, requires the patient age and sex) or `special_control` (special control: 2 copies, 30-day validity, requires the patient address and is only released to the patient after it is signed).',
     example: 'simple',
   }),
   patientAge: z
@@ -83,16 +83,16 @@ const prescriptionFields = z.strictObject({
     .min(PATIENT_AGE.min, localized(documentRules.patientAge))
     .max(PATIENT_AGE.max, localized(documentRules.patientAge))
     .optional()
-    .openapi({ description: 'Idade do paciente em anos. Só é obrigatória em `antimicrobial`.', example: 34 }),
+    .openapi({ description: 'Patient age in years. Only required for `antimicrobial`.', example: 34 }),
   patientSex: z
     .enum(patientSexes, localized(documentRules.patientSex))
     .optional()
-    .openapi({ description: 'Sexo do paciente. Só é obrigatório em `antimicrobial`.', example: 'female' }),
+    .openapi({ description: 'Patient sex. Only required for `antimicrobial`.', example: 'female' }),
   patientAddress: boundedText({ pt: 'O endereço', en: 'The address' }, PATIENT_ADDRESS.min, PATIENT_ADDRESS.max)
     .optional()
     .openapi({
-      description: 'Endereço completo do paciente. Só é obrigatório em `special_control`.',
-      example: 'Rua das Flores, 120, Centro, São Paulo/SP',
+      description: 'Full patient address. Only required for `special_control`.',
+      example: '120 Flower Street, Downtown, São Paulo/SP',
     }),
   items: z
     .array(prescriptionItem)
@@ -107,7 +107,7 @@ const prescriptionFields = z.strictObject({
         en: `Add at most ${PRESCRIPTION_ITEMS.max} medications.`,
       }),
     )
-    .openapi({ description: `De ${PRESCRIPTION_ITEMS.min} a ${PRESCRIPTION_ITEMS.max} medicamentos, na ordem da receita.` }),
+    .openapi({ description: `From ${PRESCRIPTION_ITEMS.min} to ${PRESCRIPTION_ITEMS.max} medications, in prescription order.` }),
 });
 
 const prescriptionContent = prescriptionFields
@@ -128,7 +128,7 @@ const prescriptionContent = prescriptionFields
 const certificateContent = z
   .strictObject({
     startDate: z.iso.date(localized(documentRules.dateFormat)).openapi({
-      description: `Primeiro dia do afastamento, no fuso de São Paulo: o dia da consulta ou até ${CERTIFICATE_START_WINDOW_DAYS} dias depois.`,
+      description: `First day of the leave, in São Paulo time zone: the appointment day or up to ${CERTIFICATE_START_WINDOW_DAYS} days after it.`,
       example: '2026-11-20',
     }),
     days: z
@@ -144,10 +144,10 @@ const certificateContent = z
           en: `The leave can last at most ${CERTIFICATE_DAYS.max} days.`,
         }),
       )
-      .openapi({ description: 'Dias de afastamento, contando o primeiro.', example: 3 }),
+      .openapi({ description: 'Days of leave, counting the first.', example: 3 }),
     includeCid: z.boolean().openapi({
       description:
-        'Se o paciente autorizou o CID no atestado. Sem autorização, o CID não é gravado, não aparece no PDF e não pode ser enviado.',
+        'Whether the patient authorized the ICD code on the certificate. Without authorization, the ICD code is not stored, does not appear in the PDF and cannot be sent.',
       example: false,
     }),
     cid: z
@@ -158,9 +158,9 @@ const certificateContent = z
       .nullable()
       .optional()
       .transform((value) => value ?? null)
-      .openapi({ description: 'Código CID-10. Obrigatório com `includeCid`; proibido sem ele.', example: 'J11' }),
+      .openapi({ description: 'ICD-10 code. Required with `includeCid`; not allowed without it.', example: 'J11' }),
     note: optionalText(boundedText({ pt: 'A observação', en: 'The note' }, 1, 500, { multiline: true })).openapi({
-      example: 'Repouso domiciliar.',
+      example: 'Rest at home.',
     }),
   })
   .superRefine(({ includeCid, cid }, context) => {
@@ -173,12 +173,12 @@ const certificateContent = z
 const declarationContent = z
   .strictObject({
     startsAt: instant(
-      'Chegada do paciente. Sem `startsAt` e `endsAt`, vale o horário da consulta.',
+      'Patient arrival. Without `startsAt` and `endsAt`, the appointment time is used.',
       '2026-11-20T12:00:00.000Z',
     ).optional(),
-    endsAt: instant('Saída do paciente; depois da chegada e no mesmo dia da consulta.', '2026-11-20T12:30:00.000Z').optional(),
+    endsAt: instant('Patient departure; after the arrival and on the same day as the appointment.', '2026-11-20T12:30:00.000Z').optional(),
     note: optionalText(boundedText({ pt: 'A observação', en: 'The note' }, 1, 300, { multiline: true })).openapi({
-      example: 'Acompanhado da mãe.',
+      example: 'Accompanied by the mother.',
     }),
   })
   .refine(({ startsAt, endsAt }) => (startsAt === undefined) === (endsAt === undefined), {
@@ -211,10 +211,10 @@ export const issueDocumentSchema = registry.register(
         content: {
           items: [
             {
-              medication: 'Amoxicilina 500 mg',
-              dosage: '1 cápsula de 8 em 8 horas',
-              instructions: 'Tomar por 7 dias.',
-              quantity: '1 caixa com 21 cápsulas',
+              medication: 'Amoxicillin 500 mg',
+              dosage: '1 capsule every 8 hours',
+              instructions: 'Take for 7 days.',
+              quantity: '1 box with 21 capsules',
             },
           ],
         },
@@ -226,8 +226,8 @@ export const revokeDocumentSchema = registry.register(
   'RevokeClinicalDocumentRequest',
   z.strictObject({
     reason: boundedText({ pt: 'O motivo', en: 'The reason' }, 1, MAX_DOCUMENT_REVOKE_REASON, { multiline: true }).openapi({
-      description: 'Motivo da revogação, guardado como escrito e mostrado ao paciente.',
-      example: 'Dose prescrita com erro de digitação.',
+      description: 'Reason for the revocation, stored as written and shown to the patient.',
+      example: 'Dose prescribed with a typing error.',
     }),
   }),
 );
@@ -238,18 +238,18 @@ export const codeParams = z.strictObject({
     .trim()
     .toUpperCase()
     .regex(CODE_PATTERN, localized(documentRules.codeFormat))
-    .openapi({ description: 'Código de verificação impresso no documento.', example: 'DOC-7F3K2Q' }),
+    .openapi({ description: 'Verification code printed on the document.', example: 'DOC-7F3K2Q' }),
 });
 
 export const doctorDocumentsQuery = paginationQuery;
 
 export const patientDocumentsQuery = paginationQuery.extend({
-  bookingId: uuidParam.optional().openapi({ description: 'Só os documentos desta consulta.' }),
+  bookingId: uuidParam.optional().openapi({ description: 'Only the documents of this appointment.' }),
 });
 
 const doctorSchema = z.object({
-  fullName: z.string().openapi({ example: 'Dra. Helena Duarte' }),
-  council: z.string().openapi({ description: 'Conselho profissional.', example: 'CRM' }),
+  fullName: z.string().openapi({ example: 'Dr. Helena Duarte' }),
+  council: z.string().openapi({ description: 'Professional council.', example: 'CRM' }),
   registryNumber: z.string().openapi({ example: '123456' }),
   registryUf: z.string().openapi({ example: 'SP' }),
 });
@@ -258,11 +258,11 @@ const documentBase = {
   id: z.uuid(),
   bookingId: z.uuid(),
   verificationCode: z.string().openapi({ example: 'DOC-7F3K2Q' }),
-  locale: z.enum(locales).openapi({ description: 'Idioma da tela de quem emitiu; o texto fica como foi escrito.' }),
+  locale: z.enum(locales).openapi({ description: 'Interface language of the issuer; the text stays as it was written.' }),
   issuedAt: z.iso.datetime(),
   revokedAt: z.iso.datetime().nullable(),
-  revokeReason: z.string().nullable().openapi({ description: 'Motivo da revogação, como o médico escreveu.' }),
-  appointmentStartsAt: z.iso.datetime().openapi({ description: 'Início da consulta.' }),
+  revokeReason: z.string().nullable().openapi({ description: 'Reason for the revocation, as the doctor wrote it.' }),
+  appointmentStartsAt: z.iso.datetime().openapi({ description: 'Appointment start.' }),
   doctor: doctorSchema,
   signature: signatureSummarySchema,
 };
@@ -290,7 +290,7 @@ export const clinicalDocumentSchema = registry.register(
       validUntil: z.iso
         .date()
         .nullable()
-        .openapi({ description: 'Último dia de validade, no fuso de São Paulo; nulo na receita simples.', example: '2026-11-29' }),
+        .openapi({ description: 'Last day of validity, in São Paulo time zone; null for a simple prescription.', example: '2026-11-29' }),
     }),
     z.object({
       ...documentBase,
@@ -299,7 +299,7 @@ export const clinicalDocumentSchema = registry.register(
         startDate: z.iso.date(),
         days: z.int(),
         includeCid: z.boolean(),
-        cid: z.string().nullable().openapi({ description: 'Só presente quando o paciente autorizou.' }),
+        cid: z.string().nullable().openapi({ description: 'Only present when the patient authorized it.' }),
         note: z.string().nullable(),
       }),
     }),
@@ -319,13 +319,13 @@ export const clinicalDocumentPageSchema = registry.register(
 export const documentVerificationSchema = registry.register(
   'ClinicalDocumentVerification',
   z.object({
-    status: z.enum(['valid', 'revoked']).openapi({ description: 'Válido ou revogado pelo médico.', example: 'valid' }),
+    status: z.enum(['valid', 'revoked']).openapi({ description: 'Valid or revoked by the doctor.', example: 'valid' }),
     kind: z.enum(clinicalDocumentKinds).openapi({ example: 'certificate' }),
-    issuedOn: z.iso.date().openapi({ description: 'Dia da emissão, no fuso de São Paulo.', example: '2026-11-20' }),
+    issuedOn: z.iso.date().openapi({ description: 'Issue day, in São Paulo time zone.', example: '2026-11-20' }),
     doctor: doctorSchema,
     patientCpf: maskedCpf.openapi({
       description:
-        'CPF do paciente mascarado (`***.982.247-**`), para conferir com o documento apresentado sem revelar o número; nulo se o paciente não tem CPF.',
+        'Masked patient CPF (`***.982.247-**`), to check against the presented document without revealing the number; null if the patient has no CPF.',
     }),
     signature: signatureCheckSchema,
   }),

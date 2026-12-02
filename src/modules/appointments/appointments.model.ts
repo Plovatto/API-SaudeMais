@@ -23,7 +23,7 @@ export const visitType = z.enum(visitTypes, localized({
   en: 'Choose the appointment type.',
 })).openapi({
   description:
-    'Tipo de consulta: primeira consulta (`first_visit`), rotina (`routine`), retorno (`follow_up`) ou avaliação de exames (`exam_review`).',
+    'Appointment type: first appointment (`first_visit`), routine (`routine`), follow-up (`follow_up`) or exam review (`exam_review`).',
   example: 'first_visit',
 });
 
@@ -33,23 +33,23 @@ export const instant = (message: Message, description: string) =>
 export const bookAppointmentSchema = registry.register(
   'BookAppointmentRequest',
   z.strictObject({
-    doctorId: uuidParam.openapi({ description: 'Médico escolhido.' }),
-    specialtyId: uuidParam.openapi({ description: 'Especialidade escolhida; precisa ser uma das especialidades ativas do médico, e fica gravada no agendamento.' }),
+    doctorId: uuidParam.openapi({ description: 'Chosen doctor.' }),
+    specialtyId: uuidParam.openapi({ description: "Chosen specialty; it must be one of the doctor's active specialties, and it is stored on the booking." }),
     visitType,
     startsAt: instant(
       { pt: 'Envie o startsAt de uma vaga da lista.', en: 'Send the startsAt of a slot from the list.' },
-      'Início da vaga, como veio da lista de vagas.',
+      'Start of the slot, as it came from the slot list.',
     ),
     notes: boundedText({ pt: 'O texto das observações', en: 'The notes' }, 0, 500, { multiline: true })
       .optional()
-      .openapi({ description: 'Observações para o médico.', example: 'Tenho alergia a dipirona.' }),
+      .openapi({ description: 'Notes for the doctor.', example: 'I am allergic to dipyrone.' }),
     followUpId: followUpIdField,
   }),
 );
 
 export const seenStartsAt = instant(
   { pt: 'Envie o startsAt do agendamento como ele apareceu na tela.', en: 'Send the startsAt of the booking as it appeared on screen.' },
-  'Início do agendamento como o cliente o exibiu. Se ele mudou desde então, a resposta é `INVALID_STATE`.',
+  'Start of the booking as the client displayed it. If it has changed since then, the response is `INVALID_STATE`.',
 );
 
 const seenRequest = () => z.strictObject({ startsAt: seenStartsAt });
@@ -76,7 +76,7 @@ export const metricFields = {
     }))
     .min(50, SYSTOLIC_RANGE)
     .max(300, SYSTOLIC_RANGE)
-    .openapi({ description: 'Pressão sistólica, em mmHg.', example: 120 }),
+    .openapi({ description: 'Systolic pressure, in mmHg.', example: 120 }),
   diastolic: z
     .int(localized({
       pt: 'Informe a diastólica em mmHg, sem casas decimais.',
@@ -84,7 +84,7 @@ export const metricFields = {
     }))
     .min(30, DIASTOLIC_RANGE)
     .max(200, DIASTOLIC_RANGE)
-    .openapi({ description: 'Pressão diastólica, em mmHg.', example: 80 }),
+    .openapi({ description: 'Diastolic pressure, in mmHg.', example: 80 }),
   weightKg: z
     .number(localized({ pt: 'Informe o peso em kg.', en: 'Enter the weight in kg.' }))
     .min(1, WEIGHT_RANGE)
@@ -96,7 +96,7 @@ export const metricFields = {
         en: 'Enter the weight with at most two decimal places.',
       }),
     )
-    .openapi({ description: 'Peso, em kg, com até duas casas decimais.', example: 72.4 }),
+    .openapi({ description: 'Weight, in kg, with up to two decimal places.', example: 72.4 }),
 };
 
 const healthMetricsInput = registry.register(
@@ -135,7 +135,7 @@ const healthMetricsInput = registry.register(
     })
     .openapi({
       description:
-        'Medidas tomadas na consulta: a pressão (sistólica e diastólica juntas, a sistólica maior), o peso ou os dois.',
+        'Measurements taken at the appointment: blood pressure (systolic and diastolic together, with the systolic higher), weight or both.',
     }),
 );
 
@@ -149,8 +149,8 @@ export const cancelAppointmentSchema = registry.register(
   z.strictObject({
     startsAt: seenStartsAt,
     reason: boundedText({ pt: 'O motivo', en: 'The reason' }, 0, 500, { multiline: true }).optional().openapi({
-      description: 'Motivo do cancelamento; obrigatório para o médico.',
-      example: 'Imprevisto de trabalho.',
+      description: 'Cancellation reason; required for the doctor.',
+      example: 'Unexpected work commitment.',
     }),
   }),
 );
@@ -161,7 +161,7 @@ export const rescheduleSchema = registry.register(
     startsAt: seenStartsAt,
     newStartsAt: instant(
       { pt: 'Envie o startsAt de uma vaga da lista.', en: 'Send the startsAt of a slot from the list.' },
-      'Início da nova vaga, como veio da lista de vagas aberta com `rescheduling`.',
+      'Start of the new slot, as it came from the slot list opened with `rescheduling`.',
     ),
   }),
 );
@@ -171,22 +171,22 @@ export const person = z.object({ id: z.uuid(), fullName: z.string().openapi({ ex
 export const cancellationSchema = z
   .object({
     byRole: z.enum(cancellerRoles).openapi({
-      description: 'Quem cancelou: paciente, médico, administrador (desativação) ou sistema.',
+      description: 'Who cancelled: patient, doctor, administrator (deactivation) or system.',
       example: 'patient',
     }),
     reason: z
       .string()
       .nullable()
-      .openapi({ description: `Motivo informado; obrigatório quando o médico cancela.${translatedOnRead}` }),
-    late: z.boolean().openapi({ description: 'Se o paciente cancelou uma confirmada dentro da janela da política.' }),
+      .openapi({ description: `Reason given; required when the doctor cancels.${translatedOnRead}` }),
+    late: z.boolean().openapi({ description: 'Whether the patient cancelled a confirmed appointment within the policy window.' }),
     cancelledAt: z.iso.datetime(),
   })
   .nullable()
-  .openapi({ description: 'Dados do cancelamento; nulo enquanto não foi cancelado. Só as partes veem o motivo.' });
+  .openapi({ description: 'Cancellation details; null until cancelled. Only the parties see the reason.' });
 
 export const attendanceConfirmedAt = z.iso.datetime().nullable().openapi({
   description:
-    'Quando o paciente confirmou que vai comparecer, pelo link do lembrete ou pelo app; nulo enquanto não confirmou. Volta a nulo se o agendamento for reagendado ou cancelado.',
+    'When the patient confirmed they will attend, through the reminder link or the app; null until confirmed. Goes back to null if the booking is rescheduled or cancelled.',
   example: null,
 });
 
@@ -195,40 +195,40 @@ export const bookingActionsSchema = registry.register(
   z
     .object({
       canCancel: z.boolean().openapi({
-        description: 'Se o paciente ainda pode cancelar: consulta ou exame ativo que ainda não começou.',
+        description: 'Whether the patient can still cancel: an active appointment or exam that has not started yet.',
         example: true,
       }),
       lateCancellation: z.boolean().openapi({
         description:
-          'Se cancelar agora fica marcado como tardio: agendamento confirmado dentro da janela da política. O cliente avisa antes de confirmar.',
+          'Whether cancelling now is flagged as late: a confirmed booking within the policy window. The client warns before confirming.',
         example: false,
       }),
       cancelBlockedReason: z.enum(cancelBlockedReasons).nullable().openapi({
         description:
-          'Por que não dá para cancelar: já começou (`started`) ou já foi encerrado (`closed`). Nulo quando `canCancel` é verdadeiro.',
+          'Why cancelling is not possible: it has already started (`started`) or has already been closed (`closed`). Null when `canCancel` is true.',
         example: null,
       }),
       canReschedule: z.boolean().openapi({
         description:
-          'Se o paciente ainda pode reagendar: agendamento ativo que ainda não começou, fora da janela da política quando confirmado e com reagendamentos restantes.',
+          'Whether the patient can still reschedule: an active booking that has not started yet, outside the policy window when confirmed and with reschedules remaining.',
         example: true,
       }),
       rescheduleBlockedReason: z.enum(rescheduleBlockedReasons).nullable().openapi({
         description:
-          'Por que não dá para reagendar: confirmado dentro da janela da política (`window_closed`), sem reagendamentos restantes (`limit`), já começou (`started`) ou já foi encerrado (`closed`). Nulo quando `canReschedule` é verdadeiro.',
+          'Why rescheduling is not possible: confirmed within the policy window (`window_closed`), no reschedules remaining (`limit`), already started (`started`) or already closed (`closed`). Null when `canReschedule` is true.',
         example: null,
       }),
       reschedulesLeft: z.int().nonnegative().openapi({
-        description: 'Quantos reagendamentos ainda cabem pelo limite da política (`maxReschedules`).',
+        description: 'How many more reschedules fit within the policy limit (`maxReschedules`).',
         example: 2,
       }),
       canConfirmAttendance: z.boolean().openapi({
         description:
-          'Se o paciente pode confirmar presença: agendamento confirmado que ainda não começou e cuja presença ainda não foi confirmada.',
+          'Whether the patient can confirm attendance: a confirmed booking that has not started yet and whose attendance has not been confirmed yet.',
         example: true,
       }),
     })
-    .openapi({ description: 'O que o paciente pode fazer, calculado pela política de agendamento.' }),
+    .openapi({ description: 'What the patient can do, computed from the booking policy.' }),
 );
 
 export const doctorActionsSchema = registry.register(
@@ -236,23 +236,23 @@ export const doctorActionsSchema = registry.register(
   z
     .object({
       canConfirm: z.boolean().openapi({
-        description: 'Se o médico pode confirmar: pedido pendente que ainda não começou.',
+        description: 'Whether the doctor can confirm: a pending request that has not started yet.',
         example: true,
       }),
       canCancel: z.boolean().openapi({
-        description: 'Se o médico pode cancelar, com motivo: pendente ou confirmada que ainda não começou.',
+        description: 'Whether the doctor can cancel, with a reason: a pending or confirmed appointment that has not started yet.',
         example: true,
       }),
       canComplete: z.boolean().openapi({
-        description: 'Se o médico pode concluir: confirmada que já começou e aguarda registro.',
+        description: 'Whether the doctor can complete: a confirmed appointment that has already started and awaits a record.',
         example: false,
       }),
       canNoShow: z.boolean().openapi({
-        description: 'Se o médico pode registrar falta: confirmada que já começou e aguarda registro.',
+        description: 'Whether the doctor can record a no-show: a confirmed appointment that has already started and awaits a record.',
         example: false,
       }),
     })
-    .openapi({ description: 'O que o médico que atende a consulta pode fazer com ela.' }),
+    .openapi({ description: 'What the doctor who sees the appointment can do with it.' }),
 );
 
 export const bookingEventSchema = z.object({
@@ -260,8 +260,8 @@ export const bookingEventSchema = z.object({
   actorType: z.enum(bookingActorTypes).openapi({ example: 'patient' }),
   fromStatus: z.enum(bookingStatuses).nullable(),
   toStatus: z.enum(bookingStatuses).openapi({ example: 'pending' }),
-  fromStartsAt: z.iso.datetime().nullable().openapi({ description: 'Horário anterior; só em `rescheduled`.' }),
-  toStartsAt: z.iso.datetime().nullable().openapi({ description: 'Horário novo; só em `rescheduled`.' }),
+  fromStartsAt: z.iso.datetime().nullable().openapi({ description: 'Previous time; only in `rescheduled`.' }),
+  toStartsAt: z.iso.datetime().nullable().openapi({ description: 'New time; only in `rescheduled`.' }),
   createdAt: z.iso.datetime(),
 });
 
@@ -272,9 +272,9 @@ const healthMetricsSchema = registry.register(
       systolic: metricFields.systolic.nullable(),
       diastolic: metricFields.diastolic.nullable(),
       weightKg: metricFields.weightKg.nullable(),
-      recordedAt: z.iso.datetime().openapi({ description: 'Quando o médico registrou as medidas.' }),
+      recordedAt: z.iso.datetime().openapi({ description: 'When the doctor recorded the measurements.' }),
     })
-    .openapi({ description: 'Pressão e peso registrados ao concluir a consulta; o que não foi medido vem nulo.' }),
+    .openapi({ description: 'Blood pressure and weight recorded when the appointment was completed; anything not measured is null.' }),
 );
 
 export const appointmentSchema = registry.register(
@@ -283,7 +283,7 @@ export const appointmentSchema = registry.register(
     id: z.uuid(),
     status: z.enum(bookingStatuses).openapi({
       description:
-        'Situação da consulta. Pedido pendente cujo horário já chegou aparece como `expired`. Confirmada cujo horário já chegou continua `confirmed` até o médico concluir ou registrar a falta: nada é concluído automaticamente.',
+        'Appointment status. A pending request whose time has arrived appears as `expired`. A confirmed appointment whose time has arrived stays `confirmed` until the doctor completes it or records the no-show: nothing is completed automatically.',
       example: 'pending',
     }),
     visitType,
@@ -292,10 +292,10 @@ export const appointmentSchema = registry.register(
     notes: z
       .string()
       .nullable()
-      .openapi({ description: `Observações do paciente; só ele e o médico veem.${translatedOnRead}` }),
+      .openapi({ description: `Patient notes; only the patient and the doctor see them.${translatedOnRead}` }),
     patientInstructions: z.string().nullable().openapi({
-      description: `Orientações do médico ao paciente, registradas na evolução da consulta; nulas quando não há. É o único campo da evolução que aparece aqui.${translatedOnRead}`,
-      example: 'Beber bastante água e evitar sal.',
+      description: `Doctor's instructions to the patient, recorded in the appointment progress note; null when there are none. It is the only progress note field shown here.${translatedOnRead}`,
+      example: 'Drink plenty of water and avoid salt.',
     }),
     patient: person,
     doctor: person.openapi({ example: { id: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', fullName: 'Dr. Carlos Mendes' } }),
@@ -305,18 +305,18 @@ export const appointmentSchema = registry.register(
     cancellation: cancellationSchema,
     createdAt: z.iso.datetime(),
     patientActions: nullableRef(bookingActionsSchema).openapi({
-      description: 'O que o paciente pode fazer, pela política de agendamento; nulo quando quem vê é o médico.',
+      description: 'What the patient can do, per the booking policy; null when the viewer is the doctor.',
     }),
     doctorActions: nullableRef(doctorActionsSchema).openapi({
-      description: 'O que o médico que atende a consulta pode fazer; nulo quando quem vê é o paciente.',
+      description: 'What the doctor who sees the appointment can do; null when the viewer is the patient.',
     }),
     metrics: nullableRef(healthMetricsSchema).openapi({
-      description: 'Medidas registradas ao concluir a consulta; nulo quando não houve registro.',
+      description: 'Measurements recorded when the appointment was completed; null when nothing was recorded.',
     }),
     ...ratingStateShape,
     events: z
       .array(bookingEventSchema)
-      .openapi({ description: 'Histórico da consulta, do mais antigo para o mais novo.' }),
+      .openapi({ description: 'Appointment history, from oldest to newest.' }),
   }),
 );
 

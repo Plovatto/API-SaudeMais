@@ -15,10 +15,10 @@ documentOperation({
   path,
   operationId: 'searchIcdCodes',
   tag: tags.doctor.name,
-  summary: 'Buscar códigos CID-10',
-  description: `Busca na lista oficial CID-10 do DATASUS (versão \`${ICD10_VERSION}\`, categorias e subcategorias) pelo começo do código ou por parte do nome, sem distinguir acentos nem maiúsculas. O código exato vem primeiro, depois os códigos que começam pelo texto e por fim os nomes que o contêm, em ordem de código. Os nomes são os oficiais em português nos dois idiomas, para não arriscar uma tradução automática de termos clínicos. Até ${ICD_PAGE_SIZE} itens por página. Limite: 60 requisições por minuto por IP.`,
+  summary: 'Search ICD-10 codes',
+  description: `Searches the official DATASUS ICD-10 list (version \`${ICD10_VERSION}\`, categories and subcategories) by the start of the code or by part of the official Portuguese name, ignoring accents and letter case. The exact code comes first, then the codes that start with the text and finally the names that contain it, in code order. The names are returned in the request language: the official Portuguese ones for \`pt\` and a cached machine translation for \`en\` (the original is returned if the translation is unavailable). Up to ${ICD_PAGE_SIZE} items per page. Limit: 60 requests per minute per IP.`,
   query: icdSearchQuery,
-  success: { status: 200, description: 'Página de códigos.', schema: icdCodePageSchema },
+  success: { status: 200, description: 'Page of codes.', schema: icdCodePageSchema },
   errors: { 403: forbiddenResponse },
 });
 

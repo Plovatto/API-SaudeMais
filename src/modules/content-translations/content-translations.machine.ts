@@ -14,6 +14,7 @@ import {
 } from '../../database/schema/content-translations.js';
 import { doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { examResults, examResultVersions } from '../../database/schema/exam-results.js';
+import { icdCodes } from '../../database/schema/icd-codes.js';
 import { unitClosures } from '../../database/schema/unit-closures.js';
 import { visitRatings } from '../../database/schema/visit-ratings.js';
 import {
@@ -153,6 +154,7 @@ const machineSources: Record<FreeTextEntity, MachineSource> = {
   visit_rating: columnSource(visitRatings, visitRatings.bookingId, { comment: visitRatings.comment }),
   allergy: columnSource(allergies, allergies.id, { substance: allergies.substance, reaction: allergies.reaction }),
   medication: columnSource(medications, medications.id, { instructions: medications.instructions }),
+  icd_code: columnSource(icdCodes, icdCodes.id, { name: icdCodes.name }),
 };
 
 export function sameSource(row: StoredText | undefined, text: string): row is StoredText {

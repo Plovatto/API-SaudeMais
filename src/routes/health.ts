@@ -14,12 +14,12 @@ documentOperation({
   path: '/health',
   operationId: 'getHealth',
   tag: tags.system.name,
-  summary: 'Verificar se o servidor está no ar',
+  summary: 'Check that the server is up',
   description:
-    'Responde sem consultar o banco, para que verificações periódicas não acordem o banco de dados quando ele está desligado por inatividade.',
+    'Answers without querying the database, so that periodic checks do not wake the database when it is suspended for inactivity.',
   auth: publicSecurity,
   rateLimited: false,
-  success: { status: 200, description: 'Servidor no ar.', schema: healthResponseSchema },
+  success: { status: 200, description: 'Server is up.', schema: healthResponseSchema },
 });
 
 export function createHealthRouter(): Router {

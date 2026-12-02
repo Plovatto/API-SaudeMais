@@ -14,11 +14,11 @@ documentOperation({
   path,
   operationId: 'getDoctorInsights',
   tag: tags.doctor.name,
-  summary: 'Ver os indicadores do médico',
+  summary: 'View the doctor insights',
   description:
-    'Indicadores das consultas do médico logado nos últimos `days` dias completos (7, 30 ou 90, terminando ontem no fuso de São Paulo), com os mesmos números do período anterior de mesmo tamanho para as variações e uma série diária para os minigráficos: concluídas, taxa de faltas (faltas sobre concluídas mais faltas), taxa de cancelamento no total e por quem cancelou (paciente ou médico), mediana do tempo entre o pedido e a confirmação, ocupação da agenda (horários ocupados sobre os oferecidos pela agenda semanal atual, sem os dias de folga) e pacientes novos e de retorno. As consultas contam pelo dia em que começam. Os horários oferecidos usam a agenda semanal de hoje, porque mudanças antigas da agenda não ficam guardadas. Limite: 60 requisições por minuto por IP.',
+    'Insights on the appointments of the signed-in doctor over the last `days` full days (7, 30 or 90, ending yesterday in the São Paulo time zone), with the same figures for the previous period of the same length for the variations and a daily series for the sparklines: completed, no-show rate (no-shows over completed plus no-shows), cancellation rate overall and by who cancelled (patient or doctor), median time between the request and the confirmation, schedule occupancy (occupied slots over the slots offered by the current weekly schedule, excluding days off) and new and returning patients. Appointments count on the day they start. The offered slots use the current weekly schedule, because past schedule changes are not stored. Limit: 60 requests per minute per IP.',
   query: insightsQuery,
-  success: { status: 200, description: 'Indicadores do período.', schema: doctorInsightsSchema },
+  success: { status: 200, description: 'Insights for the period.', schema: doctorInsightsSchema },
   errors: { 403: forbiddenResponse },
 });
 

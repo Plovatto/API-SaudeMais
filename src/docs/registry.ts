@@ -14,7 +14,7 @@ export const acceptLanguageHeader = registry.registerParameter(
         name: 'Accept-Language',
         in: 'header',
         description:
-          'Idiomas aceitos, como o navegador envia. Vale o primeiro idioma suportado (`pt` ou `en`) pela ordem de preferência; sem nenhum suportado, a resposta sai em português.',
+          'Accepted languages, as the browser sends them. The first supported language (`pt` or `en`) in order of preference wins; with none supported, the response comes out in Portuguese.',
       },
       example: 'en-US,en;q=0.9',
     }),
@@ -23,7 +23,7 @@ export const acceptLanguageHeader = registry.registerParameter(
 export const sessionAuth = registry.registerComponent('securitySchemes', 'sessionAuth', {
   type: 'http',
   scheme: 'bearer',
-  description: 'Token de sessão obtido no login, enviado como "Authorization: Bearer <token>".',
+  description: 'Session token obtained at login, sent as "Authorization: Bearer <token>".',
 });
 
 export interface OperationSecurity {
@@ -38,7 +38,7 @@ const labApiKey = registry.registerComponent('securitySchemes', 'labApiKey', {
   type: 'apiKey',
   in: 'header',
   name: 'X-Api-Key',
-  description: 'Chave de API do laboratório, criada pelo administrador e exibida uma única vez.',
+  description: 'Laboratory API key, created by the administrator and shown only once.',
 });
 
 export const labKeySecurity: OperationSecurity = { security: [{ [labApiKey.name]: [] }] };
@@ -47,7 +47,7 @@ const signatureApiKey = registry.registerComponent('securitySchemes', 'signature
   type: 'apiKey',
   in: 'header',
   name: 'X-Api-Key',
-  description: 'Chave de API do provedor de assinatura (escopo `signature`, prefixo `ssig_`), criada pelo administrador e exibida uma única vez.',
+  description: 'API key of the signature provider (`signature` scope, `ssig_` prefix), created by the administrator and shown only once.',
 });
 
 export const signatureKeySecurity: OperationSecurity = { security: [{ [signatureApiKey.name]: [] }] };

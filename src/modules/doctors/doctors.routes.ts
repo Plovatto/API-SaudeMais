@@ -20,11 +20,11 @@ documentOperation({
   path: '/api/doctors',
   operationId: 'listDoctors',
   tag: tags.scheduling.name,
-  summary: 'Listar médicos',
+  summary: 'List doctors',
   description:
-    'Médicos que atendem, em ordem alfabética, com todas as especialidades ativas (na ordem do médico, a principal primeiro, cada uma com o RQE quando informado), unidade e registro profissional. `specialtyId` traz os médicos que atendem essa especialidade entre qualquer uma das suas, `id` traz um médico só e `search` procura no nome, sem distinguir acentos nem maiúsculas. Só aparecem contas ativas com perfil médico, ao menos uma especialidade ativa e unidade ativa. Limite: 120 requisições por minuto por IP.',
+    'Doctors who see patients, in alphabetical order, with all active specialties (in the doctor\'s order, primary first, each with the RQE when provided), unit and professional registration. `specialtyId` returns the doctors who cover that specialty among any of theirs, `id` returns a single doctor and `search` looks in the name, ignoring accents and letter case. Only active accounts with a doctor profile, at least one active specialty and an active unit appear. Limit: 120 requests per minute per IP.',
   query: doctorsQuery,
-  success: { status: 200, description: 'Página de médicos.', schema: doctorPageSchema },
+  success: { status: 200, description: 'Page of doctors.', schema: doctorPageSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -33,11 +33,11 @@ documentOperation({
   path: '/api/doctors/{id}/availability',
   operationId: 'getDoctorAvailability',
   tag: tags.scheduling.name,
-  summary: 'Ver as vagas livres de um médico',
-  description: `Vagas livres do médico entre \`from\` e \`to\` (datas de São Paulo, até ${MAX_AVAILABILITY_DAYS} dias por vez), agrupadas por dia. Cada vaga dura o tempo de consulta escolhido pelo médico ou, sem escolha, o da especialidade, começa no início de uma faixa do médico em passos dessa duração e cabe inteira na faixa e no horário da unidade. Vagas antes da antecedência mínima, depois do horizonte da política de agendamento ou já ocupadas não aparecem, e dias bloqueados pelo médico ou sem vaga ficam de fora. Para agendar, envie o \`startsAt\` recebido, sem montar o horário no cliente. Na tela de reagendar, envie \`rescheduling\` com o id da consulta: ela deixa de ocupar a agenda na lista, e o horário atual dela aparece como vaga. Limite: 120 requisições por minuto por IP.`,
+  summary: 'View the free slots of a doctor',
+  description: `Free slots of the doctor between \`from\` and \`to\` (São Paulo dates, up to ${MAX_AVAILABILITY_DAYS} days at a time), grouped by day. Each slot lasts the appointment time chosen by the doctor or, with no choice, the one from the specialty, starts at the beginning of one of the doctor's ranges in steps of that duration and fits entirely within the range and the unit hours. Slots before the minimum notice, after the booking policy horizon or already taken do not appear, and days blocked by the doctor or with no slot are left out. To book, send the \`startsAt\` received, without building the time on the client. On the reschedule screen, send \`rescheduling\` with the appointment id: it stops occupying the schedule in the list, and its current time appears as a slot. Limit: 120 requests per minute per IP.`,
   params: idParams,
   query: availabilityQuery,
-  success: { status: 200, description: 'Dias com vagas livres.', schema: availabilitySchema },
+  success: { status: 200, description: 'Days with free slots.', schema: availabilitySchema },
   errors: { 403: forbiddenResponse, 404: notFoundResponse(doctorNotFound) },
 });
 

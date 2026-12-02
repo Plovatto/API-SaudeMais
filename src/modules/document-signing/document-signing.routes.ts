@@ -19,7 +19,7 @@ import {
 } from './document-signing.model.js';
 
 const signaturePath = '/api/integrations/signature';
-const limitNote = `Limite: ${INTEGRATION_LIMIT} requisições por minuto por chave.`;
+const limitNote = `Limit: ${INTEGRATION_LIMIT} requests per minute per key.`;
 
 documentOperation({
   method: 'get',
@@ -27,10 +27,10 @@ documentOperation({
   operationId: 'getSignatureRequests',
   tag: tags.integrations.name,
   auth: signatureKeySecurity,
-  summary: 'Ver os documentos que aguardam assinatura',
-  description: `Até ${MAX_SIGNATURE_REQUESTS} pedidos de assinatura pendentes, do mais antigo para o mais novo: receitas e atestados emitidos que ainda não foram assinados nem revogados. Cada pedido traz o \`documentId\`, o tipo, o resumo SHA-256 do documento e o médico que precisa assinar (nome, conselho, registro e UF), sem dados do paciente nem o conteúdo. ${limitNote}`,
+  summary: 'List the documents awaiting signature',
+  description: `Up to ${MAX_SIGNATURE_REQUESTS} pending signature requests, from oldest to newest: issued prescriptions and certificates that have not been signed or revoked yet. Each request carries the \`documentId\`, the kind, the SHA-256 digest of the document and the doctor who must sign (name, council, registry number and state), with no patient data or content. ${limitNote}`,
   query: signatureRequestsQuery,
-  success: { status: 200, description: 'Pedidos pendentes.', schema: signatureRequestsSchema },
+  success: { status: 200, description: 'Pending requests.', schema: signatureRequestsSchema },
   errors: { 401: invalidKeyResponse },
 });
 
@@ -40,12 +40,12 @@ documentOperation({
   operationId: 'submitDocumentSignature',
   tag: tags.integrations.name,
   auth: signatureKeySecurity,
-  summary: 'Enviar a assinatura de um documento',
-  description: `Grava a assinatura Ed25519 do resumo do documento \`documentId\` com o certificado emitido pela ${DEMO_CA_NAME}. Antes de aceitar, a API confere que o certificado foi assinado pela AC fixada na configuração e vale por no máximo 1 dia (\`INVALID_CERTIFICATE\`), que o titular é o médico que emitiu o documento (\`SIGNER_MISMATCH\`), que \`signedAt\` cai na validade do certificado, não antes de 5 minutos do pedido e no máximo 5 minutos à frente do relógio da API (\`SIGNED_AT_OUT_OF_RANGE\`), que o documento não mudou desde a emissão (\`DOCUMENT_ALTERED\`) e que a assinatura confere (\`INVALID_SIGNATURE\`). A primeira assinatura válida responde 201 e fica na auditoria como \`clinical_document.signed\`; receita de controle especial só é liberada ao paciente, com a notificação \`document_issued\`, depois dela. Reenviar a mesma assinatura e o mesmo certificado não muda nada (200, \`unchanged\`); outra assinatura para um documento já assinado é recusada (\`ALREADY_SIGNED\`), assim como reaproveitar um certificado (\`CERTIFICATE_REUSED\`) ou assinar um documento revogado (\`DOCUMENT_REVOKED\`). Sem a chave da AC configurada, responde 503 (\`SIGNING_NOT_CONFIGURED\`). Envios simultâneos do mesmo documento são feitos um de cada vez. ${limitNote}`,
+  summary: 'Submit the signature of a document',
+  description: `Stores the Ed25519 signature of the digest of document \`documentId\` with the certificate issued by ${DEMO_CA_NAME}. Before accepting it, the API checks that the certificate was signed by the CA pinned in the configuration and is valid for at most 1 day (\`INVALID_CERTIFICATE\`), that the holder is the doctor who issued the document (\`SIGNER_MISMATCH\`), that \`signedAt\` falls within the certificate validity, no earlier than 5 minutes before the request and at most 5 minutes ahead of the API clock (\`SIGNED_AT_OUT_OF_RANGE\`), that the document has not changed since it was issued (\`DOCUMENT_ALTERED\`) and that the signature matches (\`INVALID_SIGNATURE\`). The first valid signature responds 201 and is recorded in the audit log as \`clinical_document.signed\`; a controlled-substance prescription is only released to the patient, with the \`document_issued\` notification, after it. Resubmitting the same signature and certificate changes nothing (200, \`unchanged\`); a different signature for an already signed document is refused (\`ALREADY_SIGNED\`), as is reusing a certificate (\`CERTIFICATE_REUSED\`) or signing a revoked document (\`DOCUMENT_REVOKED\`). Without the CA key configured, it responds 503 (\`SIGNING_NOT_CONFIGURED\`). Simultaneous submissions for the same document are processed one at a time. ${limitNote}`,
   body: signatureInputSchema,
   success: [
-    { status: 201, description: 'Assinatura aceita.', schema: signatureReceiptSchema },
-    { status: 200, description: 'Reenvio sem efeito.', schema: signatureReceiptSchema },
+    { status: 201, description: 'Signature accepted.', schema: signatureReceiptSchema },
+    { status: 200, description: 'Resubmission with no effect.', schema: signatureReceiptSchema },
   ],
   errors: {
     401: invalidKeyResponse,
@@ -57,14 +57,14 @@ documentOperation({
       signatureConflicts.document_signatures_certificate_serial_key,
     ),
     422: errorResponse(
-      'Certificado fora da AC fixada (`INVALID_CERTIFICATE`), de outro titular (`SIGNER_MISMATCH`), horário fora do intervalo (`SIGNED_AT_OUT_OF_RANGE`) ou assinatura que não confere (`INVALID_SIGNATURE`).',
+      'Certificate not from the pinned CA (`INVALID_CERTIFICATE`), from another holder (`SIGNER_MISMATCH`), time outside the allowed range (`SIGNED_AT_OUT_OF_RANGE`) or signature that does not match (`INVALID_SIGNATURE`).',
       {
         message: signatureRules.signature.message,
         code: signatureRules.signature.code,
         fields: { [signatureRules.signature.field]: signatureRules.signature.message },
       },
     ),
-    503: errorResponse('A chave pública da AC não está configurada (`SIGNING_NOT_CONFIGURED`).', {
+    503: errorResponse('The CA public key is not configured (`SIGNING_NOT_CONFIGURED`).', {
       message: signingNotConfigured,
       code: 'SIGNING_NOT_CONFIGURED',
     }),

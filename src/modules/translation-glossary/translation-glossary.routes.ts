@@ -27,18 +27,18 @@ const adminPath = '/api/admin/translation-glossary';
 const missing = { 404: notFoundResponse(entryNotFound), 403: forbiddenResponse };
 const termConflict = conflictResponse(uniqueConflicts.translation_glossary_terms_language_folded_key);
 const effectNote =
-  ' A tradução automática passa a usar o glossário novo na hora neste servidor e em até 10 segundos nos demais; as traduções automáticas guardadas que usam os termos afetados são refeitas na próxima leitura. As traduções revisadas não mudam.';
+  ' Machine translation starts using the new glossary immediately on this server and within 10 seconds on the others; stored machine translations that use the affected terms are redone on the next read. Reviewed translations do not change.';
 
 documentOperation({
   method: 'get',
   path: adminPath,
   operationId: 'adminListGlossary',
   tag: tags.administration.name,
-  summary: 'Listar o glossário de tradução',
+  summary: 'List the translation glossary',
   description:
-    'Lista paginada do glossário médico usado pela tradução automática, em ordem alfabética do termo em português: os termos padrão do código (`built_in`), os padrão alterados ou desativados (`override`), os criados pelo administrador (`custom`) e alterações de termos padrão que não existem mais (`orphaned`, ignoradas). `search` procura em todos os termos, sem distinguir acentos nem maiúsculas. Limite: 120 requisições por minuto por IP.',
+    'Paginated list of the medical glossary used by machine translation, in alphabetical order of the Portuguese term: the built-in terms from the code (`built_in`), built-in terms that were changed or disabled (`override`), those created by the administrator (`custom`) and changes to built-in terms that no longer exist (`orphaned`, ignored). `search` looks in all terms, ignoring accents and case. Limit: 120 requests per minute per IP.',
   query: glossaryPageQuery,
-  success: { status: 200, description: 'Página do glossário.', schema: glossaryPageSchema },
+  success: { status: 200, description: 'Glossary page.', schema: glossaryPageSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -47,17 +47,17 @@ documentOperation({
   path: adminPath,
   operationId: 'adminCreateGlossaryEntry',
   tag: tags.administration.name,
-  summary: 'Criar, alterar ou desativar termo do glossário',
-  description: `Sem \`builtInKey\`, cria um termo novo. Com \`builtInKey\`, substitui o termo padrão pelos termos enviados ou, com \`active: false\` e sem \`terms\`, desativa o termo padrão. Um termo do administrador igual a um termo padrão no mesmo idioma tem prioridade. Cada termo só pode aparecer em um item do administrador por idioma (\`TERM_TAKEN\`). O glossário aceita até ${MAX_GLOSSARY_ENTRIES} itens do administrador (\`${GLOSSARY_LIMIT_CODE}\`). Registra \`translation_glossary.created\` na auditoria.${effectNote} Limite: 60 requisições por minuto por IP.`,
+  summary: 'Create, change or disable a glossary term',
+  description: `Without \`builtInKey\`, creates a new term. With \`builtInKey\`, replaces the built-in term with the terms sent or, with \`active: false\` and no \`terms\`, disables the built-in term. An administrator term equal to a built-in term in the same language takes priority. Each term can appear in only one administrator entry per language (\`TERM_TAKEN\`). The glossary accepts up to ${MAX_GLOSSARY_ENTRIES} administrator entries (\`${GLOSSARY_LIMIT_CODE}\`). Records \`translation_glossary.created\` in the audit log.${effectNote} Limit: 60 requests per minute per IP.`,
   body: createGlossaryEntrySchema,
-  success: { status: 201, description: 'Item criado.', schema: glossaryItemSchema },
+  success: { status: 201, description: 'Entry created.', schema: glossaryItemSchema },
   errors: {
     403: forbiddenResponse,
     409: conflictResponse(
       uniqueConflicts.translation_glossary_terms_language_folded_key,
       uniqueConflicts.translation_glossary_entries_built_in_key_key,
     ),
-    422: errorResponse(`Limite de itens atingido (\`${GLOSSARY_LIMIT_CODE}\`) ou termo padrão inexistente (\`UNKNOWN_BUILT_IN\`, com \`fields.builtInKey\`).`, {
+    422: errorResponse(`Entry limit reached (\`${GLOSSARY_LIMIT_CODE}\`) or nonexistent built-in term (\`UNKNOWN_BUILT_IN\`, with \`fields.builtInKey\`).`, {
       message: glossaryLimit,
       code: GLOSSARY_LIMIT_CODE,
     }),
@@ -69,15 +69,15 @@ documentOperation({
   path: `${adminPath}/{id}`,
   operationId: 'adminUpdateGlossaryEntry',
   tag: tags.administration.name,
-  summary: 'Alterar item do glossário',
-  description: `Altera só os campos enviados; \`terms\` substitui todos os termos. Desativar a alteração de um termo padrão desativa o termo padrão e apaga os termos dela; reativá-la exige \`terms\`. Registra \`translation_glossary.updated\` na auditoria.${effectNote} Limite: 60 requisições por minuto por IP.`,
+  summary: 'Update a glossary entry',
+  description: `Changes only the fields sent; \`terms\` replaces all terms. Disabling the change to a built-in term disables the built-in term and erases its terms; re-enabling it requires \`terms\`. Records \`translation_glossary.updated\` in the audit log.${effectNote} Limit: 60 requests per minute per IP.`,
   params: idParams,
   body: updateGlossaryEntrySchema,
-  success: { status: 200, description: 'Item atualizado.', schema: glossaryItemSchema },
+  success: { status: 200, description: 'Entry updated.', schema: glossaryItemSchema },
   errors: {
     ...missing,
     400: errorResponse(
-      'Dados inválidos (`VALIDATION_ERROR`): sem `active` nem `terms`, termos inválidos, reativação sem `terms` ou termos numa alteração desativada sem `active: true`.',
+      'Invalid data (`VALIDATION_ERROR`): neither `active` nor `terms`, invalid terms, re-enabling without `terms`, or terms on a disabled change without `active: true`.',
       { message: INVALID_DATA_MESSAGE, code: 'VALIDATION_ERROR', fields: { terms: reactivateWithTerms } },
     ),
     409: termConflict,
@@ -89,10 +89,10 @@ documentOperation({
   path: `${adminPath}/{id}`,
   operationId: 'adminDeleteGlossaryEntry',
   tag: tags.administration.name,
-  summary: 'Apagar item do glossário',
-  description: `Apaga o item do administrador; apagar a alteração de um termo padrão volta a usar o termo padrão. Registra \`translation_glossary.deleted\` na auditoria.${effectNote} Limite: 60 requisições por minuto por IP.`,
+  summary: 'Delete a glossary entry',
+  description: `Deletes the administrator entry; deleting the change to a built-in term goes back to using the built-in term. Records \`translation_glossary.deleted\` in the audit log.${effectNote} Limit: 60 requests per minute per IP.`,
   params: idParams,
-  success: { status: 204, description: 'Item apagado.' },
+  success: { status: 204, description: 'Entry deleted.' },
   errors: missing,
 });
 

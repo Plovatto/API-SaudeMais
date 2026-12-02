@@ -14,22 +14,22 @@ const errorResponseSchema = registry.register(
   z
     .object({
       message: z.string().openapi({
-        description: 'Texto no idioma da requisição (`Accept-Language`), pronto para exibir.',
-        example: 'Dados inválidos.',
+        description: 'Text in the request language (`Accept-Language`), ready to display.',
+        example: 'Invalid data.',
       }),
       code: z.string().openapi({
-        description: 'Código estável do erro.',
+        description: 'Stable error code.',
         example: 'VALIDATION_ERROR',
       }),
       fields: z
         .record(z.string(), z.string())
         .optional()
         .openapi({
-          description: 'Uma mensagem por campo inválido, no idioma da requisição.',
-          example: { email: 'E-mail inválido.' },
+          description: 'One message per invalid field, in the request language.',
+          example: { email: 'Invalid e-mail.' },
         }),
     })
-    .openapi({ description: 'Corpo de toda resposta de erro.' }),
+    .openapi({ description: 'Body of every error response.' }),
 );
 
 interface ErrorExample {
@@ -42,55 +42,55 @@ export function fieldErrorExample({ code, field, message }: FieldConflict): Erro
   return { message, code, fields: { [field]: message } };
 }
 
-function portugueseExample({ message, code, fields }: ErrorExample) {
+function englishExample({ message, code, fields }: ErrorExample) {
   return {
-    message: message.pt,
+    message: message.en,
     code,
-    ...(fields && { fields: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.pt])) }),
+    ...(fields && { fields: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.en])) }),
   };
 }
 
 export function errorResponse(description: string, example: ErrorExample) {
   return {
     description,
-    content: { 'application/json': { schema: errorResponseSchema, example: portugueseExample(example) } },
+    content: { 'application/json': { schema: errorResponseSchema, example: englishExample(example) } },
   };
 }
 
-export const internalErrorResponse = errorResponse('Erro inesperado no servidor (`INTERNAL_ERROR`).', {
+export const internalErrorResponse = errorResponse('Unexpected server error (`INTERNAL_ERROR`).', {
   message: INTERNAL_ERROR_MESSAGE,
   code: 'INTERNAL_ERROR',
 });
 
-export const validationErrorResponse = errorResponse('Dados inválidos (`VALIDATION_ERROR` ou `INVALID_JSON`).', {
+export const validationErrorResponse = errorResponse('Invalid data (`VALIDATION_ERROR` or `INVALID_JSON`).', {
   message: INVALID_DATA_MESSAGE,
   code: 'VALIDATION_ERROR',
   fields: { email: { pt: 'Informe um e-mail válido.', en: 'Enter a valid e-mail.' } },
 });
 
-export const unauthenticatedResponse = errorResponse('Sem sessão ou com sessão expirada (`UNAUTHENTICATED`).', {
+export const unauthenticatedResponse = errorResponse('No session or an expired session (`UNAUTHENTICATED`).', {
   message: UNAUTHENTICATED_MESSAGE,
   code: 'UNAUTHENTICATED',
 });
 
-export const forbiddenResponse = errorResponse('A conta não tem o perfil exigido (`FORBIDDEN`).', {
+export const forbiddenResponse = errorResponse('The account does not have the required role (`FORBIDDEN`).', {
   message: FORBIDDEN_MESSAGE,
   code: 'FORBIDDEN',
 });
 
 const exampleRestricted = { message: EXAMPLE_ACCOUNT_RESTRICTED_MESSAGE, code: 'EXAMPLE_ACCOUNT_RESTRICTED' };
 const exampleAccountNote =
-  'a conta de exemplo, que não faz alterações que a restauração diária não desfaz (`EXAMPLE_ACCOUNT_RESTRICTED`)';
+  'the example account, which cannot make changes that the daily restore does not undo (`EXAMPLE_ACCOUNT_RESTRICTED`)';
 
 export const exampleRestrictedResponse = errorResponse(
-  `A conta não tem o perfil exigido (\`FORBIDDEN\`) ou é ${exampleAccountNote}.`,
+  `The account does not have the required role (\`FORBIDDEN\`) or is ${exampleAccountNote}.`,
   exampleRestricted,
 );
 
-export const exampleAccountResponse = errorResponse(`É ${exampleAccountNote}.`, exampleRestricted);
+export const exampleAccountResponse = errorResponse(`The account is ${exampleAccountNote}.`, exampleRestricted);
 
 export const tooManyRequestsResponse = errorResponse(
-  'Limite de tentativas atingido (`TOO_MANY_REQUESTS`). O cabeçalho `RateLimit` diz quando tentar de novo.',
+  'Attempt limit reached (`TOO_MANY_REQUESTS`). The `RateLimit` header says when to try again.',
   {
     message: TOO_MANY_REQUESTS_MESSAGE,
     code: 'TOO_MANY_REQUESTS',
@@ -98,7 +98,7 @@ export const tooManyRequestsResponse = errorResponse(
 );
 
 export const serverBusyResponse = errorResponse(
-  'Servidor ocupado conferindo outras senhas (`SERVER_BUSY`). Tente de novo em instantes.',
+  'Server busy checking other passwords (`SERVER_BUSY`). Try again shortly.',
   { message: SERVER_BUSY_MESSAGE, code: 'SERVER_BUSY' },
 );
 
@@ -112,16 +112,16 @@ export function jsonBody(schema: z.ZodType) {
 
 export function conflictResponse(...conflicts: [FieldConflict, ...FieldConflict[]]) {
   const codes = [...new Set(conflicts.map(({ code }) => `\`${code}\``))].join(', ');
-  return errorResponse(`Conflito com o estado atual (${codes}).`, fieldErrorExample(conflicts[0]));
+  return errorResponse(`Conflict with the current state (${codes}).`, fieldErrorExample(conflicts[0]));
 }
 
-export const invalidKeyResponse = errorResponse('Chave de API ausente, inválida ou revogada (`INVALID_API_KEY`).', {
+export const invalidKeyResponse = errorResponse('API key missing, invalid or revoked (`INVALID_API_KEY`).', {
   message: INVALID_API_KEY_MESSAGE,
   code: 'INVALID_API_KEY',
 });
 
 export function notFoundResponse(message: Message) {
-  return errorResponse('Registro inexistente (`NOT_FOUND`).', { message, code: 'NOT_FOUND' });
+  return errorResponse('Record does not exist (`NOT_FOUND`).', { message, code: 'NOT_FOUND' });
 }
 
 export function nullableRef<T extends z.ZodType>(schema: T) {

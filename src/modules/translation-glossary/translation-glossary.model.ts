@@ -60,7 +60,7 @@ const termsInput = z
   })
   .openapi({
     description:
-      'Termos de cada idioma. O primeiro é a tradução usada; os demais são variantes aceitas e também reconhecidas no texto original. Espaços repetidos viram um só.',
+      'Terms for each language. The first is the translation used; the others are accepted variants and are also recognized in the source text. Repeated spaces collapse into one.',
   });
 
 const builtInKey = z
@@ -70,14 +70,14 @@ const builtInKey = z
     localized({ pt: 'Informe a chave de um termo padrão.', en: 'Enter the key of a built-in entry.' }),
   )
   .max(MAX_BUILT_IN_KEY)
-  .openapi({ description: 'Chave do termo padrão alterado ou desativado.', example: 'dor-de-cabeca' });
+  .openapi({ description: 'Key of the built-in entry that was changed or disabled.', example: 'dor-de-cabeca' });
 
 export const createGlossaryEntrySchema = registry.register(
   'CreateGlossaryEntryRequest',
   z
     .strictObject({
       builtInKey: builtInKey.optional(),
-      active: z.boolean().default(true).openapi({ description: 'Com `builtInKey`, `false` desativa o termo padrão.' }),
+      active: z.boolean().default(true).openapi({ description: 'With `builtInKey`, `false` disables the built-in entry.' }),
       terms: termsInput.optional(),
     })
     .superRefine(({ builtInKey: key, active, terms }, context) => {
@@ -99,7 +99,7 @@ export const updateGlossaryEntrySchema = registry.register(
 
 export const glossaryPageQuery = paginationQuery.extend({
   search: searchText.openapi({
-    description: 'Parte de um termo em qualquer idioma, sem distinguir acentos nem maiúsculas.',
+    description: 'Part of a term in any language, ignoring accents and case.',
     example: 'cabeca',
   }),
   origin: z
@@ -115,15 +115,15 @@ const termsOutput = z.object({ pt: z.array(z.string()), en: z.array(z.string()),
 export const glossaryItemSchema = registry.register(
   'GlossaryEntry',
   z.object({
-    id: z.uuid().nullable().openapi({ description: 'Identificador do item do administrador; `null` num termo padrão sem alteração.' }),
+    id: z.uuid().nullable().openapi({ description: 'Identifier of the administrator entry; `null` for a built-in entry with no changes.' }),
     builtInKey: z.string().nullable(),
     origin: z.enum(glossaryOrigins).openapi({
       description:
-        '`built_in`: padrão do código; `override`: padrão alterado ou desativado; `custom`: criado pelo administrador; `orphaned`: alteração de um termo padrão que não existe mais (ignorada).',
+        '`built_in`: built into the code; `override`: built-in entry changed or disabled; `custom`: created by the administrator; `orphaned`: change to a built-in entry that no longer exists (ignored).',
     }),
     active: z.boolean(),
-    terms: termsOutput.nullable().openapi({ description: 'Termos em uso; `null` num termo padrão desativado.' }),
-    builtIn: termsOutput.nullable().openapi({ description: 'Termos padrão do código, quando houver.' }),
+    terms: termsOutput.nullable().openapi({ description: 'Terms in use; `null` for a disabled built-in entry.' }),
+    builtIn: termsOutput.nullable().openapi({ description: 'Built-in terms from the code, when there are any.' }),
     updatedAt: z.iso.datetime().nullable(),
   }),
 );

@@ -42,7 +42,7 @@ export const topicsFor = (owned: readonly Role[]) => emailTopics.filter((topic) 
 
 const topic = z.enum(emailTopics).openapi({
   description:
-    'Assunto do aviso: `booking_reminder` (lembrete com a antecedência definida na política em `reminderLeadHours`), `booking_decision` (confirmação, cancelamento ou pedido não confirmado), `exam_result` (resultado disponível), `appointment_request` (pedido novo ou reagendado), `appointment_cancellation` (consulta cancelada pelo paciente ou pela administração), `user_registration` (conta nova), `clinical_document` (receita, atestado ou declaração emitidos pelo médico) e `care_plan` (exames pedidos e retorno sugerido pelo médico).',
+    'Notification topic: `booking_reminder` (reminder sent with the lead time defined in the policy at `reminderLeadHours`), `booking_decision` (confirmation, cancellation or unconfirmed request), `exam_result` (result available), `appointment_request` (new or rescheduled request), `appointment_cancellation` (appointment cancelled by the patient or by the administration), `user_registration` (new account), `clinical_document` (prescription, certificate or declaration issued by the doctor) and `care_plan` (exams requested and follow-up suggested by the doctor).',
   example: 'booking_reminder',
 });
 
@@ -50,8 +50,8 @@ export const emailPreferenceSchema = registry.register(
   'EmailPreference',
   z.object({
     topic,
-    role: z.enum(roles).openapi({ description: 'Perfil a que o aviso pertence.', example: 'patient' }),
-    enabled: z.boolean().openapi({ description: 'Se o e-mail é enviado. Sem escolha gravada, vale `true`.' }),
+    role: z.enum(roles).openapi({ description: 'Role the notification belongs to.', example: 'patient' }),
+    enabled: z.boolean().openapi({ description: 'Whether the e-mail is sent. Without a stored choice, it is `true`.' }),
   }),
 );
 

@@ -8,7 +8,7 @@ import { TOKEN_PATTERN } from '../users/user.token.js';
 export const linkToken = z
   .string()
   .regex(TOKEN_PATTERN, localized({ pt: 'Link inválido ou vencido.', en: 'Invalid or expired link.' })).openapi({
-  description: 'Token recebido no link do e-mail, depois de `#token=`.',
+  description: 'Token received in the e-mail link, after `#token=`.',
   example: 'q8Zr3VtYw1mN0pLk7sXc2bHf9dGj4uEa6oIi5nRy_-T',
 });
 

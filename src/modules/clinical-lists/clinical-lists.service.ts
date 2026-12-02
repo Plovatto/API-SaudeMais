@@ -12,6 +12,7 @@ import { DEFAULT_LOCALE } from '../../lib/locale.js';
 import type { Page } from '../../lib/pagination.js';
 import { civilDateIn, CLINIC_TIME_ZONE } from '../../lib/time.js';
 import { detectSourceLocale, type FreeText, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
+import { translateIcdsOf } from '../icd-codes/icd-codes.names.js';
 import { hasCareLink, openChart, type ChartSection } from '../patient-chart/patient-chart.repository.js';
 import { forbidden } from '../patient-chart/patient-chart.service.js';
 import { doctorMayRead, noteFreeTexts, notesFrom, requestNoteText } from '../visit-records/visit-records.repository.js';
@@ -225,10 +226,16 @@ export class ClinicalListsService {
     return medication;
   }
 
+  private async translateProblems(rows: readonly ProblemRow[]): Promise<Problem[]> {
+    return (await translateIcdsOf(this.freeText, rows)).map(problemOf);
+  }
+
   private async problem(id: string): Promise<Problem> {
     const [row] = await selectProblems(this.db, eq(problems.id, id), { limit: 1 });
     if (!row) throw notFound(entryNotFound);
-    return problemOf(row);
+    const [problem] = await this.translateProblems([row]);
+    if (!problem) throw notFound(entryNotFound);
+    return problem;
   }
 
   async summary(patientId: string, actor: Actor): Promise<ClinicalSummary> {
@@ -266,13 +273,13 @@ export class ClinicalListsService {
       ...read.followUps.map((item) => requestNoteText('follow_up', item.id, item.note, item.noteLocale)),
       ...(visit?.versionId && read.showNote ? noteFreeTexts(visit.versionId, visit, visit.sourceLocale ?? DEFAULT_LOCALE) : []),
     ];
-    const [allergyItems, medicationItems, texts] = await Promise.all([
+    const [allergyItems, medicationItems, problemItems, texts] = await Promise.all([
       this.translateAllergies(read.allergies),
       this.translateMedications(read.medications),
+      this.translateProblems(read.problems),
       this.freeText.translate(pendingTexts),
     ]);
     const today = civilDateIn(CLINIC_TIME_ZONE, now);
-    const problemItems = read.problems.map(problemOf);
     const followUpOffset = read.exams.length;
     const noteOffset = followUpOffset + read.followUps.length;
     return {
@@ -320,7 +327,7 @@ export class ClinicalListsService {
     const page = await this.readChart(patientId, actor, 'problems', (tx) =>
       pageFrom(tx, problems, problemStatusWhere(patientId, status), query, selectProblems),
     );
-    return { ...page, items: page.items.map(problemOf) };
+    return { ...page, items: await this.translateProblems(page.items) };
   }
 
   async medications(patientId: string, { status, ...query }: MedicationListQuery, actor: Actor): Promise<Page<Medication>> {
@@ -346,7 +353,7 @@ export class ClinicalListsService {
     );
     return {
       allergies: { state: read.state, items: await this.translateAllergies(read.allergies) },
-      problems: read.problems.map(problemOf),
+      problems: await this.translateProblems(read.problems),
       medications: await this.translateMedications(read.medications),
     };
   }

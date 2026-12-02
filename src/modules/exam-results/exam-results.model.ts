@@ -15,35 +15,35 @@ export const patientParams = z.strictObject({ patientId: uuidParam });
 
 const itemViewSchema = resultItemSchema.extend({
   name: z.string().openapi({
-    description: `Nome do item. Itens do dicionário de analitos vêm com o nome no idioma da requisição; os demais seguem a regra de texto livre.${translatedOnRead}`,
-    example: 'Hemoglobina',
+    description: `Item name. Items from the analyte dictionary come with the name in the request language; the others follow the free-text rule.${translatedOnRead}`,
+    example: 'Hemoglobin',
   }),
   referenceRange: z.string().nullable().openapi({
     description:
-      'Faixa de referência com os números escritos no formato do idioma da requisição (`12,0 a 16,0` em pt, `12.0 to 16.0` em en); textos que não são faixa numérica vêm como o laboratório enviou.',
-    example: '12,0 a 16,0',
+      'Reference range with the numbers written in the format of the request language (`12,0 a 16,0` in pt, `12.0 to 16.0` in en); texts that are not a numeric range come as the lab sent them.',
+    example: '12.0 to 16.0',
   }),
   range: z
     .object({ low: z.number(), high: z.number() })
     .nullable()
     .openapi({
-      description: 'Faixa numérica lida de `referenceRange`; nula quando a referência não é um intervalo "mínimo a máximo".',
+      description: 'Numeric range read from `referenceRange`; null when the reference is not a "minimum to maximum" interval.',
       example: { low: 12, high: 16 },
     }),
   about: z.string().nullable().openapi({
     description:
-      'Explicação em linguagem simples do que o item mede, no idioma da requisição; nula quando o item não está no dicionário de analitos.',
-    example: 'Proteína dentro dos glóbulos vermelhos que carrega o oxigênio. Quando está baixa, pode indicar anemia.',
+      'Plain-language explanation of what the item measures, in the request language; null when the item is not in the analyte dictionary.',
+    example: 'Protein inside red blood cells that carries oxygen. When it is low, it can indicate anemia.',
   }),
 });
 
 const resultImageViewSchema = z.object({
-  url: z.url().openapi({ description: 'URL de leitura da imagem, válida por 5 minutos; peça o resultado de novo para renová-la.' }),
+  url: z.url().openapi({ description: 'Read URL of the image, valid for 5 minutes; request the result again to renew it.' }),
   contentType: z.enum(resultImageTypes).openapi({ example: 'image/png' }),
   sizeBytes: z.int().positive().openapi({ example: 48213 }),
   description: z.string().openapi({
-    description: 'Texto alternativo da imagem.',
-    example: 'Ilustração de demonstração de uma radiografia de tórax.',
+    description: 'Alternative text of the image.',
+    example: 'Demonstration illustration of a chest X-ray.',
   }),
 });
 
@@ -51,19 +51,19 @@ const versionSchema = z.object({
   version: z.int().positive().openapi({ example: 2 }),
   status: z
     .enum(resultStatuses)
-    .openapi({ description: '`final` na primeira publicação; `amended` nas retificações.' }),
-  issuedAt: z.iso.datetime().openapi({ description: 'Emissão no laboratório.' }),
-  receivedAt: z.iso.datetime().openapi({ description: 'Recebimento pela API.' }),
+    .openapi({ description: '`final` on the first publication; `amended` on amendments.' }),
+  issuedAt: z.iso.datetime().openapi({ description: 'Issued at the lab.' }),
+  receivedAt: z.iso.datetime().openapi({ description: 'Received by the API.' }),
   items: z
     .array(itemViewSchema)
     .nullable()
-    .openapi({ description: 'Itens do exame laboratorial, com o indicador de cada valor; nulo em exame de imagem.' }),
+    .openapi({ description: 'Items of the lab exam, with the flag of each value; null for an imaging exam.' }),
   report: z
     .string()
     .nullable()
-    .openapi({ description: 'Laudo do exame de imagem; nulo em exame laboratorial.', example: null }),
+    .openapi({ description: 'Result report of the imaging exam; null for a lab exam.', example: null }),
   images: z.array(resultImageViewSchema).openapi({
-    description: 'Imagens do exame de imagem; vazia quando não há imagem ou o armazenamento não está configurado.',
+    description: 'Images of the imaging exam; empty when there is no image or storage is not configured.',
   }),
 });
 
@@ -77,9 +77,9 @@ export const examResultSchema = registry.register(
       unit: doctorSchema.shape.unit,
       startsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:00:00.000Z' }),
     }),
-    current: versionSchema.openapi({ description: 'Versão atual: a de maior número.' }),
+    current: versionSchema.openapi({ description: 'Current version: the one with the highest number.' }),
     previous: z.array(versionSchema).openapi({
-      description: 'Versões anteriores, imutáveis, da mais nova para a mais antiga; vazia sem retificação.',
+      description: 'Previous versions, immutable, from newest to oldest; empty without an amendment.',
     }),
   }),
 );
@@ -91,19 +91,19 @@ const examResultSummarySchema = registry.register(
   z.object({
     bookingId: z.uuid(),
     examType: readerExamType,
-    startsAt: z.iso.datetime().openapi({ description: 'Início do exame.', example: '2026-11-04T11:00:00.000Z' }),
-    issuedAt: z.iso.datetime().openapi({ description: 'Emissão da versão atual no laboratório.' }),
-    amended: z.boolean().openapi({ description: 'Se a versão atual é uma retificação.' }),
+    startsAt: z.iso.datetime().openapi({ description: 'Start of the exam.', example: '2026-11-04T11:00:00.000Z' }),
+    issuedAt: z.iso.datetime().openapi({ description: 'Issue time of the current version at the lab.' }),
+    amended: z.boolean().openapi({ description: 'Whether the current version is an amendment.' }),
     summary: z
       .object({
         items: z.int().nonnegative().openapi({ example: 8 }),
-        outOfRange: z.int().nonnegative().openapi({ description: 'Itens com indicador diferente de `normal`.', example: 2 }),
+        outOfRange: z.int().nonnegative().openapi({ description: 'Items with a flag other than `normal`.', example: 2 }),
         flagged: z
           .array(z.string())
-          .openapi({ description: 'Nomes dos itens fora da referência, na ordem do laudo.', example: ['Hematócrito', 'Leucócitos'] }),
+          .openapi({ description: 'Names of the items outside the reference, in result report order.', example: ['Hematocrit', 'Leukocytes'] }),
       })
       .nullable()
-      .openapi({ description: 'Contagem dos itens da versão atual; nula em exame de imagem.' }),
+      .openapi({ description: 'Count of the items of the current version; null for an imaging exam.' }),
   }),
 );
 

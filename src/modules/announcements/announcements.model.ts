@@ -34,7 +34,7 @@ const narrowsPatients = ({ audienceRoles, audienceUnitIds, audienceSpecialtyIds 
 export const reportedCount = (count: number, audience: CountedAudience): number | null =>
   count > 0 && count < MIN_REPORTED_PATIENTS && narrowsPatients(audience) ? null : count;
 
-const smallCountNote = ` Quando o público inclui pacientes e tem unidades ou especialidades, contagens de 1 a ${MIN_REPORTED_PATIENTS - 1} vêm como \`null\` para não expor quem se consultou ali.`;
+const smallCountNote = ` When the audience includes patients and has units or specialties, counts from 1 to ${MIN_REPORTED_PATIENTS - 1} come back as \`null\` so as not to expose who had an appointment there.`;
 
 const reportedCountSchema = (description: string, example: number) =>
   countSchema(`${description}${smallCountNote}`, example).nullable();
@@ -67,16 +67,16 @@ const audienceIds = (noun: Message, description: string, example: string) =>
     .openapi({ description, example: [example] });
 
 const fields = {
-  title: boundedText({ pt: 'O título', en: 'The title' }, 1, MAX_ANNOUNCEMENT_TITLE).openapi({ example: 'Manutenção programada' }),
+  title: boundedText({ pt: 'O título', en: 'The title' }, 1, MAX_ANNOUNCEMENT_TITLE).openapi({ example: 'Scheduled maintenance' }),
   body: boundedText({ pt: 'O texto', en: 'The text' }, 1, MAX_ANNOUNCEMENT_BODY, { multiline: true }).openapi({
-    description: 'Texto simples, exibido como está, sem formatação.',
-    example: 'O sistema ficará fora do ar no sábado, das 2h às 4h.',
+    description: 'Plain text, shown as is, without formatting.',
+    example: 'The system will be down on Saturday from 2 to 4 a.m.',
   }),
   severity: z.enum(announcementSeverities, localized({
       pt: 'Escolha a gravidade: info, warning ou critical.',
       en: 'Choose the severity: info, warning or critical.',
     })).openapi({
-    description: 'Gravidade: `info`, `warning` ou `critical`. Comunicados críticos aparecem primeiro.',
+    description: 'Severity: `info`, `warning` or `critical`. Critical announcements appear first.',
     example: 'info',
   }),
   audienceRoles: z
@@ -86,19 +86,19 @@ const fields = {
         })))
     .min(1, localized({ pt: 'Escolha ao menos um perfil.', en: 'Choose at least one role.' }))
     .refine(distinct, localized({ pt: 'Não repita perfis.', en: 'Do not repeat roles.' }))
-    .openapi({ description: 'Perfis que veem o comunicado, sem repetição.', example: ['patient', 'doctor'] }),
+    .openapi({ description: 'Roles that see the announcement, without repetition.', example: ['patient', 'doctor'] }),
   audienceUnitIds: audienceIds(
     { pt: 'unidades', en: 'units' },
-    `Unidades do público, sem repetição, até ${MAX_ANNOUNCEMENT_TARGETS}. Paciente entra com agendamento ativo futuro ou dos últimos 12 meses na unidade; médico, pela unidade em que atende. Vazio: todas. Não se aplica a administradores.`,
+    `Audience units, without repetition, up to ${MAX_ANNOUNCEMENT_TARGETS}. A patient is included with an active upcoming booking, or one from the last 12 months, at the unit; a doctor, through the unit where they work. Empty: all. Does not apply to administrators.`,
     '0190a5d2-7c1e-7b3a-9f4d-2e8b6c1a5f31',
   ),
   audienceSpecialtyIds: audienceIds(
     { pt: 'especialidades', en: 'specialties' },
-    `Especialidades do público, sem repetição, até ${MAX_ANNOUNCEMENT_TARGETS}. Paciente entra com consulta ativa futura ou dos últimos 12 meses na especialidade (exames não têm especialidade); médico, pela especialidade dele. Com unidades também, o mesmo agendamento ou perfil precisa casar as duas. Vazio: todas.`,
+    `Audience specialties, without repetition, up to ${MAX_ANNOUNCEMENT_TARGETS}. A patient is included with an active upcoming appointment, or one from the last 12 months, in the specialty (exams have no specialty); a doctor, through their own specialty. With units as well, the same booking or profile must match both. Empty: all.`,
     '0190a5d2-7c1e-7b3a-9f4d-2e8b6c1a5f32',
   ),
-  startsAt: instant('Quando o comunicado passa a aparecer. Sem ele, agora.', '2026-11-28T12:00:00.000Z'),
-  endsAt: instant('Quando deixa de aparecer; precisa ser depois do início.', '2026-11-29T12:00:00.000Z'),
+  startsAt: instant('When the announcement starts to appear. Without it, now.', '2026-11-28T12:00:00.000Z'),
+  endsAt: instant('When it stops appearing; must be after the start.', '2026-11-29T12:00:00.000Z'),
 };
 
 const translationExample = { title: 'Scheduled maintenance', body: 'The system will be down on Saturday from 2 to 4 a.m.' };
@@ -124,8 +124,8 @@ export const createAnnouncementSchema = registry.register(
     .refine(closesAfterOpening, endBeforeStart)
     .openapi({
       example: {
-        title: 'Manutenção programada',
-        body: 'O sistema ficará fora do ar no sábado, das 2h às 4h.',
+        title: 'Scheduled maintenance',
+        body: 'The system will be down on Saturday from 2 to 4 a.m.',
         severity: 'warning',
         audienceRoles: ['patient', 'doctor'],
         audienceUnitIds: ['0190a5d2-7c1e-7b3a-9f4d-2e8b6c1a5f31'],
@@ -148,7 +148,7 @@ export const updateAnnouncementSchema = registry.register(
       audienceSpecialtyIds: fields.audienceSpecialtyIds.optional(),
       startsAt: fields.startsAt.optional(),
       endsAt: fields.endsAt.nullable().optional().openapi({
-        description: 'Quando deixa de aparecer; `null` remove o fim. Precisa ser depois do início.',
+        description: 'When it stops appearing; `null` removes the end. Must be after the start.',
       }),
       translations,
     })
@@ -175,13 +175,13 @@ export const announcementReachSchema = registry.register(
 export const announcementReachResultSchema = registry.register(
   'AnnouncementReach',
   z.object({
-    users: reportedCountSchema('Contas ativas que veriam o comunicado agora, sem contar a mesma pessoa duas vezes.', 42),
+    users: reportedCountSchema('Active accounts that would see the announcement now, without counting the same person twice.', 42),
   }),
 );
 
 export const announcementsQuery = paginationQuery.extend({
   status: z.enum(announcementStatuses).optional().openapi({
-    description: 'Só os agendados (`scheduled`), no ar agora (`active`) ou encerrados (`ended`).',
+    description: 'Only scheduled (`scheduled`), live now (`active`) or ended (`ended`).',
   }),
 });
 
@@ -191,18 +191,18 @@ export const announcementSchema = registry.register(
   'Announcement',
   z.object({
     id: z.uuid(),
-    title: z.string().openapi({ example: 'Manutenção programada' }),
-    body: z.string().openapi({ example: 'O sistema ficará fora do ar no sábado, das 2h às 4h.' }),
+    title: z.string().openapi({ example: 'Scheduled maintenance' }),
+    body: z.string().openapi({ example: 'The system will be down on Saturday from 2 to 4 a.m.' }),
     severity: z.enum(announcementSeverities),
     audienceRoles: z.array(z.enum(roles)),
-    audienceUnitIds: z.array(z.uuid()).openapi({ description: 'Unidades do público; vazio é todas.' }),
-    audienceSpecialtyIds: z.array(z.uuid()).openapi({ description: 'Especialidades do público; vazio é todas.' }),
-    seenCount: reportedCountSchema('Pessoas que já receberam o comunicado na tela.', 120),
-    dismissedCount: reportedCountSchema('Pessoas que dispensaram o comunicado.', 35),
+    audienceUnitIds: z.array(z.uuid()).openapi({ description: 'Audience units; empty means all.' }),
+    audienceSpecialtyIds: z.array(z.uuid()).openapi({ description: 'Audience specialties; empty means all.' }),
+    seenCount: reportedCountSchema('People who have already received the announcement on screen.', 120),
+    dismissedCount: reportedCountSchema('People who dismissed the announcement.', 35),
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime().nullable(),
     status: z.enum(announcementStatuses).openapi({
-      description: '`scheduled` antes do início, `active` no ar, `ended` depois do fim. Calculado na hora da consulta.',
+      description: '`scheduled` before the start, `active` while live, `ended` after the end. Calculated at query time.',
     }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
@@ -216,10 +216,10 @@ const visibleAnnouncementSchema = registry.register(
   'VisibleAnnouncement',
   z.object({
     id: z.uuid(),
-    title: z.string().openapi({ description: `Título.${translatedOnRead}`, example: 'Manutenção programada' }),
+    title: z.string().openapi({ description: `Title.${translatedOnRead}`, example: 'Scheduled maintenance' }),
     body: z
       .string()
-      .openapi({ description: `Texto.${translatedOnRead}`, example: 'O sistema ficará fora do ar no sábado, das 2h às 4h.' }),
+      .openapi({ description: `Text.${translatedOnRead}`, example: 'The system will be down on Saturday from 2 to 4 a.m.' }),
     severity: z.enum(announcementSeverities),
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime().nullable(),

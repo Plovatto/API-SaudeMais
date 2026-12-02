@@ -12,9 +12,9 @@ const MAX_RANGES_PER_DAY = 12;
 
 const rangeSchema = endsAfterStart(
   z.strictObject({
-    startMin: startMinute.openapi({ description: 'Início, em minutos desde 00:00.', example: 480 }),
+    startMin: startMinute.openapi({ description: 'Start, in minutes since 00:00.', example: 480 }),
     endMin: endMinute.openapi({
-      description: 'Fim, em minutos desde 00:00; 1440 é meia-noite do fim do dia.',
+      description: 'End, in minutes since 00:00; 1440 is midnight at the end of the day.',
       example: 720,
     }),
   }),
@@ -25,7 +25,7 @@ const rangeSchema = endsAfterStart(
 
 const daySchema = z.strictObject({
   weekday,
-  isActive: z.boolean().openapi({ description: 'Dia inativo guarda as faixas, mas não gera vagas.', example: true }),
+  isActive: z.boolean().openapi({ description: 'An inactive day keeps its ranges but generates no slots.', example: true }),
   ranges: z.array(rangeSchema).max(MAX_RANGES_PER_DAY),
 });
 
@@ -37,12 +37,12 @@ const durationChoice = z.literal(
 export const saveScheduleSchema = registry.register(
   'SaveDoctorScheduleRequest',
   z.strictObject({
-    days: weekList(daySchema).length(7).openapi({ description: 'Os 7 dias da semana, cada um uma vez.' }),
+    days: weekList(daySchema).length(7).openapi({ description: 'The 7 days of the week, each one once.' }),
     appointmentDurationMin: durationChoice.nullable().optional().openapi({
       type: ['integer', 'null'],
       enum: [...APPOINTMENT_DURATIONS, null],
       description:
-        'Duração de cada consulta do médico, em minutos: 15, 20, 30, 45 ou 60. `null` volta para a duração padrão da especialidade; sem o campo, a duração atual fica como está.',
+        'Duration of each of the doctor\'s appointments, in minutes: 15, 20, 30, 45 or 60. `null` goes back to the specialty default duration; without the field, the current duration stays as it is.',
       example: 30,
     }),
   }),
@@ -61,12 +61,12 @@ export type UnitHour = z.infer<typeof unitHourSchema>;
 
 const durationSchema = z.object({
   appointmentDurationMin: z.int().openapi({
-    description: 'Duração de cada consulta, em minutos, usada nas vagas e nos novos agendamentos.',
+    description: 'Duration of each appointment, in minutes, used for slots and new bookings.',
     example: 30,
   }),
-  specialtyDurationMin: z.int().openapi({ description: 'Duração padrão da especialidade do médico.', example: 30 }),
+  specialtyDurationMin: z.int().openapi({ description: 'Default duration of the doctor\'s specialty.', example: 30 }),
   isSpecialtyDefault: z.boolean().openapi({
-    description: 'Verdadeiro quando o médico não escolheu uma duração própria e vale a da especialidade.',
+    description: 'True when the doctor has not chosen their own duration and the specialty duration applies.',
     example: true,
   }),
 });
@@ -76,10 +76,10 @@ export type Duration = z.infer<typeof durationSchema>;
 export const scheduleSchema = registry.register(
   'DoctorSchedule',
   durationSchema.extend({
-    days: z.array(daySchema).openapi({ description: 'Os 7 dias, de domingo a sábado, com as faixas em ordem.' }),
+    days: z.array(daySchema).openapi({ description: 'The 7 days, from Sunday to Saturday, with the ranges in order.' }),
     unitHours: z
       .array(unitHourSchema)
-      .openapi({ description: 'Horário da unidade do médico; as faixas precisam caber nele. Dias ausentes: fechada.' }),
+      .openapi({ description: 'Hours of the doctor\'s unit; the ranges must fit within them. Missing days: closed.' }),
   }),
 );
 
@@ -100,14 +100,14 @@ export const savedScheduleSchema = registry.register(
   scheduleSchema.extend({
     warnings: z.array(warningSchema).openapi({
       description:
-        'Consultas futuras que ficaram fora das novas faixas. Nada é cancelado: o médico decide o que fazer com cada uma.',
+        'Future appointments that ended up outside the new ranges. Nothing is cancelled: the doctor decides what to do with each one.',
     }),
   }),
 );
 
 export type SavedSchedule = z.infer<typeof savedScheduleSchema>;
 
-const timeOffDate = civilDay.openapi({ description: 'Dia bloqueado, no fuso de São Paulo.', example: '2026-12-24' });
+const timeOffDate = civilDay.openapi({ description: 'Blocked day, in the São Paulo time zone.', example: '2026-12-24' });
 
 export const timeOffParams = z.strictObject({ date: timeOffDate });
 
@@ -126,7 +126,7 @@ export const createTimeOffSchema = registry.register(
         }),
       )
       .optional()
-      .openapi({ description: 'Motivo opcional, visível só para o médico.', example: 'Congresso de cardiologia' }),
+      .openapi({ description: 'Optional reason, visible only to the doctor.', example: 'Cardiology congress' }),
   }),
 );
 
@@ -139,7 +139,7 @@ export const timeOffSchema = registry.register(
     reason: z
       .string()
       .nullable()
-      .openapi({ description: `Motivo da folga.${translatedOnRead}`, example: 'Congresso de cardiologia' }),
+      .openapi({ description: `Reason for the day off.${translatedOnRead}`, example: 'Cardiology congress' }),
   }),
 );
 
@@ -150,7 +150,7 @@ export const createdTimeOffSchema = registry.register(
   timeOffSchema.extend({
     warnings: z.array(warningSchema).openapi({
       description:
-        'Consultas pendentes ou confirmadas que já estavam marcadas no dia. Nada é cancelado: o médico decide o que fazer com cada uma.',
+        'Pending or confirmed appointments already booked on that day. Nothing is cancelled: the doctor decides what to do with each one.',
     }),
   }),
 );

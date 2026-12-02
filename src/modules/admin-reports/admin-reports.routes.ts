@@ -24,10 +24,10 @@ documentOperation({
   path: '/api/admin/reports',
   operationId: 'getAdminReports',
   tag: tags.administration.name,
-  summary: 'Ver os relatórios',
-  description: `Totais de consultas e exames que começam no período, pela situação atual, com cancelamentos por autor, taxa de faltas, série para gráfico e especialidades e exames mais procurados. Os dias seguem o fuso de São Paulo; sem datas, vale os últimos ${DEFAULT_REPORT_DAYS} dias até hoje, e o período tem no máximo ${MAX_REPORT_DAYS} dias. Só números: nada de dados pessoais, observações, motivos ou resultados. Limite: 30 requisições por minuto por IP.`,
+  summary: 'View the reports',
+  description: `Totals of appointments and exams that start in the period, by current status, with cancellations by author, no-show rate, chart series and the most requested specialties and exams. Days follow São Paulo time; without dates, the last ${DEFAULT_REPORT_DAYS} days up to today apply, and the period is at most ${MAX_REPORT_DAYS} days. Numbers only: no personal data, notes, reasons or results. Limit: 30 requests per minute per IP.`,
   query: reportsQuery,
-  success: { status: 200, description: 'Relatório do período.', schema: adminReportSchema },
+  success: { status: 200, description: 'Report for the period.', schema: adminReportSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -36,10 +36,10 @@ documentOperation({
   path: '/api/admin/reports/insights',
   operationId: 'getAdminReportInsights',
   tag: tags.administration.name,
-  summary: 'Ver os indicadores de uso',
-  description: `Complementa \`GET /api/admin/reports\` com os mesmos períodos e regras: mapa de calor de horários de maior procura (dia da semana ISO e hora de início no fuso de São Paulo, sem cancelados nem expirados), antecedência dos agendamentos em faixas com a mediana, os ${TOP_DOCTORS} médicos com mais consultas, todas as unidades com agendamentos, todas as especialidades com consultas e seus desfechos, contas novas por intervalo, remarcações, a ocupação geral da grade e a tendência de satisfação por intervalo. Tudo lido no mesmo instante do banco. Só números e nomes de médicos, unidades e especialidades, sem dados de pacientes. Limite: 30 requisições por minuto por IP.`,
+  summary: 'View the usage indicators',
+  description: `Complements \`GET /api/admin/reports\` with the same periods and rules: a heatmap of the busiest times (ISO weekday and start hour in São Paulo time, without cancelled or expired bookings), booking lead time in bands with the median, the ${TOP_DOCTORS} doctors with the most appointments, all units with bookings, all specialties with appointments and their outcomes, new accounts per interval, reschedules, the overall schedule occupancy and the satisfaction trend per interval. Everything is read at the same database instant. Numbers and names of doctors, units and specialties only, without patient data. Limit: 30 requests per minute per IP.`,
   query: reportsQuery,
-  success: { status: 200, description: 'Indicadores do período.', schema: adminInsightsSchema },
+  success: { status: 200, description: 'Indicators for the period.', schema: adminInsightsSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -48,10 +48,10 @@ documentOperation({
   path: '/api/admin/reports/operations',
   operationId: 'getAdminReportOperations',
   tag: tags.administration.name,
-  summary: 'Ver os indicadores operacionais',
-  description: `Complementa \`GET /api/admin/reports\` com os mesmos períodos e regras: por médico e por unidade, a ocupação da grade (consultas marcadas sobre vagas oferecidas pela grade semanal atual, dentro do horário da unidade e sem os dias de folga), faltas e taxa de faltas, cancelamentos tardios e a satisfação das avaliações (média, total, distribuição de 1 a 5 e etiquetas mais marcadas); a antecedência média por tipo; a satisfação geral; e os ${LATEST_COMMENTS} comentários mais recentes com médico, unidade, mês e nota, traduzidos para o idioma da requisição quando preciso. Tudo lido no mesmo instante do banco. Nunca identifica o paciente. Limite: 30 requisições por minuto por IP.`,
+  summary: 'View the operational indicators',
+  description: `Complements \`GET /api/admin/reports\` with the same periods and rules: per doctor and per unit, the schedule occupancy (booked appointments over slots offered by the current weekly schedule, within the unit hours and excluding days off), no-shows and no-show rate, late cancellations and the satisfaction of the ratings (average, total, distribution from 1 to 5 and most selected tags); the average lead time by kind; the overall satisfaction; and the ${LATEST_COMMENTS} most recent comments with doctor, unit, month and score, translated to the request language when needed. Everything is read at the same database instant. Never identifies the patient. Limit: 30 requests per minute per IP.`,
   query: reportsQuery,
-  success: { status: 200, description: 'Indicadores operacionais do período.', schema: adminOperationsSchema },
+  success: { status: 200, description: 'Operational indicators for the period.', schema: adminOperationsSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -60,17 +60,17 @@ documentOperation({
   path: '/api/admin/reports/export',
   operationId: 'exportAdminReport',
   tag: tags.administration.name,
-  summary: 'Exportar os relatórios',
-  description: `Gera o mesmo relatório de \`GET /api/admin/reports\`, com os mesmos períodos e regras, como arquivo para baixar: \`pdf\` para imprimir (resumo de consultas e exames, série por dia ou semana e especialidades e exames mais procurados, médicos e unidades, ocupação e faltas por médico e por unidade, antecedência média por tipo, satisfação por médico e por unidade e comentários mais recentes) ou \`xlsx\` para abrir em planilha (as mesmas seções, com números, datas e percentuais de verdade). Títulos, rótulos, nome do arquivo e formato de datas e números seguem o idioma da requisição (\`Accept-Language\`); nomes de unidades, especialidades e exames vêm na tradução revisada desse idioma quando existe, e os de médicos saem como cadastrados. Responde como anexo (\`Content-Disposition: attachment; filename=relatorio_<início>_a_<fim>.<formato>\`, ou \`report_<início>_to_<fim>.<formato>\` em inglês). Só números, nomes de médicos e unidades e comentários das avaliações, sem identificar pacientes. Limite: 20 arquivos por minuto por IP.`,
+  summary: 'Export the reports',
+  description: `Generates the same report as \`GET /api/admin/reports\`, with the same periods and rules, as a downloadable file: \`pdf\` for printing (summary of appointments and exams, series per day or week and the most requested specialties and exams, doctors and units, occupancy and no-shows per doctor and per unit, average lead time by kind, satisfaction per doctor and per unit and most recent comments) or \`xlsx\` to open in a spreadsheet (the same sections, with real numbers, dates and percentages). Titles, labels, file name and date and number formats follow the request language (\`Accept-Language\`); names of units, specialties and exams come in the reviewed translation of that language when one exists, and doctor names come as registered. Responds as an attachment (\`Content-Disposition: attachment; filename=report_<start>_to_<end>.<format>\`, or \`relatorio_<start>_a_<end>.<format>\` in Portuguese). Numbers, names of doctors and units and rating comments only, without identifying patients. Limit: 20 files per minute per IP.`,
   query: reportExportQuery,
   success: {
     status: 200,
-    description: 'Relatório no formato pedido.',
+    description: 'Report in the requested format.',
     file: {
       mediaTypes: [exportMediaTypes.pdf, exportMediaTypes.xlsx],
       disposition:
-        'Sempre `attachment`, com o nome `relatorio_<primeiro dia>_a_<último dia>.<pdf ou xlsx>` (em inglês, `report_<primeiro dia>_to_<último dia>.<pdf ou xlsx>`).',
-      example: 'attachment; filename=relatorio_2026-10-22_a_2026-11-20.pdf',
+        'Always `attachment`, named `report_<first day>_to_<last day>.<pdf or xlsx>` (in Portuguese, `relatorio_<first day>_a_<last day>.<pdf or xlsx>`).',
+      example: 'attachment; filename=report_2026-10-22_to_2026-11-20.pdf',
     },
   },
   errors: { 403: forbiddenResponse },

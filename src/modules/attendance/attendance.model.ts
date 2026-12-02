@@ -16,8 +16,8 @@ export const attendanceCancelSchema = registry.register(
   z.strictObject({
     token: linkToken,
     reason: cancelAppointmentSchema.shape.reason.openapi({
-      description: 'Motivo do cancelamento, opcional.',
-      example: 'Imprevisto de trabalho.',
+      description: 'Cancellation reason, optional.',
+      example: 'Unexpected work commitment.',
     }),
   }),
 );
@@ -34,21 +34,21 @@ export const attendancePreviewSchema = registry.register(
     startsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:00:00.000Z' }),
     endsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:30:00.000Z' }),
     doctor: z
-      .object({ fullName: z.string().openapi({ example: 'Dr. Carlos Mendes' }), specialty: readerName('Cardiologia') })
+      .object({ fullName: z.string().openapi({ example: 'Dr. Carlos Mendes' }), specialty: readerName('Cardiology') })
       .nullable()
-      .openapi({ description: 'Médico e especialidade da consulta; nulo em exames.' }),
+      .openapi({ description: 'Doctor and specialty of the appointment; null for exams.' }),
     examType: z
-      .object({ name: readerName('Hemograma completo') })
+      .object({ name: readerName('Complete blood count') })
       .nullable()
-      .openapi({ description: 'Tipo de exame; nulo em consultas.' }),
+      .openapi({ description: 'Exam type; null for appointments.' }),
     unit: z.object({
-      name: readerName('Unidade Central'),
+      name: readerName('Central Unit'),
       address: z.string().openapi({ example: 'Rua das Flores, 123 - Centro, São Paulo - SP' }),
     }),
     attendanceConfirmedAt,
     lateCancellation: z.boolean().openapi({
       description:
-        'Se cancelar agora fica marcado como tardio, pela janela da política. O cliente avisa antes de cancelar.',
+        'Whether cancelling now is flagged as late, per the policy window. The client warns before cancelling.',
       example: false,
     }),
   }),
@@ -58,7 +58,7 @@ export const ownAttendanceSchema = registry.register(
   'OwnAttendance',
   z.object({
     attendanceConfirmedAt: z.iso.datetime().openapi({
-      description: 'Quando o paciente confirmou presença; a primeira confirmação vale e repetir não muda.',
+      description: 'When the patient confirmed attendance; the first confirmation counts and repeating it changes nothing.',
       example: '2026-11-22T14:05:00.000Z',
     }),
   }),

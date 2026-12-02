@@ -10,62 +10,62 @@ export const insightsQuery = z.strictObject({
   days: z
     .enum(insightPeriods, localized({ pt: 'Escolha 7, 30 ou 90 dias.', en: 'Choose 7, 30 or 90 days.' }))
     .default('30')
-    .openapi({ description: 'Tamanho do período em dias, terminando ontem no fuso de São Paulo.', example: '30' }),
+    .openapi({ description: 'Length of the period in days, ending yesterday in the São Paulo time zone.', example: '30' }),
 });
 
 const rate = (description: string, example: number | null) =>
-  z.number().min(0).max(1).nullable().openapi({ description: `${description} De 0 a 1; nula sem base.`, example });
+  z.number().min(0).max(1).nullable().openapi({ description: `${description} From 0 to 1; null without a base.`, example });
 
 const countsShape = {
-  total: countSchema('Consultas que começam no período, menos os pedidos não confirmados a tempo.', 40),
-  completed: countSchema('Consultas concluídas.', 31),
-  noShow: countSchema('Faltas registradas.', 3),
+  total: countSchema('Appointments starting in the period, minus requests not confirmed in time.', 40),
+  completed: countSchema('Completed appointments.', 31),
+  noShow: countSchema('Recorded no-shows.', 3),
   awaitingRecord: countSchema(
-    'Consultas confirmadas que já passaram e ainda aguardam o médico concluir ou registrar a falta; não contam como atendidas nem entram nas taxas.',
+    'Confirmed appointments that have already passed and still await the doctor to complete them or record the no-show; they do not count as attended or enter the rates.',
     1,
   ),
-  cancelled: countSchema('Consultas canceladas por qualquer pessoa.', 6),
-  booked: countSchema('Horários ocupados: consultas não canceladas e não expiradas.', 34),
+  cancelled: countSchema('Appointments cancelled by anyone.', 6),
+  booked: countSchema('Occupied slots: appointments that are not cancelled or expired.', 34),
   offered: countSchema(
-    'Horários oferecidos pela agenda semanal atual, sem os dias de folga e respeitando o horário da unidade.',
+    'Slots offered by the current weekly schedule, excluding days off and respecting the unit hours.',
     48,
   ),
   medianConfirmHours: z.number().nonnegative().nullable().openapi({
-    description: 'Mediana, em horas, entre o pedido e a confirmação das consultas; nula sem confirmações.',
+    description: 'Median, in hours, between the request and the confirmation of appointments; null without confirmations.',
     example: 5.5,
   }),
-  newPatients: countSchema('Pacientes cuja primeira consulta concluída com o médico caiu no período.', 9),
-  returningPatients: countSchema('Pacientes com consulta concluída no período que já tinham sido atendidos antes.', 20),
+  newPatients: countSchema('Patients whose first completed appointment with the doctor fell in the period.', 9),
+  returningPatients: countSchema('Patients with a completed appointment in the period who had been seen before.', 20),
 };
 
 const totalsSchema = z
   .object({
     ...countsShape,
-    cancelledByPatient: countSchema('Canceladas pelo paciente.', 4),
-    cancelledByDoctor: countSchema('Canceladas pelo médico.', 2),
-    noShowRate: rate('Faltas sobre concluídas mais faltas.', 0.088),
-    cancellationRate: rate('Canceladas sobre o total.', 0.15),
-    patientCancellationRate: rate('Canceladas pelo paciente sobre o total.', 0.1),
-    doctorCancellationRate: rate('Canceladas pelo médico sobre o total.', 0.05),
-    occupancyRate: rate('Horários ocupados sobre oferecidos, no máximo 1.', 0.708),
+    cancelledByPatient: countSchema('Cancelled by the patient.', 4),
+    cancelledByDoctor: countSchema('Cancelled by the doctor.', 2),
+    noShowRate: rate('No-shows over completed plus no-shows.', 0.088),
+    cancellationRate: rate('Cancelled over the total.', 0.15),
+    patientCancellationRate: rate('Cancelled by the patient over the total.', 0.1),
+    doctorCancellationRate: rate('Cancelled by the doctor over the total.', 0.05),
+    occupancyRate: rate('Occupied slots over offered slots, at most 1.', 0.708),
   })
-  .openapi({ description: 'Totais e taxas de um período.' });
+  .openapi({ description: 'Totals and rates of a period.' });
 
 const periodSchema = z.object({
-  from: z.iso.date().openapi({ description: 'Primeiro dia, no fuso de São Paulo.', example: '2026-10-21' }),
-  to: z.iso.date().openapi({ description: 'Último dia, incluído.', example: '2026-11-19' }),
+  from: z.iso.date().openapi({ description: 'First day, in the São Paulo time zone.', example: '2026-10-21' }),
+  to: z.iso.date().openapi({ description: 'Last day, included.', example: '2026-11-19' }),
 });
 
 export const doctorInsightsSchema = registry.register(
   'DoctorInsights',
   z.object({
     period: periodSchema.extend({ days: z.int().positive().openapi({ example: 30 }) }),
-    previousPeriod: periodSchema.openapi({ description: 'O período de mesmo tamanho logo antes, para as variações.' }),
+    previousPeriod: periodSchema.openapi({ description: 'The period of the same length right before, for the variations.' }),
     current: totalsSchema,
     previous: totalsSchema,
     series: z
       .array(z.object({ date: z.iso.date().openapi({ example: '2026-11-19' }), ...countsShape }))
-      .openapi({ description: 'Um ponto por dia do período, do mais antigo para o mais recente, para os minigráficos.' }),
+      .openapi({ description: 'One point per day of the period, from oldest to newest, for the sparklines.' }),
   }),
 );
 

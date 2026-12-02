@@ -330,6 +330,13 @@
       "when": 1796177427533,
       "tag": "0046_exam_result_images",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796221090154,
+      "tag": "0047_icd_name_translations",
+      "breakpoints": true
     }
   ]
 }

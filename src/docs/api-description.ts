@@ -1,171 +1,171 @@
 export const apiDescription = `
-API do **Saúde+**, sistema de agendamento de consultas e exames com três perfis: paciente, médico e administrador.
+**Saúde+** API, an appointment and exam scheduling system with three roles: patient, doctor and administrator.
 
-As rotas de negócio ficam sob \`/api\`. Nesta versão existem o cadastro, o login, o logout, a redefinição de senha, o perfil da própria conta, o catálogo com a administração dele, a administração de usuários, a agenda semanal do médico, a lista de médicos com as vagas livres de cada um, o pedido de consulta com o detalhe, a confirmação, o cancelamento, a conclusão e o registro de falta dela, o início e os agendamentos do paciente, o início e a agenda do médico, as notificações e a integração com o laboratório, além de \`/health\` e desta documentação. Cada rota lista o que realmente pode devolver.
+The business routes live under \`/api\`. This version covers sign-up, login, logout, password reset, the account's own profile, the catalog and its administration, user administration, the doctor's weekly schedule, the list of doctors with each one's free slots, appointment requests with their detail, confirmation, cancellation, completion and no-show registration, the patient home and bookings, the doctor home and agenda, notifications and the laboratory integration, besides \`/health\` and this documentation. Each route lists what it can actually return.
 
-## Idioma
+## Language
 
-A API fala português (\`pt\`) e inglês (\`en\`). O idioma de cada requisição vem do cabeçalho \`Accept-Language\`: vale o primeiro idioma suportado pela ordem de preferência e, sem nenhum, o português. Mensagens de sucesso e de erro, inclusive as de validação, saem nesse idioma, e toda resposta traz \`Content-Language\` com o idioma usado e \`Vary: Accept-Language\`. O cadastro guarda o idioma da requisição para a conta criada, e cada pessoa pode escolher o seu em \`PATCH /api/me\` (campo \`locale\`); esse é o idioma dos e-mails e das tarefas feitas fora de uma requisição. Sem escolha gravada, o e-mail que a própria pessoa pediu (confirmação de cadastro, redefinição de senha) sai no idioma da requisição, e os enviados a outras pessoas (avisos, lembretes, conta criada pela administração) saem em português.
+The API speaks Portuguese (\`pt\`) and English (\`en\`). The language of each request comes from the \`Accept-Language\` header: the first supported language in order of preference wins and, with none, Portuguese is used. Success and error messages, including validation ones, come out in that language, and every response carries \`Content-Language\` with the language used and \`Vary: Accept-Language\`. Sign-up stores the request language for the account it creates, and each person can choose theirs in \`PATCH /api/me\` (\`locale\` field); that is the language of e-mails and of tasks done outside a request. With no stored choice, an e-mail the person asked for themselves (sign-up confirmation, password reset) comes out in the request language, and the ones sent to other people (notices, reminders, an account created by the administration) come out in Portuguese.
 
-Arquivos gerados (PDF e planilha) seguem o idioma da requisição, com datas e números no formato desse idioma.
+Generated files (PDF and spreadsheet) follow the request language, with dates and numbers in that language's format.
 
-## Erros
+## Errors
 
-Toda resposta de erro tem o mesmo formato:
+Every error response has the same shape:
 
 \`\`\`json
 {
-  "message": "Dados inválidos.",
+  "message": "Invalid data.",
   "code": "VALIDATION_ERROR",
-  "fields": { "email": "E-mail inválido." }
+  "fields": { "email": "Invalid e-mail." }
 }
 \`\`\`
 
-- \`message\` é um texto no idioma da requisição (\`Accept-Language\`), pronto para exibir.
-- \`code\` é estável e serve para o cliente decidir o que fazer ou escolher o próprio texto.
-- \`fields\` aparece em erros de validação e nos de regra ligados a um campo, com uma mensagem por campo, também no idioma da requisição.
+- \`message\` is text in the request language (\`Accept-Language\`), ready to display.
+- \`code\` is stable and lets the client decide what to do or choose its own text.
+- \`fields\` appears on validation errors and on rule errors tied to a field, with one message per field, also in the request language.
 
-| Status | Quando acontece |
+| Status | When it happens |
 |---|---|
-| \`400\` | Corpo, parâmetros ou JSON inválidos |
-| \`401\` | Sem sessão, sessão expirada, credenciais incorretas ou chave de API inválida |
-| \`403\` | Conta desativada ou sem o perfil exigido |
-| \`404\` | Rota, método ou registro inexistente |
-| \`409\` | Conflito com o estado atual, como e-mail já cadastrado |
-| \`422\` | Regra de negócio não atendida, como senha atual incorreta |
-| \`413\` | Corpo maior que 100 KB |
-| \`415\` | Charset ou codificação do corpo não suportados |
-| \`429\` | Limite de tentativas atingido; o cabeçalho \`RateLimit\` diz quando tentar de novo |
-| \`500\` | Erro interno; os detalhes ficam só nos logs |
-| \`503\` | Servidor ocupado conferindo senhas; tente de novo em instantes |
+| \`400\` | Invalid body, parameters or JSON |
+| \`401\` | No session, expired session, wrong credentials or invalid API key |
+| \`403\` | Deactivated account or missing the required role |
+| \`404\` | Route, method or record does not exist |
+| \`409\` | Conflict with the current state, such as an e-mail already registered |
+| \`422\` | Business rule not met, such as a wrong current password |
+| \`413\` | Body larger than 100 KB |
+| \`415\` | Unsupported body charset or encoding |
+| \`429\` | Attempt limit reached; the \`RateLimit\` header says when to try again |
+| \`500\` | Internal error; the details stay in the logs only |
+| \`503\` | Server busy checking passwords; try again shortly |
 
-Um agendamento de outra pessoa responde \`404\`, como se não existisse, e um horário já ocupado responde \`409\`.
+Someone else's booking answers \`404\`, as if it did not exist, and a time that is already taken answers \`409\`.
 
-## Códigos de erro
+## Error codes
 
-Códigos comuns a todas as rotas. Cada rota lista também os códigos específicos dela.
+Codes shared by every route. Each route also lists its own specific codes.
 
-| Código | Status | Significado |
+| Code | Status | Meaning |
 |---|---|---|
-| \`VALIDATION_ERROR\` | 400 | Algum campo não passou na validação; veja \`fields\` |
-| \`INVALID_JSON\` | 400 | O corpo não é um JSON válido ou não é um objeto ou array |
-| \`BAD_REQUEST\` | 400 ou 415 | Requisição malformada, como parâmetro de URL inválido, charset ou codificação não suportados |
-| \`UNAUTHENTICATED\` | 401 | Rota exige login e o token falta, é inválido ou expirou |
-| \`FORBIDDEN\` | 403 | A conta não tem o perfil exigido pela rota |
-| \`EXAMPLE_ACCOUNT_RESTRICTED\` | 403 | A conta de exemplo tentou uma alteração que a restauração diária não desfaz; veja Contas de exemplo |
-| \`INVALID_API_KEY\` | 401 | Rota do laboratório sem a chave \`X-Api-Key\` ou com chave inválida ou revogada |
-| \`INVALID_RESET_TOKEN\` | 400 | Link de redefinição de senha inválido, usado ou vencido |
-| \`INVALID_VERIFICATION_TOKEN\` | 400 | Link de confirmação de e-mail inválido, usado ou vencido |
-| \`INVALID_CURRENT_PASSWORD\` | 422 | A senha atual informada na troca de senha está errada |
-| \`NOT_FOUND\` | 404 | O registro pedido não existe |
-| \`EMAIL_TAKEN\` | 409 | O e-mail já pertence a outra conta, sem distinguir maiúsculas |
-| \`NAME_TAKEN\` | 409 | Já existe um cadastro com esse nome, sem distinguir maiúsculas |
-| \`CODE_TAKEN\` | 409 | Já existe um tipo de exame com esse código |
-| \`EXAM_TYPE_INACTIVE\` | 409 | O tipo de exame está inativo e não pode ter oferta ativa |
-| \`IN_USE\` | 409 | Há agendamento futuro ativo ligado ao cadastro; ele não pode ser desativado, nem a oferta pode ter a capacidade reduzida abaixo de um lugar ocupado |
-| \`COUNCIL_IN_USE\` | 409 | A especialidade tem médicos; o conselho não pode mudar |
-| \`SELF_OR_LAST_ADMIN\` | 409 | O administrador não pode desativar nem rebaixar a si mesmo nem deixar o sistema sem administradores |
-| \`USER_INACTIVE\` | 403 ou 409 | Conta desativada: login recusado (403) ou ação que exige conta ativa (409) |
-| \`REGISTRY_TAKEN\` | 409 | O registro profissional já pertence a outro médico |
-| \`DOCTOR_PROFILE_EXISTS\` | 409 | A conta já tem perfil médico |
-| \`HAS_FUTURE_APPOINTMENTS\` | 409 | O médico tem consultas futuras que impedem a mudança |
-| \`RESET_NOT_SENT\` | 409 | Um link de redefinição foi enviado há pouco ou o limite de links foi atingido |
-| \`TIME_OFF_EXISTS\` | 409 | O médico já bloqueou esse dia |
-| \`SLOT_TAKEN\` | 409 | O horário escolhido acabou de ser ocupado na agenda do médico |
-| \`NO_CAPACITY\` | 409 | Não há mais lugares na vaga de exame escolhida |
-| \`PATIENT_CONFLICT\` | 409 | O paciente já tem um agendamento ativo que coincide com o horário |
-| \`RESCHEDULE_WINDOW_CLOSED\` | 409 | O agendamento confirmado está dentro da janela da política e só pode ser cancelado, não reagendado |
-| \`RESCHEDULE_LIMIT\` | 409 | O agendamento já foi reagendado o máximo de vezes da política |
-| \`INVALID_STATE\` | 409 | O agendamento mudou, já foi confirmado, já começou ou já foi encerrado desde que foi exibido; atualize e tente de novo |
-| \`NOT_STARTED\` | 409 | A consulta confirmada ainda não começou; conclusão e falta só valem a partir do horário de início |
-| \`RESULT_FINAL\` | 409 | O exame já tem resultado com outro conteúdo; a correção precisa vir com \`status\` \`amended\` |
-| \`RESULT_EXISTS\` | 409 | O exame já tem resultado com outro \`externalId\` |
-| \`EXTERNAL_ID_TAKEN\` | 409 | O \`externalId\` já foi usado no resultado de outro exame |
-| \`SPECIALTY_UNAVAILABLE\`, \`UNIT_UNAVAILABLE\` | 422 | A especialidade ou a unidade escolhida está inativa ou não existe |
-| \`OVERLAP\` | 422 | Faixas de horário do mesmo dia se sobrepõem; veja \`fields\` |
-| \`OUTSIDE_UNIT_HOURS\` | 422 | A faixa de horário fica fora do horário da unidade; veja \`fields\` |
-| \`OUTSIDE_AVAILABILITY\` | 422 | O horário não é uma vaga gerada pela agenda do médico, cai num dia bloqueado por ele ou, no exame, não é uma vaga do horário da unidade |
-| \`PAST_DATE\` | 422 | O dia escolhido para bloquear ou desbloquear já passou |
-| \`DATE_TOO_FAR\` | 422 | O dia escolhido para bloquear fica a mais de 365 dias |
-| \`SAME_SLOT\` | 422 | O novo horário pedido no reagendamento é o horário atual |
-| \`ACTIVE_LIMIT\` | 422 | O paciente chegou a um limite de agendamentos ativos futuros da política (\`maxActiveBookings\`, \`maxActiveAppointments\` ou \`maxActiveExams\`) |
-| \`CATALOG_LIMIT_REACHED\` | 422 | Especialidades, unidades e tipos de exame aceitam 200 itens ativos cada; criar ou reativar além disso é recusado |
-| \`SPECIALTY_MISMATCH\` | 422 | O médico escolhido não atende a especialidade escolhida |
-| \`SELF_BOOKING\` | 422 | O médico tentou marcar consulta consigo mesmo |
-| \`REASON_REQUIRED\` | 422 | O médico precisa informar o motivo ao cancelar uma consulta |
-| \`NOT_ELIGIBLE\` | 422 | O exame foi cancelado ou ainda não começou, então não recebe resultado |
-| \`ISSUED_IN_FUTURE\` | 422 | A data de emissão do resultado passa de 5 minutos à frente do relógio da API |
-| \`WRONG_RESULT_FORMAT\` | 422 | Exame laboratorial recebe \`items\`; exame de imagem, \`report\` |
-| \`INVALID_CERTIFICATE\` | 422 | O certificado da assinatura não foi emitido pela AC fixada, está malformado ou vale por mais de 1 dia |
-| \`SIGNER_MISMATCH\` | 422 | O titular do certificado não é o médico que emitiu o documento |
-| \`SIGNED_AT_OUT_OF_RANGE\` | 422 | O horário da assinatura está fora da validade do certificado, antes do pedido ou no futuro |
-| \`INVALID_SIGNATURE\` | 422 | A assinatura não confere com o resumo do documento |
-| \`ALREADY_SIGNED\` | 409 | O documento já foi assinado com outra assinatura |
-| \`CERTIFICATE_REUSED\` | 409 | O certificado já foi usado em outra assinatura |
-| \`DOCUMENT_REVOKED\` | 409 | O documento foi revogado e não pode mais ser assinado |
-| \`DOCUMENT_ALTERED\` | 409 | O conteúdo do documento não confere com o resumo pedido para assinatura |
-| \`SIGNATURE_PENDING\` | 409 | A receita de controle especial só pode ser baixada pelo paciente depois de assinada |
-| \`SIGNING_NOT_CONFIGURED\` | 503 | A API não tem a chave pública da AC de assinatura configurada |
-| \`ROUTE_NOT_FOUND\` | 404 | A rota ou o método não existe |
-| \`PAYLOAD_TOO_LARGE\` | 413 | O corpo passou de 100 KB |
-| \`TOO_MANY_REQUESTS\` | 429 | Muitas requisições do mesmo IP (300 por minuto) ou limite próprio da rota |
-| \`INTERNAL_ERROR\` | 500 | Erro inesperado no servidor |
-| \`SERVER_BUSY\` | 503 | Muitas senhas sendo conferidas ao mesmo tempo |
+| \`VALIDATION_ERROR\` | 400 | A field failed validation; see \`fields\` |
+| \`INVALID_JSON\` | 400 | The body is not valid JSON or is not an object or array |
+| \`BAD_REQUEST\` | 400 or 415 | Malformed request, such as an invalid URL parameter or an unsupported charset or encoding |
+| \`UNAUTHENTICATED\` | 401 | The route requires login and the token is missing, invalid or expired |
+| \`FORBIDDEN\` | 403 | The account does not have the role the route requires |
+| \`EXAMPLE_ACCOUNT_RESTRICTED\` | 403 | The example account attempted a change the daily restore does not undo; see Example accounts |
+| \`INVALID_API_KEY\` | 401 | Laboratory route without the \`X-Api-Key\` key or with an invalid or revoked key |
+| \`INVALID_RESET_TOKEN\` | 400 | Password reset link that is invalid, used or expired |
+| \`INVALID_VERIFICATION_TOKEN\` | 400 | E-mail confirmation link that is invalid, used or expired |
+| \`INVALID_CURRENT_PASSWORD\` | 422 | The current password given when changing the password is wrong |
+| \`NOT_FOUND\` | 404 | The requested record does not exist |
+| \`EMAIL_TAKEN\` | 409 | The e-mail already belongs to another account, case-insensitively |
+| \`NAME_TAKEN\` | 409 | A catalog entry with that name already exists, case-insensitively |
+| \`CODE_TAKEN\` | 409 | An exam type with that code already exists |
+| \`EXAM_TYPE_INACTIVE\` | 409 | The exam type is inactive and cannot have an active offer |
+| \`IN_USE\` | 409 | An active future booking is linked to the catalog entry; it cannot be deactivated, and an offer cannot have its capacity reduced below an occupied place |
+| \`COUNCIL_IN_USE\` | 409 | The specialty has doctors; the council cannot change |
+| \`SELF_OR_LAST_ADMIN\` | 409 | An administrator cannot deactivate or demote themselves nor leave the system without administrators |
+| \`USER_INACTIVE\` | 403 or 409 | Deactivated account: login refused (403) or an action that requires an active account (409) |
+| \`REGISTRY_TAKEN\` | 409 | The professional registry already belongs to another doctor |
+| \`DOCTOR_PROFILE_EXISTS\` | 409 | The account already has a doctor profile |
+| \`HAS_FUTURE_APPOINTMENTS\` | 409 | The doctor has future appointments that block the change |
+| \`RESET_NOT_SENT\` | 409 | A reset link was sent recently or the link limit was reached |
+| \`TIME_OFF_EXISTS\` | 409 | The doctor already blocked that day |
+| \`SLOT_TAKEN\` | 409 | The chosen time was just taken in the doctor's agenda |
+| \`NO_CAPACITY\` | 409 | There are no places left in the chosen exam slot |
+| \`PATIENT_CONFLICT\` | 409 | The patient already has an active booking that overlaps the time |
+| \`RESCHEDULE_WINDOW_CLOSED\` | 409 | The confirmed booking is inside the policy window and can only be cancelled, not rescheduled |
+| \`RESCHEDULE_LIMIT\` | 409 | The booking has already been rescheduled the maximum number of times allowed by the policy |
+| \`INVALID_STATE\` | 409 | The booking changed, was already confirmed, already started or was already closed since it was displayed; refresh and try again |
+| \`NOT_STARTED\` | 409 | The confirmed appointment has not started yet; completion and no-show only apply from the start time |
+| \`RESULT_FINAL\` | 409 | The exam already has a result with different content; the correction must come with \`status\` \`amended\` |
+| \`RESULT_EXISTS\` | 409 | The exam already has a result with a different \`externalId\` |
+| \`EXTERNAL_ID_TAKEN\` | 409 | The \`externalId\` was already used in another exam's result |
+| \`SPECIALTY_UNAVAILABLE\`, \`UNIT_UNAVAILABLE\` | 422 | The chosen specialty or unit is inactive or does not exist |
+| \`OVERLAP\` | 422 | Time ranges on the same day overlap; see \`fields\` |
+| \`OUTSIDE_UNIT_HOURS\` | 422 | The time range falls outside the unit's opening hours; see \`fields\` |
+| \`OUTSIDE_AVAILABILITY\` | 422 | The time is not a slot generated by the doctor's schedule, falls on a day the doctor blocked or, for an exam, is not a slot of the unit's hours |
+| \`PAST_DATE\` | 422 | The day chosen to block or unblock has already passed |
+| \`DATE_TOO_FAR\` | 422 | The day chosen to block is more than 365 days away |
+| \`SAME_SLOT\` | 422 | The new time requested in a reschedule is the current time |
+| \`ACTIVE_LIMIT\` | 422 | The patient reached a policy limit of active future bookings (\`maxActiveBookings\`, \`maxActiveAppointments\` or \`maxActiveExams\`) |
+| \`CATALOG_LIMIT_REACHED\` | 422 | Specialties, units and exam types accept 200 active items each; creating or reactivating beyond that is refused |
+| \`SPECIALTY_MISMATCH\` | 422 | The chosen doctor does not practice the chosen specialty |
+| \`SELF_BOOKING\` | 422 | The doctor tried to book an appointment with themselves |
+| \`REASON_REQUIRED\` | 422 | The doctor must give a reason when cancelling an appointment |
+| \`NOT_ELIGIBLE\` | 422 | The exam was cancelled or has not started yet, so it does not receive a result |
+| \`ISSUED_IN_FUTURE\` | 422 | The result's issue date is more than 5 minutes ahead of the API clock |
+| \`WRONG_RESULT_FORMAT\` | 422 | A laboratory exam takes \`items\`; an imaging exam takes \`report\` |
+| \`INVALID_CERTIFICATE\` | 422 | The signature certificate was not issued by the pinned CA, is malformed or is valid for more than 1 day |
+| \`SIGNER_MISMATCH\` | 422 | The certificate holder is not the doctor who issued the document |
+| \`SIGNED_AT_OUT_OF_RANGE\` | 422 | The signing time is outside the certificate's validity, before the request or in the future |
+| \`INVALID_SIGNATURE\` | 422 | The signature does not match the document digest |
+| \`ALREADY_SIGNED\` | 409 | The document was already signed with a different signature |
+| \`CERTIFICATE_REUSED\` | 409 | The certificate was already used in another signature |
+| \`DOCUMENT_REVOKED\` | 409 | The document was revoked and can no longer be signed |
+| \`DOCUMENT_ALTERED\` | 409 | The document content does not match the digest requested for signing |
+| \`SIGNATURE_PENDING\` | 409 | A special-control prescription can only be downloaded by the patient after it is signed |
+| \`SIGNING_NOT_CONFIGURED\` | 503 | The API has no public key of the signing CA configured |
+| \`ROUTE_NOT_FOUND\` | 404 | The route or method does not exist |
+| \`PAYLOAD_TOO_LARGE\` | 413 | The body exceeded 100 KB |
+| \`TOO_MANY_REQUESTS\` | 429 | Too many requests from the same IP (300 per minute) or the route's own limit |
+| \`INTERNAL_ERROR\` | 500 | Unexpected server error |
+| \`SERVER_BUSY\` | 503 | Too many passwords being checked at the same time |
 
-## Autenticação
+## Authentication
 
-Peça a conta em \`POST /api/users/register\`; ela é criada quando a pessoa confirma o link recebido por e-mail em \`POST /api/users/verify-email\`, que já devolve o token da sessão, sem precisar de login à parte. Depois, entre em \`POST /api/users/login\` para receber um novo token. As rotas que exigem login mostram um cadeado e recebem o token no cabeçalho:
+Request the account at \`POST /api/users/register\`; it is created when the person confirms the link received by e-mail at \`POST /api/users/verify-email\`, which already returns the session token, with no separate login. After that, sign in at \`POST /api/users/login\` to receive a new token. Routes that require login show a padlock and take the token in the header:
 
 \`\`\`http
 Authorization: Bearer <token>
 \`\`\`
 
-Sem "Lembrar de mim", a sessão expira após 12 horas sem uso; com ele, dura 7 dias. Nenhuma sessão passa de 7 dias, e \`POST /api/users/logout\` encerra a sessão na hora. Quando a sessão não vale mais, a rota responde \`401\` com \`UNAUTHENTICATED\`.
+Without "Remember me", the session expires after 12 hours without use; with it, it lasts 7 days. No session lasts more than 7 days, and \`POST /api/users/logout\` ends the session immediately. When the session is no longer valid, the route answers \`401\` with \`UNAUTHENTICATED\`.
 
-O botão **Authorize** desta página envia o token em todas as chamadas de teste. Fora de produção, o token fica salvo neste navegador até você clicar em **Logout**.
+The **Authorize** button on this page sends the token on every test call. Outside production, the token stays saved in this browser until you click **Logout**.
 
-## Integração com o laboratório
+## Laboratory integration
 
-O laboratório parceiro usa uma chave de API criada pelo administrador em \`POST /api/admin/integration-clients\`. A chave aparece uma única vez, a API guarda só o hash, e o administrador pode revogá-la a qualquer momento. As rotas do laboratório recebem a chave no cabeçalho, sem sessão:
+The partner laboratory uses an API key created by the administrator at \`POST /api/admin/integration-clients\`. The key is shown only once, the API stores only its hash, and the administrator can revoke it at any time. The laboratory routes take the key in the header, with no session:
 
 \`\`\`http
-X-Api-Key: slab_<prefixo>_<segredo>
+X-Api-Key: slab_<prefix>_<secret>
 \`\`\`
 
-\`GET /api/integrations/lab/worklist\` lista, só pelo código público, os exames do dia que aguardam resultado, e \`POST /api/integrations/lab/results\` publica o resultado de um deles. Reenviar o mesmo conteúdo não muda nada, e uma correção (\`amended\`) cria uma nova versão. Cada chave tem um limite próprio de 60 requisições por minuto.
+\`GET /api/integrations/lab/worklist\` lists, by public code only, the day's exams awaiting a result, and \`POST /api/integrations/lab/results\` publishes the result of one of them. Resending the same content changes nothing, and a correction (\`amended\`) creates a new version. Each key has its own limit of 60 requests per minute.
 
-## Assinatura digital
+## Digital signature
 
-Receitas e atestados nascem com um pedido de assinatura. Um provedor de nuvem, simulado em demonstração pela AC Demonstração Saúde+ (\`npm run sign:simulate\`), usa uma chave de escopo \`signature\` (\`ssig_<prefixo>_<segredo>\`) para ler a fila em \`GET /api/integrations/signature/requests\` e enviar cada assinatura Ed25519 com o certificado em \`POST /api/integrations/signature/signatures\`. A API só aceita certificados assinados por uma das chaves públicas de \`SIGNATURE_CA_PUBLIC_KEYS\`; a chave privada da AC fica só com o provedor. A verificação pública recalcula o resumo SHA-256 do documento e confere a assinatura a cada consulta, então qualquer alteração no conteúdo aparece como assinatura inválida.
+Prescriptions and certificates are born with a signing request. A cloud provider, simulated in demonstration by the Saúde+ Demonstration CA (\`npm run sign:simulate\`), uses a \`signature\`-scope key (\`ssig_<prefix>_<secret>\`) to read the queue at \`GET /api/integrations/signature/requests\` and to send each Ed25519 signature with its certificate at \`POST /api/integrations/signature/signatures\`. The API only accepts certificates signed by one of the public keys in \`SIGNATURE_CA_PUBLIC_KEYS\`; the CA's private key stays with the provider only. Public verification recomputes the document's SHA-256 digest and checks the signature on every lookup, so any change to the content shows up as an invalid signature.
 
-## Contas de exemplo
+## Example accounts
 
-O seed (\`npm run db:seed\`) cria uma vez, quando ainda não existem, as contas de exemplo de paciente e de médico. A conta com os três perfis só é criada quando \`EXAMPLE_ACCOUNT_RESET=true\`:
+The seed (\`npm run db:seed\`) creates the patient and doctor example accounts once, when they do not exist yet. The account with all three roles is only created when \`EXAMPLE_ACCOUNT_RESET=true\`:
 
-- Paciente: \`paciente@saudemais.test\`, senha \`paciente-demo-123\`.
-- Médico, que também é paciente e passa pela escolha de perfil: \`medico@saudemais.test\`, senha \`medico-demo-123\`.
-- Paciente, médico e administrador na mesma conta, para testar os três perfis: \`admin@saudemais.com\`, senha \`completo-demo-123\`.
+- Patient: \`paciente@saudemais.test\`, password \`paciente-demo-123\`.
+- Doctor, who is also a patient and goes through the role choice: \`medico@saudemais.test\`, password \`medico-demo-123\`.
+- Patient, doctor and administrator in the same account, to try the three roles: \`admin@saudemais.com\`, password \`completo-demo-123\`.
 
-As contas de paciente e de médico são comuns: seguem as mesmas regras e limites de qualquer conta, nunca são restauradas e o administrador pode editá-las, promovê-las ou desativá-las. A conta com os três perfis aceita qualquer alteração, exceto dar ou tirar os perfis de médico e de administrador, cadastrar usuários, reativar médicos ou administradores, alterar perfis médicos, desativar médicos ou administradores, trocar a própria senha, renomear ou desativar a unidade e a especialidade do próprio perfil médico e criar ou revogar integrações de laboratório e criar ou apagar fechamentos de unidades (\`EXAMPLE_ACCOUNT_RESTRICTED\`), porque isso não seria desfeito pela restauração. Ela volta ao original uma vez por dia quando \`EXAMPLE_ACCOUNT_RESET=true\` e nunca recebe e-mails.
+The patient and doctor accounts are ordinary: they follow the same rules and limits as any account, are never restored, and the administrator can edit, promote or deactivate them. The account with the three roles accepts any change, except granting or removing the doctor and administrator roles, registering users, reactivating doctors or administrators, changing doctor profiles, deactivating doctors or administrators, changing its own password, renaming or deactivating the unit and specialty of its own doctor profile, creating or revoking laboratory integrations, and creating or deleting unit closures (\`EXAMPLE_ACCOUNT_RESTRICTED\`), because the restore would not undo those. It goes back to the original once a day when \`EXAMPLE_ACCOUNT_RESET=true\` and never receives e-mails.
 
-## Rotinas automáticas
+## Automatic jobs
 
-Uma rotina de manutenção grava o que o tempo já decidiu. Ela aproveita quando o banco já está ativo, no máximo de hora em hora, e roda no mínimo uma vez por dia; por isso, uma mudança abaixo pode levar até um dia para aparecer:
+A maintenance job records what time has already decided. It takes advantage of moments when the database is already active, at most once an hour, and runs at least once a day; so a change below can take up to a day to appear:
 
-- Pedido de consulta \`pending\` cujo horário chegou passa a \`expired\`, e o paciente recebe a notificação \`appointment_expired\`. Antes disso, as listas já o mostram como \`expired\`.
-- Exame \`confirmed\` cujo horário terminou passa a \`completed\`.
-- Consulta \`confirmed\` que começou há 72 horas sem registro do médico passa a \`completed\`, com o sistema como autor no histórico.
-- Sessões vencidas são apagadas, assim como links de redefinição de senha vencidos há mais de 48 horas, notificações com mais de 90 dias e registros de auditoria com mais de 180 dias.
+- An appointment request \`pending\` whose time has arrived becomes \`expired\`, and the patient receives the \`appointment_expired\` notification. Before that, the lists already show it as \`expired\`.
+- An exam \`confirmed\` whose time has ended becomes \`completed\`.
+- An appointment \`confirmed\` that started 72 hours ago with no doctor record becomes \`completed\`, with the system as the author in the history.
+- Expired sessions are deleted, as are password reset links expired for more than 48 hours, notifications older than 90 days and audit records older than 180 days.
 
-## Datas
+## Dates
 
-- Data e hora, como o início de uma vaga, em ISO 8601 e UTC: \`2026-11-20T13:30:00.000Z\`.
-- Datas sem horário, como \`from\` e \`to\` das vagas, em \`YYYY-MM-DD\`, no fuso de São Paulo (\`America/Sao_Paulo\`).
-- Para agendar, envie de volta o \`startsAt\` recebido na lista de vagas, sem montar o horário no cliente.
+- Date and time, such as the start of a slot, in ISO 8601 and UTC: \`2026-11-20T13:30:00.000Z\`.
+- Dates without a time, such as the slots' \`from\` and \`to\`, as \`YYYY-MM-DD\`, in the São Paulo time zone (\`America/Sao_Paulo\`).
+- To book, send back the \`startsAt\` received in the slot list, without building the time on the client.
 
-## Paginação
+## Pagination
 
-As listas paginadas recebem \`page\` (a partir de 1) e \`pageSize\` (até 50) e respondem:
+Paginated lists take \`page\` (from 1) and \`pageSize\` (up to 50) and answer:
 
 \`\`\`json
 { "items": [], "page": 1, "pageSize": 20, "total": 0 }

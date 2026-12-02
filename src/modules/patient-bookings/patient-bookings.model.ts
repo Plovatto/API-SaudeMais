@@ -27,7 +27,7 @@ export const patientBookingsQuery = paginationQuery.extend({
     en: 'Choose between upcoming and past.',
   })).default('upcoming').openapi({
     description:
-      'Aba da lista: agendados (`upcoming`, pendentes e confirmados que ainda não começaram, do mais próximo para o mais distante) ou realizados (`past`, todo o resto, do mais recente para o mais antigo).',
+      'List tab: upcoming (`upcoming`, pending and confirmed bookings that have not started yet, from nearest to farthest) or past (`past`, everything else, from most recent to oldest).',
   }),
   kind: z
     .enum(bookingKinds, localized({
@@ -35,11 +35,11 @@ export const patientBookingsQuery = paginationQuery.extend({
       en: 'Choose between appointment and exam.',
     }))
     .optional()
-    .openapi({ description: 'Só consultas (`appointment`) ou só exames (`exam`).' }),
+    .openapi({ description: 'Only appointments (`appointment`) or only exams (`exam`).' }),
   status: z
     .enum(bookingStatuses, localized({ pt: 'Escolha uma situação válida.', en: 'Choose a valid status.' }))
     .optional()
-    .openapi({ description: 'Só agendamentos nesta situação, já com `expired` calculado.' }),
+    .openapi({ description: 'Only bookings with this status, with `expired` already computed.' }),
 });
 
 const patientBookingSchema = registry.register(
@@ -49,26 +49,26 @@ const patientBookingSchema = registry.register(
     kind: z.enum(bookingKinds).openapi({ example: 'appointment' }),
     status: z.enum(bookingStatuses).openapi({
       description:
-        'Situação do agendamento. Pedido pendente cujo horário já chegou aparece como `expired`; consulta `confirmed` que já começou, em realizados, é a que aguarda o registro do médico.',
+        'Booking status. A pending request whose time has arrived appears as `expired`; a `confirmed` appointment that has already started, among the past ones, is the one awaiting the doctor\'s record.',
       example: 'confirmed',
     }),
     startsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:00:00.000Z' }),
     endsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:30:00.000Z' }),
-    notes: z.string().nullable().openapi({ description: `Observações do paciente.${translatedOnRead}` }),
-    visitType: visitType.nullable().openapi({ description: 'Tipo de consulta; nulo em exames.' }),
-    doctor: person.nullable().openapi({ description: 'Médico da consulta; nulo em exames.' }),
-    specialty: specialtyRefSchema.nullable().openapi({ description: 'Especialidade; nula em exames.' }),
+    notes: z.string().nullable().openapi({ description: `Patient notes.${translatedOnRead}` }),
+    visitType: visitType.nullable().openapi({ description: 'Appointment type; null for exams.' }),
+    doctor: person.nullable().openapi({ description: 'Doctor of the appointment; null for exams.' }),
+    specialty: specialtyRefSchema.nullable().openapi({ description: 'Specialty; null for exams.' }),
     examType: z
-      .object({ id: z.uuid(), name: readerName('Hemograma completo') })
+      .object({ id: z.uuid(), name: readerName('Complete blood count') })
       .nullable()
-      .openapi({ description: 'Tipo de exame; nulo em consultas.' }),
+      .openapi({ description: 'Exam type; null for appointments.' }),
     publicCode: z
       .string()
       .nullable()
-      .openapi({ description: 'Código do exame para apresentar na unidade; nulo em consultas.', example: null }),
+      .openapi({ description: 'Exam code to present at the unit; null for appointments.', example: null }),
     hasResult: z.boolean().openapi({
       description:
-        'Se o exame já tem resultado, aberto em `GET /api/patient/exam-results/{bookingId}`; sempre falso em consultas.',
+        'Whether the exam already has a result, opened at `GET /api/patient/exam-results/{bookingId}`; always false for appointments.',
     }),
     unit: doctorSchema.shape.unit,
     attendanceConfirmedAt,
@@ -83,27 +83,27 @@ const countsSchema = z
     upcoming: z.int().nonnegative().openapi({ example: 2 }),
     past: z.int().nonnegative().openapi({ example: 7 }),
   })
-  .openapi({ description: 'Totais das abas agendados e realizados, sem os filtros.' });
+  .openapi({ description: 'Totals of the upcoming and past tabs, without the filters.' });
 
 export const patientBookingPageSchema = registry.register(
   'PatientBookingPage',
   paginatedSchema(patientBookingSchema).extend({ counts: countsSchema }),
 );
 
-const recordedAt = z.iso.datetime().openapi({ description: 'Quando a medida foi registrada na consulta.' });
+const recordedAt = z.iso.datetime().openapi({ description: 'When the measurement was recorded at the appointment.' });
 
 export const bloodPressureSchema = registry.register(
   'BloodPressureReading',
   z
     .object({ systolic: metricFields.systolic, diastolic: metricFields.diastolic, recordedAt })
-    .openapi({ description: 'A pressão mais recente registrada pelo médico ao concluir uma consulta.' }),
+    .openapi({ description: 'The most recent blood pressure recorded by the doctor when completing an appointment.' }),
 );
 
 export const weightSchema = registry.register(
   'WeightReading',
   z
     .object({ kg: metricFields.weightKg, recordedAt })
-    .openapi({ description: 'O peso mais recente registrado pelo médico ao concluir uma consulta.' }),
+    .openapi({ description: 'The most recent weight recorded by the doctor when completing an appointment.' }),
 );
 
 export const patientHomeSchema = registry.register(
@@ -111,24 +111,24 @@ export const patientHomeSchema = registry.register(
   z.object({
     upcoming: z
       .array(patientBookingSchema)
-      .openapi({ description: 'Os próximos agendamentos, do mais próximo para o mais distante.' }),
+      .openapi({ description: 'The upcoming bookings, from nearest to farthest.' }),
     counts: countsSchema,
     pendingRatings: z.array(patientBookingSchema).openapi({
-      description: `Até ${MAX_PENDING_RATINGS} consultas ou exames concluídos nos últimos ${RATING_WINDOW_DAYS} dias que o paciente ainda pode avaliar, do mais recente para o mais antigo.`,
+      description: `Up to ${MAX_PENDING_RATINGS} appointments or exams completed in the last ${RATING_WINDOW_DAYS} days that the patient can still rate, from most recent to oldest.`,
     }),
     lastNotification: nullableRef(notificationSchema).openapi({
-      description: 'O aviso mais recente do perfil de paciente, lido ou não.',
+      description: 'The most recent notice of the patient profile, read or not.',
     }),
     metrics: z
       .object({
         bloodPressure: nullableRef(bloodPressureSchema).openapi({
-          description: 'A pressão mais recente; nula enquanto nenhuma consulta a registrou.',
+          description: 'The most recent blood pressure; null until an appointment has recorded one.',
         }),
         weight: nullableRef(weightSchema).openapi({
-          description: 'O peso mais recente; nulo enquanto nenhuma consulta o registrou.',
+          description: 'The most recent weight; null until an appointment has recorded one.',
         }),
       })
-      .openapi({ description: 'Cartões de pressão e peso, cada um com a medida mais recente do paciente.' }),
+      .openapi({ description: 'Blood pressure and weight cards, each with the patient\'s most recent measurement.' }),
   }),
 );
 

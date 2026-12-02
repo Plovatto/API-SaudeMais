@@ -9,7 +9,7 @@ export function isWorkday(day: number): boolean {
   return (WORKDAYS as readonly number[]).includes(day);
 }
 
-export const weekday = z.int().min(0).max(6).openapi({ description: '0 = domingo, 6 = sábado.', example: 1 });
+export const weekday = z.int().min(0).max(6).openapi({ description: '0 = Sunday, 6 = Saturday.', example: 1 });
 
 const minuteOfDay = (min: number, max: number) =>
   z.int().min(min).max(max).multipleOf(5, localized({

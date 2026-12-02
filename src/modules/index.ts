@@ -243,7 +243,7 @@ export function createModules(deps: ModulesDeps) {
       assistantDataExport,
     ],
   });
-  const icdCodes = createIcdCodesModule({ db: deps.db, requireAuth: users.requireAuth });
+  const icdCodes = createIcdCodesModule({ db: deps.db, requireAuth: users.requireAuth, freeText });
   const seed = createSeedModule({
     db: deps.db,
     users: users.service,

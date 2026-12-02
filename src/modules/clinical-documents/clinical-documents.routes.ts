@@ -29,33 +29,33 @@ const patientPath = '/api/patient/documents';
 const verifyPath = '/api/documents/verify';
 
 const asWritten =
-  'Os textos do médico ficam exatamente como foram escritos, sem tradução automática; só os rótulos do PDF seguem o idioma da requisição.';
+  'The doctor texts stay exactly as they were written, with no automatic translation; only the PDF labels follow the request language.';
 
 const pdfFile = {
   mediaTypes: ['application/pdf'] as ['application/pdf'],
   disposition:
-    'Sempre `attachment`, com o nome `<tipo>-<código>.pdf`: `receita`, `atestado` ou `declaracao` (em inglês, `prescription`, `certificate` ou `declaration`).',
-  example: 'attachment; filename=receita-DOC-7F3K2Q.pdf',
+    'Always `attachment`, named `<kind>-<code>.pdf`: `prescription`, `certificate` or `declaration` (in Portuguese, `receita`, `atestado` or `declaracao`).',
+  example: 'attachment; filename=prescription-DOC-7F3K2Q.pdf',
 };
 
 const pdfContents =
-  'O PDF traz o cabeçalho da unidade, o médico com conselho, registro e UF, o nome do paciente, o conteúdo do documento, a data de emissão e o código de verificação com o endereço público de conferência. Documento com assinatura digital válida sai com o selo da assinatura (titular, certificado, AC emissora e horário, em ambiente de demonstração); sem ela, com o aviso de que não há assinatura digital ICP-Brasil. Receitas de antimicrobiano e de controle especial saem em duas vias, com a validade. O CID do atestado só aparece quando o paciente autorizou. Documento revogado sai com o aviso de revogação e o motivo.';
+  'The PDF has the unit header, the doctor with council, registry number and state, the patient name, the document content, the issue date and the verification code with the public verification address. A document with a valid digital signature comes out with the signature seal (holder, certificate, issuing CA and time, in a demo environment); without it, with a notice that there is no ICP-Brasil digital signature. Antimicrobial and special-control prescriptions come out in two copies, with the validity. The certificate ICD code only appears when the patient authorized it. A revoked document comes out with the revocation notice and the reason.';
 
 documentOperation({
   method: 'post',
   path: doctorAppointmentPath,
   operationId: 'issueClinicalDocument',
   tag: tags.doctor.name,
-  summary: 'Emitir um documento da consulta',
-  description: `Emite uma receita (\`prescription\`), um atestado (\`certificate\`) ou uma declaração de comparecimento (\`attendance_declaration\`) para a consulta \`id\`. Só o médico que atende a consulta emite, e só com a consulta confirmada que já começou ou concluída (\`INVALID_STATE\`). Cada consulta aceita até ${MAX_DOCUMENTS_PER_APPOINTMENT} documentos (\`DOCUMENT_LIMIT\`). O atestado começa no dia da consulta ou em até 30 dias e só grava o CID com \`includeCid\`, que registra a autorização do paciente. Na declaração, sem \`startsAt\` e \`endsAt\` vale o horário da consulta; com eles, os dois precisam cair no dia da consulta. Cada documento ganha um código de verificação único \`DOC-XXXXXX\`, fica na auditoria como \`clinical_document.issued\` (sem o conteúdo) e, depois do commit, o paciente recebe a notificação \`document_issued\`. ${asWritten} Emissões simultâneas na mesma consulta são feitas uma de cada vez. Para outros médicos, a consulta responde como inexistente. Limite: 60 requisições por minuto por IP.`,
+  summary: 'Issue an appointment document',
+  description: `Issues a prescription (\`prescription\`), a certificate (\`certificate\`) or an attendance declaration (\`attendance_declaration\`) for appointment \`id\`. Only the doctor who sees the appointment can issue, and only with a confirmed appointment that has already started or a completed one (\`INVALID_STATE\`). Each appointment accepts up to ${MAX_DOCUMENTS_PER_APPOINTMENT} documents (\`DOCUMENT_LIMIT\`). The certificate starts on the appointment day or within 30 days and only stores the ICD code with \`includeCid\`, which records the patient authorization. For the declaration, without \`startsAt\` and \`endsAt\` the appointment time is used; with them, both must fall on the appointment day. Each document gets a unique verification code \`DOC-XXXXXX\`, is audited as \`clinical_document.issued\` (without the content) and, after the commit, the patient receives the \`document_issued\` notification. ${asWritten} Simultaneous issuances on the same appointment are processed one at a time. For other doctors, the appointment responds as nonexistent. Limit: 60 requests per minute per IP.`,
   params: idParams,
   body: issueDocumentSchema,
-  success: { status: 201, description: 'Documento emitido.', schema: clinicalDocumentSchema },
+  success: { status: 201, description: 'Document issued.', schema: clinicalDocumentSchema },
   errors: {
     403: forbiddenResponse,
     404: notFoundResponse(appointmentNotFound),
     409: errorResponse(
-      'A consulta não está confirmada e iniciada nem concluída (`INVALID_STATE`) ou já tem o máximo de documentos (`DOCUMENT_LIMIT`).',
+      'The appointment is not confirmed and started nor completed (`INVALID_STATE`) or already has the maximum number of documents (`DOCUMENT_LIMIT`).',
       {
         message: documentConflicts.notIssuable.message,
         code: documentConflicts.notIssuable.code,
@@ -70,12 +70,12 @@ documentOperation({
   path: doctorAppointmentPath,
   operationId: 'listAppointmentClinicalDocuments',
   tag: tags.doctor.name,
-  summary: 'Listar os documentos da consulta',
+  summary: 'List the appointment documents',
   description:
-    'Documentos emitidos na consulta `id`, do mais recente para o mais antigo, com o conteúdo, o código de verificação e a revogação, se houver. Só o médico que atende a consulta lista; para os demais, responde como inexistente. Limite: 120 requisições por minuto por IP.',
+    'Documents issued in appointment `id`, newest first, with the content, the verification code and the revocation, if any. Only the doctor who sees the appointment can list; for others, it responds as nonexistent. Limit: 120 requests per minute per IP.',
   params: idParams,
   query: doctorDocumentsQuery,
-  success: { status: 200, description: 'Página de documentos da consulta.', schema: clinicalDocumentPageSchema },
+  success: { status: 200, description: 'Page of appointment documents.', schema: clinicalDocumentPageSchema },
   errors: { 403: forbiddenResponse, 404: notFoundResponse(appointmentNotFound) },
 });
 
@@ -84,16 +84,16 @@ documentOperation({
   path: `${doctorPath}/{id}/revoke`,
   operationId: 'revokeClinicalDocument',
   tag: tags.doctor.name,
-  summary: 'Revogar um documento',
+  summary: 'Revoke a document',
   description:
-    'Revoga um documento emitido pelo médico logado, com o motivo escrito por ele. Documentos não são editados nem apagados: para corrigir, revogue e emita outro. A revogação vale uma vez só (`ALREADY_REVOKED`), aparece para o paciente e na verificação pública e fica na auditoria como `clinical_document.revoked`. Documento de outro médico responde como inexistente. Limite: 30 requisições por minuto por IP.',
+    'Revokes a document issued by the signed-in doctor, with the reason written by them. Documents are not edited or deleted: to correct one, revoke it and issue another. Revocation only works once (`ALREADY_REVOKED`), is shown to the patient and in the public verification and is audited as `clinical_document.revoked`. A document from another doctor responds as nonexistent. Limit: 30 requests per minute per IP.',
   params: idParams,
   body: revokeDocumentSchema,
-  success: { status: 200, description: 'Documento revogado.', schema: clinicalDocumentSchema },
+  success: { status: 200, description: 'Document revoked.', schema: clinicalDocumentSchema },
   errors: {
     403: forbiddenResponse,
     404: notFoundResponse(documentNotFound),
-    409: errorResponse('O documento já foi revogado (`ALREADY_REVOKED`).', {
+    409: errorResponse('The document has already been revoked (`ALREADY_REVOKED`).', {
       message: documentConflicts.revoked.message,
       code: documentConflicts.revoked.code,
       fields: { _root: documentConflicts.revoked.message },
@@ -106,10 +106,10 @@ documentOperation({
   path: `${doctorPath}/{id}/pdf`,
   operationId: 'downloadDoctorClinicalDocumentPdf',
   tag: tags.doctor.name,
-  summary: 'Baixar um documento emitido em PDF',
-  description: `Gera o PDF de um documento emitido pelo médico logado. ${pdfContents} ${asWritten} Cada PDF gerado fica na auditoria como \`clinical_document.read\`. Documento de outro médico responde como inexistente. Limite: 20 PDFs por minuto por IP.`,
+  summary: 'Download an issued document as PDF',
+  description: `Generates the PDF of a document issued by the signed-in doctor. ${pdfContents} ${asWritten} Each generated PDF is audited as \`clinical_document.read\`. A document from another doctor responds as nonexistent. Limit: 20 PDFs per minute per IP.`,
   params: idParams,
-  success: { status: 200, description: 'Documento em PDF.', file: pdfFile },
+  success: { status: 200, description: 'Document as PDF.', file: pdfFile },
   errors: { 403: forbiddenResponse, 404: notFoundResponse(documentNotFound) },
 });
 
@@ -118,11 +118,11 @@ documentOperation({
   path: patientPath,
   operationId: 'listPatientClinicalDocuments',
   tag: tags.patient.name,
-  summary: 'Listar os documentos médicos',
+  summary: 'List medical documents',
   description:
-    'Receitas, atestados e declarações emitidos para o paciente logado, do mais recente para o mais antigo, com o médico, a consulta, a revogação, se houver, e a situação da assinatura digital. Receita de controle especial ainda sem assinatura vem sem os medicamentos e sem o endereço (`items` vazio) até ser assinada. Com `bookingId`, só os da consulta. Limite: 120 requisições por minuto por IP.',
+    'Prescriptions, certificates and declarations issued to the signed-in patient, newest first, with the doctor, the appointment, the revocation, if any, and the digital signature status. A special-control prescription not yet signed comes without the medications and without the address (empty `items`) until it is signed. With `bookingId`, only those of the appointment. Limit: 120 requests per minute per IP.',
   query: patientDocumentsQuery,
-  success: { status: 200, description: 'Página de documentos do paciente.', schema: clinicalDocumentPageSchema },
+  success: { status: 200, description: 'Page of patient documents.', schema: clinicalDocumentPageSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -131,10 +131,10 @@ documentOperation({
   path: `${patientPath}/{id}/pdf`,
   operationId: 'downloadPatientClinicalDocumentPdf',
   tag: tags.patient.name,
-  summary: 'Baixar um documento médico em PDF',
-  description: `Gera o PDF de um documento emitido para o paciente logado. ${pdfContents} ${asWritten} Cada PDF gerado fica na auditoria como \`clinical_document.read\`. Receita de controle especial só sai depois de assinada digitalmente, com a assinatura gravada e o conteúdo intacto (\`SIGNATURE_PENDING\`). Documento de outra pessoa responde como inexistente. Limite: 20 PDFs por minuto por IP.`,
+  summary: 'Download a medical document as PDF',
+  description: `Generates the PDF of a document issued to the signed-in patient. ${pdfContents} ${asWritten} Each generated PDF is audited as \`clinical_document.read\`. A special-control prescription is only released after it is digitally signed, with the signature stored and the content intact (\`SIGNATURE_PENDING\`). A document from another person responds as nonexistent. Limit: 20 PDFs per minute per IP.`,
   params: idParams,
-  success: { status: 200, description: 'Documento em PDF.', file: pdfFile },
+  success: { status: 200, description: 'Document as PDF.', file: pdfFile },
   errors: {
     403: forbiddenResponse,
     404: notFoundResponse(documentNotFound),
@@ -147,12 +147,12 @@ documentOperation({
   path: `${verifyPath}/{code}`,
   operationId: 'verifyClinicalDocument',
   tag: tags.documents.name,
-  summary: 'Conferir um documento pelo código',
+  summary: 'Verify a document by its code',
   description:
-    'Confere o código de verificação impresso em uma receita, atestado ou declaração. Não exige login e responde só se o documento é válido ou foi revogado, o tipo, o dia da emissão, o médico com conselho, registro e UF, o CPF do paciente mascarado e a assinatura digital: a API recalcula o resumo SHA-256 do documento e confere a assinatura e o certificado da AC a cada consulta, então qualquer alteração aparece como `invalid` com `intact` falso. Nunca traz o nome, o CPF completo nem outros dados do paciente, nem o conteúdo. Código inexistente responde 404. O código aceita letras minúsculas. Limite: 10 consultas por minuto e 100 por dia por IP.',
+    'Checks the verification code printed on a prescription, certificate or declaration. Requires no login and only answers whether the document is valid or was revoked, the kind, the issue day, the doctor with council, registry number and state, the masked patient CPF and the digital signature: the API recalculates the SHA-256 digest of the document and checks the signature and the CA certificate on every lookup, so any change appears as `invalid` with `intact` false. It never returns the name, the full CPF or other patient data, nor the content. A nonexistent code responds 404. The code accepts lowercase letters. Limit: 10 lookups per minute and 100 per day per IP.',
   auth: publicSecurity,
   params: codeParams,
-  success: { status: 200, description: 'Situação do documento.', schema: documentVerificationSchema },
+  success: { status: 200, description: 'Document status.', schema: documentVerificationSchema },
   errors: { 404: notFoundResponse(documentNotFound) },
 });
 

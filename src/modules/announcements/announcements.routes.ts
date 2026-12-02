@@ -28,11 +28,11 @@ documentOperation({
   path: adminPath,
   operationId: 'adminListAnnouncements',
   tag: tags.administration.name,
-  summary: 'Listar comunicados',
+  summary: 'List announcements',
   description:
-    'Lista paginada dos comunicados, do mais novo para o mais antigo, com a situação de cada um calculada na hora (`scheduled`, `active` ou `ended`), o público (perfis, unidades e especialidades) e quantas pessoas já o viram (`seenCount`) e dispensaram (`dismissedCount`). `status` filtra por situação. Limite: 120 requisições por minuto por IP.',
+    'Paginated list of announcements, newest first, with the status of each calculated at query time (`scheduled`, `active` or `ended`), the audience (roles, units and specialties) and how many people have seen (`seenCount`) and dismissed (`dismissedCount`) it. `status` filters by status. Limit: 120 requests per minute per IP.',
   query: announcementsQuery,
-  success: { status: 200, description: 'Página de comunicados.', schema: announcementPageSchema },
+  success: { status: 200, description: 'Page of announcements.', schema: announcementPageSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -41,11 +41,11 @@ documentOperation({
   path: `${adminPath}/reach`,
   operationId: 'adminEstimateAnnouncementReach',
   tag: tags.administration.name,
-  summary: 'Estimar o alcance de um público',
+  summary: 'Estimate the reach of an audience',
   description:
-    'Conta quantas contas ativas veriam agora um comunicado com o público enviado (perfis, unidades e especialidades), sem contar a mesma pessoa duas vezes. Usa as mesmas regras da exibição: paciente com agendamento ativo futuro ou dos últimos 12 meses na unidade ou especialidade, médico pela unidade e especialidade em que atende, administrador sempre. Não grava nada. Limite: 120 requisições por minuto por IP.',
+    'Counts how many active accounts would see an announcement with the submitted audience (roles, units and specialties) now, without counting the same person twice. Uses the same display rules: a patient with an active upcoming booking, or one from the last 12 months, at the unit or specialty; a doctor through the unit and specialty where they work; an administrator always. Stores nothing. Limit: 120 requests per minute per IP.',
   body: announcementReachSchema,
-  success: { status: 200, description: 'Alcance estimado.', schema: announcementReachResultSchema },
+  success: { status: 200, description: 'Estimated reach.', schema: announcementReachResultSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -54,11 +54,11 @@ documentOperation({
   path: adminPath,
   operationId: 'adminCreateAnnouncement',
   tag: tags.administration.name,
-  summary: 'Criar comunicado',
+  summary: 'Create an announcement',
   description:
-    'Cria um comunicado para os perfis escolhidos e, se enviadas, só para as unidades e especialidades indicadas. Unidade ou especialidade inexistente, ou público só de administradores com unidades ou especialidades, devolvem 400. Sem `startsAt`, ele entra no ar agora; sem `endsAt`, fica até ser apagado. O texto é simples e aparece como foi escrito. Registra `announcement.created` na auditoria. Limite: 60 requisições por minuto por IP.',
+    'Creates an announcement for the chosen roles and, if sent, only for the given units and specialties. A nonexistent unit or specialty, or an administrators-only audience with units or specialties, returns 400. Without `startsAt`, it goes live now; without `endsAt`, it stays until deleted. The text is plain and appears as written. Records `announcement.created` in the audit log. Limit: 60 requests per minute per IP.',
   body: createAnnouncementSchema,
-  success: { status: 201, description: 'Comunicado criado.', schema: announcementSchema },
+  success: { status: 201, description: 'Announcement created.', schema: announcementSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -67,12 +67,12 @@ documentOperation({
   path: `${adminPath}/{id}`,
   operationId: 'adminUpdateAnnouncement',
   tag: tags.administration.name,
-  summary: 'Alterar comunicado',
+  summary: 'Update an announcement',
   description:
-    'Altera só os campos enviados; `endsAt: null` remove o fim e uma lista de unidades ou especialidades substitui a anterior (vazia: todas). O fim precisa continuar depois do início. Registra `announcement.updated` na auditoria, com os nomes dos campos alterados. Limite: 60 requisições por minuto por IP.',
+    'Changes only the fields sent; `endsAt: null` removes the end and a list of units or specialties replaces the previous one (empty: all). The end must remain after the start. Records `announcement.updated` in the audit log, with the names of the changed fields. Limit: 60 requests per minute per IP.',
   params: idParams,
   body: updateAnnouncementSchema,
-  success: { status: 200, description: 'Comunicado atualizado.', schema: announcementSchema },
+  success: { status: 200, description: 'Announcement updated.', schema: announcementSchema },
   errors: missing,
 });
 
@@ -81,11 +81,11 @@ documentOperation({
   path: `${adminPath}/{id}`,
   operationId: 'adminDeleteAnnouncement',
   tag: tags.administration.name,
-  summary: 'Apagar comunicado',
+  summary: 'Delete an announcement',
   description:
-    'Apaga o comunicado de vez; ele some na hora para quem o via. Registra `announcement.deleted` na auditoria, guardando o título. Limite: 60 requisições por minuto por IP.',
+    'Permanently deletes the announcement; it disappears at once for those who saw it. Records `announcement.deleted` in the audit log, keeping the title. Limit: 60 requests per minute per IP.',
   params: idParams,
-  success: { status: 204, description: 'Comunicado apagado.' },
+  success: { status: 204, description: 'Announcement deleted.' },
   errors: missing,
 });
 
@@ -94,10 +94,10 @@ documentOperation({
   path: '/api/announcements',
   operationId: 'listAnnouncements',
   tag: tags.notifications.name,
-  summary: 'Ver os comunicados no ar',
-  description: `Comunicados no ar agora para o perfil da área aberta (\`role\`, um perfil da conta), no máximo ${MAX_VISIBLE_ANNOUNCEMENTS}: os críticos primeiro e, dentro de cada grupo, os de início mais recente. Uma conta só vê os comunicados dos perfis dela. Unidades e especialidades restringem o público: paciente entra com agendamento ativo futuro ou dos últimos 12 meses ali; médico, pela unidade e especialidade em que atende; administrador vê tudo o que é para administradores. Comunicados dispensados pela conta não voltam, em nenhum dispositivo. Cada comunicado devolvido conta como visto pela conta, uma vez só, para as métricas. O cliente pode consultar ao abrir a área e ao voltar o foco. Limite: 120 requisições por minuto por IP.`,
+  summary: 'View live announcements',
+  description: `Announcements live now for the role of the open area (\`role\`, one of the account's roles), at most ${MAX_VISIBLE_ANNOUNCEMENTS}: critical ones first and, within each group, the most recently started. An account only sees the announcements for its own roles. Units and specialties restrict the audience: a patient is included with an active upcoming booking, or one from the last 12 months, there; a doctor, through the unit and specialty where they work; an administrator sees everything meant for administrators. Announcements dismissed by the account do not come back, on any device. Each announcement returned counts as seen by the account, only once, for the metrics. The client may query when opening the area and when focus returns. Limit: 120 requests per minute per IP.`,
   query: visibleQuery,
-  success: { status: 200, description: 'Comunicados no ar.', schema: visibleAnnouncementsSchema },
+  success: { status: 200, description: 'Live announcements.', schema: visibleAnnouncementsSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -106,11 +106,11 @@ documentOperation({
   path: '/api/announcements/{id}/dismissal',
   operationId: 'dismissAnnouncement',
   tag: tags.notifications.name,
-  summary: 'Dispensar um comunicado',
+  summary: 'Dismiss an announcement',
   description:
-    'Dispensa o comunicado para a conta, em todos os dispositivos; ele deixa de aparecer em `GET /api/announcements`. Repetir não muda nada. Só vale para comunicado no ar e destinado à conta em algum dos perfis dela; os demais devolvem 404. Limite: 60 requisições por minuto por IP.',
+    'Dismisses the announcement for the account, on all devices; it no longer appears in `GET /api/announcements`. Repeating changes nothing. Only valid for a live announcement addressed to the account in one of its roles; any other returns 404. Limit: 60 requests per minute per IP.',
   params: idParams,
-  success: { status: 204, description: 'Comunicado dispensado.' },
+  success: { status: 204, description: 'Announcement dismissed.' },
   errors: { 404: notFoundResponse(announcementNotFound) },
 });
 
