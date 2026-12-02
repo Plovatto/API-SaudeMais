@@ -84,3 +84,33 @@ export const examResultVersions = pgTable(
     ),
   ],
 );
+
+export const examResultImages = pgTable(
+  'exam_result_images',
+  {
+    id: uuidv7Id(),
+    resultId: uuid('result_id').notNull(),
+    version: integer('version').notNull(),
+    position: integer('position').notNull(),
+    objectKey: text('object_key').notNull(),
+    contentType: text('content_type', { enum: resultImageTypes }).notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    description: text('description').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'exam_result_images_version_fkey',
+      columns: [table.resultId, table.version],
+      foreignColumns: [examResultVersions.resultId, examResultVersions.version],
+    }).onDelete('cascade'),
+    unique('exam_result_images_version_position_key').on(table.resultId, table.version, table.position),
+    unique('exam_result_images_object_key_key').on(table.objectKey),
+    check('exam_result_images_position_check', sql`position between 0 and 3`),
+    check('exam_result_images_content_type_check', isOneOf('content_type', resultImageTypes)),
+    check('exam_result_images_size_check', sql`size_bytes between 1 and 2097152`),
+    check('exam_result_images_sha256_check', sql`sha256 ~ '^[0-9a-f]{64}$'`),
+    check('exam_result_images_description_check', sql`char_length(description) between 1 and 200`),
+  ],
+);

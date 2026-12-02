@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { LabClient } from '@/lab-simulator/client.js';
-import { familyOf, imageOf } from '@/lab-simulator/images.js';
+import { familyOf, imageOf, imagesOf } from '@/lab-simulator/images.js';
 import { flagOf, simulationOf } from '@/lab-simulator/models.js';
 import { seededRandom } from '@/lab-simulator/random.js';
 import { parseSimulatorConfig, simulate, type SimulatorConfig } from '@/lab-simulator/simulator.js';
@@ -397,24 +397,38 @@ describe('demonstration images', () => {
     'draws a small valid PNG for %s',
     (code) => {
       const generated = imageOf(code, seededRandom(code));
-      expect(generated?.png.subarray(0, 8).toString('hex')).toBe(PNG_SIGNATURE);
-      expect(generated?.png.length).toBeLessThan(2 * 1024 * 1024);
-      expect(generated?.sha256).toMatch(/^[0-9a-f]{64}$/);
-      expect(generated?.description).toMatch(/Ilustração de demonstração/);
+      expect(generated.png.subarray(0, 8).toString('hex')).toBe(PNG_SIGNATURE);
+      expect(generated.png.length).toBeLessThan(2 * 1024 * 1024);
+      expect(generated.sha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(generated.description).toMatch(/Ilustração de demonstração/);
     },
   );
 
   it('draws the same image for the same seed and a different one for another', () => {
-    expect(imageOf('raio_x', seededRandom('a'))?.sha256).toBe(imageOf('raio_x', seededRandom('a'))?.sha256);
-    expect(imageOf('raio_x', seededRandom('a'))?.sha256).not.toBe(imageOf('raio_x', seededRandom('b'))?.sha256);
+    const draw = (seed: string) => imageOf('raio_x', seededRandom(seed)).sha256;
+    expect(draw('a')).toBe(draw('a'));
+    expect(draw('a')).not.toBe(draw('b'));
   });
 
-  it.each(['eletroencefalograma', 'eletrocardiograma', 'espirometria', 'densitometria_generica'])(
-    'has no picture for %s unless it is a picture exam',
-    (code) => {
-      expect(familyOf(code) !== undefined).toBe(code === 'densitometria_generica');
-    },
-  );
+  it.each([
+    ['eletroencefalograma', 'trace'],
+    ['eletrocardiograma', 'trace'],
+    ['espirometria', 'trace'],
+    ['raio_x_torax', 'xray'],
+    ['ultrassom_tireoide', 'ultrasound'],
+    ['densitometria', 'slice'],
+    ['exame_novo_qualquer', 'slice'],
+  ])('draws a picture for every imaging exam: %s uses the %s style', (code, family) => {
+    expect(familyOf(code)[1]).toBe(family);
+    expect(imageOf(code, seededRandom(code)).png.length).toBeGreaterThan(100);
+  });
+
+  it('gives an exam the same one or two pictures every time', () => {
+    const first = imagesOf('EX-7F3K2Q', 'raio_x');
+    expect(first.length).toBeGreaterThanOrEqual(1);
+    expect(first.length).toBeLessThanOrEqual(2);
+    expect(imagesOf('EX-7F3K2Q', 'raio_x').map((image) => image.sha256)).toEqual(first.map((image) => image.sha256));
+  });
 });
 
 describe('simulate with images', () => {

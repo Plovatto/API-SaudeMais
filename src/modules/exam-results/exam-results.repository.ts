@@ -3,6 +3,7 @@ import type { Database, Transaction } from '../../database/pg-client.js';
 import { bookings } from '../../database/schema/bookings.js';
 import { examTypes, units } from '../../database/schema/catalog.js';
 import {
+  examResultImages,
   examResults,
   examResultVersions,
   type resultStatuses,
@@ -75,9 +76,25 @@ async function versionsOf(tx: Transaction, resultIds: string[]) {
     .from(examResultVersions)
     .where(inArray(examResultVersions.resultId, resultIds))
     .orderBy(desc(examResultVersions.version));
+  const attached = await tx
+    .select({
+      resultId: examResultImages.resultId,
+      version: examResultImages.version,
+      objectKey: examResultImages.objectKey,
+      contentType: examResultImages.contentType,
+      sizeBytes: examResultImages.sizeBytes,
+      sha256: examResultImages.sha256,
+      description: examResultImages.description,
+    })
+    .from(examResultImages)
+    .where(inArray(examResultImages.resultId, resultIds))
+    .orderBy(asc(examResultImages.position));
+  const attachedTo = (resultId: string, version: number): ResultPayloadImage[] =>
+    attached.filter((image) => image.resultId === resultId && image.version === version);
   const byResult = new Map<string, StoredVersion[]>();
   for (const { resultId, issuedAt, receivedAt, payload, ...version } of rows) {
-    const { items, report = null, images = [] } = payload;
+    const { items, report = null } = payload;
+    const images = [...(payload.images ?? []), ...attachedTo(resultId, version.version)];
     const versions = byResult.get(resultId) ?? [];
     versions.push({
       ...version,

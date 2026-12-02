@@ -225,9 +225,9 @@ sudo saudemais job source-locales
 | `sudo saudemais rollback`       | Volta para a imagem anterior e pausa as atualizações              |
 | `sudo saudemais resume`         | Retoma as atualizações, ignorando a imagem desfeita pelo rollback |
 | `sudo saudemais deploy <image>` | Publica uma imagem específica e pausa as atualizações             |
-| `sudo saudemais job <nome>`     | Roda `source-locales`, `machine-translations` ou um simulador     |
+| `sudo saudemais job <nome>`     | Roda `source-locales`, `machine-translations`, `result-images` ou um simulador |
 
-O job `machine-translations` sobe um segundo processo com os modelos de tradução; rode-o fora do horário de uso. O simulador do laboratório roda a cada 2h30 (publica cada resultado de 1 a 4 horas depois do exame) e o de assinatura, de hora em hora.
+O job `machine-translations` sobe um segundo processo com os modelos de tradução; rode-o fora do horário de uso. O simulador do laboratório roda a cada 2h30 (publica cada resultado de 1 a 4 horas depois do exame) e o de assinatura, de hora em hora. O job `result-images` gera e anexa imagens de demonstração aos resultados de exames de imagem já publicados que não têm imagem (precisa do armazenamento configurado); como as versões do resultado são imutáveis, as imagens ficam em `exam_result_images`, e rodar de novo não repete o que já foi anexado.
 
 ## Testes
 

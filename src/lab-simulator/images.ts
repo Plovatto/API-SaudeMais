@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
-import type { Random } from './random.js';
+import { seededRandom, type Random } from './random.js';
 
 export interface GeneratedImage {
   png: Buffer;
@@ -8,7 +8,7 @@ export interface GeneratedImage {
   description: string;
 }
 
-type Family = 'xray' | 'ultrasound' | 'slice';
+type Family = 'xray' | 'ultrasound' | 'slice' | 'trace';
 
 const SIZE = 256;
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -16,7 +16,9 @@ const FAMILIES: [RegExp, Family, string][] = [
   [/^(raio_x|radiografia)/, 'xray', 'radiografia'],
   [/^(ultrassom|mamografia)/, 'ultrasound', 'ultrassonografia'],
   [/^(ressonancia|tomografia|endoscopia|densitometria)/, 'slice', 'corte de imagem'],
+  [/^(eletro|holter|mapa|teste_ergometrico|espirometria|audiometria|campimetria|tonometria|bioimpedancia)/, 'trace', 'registro gráfico'],
 ];
+const FALLBACK: [RegExp, Family, string] = [/./, 'slice', 'imagem'];
 
 const clamp = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
 
@@ -87,20 +89,38 @@ function sliceShade(random: Random): Shade {
   };
 }
 
+function traceShade(random: Random): Shade {
+  const period = 14 + random() * 10;
+  const amplitude = 26 + random() * 24;
+  const beat = 52 + Math.floor(random() * 24);
+  const curve = (x: number) => {
+    const spike = x % beat < 5 ? -70 * Math.sin(((x % beat) / 5) * Math.PI) : 0;
+    return 128 - amplitude * Math.sin(x / period) + spike;
+  };
+  return (x, y) => {
+    if (Math.abs(y - curve(x)) < 1.6) return 18;
+    return x % 16 === 0 || y % 16 === 0 ? 205 : 238;
+  };
+}
+
 const shades: Record<Family, (random: Random) => Shade> = {
+  trace: traceShade,
   xray: xrayShade,
   ultrasound: ultrasoundShade,
   slice: sliceShade,
 };
 
 export function familyOf(examTypeCode: string) {
-  return FAMILIES.find(([pattern]) => pattern.test(examTypeCode));
+  return FAMILIES.find(([pattern]) => pattern.test(examTypeCode)) ?? FALLBACK;
 }
 
-export function imageOf(examTypeCode: string, random: Random): GeneratedImage | undefined {
-  const match = familyOf(examTypeCode);
-  if (!match) return undefined;
-  const [, family, label] = match;
+export function imagesOf(examCode: string, examTypeCode: string): GeneratedImage[] {
+  const random = seededRandom(`${examCode}:images`);
+  return Array.from({ length: 1 + Math.floor(random() * 2) }, () => imageOf(examTypeCode, random));
+}
+
+export function imageOf(examTypeCode: string, random: Random): GeneratedImage {
+  const [, family, label] = familyOf(examTypeCode);
   const shade = shades[family](random);
   const pixels = new Uint8Array(SIZE * SIZE);
   for (let y = 0; y < SIZE; y += 1) {

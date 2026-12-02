@@ -20,6 +20,25 @@ export interface ObjectStorageConfig {
   secretAccessKey: string;
 }
 
+const UPLOAD_TTL_SECONDS = 600;
+const UPLOAD_TIMEOUT = 15_000;
+
+export async function uploadObject(
+  storage: ObjectStorage,
+  key: string,
+  contentType: string,
+  body: Uint8Array,
+): Promise<void> {
+  const url = await storage.presignUpload(key, contentType, UPLOAD_TTL_SECONDS);
+  const response = await fetch(url, {
+    method: 'PUT',
+    body,
+    headers: { 'Content-Type': contentType },
+    signal: AbortSignal.timeout(UPLOAD_TIMEOUT),
+  });
+  if (!response.ok) throw new Error(`Object upload failed with status ${response.status}`);
+}
+
 export function createS3ObjectStorage({
   endpoint,
   region,
