@@ -10,6 +10,7 @@ import {
   resultPdfNote,
   resultPdfText as text,
 } from './exam-results.messages.js';
+import type { DownloadedImage } from './exam-results.images.js';
 import type { ExamResult, ResultItemView } from './exam-results.model.js';
 
 const TONES = {
@@ -17,6 +18,7 @@ const TONES = {
   low: { ink: '#8a5600', band: '#fbf1de' },
   high: { ink: '#b3302f', band: '#fbeaea' },
 };
+const IMAGE_MAX_HEIGHT = 240;
 const COLUMNS = { name: PDF_MARGIN + 10, value: 250, reference: 360, flag: 480 };
 
 const toneOf = (flag: ResultItemView['flag']) => (flag === 'normal' || flag === 'low' ? TONES[flag] : TONES.high);
@@ -42,6 +44,7 @@ export function renderResultPdf(
   patientName: string,
   printedAt: Date,
   locale: Locale,
+  images: readonly DownloadedImage[] = [],
 ): Promise<Buffer> {
   const { booking, current } = result;
   const t = translator(locale);
@@ -107,6 +110,24 @@ export function renderResultPdf(
       .fontSize(10)
       .fillColor(PDF_COLORS.ink)
       .text(printable(current.report ?? ''), { width, lineGap: 4 });
+  }
+
+  if (images.length > 0) {
+    doc.y += 18;
+    keepSpace(IMAGE_MAX_HEIGHT + 40);
+    doc.x = PDF_MARGIN;
+    doc.font('Helvetica-Bold').fontSize(11).fillColor(PDF_COLORS.brand).text(t(text.images), { width });
+    doc.moveDown(0.5);
+    for (const { data, description } of images) {
+      doc.font('Helvetica').fontSize(8);
+      const captionHeight = doc.heightOfString(printable(description), { width }) + 6;
+      keepSpace(IMAGE_MAX_HEIGHT + captionHeight + 12);
+      doc.x = PDF_MARGIN;
+      doc.image(data, { fit: [width, IMAGE_MAX_HEIGHT] });
+      doc.y += 6;
+      doc.fillColor(PDF_COLORS.mute).text(printable(description), PDF_MARGIN, doc.y, { width });
+      doc.y += 12;
+    }
   }
 
   const note = t(resultPdfNote(dateTime.format(printedAt)));

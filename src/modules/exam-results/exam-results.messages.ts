@@ -12,6 +12,7 @@ export const noExamReview = {
 
 export const resultPdfText = {
   report: { pt: 'Laudo', en: 'Report' },
+  images: { pt: 'Imagens do exame', en: 'Exam images' },
   patient: { pt: 'Paciente', en: 'Patient' },
   code: { pt: 'Código do exame', en: 'Exam code' },
   performedAt: { pt: 'Realizado em', en: 'Performed on' },
