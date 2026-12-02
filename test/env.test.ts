@@ -43,6 +43,7 @@ describe('parseEnv', () => {
       TRANSLATION_IDLE_UNLOAD_MINUTES: 15,
       SIGNATURE_CA_PUBLIC_KEYS: [],
       ASSISTANT_ENABLED: false,
+      OBJECT_STORAGE_REGION: 'auto',
     });
   });
 
@@ -51,6 +52,24 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...dev, ASSISTANT_ENABLED: 'true', GEMINI_API_KEY: 'chave' }).ASSISTANT_ENABLED).toBe(true);
     expect(() => parseEnv({ ...dev, ASSISTANT_ENABLED: 'true' })).toThrow(/GEMINI_API_KEY: Required when ASSISTANT_ENABLED is true/);
     expect(() => parseEnv({ ...dev, ASSISTANT_ENABLED: 'yes' })).toThrow(/ASSISTANT_ENABLED/);
+  });
+
+  it('configures image storage only with the bucket and both keys together', () => {
+    const storage = {
+      OBJECT_STORAGE_BUCKET: 'exam-images',
+      OBJECT_STORAGE_ACCESS_KEY_ID: 'id',
+      OBJECT_STORAGE_SECRET_ACCESS_KEY: 'secret',
+    };
+    expect(parseEnv({ ...dev, ...storage, OBJECT_STORAGE_ENDPOINT: 'https://files.example.com' })).toMatchObject({
+      ...storage,
+      OBJECT_STORAGE_REGION: 'auto',
+      OBJECT_STORAGE_ENDPOINT: 'https://files.example.com',
+    });
+    expect(parseEnv(dev).OBJECT_STORAGE_BUCKET).toBeUndefined();
+    expect(() => parseEnv({ ...dev, OBJECT_STORAGE_BUCKET: 'exam-images' })).toThrow(
+      /OBJECT_STORAGE_ACCESS_KEY_ID: Required when image storage is configured[\s\S]*OBJECT_STORAGE_SECRET_ACCESS_KEY/,
+    );
+    expect(() => parseEnv({ ...dev, ...storage, OBJECT_STORAGE_ENDPOINT: 'ftp://files' })).toThrow(/OBJECT_STORAGE_ENDPOINT/);
   });
 
   it('pins up to five Ed25519 CA keys for signatures', () => {
@@ -130,6 +149,7 @@ describe('parseEnv', () => {
       TRANSLATION_IDLE_UNLOAD_MINUTES: 15,
       SIGNATURE_CA_PUBLIC_KEYS: [],
       ASSISTANT_ENABLED: false,
+      OBJECT_STORAGE_REGION: 'auto',
     });
   });
 
