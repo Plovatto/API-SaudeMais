@@ -5,12 +5,12 @@ import type { CatalogEntity } from '../catalog/catalog.messages.js';
 import { contentHash } from '../content-translations/content-translations.texts.js';
 import { analyteNames } from '../exam-results/exam-results.glossary.js';
 
-export interface CatalogName {
+export type CatalogName = {
   entity: CatalogEntity;
   id: string;
   name: string;
   sourceLocale: Locale;
-}
+};
 
 export interface CatalogNameTranslation {
   entity: string;
