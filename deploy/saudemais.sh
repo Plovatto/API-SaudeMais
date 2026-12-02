@@ -17,7 +17,7 @@ Usage: sudo saudemais <command>
   up                apply configuration changes to the current image
   status            containers, memory, swap and disk
   logs [service]    follow the logs
-  job <name>        source-locales, machine-translations, maintenance, result-images, lab-simulator or sign-simulator
+  job <name>        source-locales, machine-translations, maintenance, result-images, reset-simulated-images [--apply], lab-simulator or sign-simulator
 EOF
 }
 
@@ -82,8 +82,8 @@ update() {
 job() {
   local name=${1:-} key
   case $name in
-    source-locales | machine-translations | maintenance | result-images)
-      compose run --rm --no-deps api node dist/jobs/run.js "$name"
+    source-locales | machine-translations | maintenance | result-images | reset-simulated-images)
+      compose run --rm --no-deps api node dist/jobs/run.js "$@"
       ;;
     lab-simulator | sign-simulator)
       key=LAB_API_KEY
@@ -156,7 +156,7 @@ case ${1:-} in
     compose logs --follow --tail 200 "$@"
     ;;
   job)
-    job "${2:-}"
+    job "${@:2}"
     ;;
   *)
     usage
