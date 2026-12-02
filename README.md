@@ -192,7 +192,7 @@ git clone https://github.com/Plovatto/API-SaudeMais.git
 sudo bash API-SaudeMais/deploy/setup.sh
 ```
 
-O script atualiza o sistema, liga as atualizações automáticas (com reinício às 07:00 UTC quando necessário), restringe o SSH a chaves e ao seu usuário, configura `ufw`, `fail2ban`, 2 GB de swap e histórico de uso (`sar -r`), instala o Docker e o comando `saudemais`. Pode ser rodado de novo, e é assim que mudanças em `deploy/` chegam à VM (`git pull` antes).
+O script atualiza o sistema, liga as atualizações automáticas (com reinício às 07:00 UTC quando necessário), restringe o SSH a chaves e ao seu usuário, configura `ufw`, `fail2ban`, 2 GB de swap e histórico de uso (`sar -r`), instala o Docker e o comando `saudemais`. Pode ser rodado de novo. Depois do primeiro `setup.sh`, mudanças no comando `saudemais`, no `compose.yaml`, no `Caddyfile` e nas unidades do `systemd` chegam sozinhas: a imagem leva esses arquivos e o `update` automático os copia (só se o script novo passar em `bash -n`) antes de subir a imagem. Só mudanças em `deploy/system/` (SSH, `fail2ban`, `sysctl`, `apt`), nas variáveis de ambiente de exemplo ou unidades `systemd` novas pedem `git pull` e `sudo bash deploy/setup.sh`.
 
 Na Oracle Cloud, as imagens Ubuntu já trazem regras de `iptables`; revise o passo do `ufw` antes de rodar o script.
 
