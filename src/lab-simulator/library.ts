@@ -30,6 +30,7 @@ const ENTRIES: Entry[] = [
   { pattern: /^tomografia.*torax/, files: ['tomografia-torax-1'], label: 'tomografia de tórax' },
   { pattern: /^tomografia/, files: ['tomografia-cranio-1'], label: 'tomografia de crânio' },
   { pattern: /^endoscopia/, files: ['endoscopia-1'], label: 'endoscopia digestiva' },
+  { pattern: /^densitometria/, files: ['densitometria-1'], label: 'densitometria óssea' },
   {
     pattern: /^(eletrocardiograma|holter|mapa|teste_ergometrico)/,
     files: ['eletrocardiograma-1', 'eletrocardiograma-2'],
