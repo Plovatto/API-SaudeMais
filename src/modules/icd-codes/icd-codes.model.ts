@@ -23,7 +23,7 @@ export const icdSearchQuery = paginationQuery.extend({
     )
     .openapi({
       description:
-        'Começo do código (com ou sem ponto, como `I10`, `E11.9` ou `e119`) ou parte do nome, sem distinguir acentos nem maiúsculas.',
+        'Start of the code (with or without the dot, such as `I10`, `E11.9` or `e119`) or part of the official Portuguese name, ignoring accents and letter case.',
       example: 'hipertensao',
     }),
 });
@@ -32,12 +32,13 @@ export const icdCodeSchema = registry.register(
   'IcdCode',
   z.object({
     id: z.uuid(),
-    system: z.enum(icdCodeSystems).openapi({ description: 'Sistema de codificação.', example: 'ICD-10' }),
-    version: z.string().openapi({ description: 'Versão da lista oficial.', example: 'DATASUS-2008' }),
-    code: z.string().openapi({ description: 'Código com ponto.', example: 'I10' }),
+    system: z.enum(icdCodeSystems).openapi({ description: 'Coding system.', example: 'ICD-10' }),
+    version: z.string().openapi({ description: 'Version of the official list.', example: 'DATASUS-2008' }),
+    code: z.string().openapi({ description: 'Code with the dot.', example: 'I10' }),
     name: z.string().openapi({
-      description: 'Nome oficial em português da lista CID-10 do DATASUS, nos dois idiomas da interface.',
-      example: 'Hipertensão essencial (primária)',
+      description:
+        'Name from the official DATASUS ICD-10 list, which is in Portuguese. In the request language `en` it comes machine translated, and the translation is cached.',
+      example: 'Essential (primary) hypertension',
     }),
   }),
 );
