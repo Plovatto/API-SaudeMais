@@ -32,6 +32,10 @@ export function isAcronym(variant: string): boolean {
   return /^[\p{Lu}\p{N}-]+$/u.test(variant) && /\p{Lu}/u.test(variant);
 }
 
+export function variantKey(variant: string): string {
+  return isAcronym(variant) ? variant : fold(variant);
+}
+
 function alternation(variants: Iterable<string>, flags: string): RegExp | null {
   const sorted = [...variants].sort((a, b) => b.length - a.length).map(escapeRegExp);
   return sorted.length === 0 ? null : new RegExp(`${WORD_START}(?:${sorted.join('|')})${WORD_END}`, flags);
@@ -42,9 +46,9 @@ function buildMatcher(entries: readonly GlossaryEntry[], language: TranslationLa
   const byAcronym = new Map<string, GlossaryEntry>();
   for (const entry of entries) {
     for (const variant of entry[language]) {
-      if (isAcronym(variant)) {
-        if (!byAcronym.has(variant)) byAcronym.set(variant, entry);
-      } else if (!byFolded.has(fold(variant))) byFolded.set(fold(variant), entry);
+      const lookup = isAcronym(variant) ? byAcronym : byFolded;
+      const key = variantKey(variant);
+      if (!lookup.has(key)) lookup.set(key, entry);
     }
   }
   return {

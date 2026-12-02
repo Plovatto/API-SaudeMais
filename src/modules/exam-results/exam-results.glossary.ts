@@ -1,7 +1,9 @@
 import type { Locale } from '../../lib/locale.js';
 
+export type AnalyteNames = Record<Locale, readonly [string, ...string[]]>;
+
 interface Analyte {
-  names: Record<Locale, readonly [string, ...string[]]>;
+  names: AnalyteNames;
   about: Record<Locale, string>;
 }
 
@@ -189,6 +191,8 @@ const analytes: readonly Analyte[] = [
     },
   },
 ];
+
+export const analyteNames: readonly AnalyteNames[] = analytes.map((analyte) => analyte.names);
 
 const keyOf = (name: string) =>
   name

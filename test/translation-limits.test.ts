@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_ACTIVE_CATALOG_ITEMS } from '@/database/schema/catalog.js';
+import { contentHash } from '@/modules/content-translations/content-translations.texts.js';
+import { generatedGlossary } from '@/modules/translation-glossary/translation-glossary.generation.js';
 import { detectLanguage } from '@/translation/detection/detect-language.js';
 import { builtInGlossary } from '@/translation/glossary/index.js';
 import { mask } from '@/translation/masking.js';
@@ -37,5 +40,32 @@ describe('translation helpers on adversarial input', () => {
     const started = performance.now();
     await detectLanguage(text, { authorLocale: 'pt' });
     expect(performance.now() - started).toBeLessThan(BUDGET_MS);
+  });
+});
+
+describe('largest generated glossary', () => {
+  const names = (['specialty', 'unit', 'exam_type'] as const).flatMap((entity) =>
+    Array.from({ length: MAX_ACTIVE_CATALOG_ITEMS }, (_, index) => ({
+      entity,
+      id: `${entity}-${index}`,
+      name: `nome de catálogo ${entity} ${index}`,
+      sourceLocale: 'pt' as const,
+    })),
+  );
+  const generated = generatedGlossary({
+    names,
+    translations: names.map(({ entity, id, name }) => ({
+      entity,
+      id,
+      locale: 'en' as const,
+      text: `catalog name ${entity} ${id}`,
+      origin: 'human' as const,
+      sourceHash: contentHash(name),
+    })),
+  });
+
+  it.each(Object.entries(adversarial))('matches and digests %s of 5000 characters within the budget', (_name, text) => {
+    expect(elapsed(() => generated.matches(text, 'pt'))).toBeLessThan(BUDGET_MS);
+    expect(elapsed(() => generated.digestFor(text))).toBeLessThan(BUDGET_MS * 3);
   });
 });

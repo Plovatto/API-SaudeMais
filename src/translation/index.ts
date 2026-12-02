@@ -5,13 +5,11 @@ import { createTranslator, type TranslatorConfig } from './translator.js';
 
 export { detectLanguage, isTranslatable, type DetectedLanguage, type DetectionOptions } from './detection/detect-language.js';
 export {
-  builtInEntries,
   builtInGlossary,
   builtInGlossarySource,
+  extendGlossary,
   Glossary,
-  mergeGlossary,
   type GlossaryEntry,
-  type GlossaryOverride,
   type GlossarySource,
 } from './glossary/index.js';
 export { isTranslationLanguage, translationLanguages, type TranslationLanguage } from './languages.js';

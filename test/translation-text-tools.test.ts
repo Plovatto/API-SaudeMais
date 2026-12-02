@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  builtInEntries,
   builtInGlossary,
-  builtInKey,
+  extendGlossary,
+  Glossary,
   glossary,
-  mergeGlossary,
   type GlossaryEntry,
 } from '@/translation/glossary/index.js';
 import { translationLanguages } from '@/translation/languages.js';
@@ -274,61 +273,50 @@ describe('mask and unmask', () => {
   });
 });
 
-describe('merged glossary', () => {
+describe('extended glossary', () => {
   const tinnitus: GlossaryEntry = { pt: ['zumbido'], en: ['tinnitus'] };
-  const custom = (terms: GlossaryEntry) => ({ builtInKey: null, active: true, terms });
-  const englishOf = (merged: ReturnType<typeof mergeGlossary>, text: string) =>
-    merged.matches(text, 'pt').map((match) => match.entry.en[0]);
+  const englishOf = (extended: Glossary, text: string) => extended.matches(text, 'pt').map((match) => match.entry.en[0]);
 
-  it('gives every built-in entry a unique key', () => {
-    expect(builtInEntries.size).toBe(glossary.length);
-    expect(builtInKey(glossary.find((entry) => entry.pt[0] === 'dor de cabeça') as GlossaryEntry)).toBe('dor-de-cabeca');
+  it('keeps the built-in glossary when nothing is generated', () => {
+    expect(extendGlossary([]).version).toBe(builtInGlossary.version);
   });
 
-  it('keeps the built-in glossary when there are no administrator entries', () => {
-    expect(mergeGlossary([]).version).toBe(builtInGlossary.version);
+  it('adds generated entries after the built-in ones', () => {
+    const extended = extendGlossary([tinnitus]);
+    expect(englishOf(extended, 'zumbido e enxaqueca')).toEqual(['tinnitus', 'migraine']);
+    expect(extended.entries).toHaveLength(glossary.length + 1);
   });
 
-  it('adds custom entries and lets their terms win over a built-in one', () => {
-    const merged = mergeGlossary([
-      custom(tinnitus),
-      custom({ pt: ['enxaqueca'], en: ['migraine headache'] }),
+  it('drops a generated entry that shares a folded term with a built-in one in any language', () => {
+    const extended = extendGlossary([
+      { pt: ['Enxaqueca'], en: ['migraine headache'] },
+      { pt: ['zumbido nos ouvidos'], en: ['Migraine'] },
     ]);
-    expect(englishOf(merged, 'zumbido e enxaqueca')).toEqual(['tinnitus', 'migraine headache']);
-    expect(englishOf(builtInGlossary, 'zumbido e enxaqueca')).toEqual(['migraine']);
+    expect(extended.version).toBe(builtInGlossary.version);
+    expect(englishOf(extended, 'enxaqueca')).toEqual(['migraine']);
   });
 
-  it('replaces a built-in entry with an active override and drops it with an inactive one', () => {
-    const replaced = mergeGlossary([
-      { builtInKey: 'dor-de-cabeca', active: true, terms: { pt: ['dor de cabeça'], en: ['head pain'] } },
+  it('keeps the first of two generated entries that share a term and compares acronyms exactly', () => {
+    const extended = extendGlossary([
+      tinnitus,
+      { pt: ['Zumbído'], en: ['ear ringing'] },
+      { pt: ['QWZ'], en: ['QWZ'] },
+      { pt: ['qwz'], en: ['qwz panel'] },
     ]);
-    const disabled = mergeGlossary([{ builtInKey: 'dor-de-cabeca', active: false, terms: null }]);
-    expect(englishOf(replaced, 'dor de cabeça e cefaleia')).toEqual(['head pain']);
-    expect(englishOf(disabled, 'dor de cabeça e cefaleia')).toEqual([]);
-    expect(disabled.entries).toHaveLength(glossary.length - 1);
-  });
-
-  it('ignores inactive custom entries and overrides of keys that no longer exist', () => {
-    const merged = mergeGlossary([
-      { builtInKey: null, active: false, terms: tinnitus },
-      { builtInKey: 'termo-removido', active: true, terms: tinnitus },
-    ]);
-    expect(merged.version).toBe(builtInGlossary.version);
+    expect(extended.entries).toHaveLength(glossary.length + 3);
+    expect(englishOf(extended, 'zumbido')).toEqual(['tinnitus']);
   });
 
   it('changes the digest of a text only when an entry it uses changes', () => {
-    const merged = mergeGlossary([custom(tinnitus)]);
-    expect(merged.digestFor('Consulta marcada para amanhã.')).toBe(builtInGlossary.digestFor('Consulta marcada para amanhã.'));
-    expect(merged.digestFor('Tenho zumbido.')).not.toBe(builtInGlossary.digestFor('Tenho zumbido.'));
-    const disabled = mergeGlossary([{ builtInKey: 'dor-de-cabeca', active: false, terms: null }]);
-    expect(disabled.digestFor('Estou com dor de cabeça.')).not.toBe(builtInGlossary.digestFor('Estou com dor de cabeça.'));
-    expect(mergeGlossary([custom(tinnitus)]).digestFor('Tenho zumbido.')).toBe(merged.digestFor('Tenho zumbido.'));
+    const extended = extendGlossary([tinnitus]);
+    expect(extended.digestFor('Consulta marcada para amanhã.')).toBe(builtInGlossary.digestFor('Consulta marcada para amanhã.'));
+    expect(extended.digestFor('Tenho zumbido.')).not.toBe(builtInGlossary.digestFor('Tenho zumbido.'));
+    expect(extendGlossary([tinnitus]).digestFor('Tenho zumbido.')).toBe(extended.digestFor('Tenho zumbido.'));
   });
 
   it('counts terms that only appear after normalization in the digest', () => {
-    const disabled = mergeGlossary([{ builtInKey: 'pressao-alta', active: false, terms: null }]);
-    const raw = builtInGlossary.matches('Paciente com HAS.', 'pt').map((match) => match.entry.en[0]);
-    expect(raw).not.toContain('high blood pressure');
-    expect(disabled.digestFor('Paciente com HAS.')).not.toBe(builtInGlossary.digestFor('Paciente com HAS.'));
+    const hypertension = new Glossary([{ pt: ['hipertensão arterial'], en: ['high blood pressure'] }]);
+    expect(hypertension.matches('Paciente com HAS.', 'pt')).toEqual([]);
+    expect(hypertension.digestFor('Paciente com HAS.')).not.toBe(new Glossary([]).digestFor('Paciente com HAS.'));
   });
 });
