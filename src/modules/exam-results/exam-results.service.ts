@@ -3,10 +3,12 @@ import type { Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
 import type { Locale } from '../../lib/locale.js';
 import { currentLocale } from '../../lib/locale-context.js';
+import type { ObjectStorage } from '../../lib/object-storage.js';
 import type { Page, Pagination } from '../../lib/pagination.js';
 import { noExamReview, resultNotFound } from './exam-results.messages.js';
 import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { ExamResult, ExamResultSummary } from './exam-results.model.js';
+import { createImageSigner, type ImageSigner } from './exam-results.images.js';
 import { renderResultPdf, resultFileName } from './exam-results.pdf.js';
 import type { ExamResultsRepository, StoredListing } from './exam-results.repository.js';
 import { localizeResults, localizeVersions } from './exam-results.texts.js';
@@ -24,16 +26,21 @@ function summaryOf({ booking, current }: Pick<ExamResult, 'booking' | 'current'>
 }
 
 export class ExamResultsService {
+  private readonly signImages: ImageSigner;
+
   constructor(
     private readonly repository: ExamResultsRepository,
     private readonly freeText: FreeTextTranslator,
     private readonly clock: Clock,
-  ) {}
+    storage?: ObjectStorage,
+  ) {
+    this.signImages = createImageSigner(storage);
+  }
 
   async patientResult(bookingId: string, actor: Actor, locale = currentLocale()): Promise<ExamResult> {
     const result = await this.repository.patientResult(bookingId, actor, locale);
     if (!result) throw notFound(resultNotFound);
-    const [localized] = await localizeResults(this.freeText, [result]);
+    const [localized] = await localizeResults(this.freeText, [result], this.signImages);
     if (!localized) throw notFound(resultNotFound);
     return localized;
   }
@@ -43,6 +50,7 @@ export class ExamResultsService {
     const currents = await localizeVersions(
       this.freeText,
       page.items.map(({ resultId, current }) => ({ resultId, version: current })),
+      this.signImages,
     );
     return {
       ...page,
@@ -68,6 +76,6 @@ export class ExamResultsService {
   async doctorResults(patientId: string, pagination: Pagination, actor: Actor): Promise<Page<ExamResult>> {
     const page = await this.repository.doctorResults(patientId, pagination, actor, this.clock.now(), currentLocale());
     if (!page) throw new AppError(403, noExamReview.code, noExamReview.message);
-    return { ...page, items: await localizeResults(this.freeText, page.items) };
+    return { ...page, items: await localizeResults(this.freeText, page.items, this.signImages) };
   }
 }

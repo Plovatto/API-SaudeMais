@@ -5,7 +5,9 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { LabClient } from '@/lab-simulator/client.js';
+import { familyOf, imageOf } from '@/lab-simulator/images.js';
 import { flagOf, simulationOf } from '@/lab-simulator/models.js';
+import { seededRandom } from '@/lab-simulator/random.js';
 import { parseSimulatorConfig, simulate, type SimulatorConfig } from '@/lab-simulator/simulator.js';
 import { resultInputSchema, type ResultInput } from '@/modules/lab-integration/lab-integration.model.js';
 import { captureLogger } from './support/capture-logger.js';
@@ -384,6 +386,110 @@ describe('simulator against the API', () => {
       amended: 1,
       pending: 0,
       failed: 0,
+    });
+  });
+});
+
+describe('demonstration images', () => {
+  const PNG_SIGNATURE = '89504e470d0a1a0a';
+
+  it.each(['raio_x', 'raio_x_torax', 'ultrassom_abdome', 'mamografia', 'ressonancia_joelho', 'tomografia_cranio'])(
+    'draws a small valid PNG for %s',
+    (code) => {
+      const generated = imageOf(code, seededRandom(code));
+      expect(generated?.png.subarray(0, 8).toString('hex')).toBe(PNG_SIGNATURE);
+      expect(generated?.png.length).toBeLessThan(2 * 1024 * 1024);
+      expect(generated?.sha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(generated?.description).toMatch(/Ilustração de demonstração/);
+    },
+  );
+
+  it('draws the same image for the same seed and a different one for another', () => {
+    expect(imageOf('raio_x', seededRandom('a'))?.sha256).toBe(imageOf('raio_x', seededRandom('a'))?.sha256);
+    expect(imageOf('raio_x', seededRandom('a'))?.sha256).not.toBe(imageOf('raio_x', seededRandom('b'))?.sha256);
+  });
+
+  it.each(['eletroencefalograma', 'eletrocardiograma', 'espirometria', 'densitometria_generica'])(
+    'has no picture for %s unless it is a picture exam',
+    (code) => {
+      expect(familyOf(code) !== undefined).toBe(code === 'densitometria_generica');
+    },
+  );
+});
+
+describe('simulate with images', () => {
+  const imaging = { ...entry('raio_x', 'EX-7F3K2Q'), startsAt: '2026-11-19T13:00:00.000Z' };
+  const config: SimulatorConfig = {
+    apiUrl: ENV.LAB_API_URL,
+    apiKey: API_KEY,
+    dates: ['2026-11-19'],
+    amendChance: 0,
+    backfill: false,
+  };
+  const uploaded = (examCode: string) => ({
+    objectKey: `exam-results/${examCode}/0198f0c0-0000-7000-8000-000000000c01.png`,
+    contentType: 'image/png' as const,
+    sizeBytes: 10,
+    sha256: 'b'.repeat(64),
+    description: 'Ilustração de demonstração de radiografia.',
+  });
+
+  it('uploads the pictures of an imaging exam and publishes them with the report', async () => {
+    const uploadImage = vi.fn((examCode: string) => Promise.resolve(uploaded(examCode)));
+    const publish = vi.fn<LabClient['publish']>().mockResolvedValue('created');
+    const client = { worklist: vi.fn(() => Promise.resolve([imaging, entry('hemograma', 'EX-HHHHHH')])), publish, uploadImage };
+
+    await simulate(config, { client, clock: { now: () => NOW }, logger: captureLogger().logger });
+
+    const published = publish.mock.calls.map(([result]) => result);
+    const withImages = published.find((result) => result.examCode === 'EX-7F3K2Q');
+    expect(resultInputSchema.parse(withImages).images?.length).toBeGreaterThan(0);
+    expect(published.find((result) => result.examCode === 'EX-HHHHHH')?.images).toBeUndefined();
+    expect(uploadImage).toHaveBeenCalledTimes(withImages?.images?.length ?? -1);
+  });
+
+  it('publishes without images and stops asking when the API has no storage', async () => {
+    const uploadImage = vi.fn(() => Promise.resolve({ failed: 503, code: 'IMAGES_UNAVAILABLE' }));
+    const publish = vi.fn<LabClient['publish']>().mockResolvedValue('created');
+    const worklist = [imaging, entry('raio_x', 'EX-KKKKKK')];
+    const client = { worklist: vi.fn(() => Promise.resolve(worklist)), publish, uploadImage };
+
+    const tally = await simulate(config, { client, clock: { now: () => NOW }, logger: captureLogger().logger });
+
+    expect(tally.created).toBe(2);
+    expect(uploadImage).toHaveBeenCalledTimes(1);
+    for (const [result] of publish.mock.calls) expect(result.images).toBeUndefined();
+  });
+
+  it('uploads through the presigned URL without sending the API key to the bucket', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    fetch
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            objectKey: 'exam-results/EX-7F3K2Q/x.png',
+            uploadUrl: 'https://storage.saudemais.test/exam-results/EX-7F3K2Q/x.png?signature=1',
+            headers: { 'Content-Type': 'image/png' },
+            expiresAt: '2026-11-20T12:10:00.000Z',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 200 }));
+    const client = new LabClient({ apiUrl: ENV.LAB_API_URL, apiKey: API_KEY, fetch, wait: () => Promise.resolve() });
+    const generated = imageOf('raio_x', seededRandom('x'));
+    if (!generated) throw new Error('No image');
+
+    const outcome = await client.uploadImage('EX-7F3K2Q', generated);
+
+    expect(outcome).toMatchObject({ objectKey: 'exam-results/EX-7F3K2Q/x.png', sizeBytes: generated.png.length });
+    const [, put] = fetch.mock.calls[1] ?? [];
+    expect(put).toMatchObject({ method: 'PUT', headers: { 'Content-Type': 'image/png' } });
+    expect(JSON.stringify(put?.headers)).not.toContain('slab_');
+    expect(JSON.parse((fetch.mock.calls[0]?.[1]?.body as string) ?? '{}')).toEqual({
+      examCode: 'EX-7F3K2Q',
+      contentType: 'image/png',
+      sizeBytes: generated.png.length,
     });
   });
 });

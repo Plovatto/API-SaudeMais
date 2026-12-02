@@ -68,3 +68,23 @@ export const wrongFormat = {
     message: { pt: 'Exame de imagem recebe laudo, não itens.', en: 'An imaging exam takes a report, not items.' },
   },
 } satisfies Record<ExamKind, FieldConflict>;
+
+export const imagesUnavailable: Message = {
+  pt: 'O armazenamento de imagens não está configurado nesta API.',
+  en: 'Image storage is not configured on this API.',
+};
+
+export const imageNotUploaded: FieldConflict = {
+  code: 'IMAGE_NOT_UPLOADED',
+  field: 'images',
+  message: {
+    pt: 'Envie cada imagem pela URL de envio antes de publicar o resultado, com o mesmo tipo e tamanho informados.',
+    en: 'Upload each image to its upload URL before publishing the result, with the same type and size declared.',
+  },
+};
+
+export const imagesNeedReport: FieldConflict = {
+  code: 'WRONG_RESULT_FORMAT',
+  field: 'images',
+  message: { pt: 'Só exame de imagem recebe imagens.', en: 'Only an imaging exam takes images.' },
+};

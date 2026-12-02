@@ -3,6 +3,7 @@ import { logger } from '../config/logger.js';
 import type { Database } from '../database/pg-client.js';
 import { createMaintenance } from '../jobs/maintenance.js';
 import { systemClock, type Clock } from '../lib/clock.js';
+import { createS3ObjectStorage, type ObjectStorage } from '../lib/object-storage.js';
 import type { MailQueue } from '../mail/index.js';
 import { createTranslationService, noneTranslator, TranslationService } from '../translation/index.js';
 import { createAdminAuditModule } from './admin-audit/index.js';
@@ -63,6 +64,7 @@ export interface ModulesDeps {
   translation?: TranslationService;
   signatureCaKeys?: readonly string[];
   assistant?: AssistantConfig;
+  storage?: ObjectStorage | undefined;
 }
 
 export function createModules(deps: ModulesDeps) {
@@ -111,6 +113,7 @@ export function createModules(deps: ModulesDeps) {
     clock: deps.clock,
     requireAuth: users.requireAuth,
     notifications: notifications.service,
+    storage: deps.storage,
   });
   const doctors = createDoctorsModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const clinicalLists = createClinicalListsModule({
@@ -163,6 +166,7 @@ export function createModules(deps: ModulesDeps) {
     clock: deps.clock,
     requireAuth: users.requireAuth,
     freeText,
+    storage: deps.storage,
   });
   const patientChart = createPatientChartModule({
     db: deps.db,
@@ -351,6 +355,28 @@ export function createModules(deps: ModulesDeps) {
   };
 }
 
+function objectStorageOf(
+  config: Pick<
+    Env,
+    | 'OBJECT_STORAGE_ENDPOINT'
+    | 'OBJECT_STORAGE_REGION'
+    | 'OBJECT_STORAGE_BUCKET'
+    | 'OBJECT_STORAGE_ACCESS_KEY_ID'
+    | 'OBJECT_STORAGE_SECRET_ACCESS_KEY'
+  >,
+): ObjectStorage | undefined {
+  const { OBJECT_STORAGE_BUCKET: bucket, OBJECT_STORAGE_ACCESS_KEY_ID: accessKeyId } = config;
+  const secretAccessKey = config.OBJECT_STORAGE_SECRET_ACCESS_KEY;
+  if (!bucket || !accessKeyId || !secretAccessKey) return undefined;
+  return createS3ObjectStorage({
+    endpoint: config.OBJECT_STORAGE_ENDPOINT,
+    region: config.OBJECT_STORAGE_REGION,
+    bucket,
+    accessKeyId,
+    secretAccessKey,
+  });
+}
+
 export function createModulesFromEnv(
   config: Pick<
     Env,
@@ -364,6 +390,11 @@ export function createModulesFromEnv(
     | 'SIGNATURE_CA_PUBLIC_KEYS'
     | 'ASSISTANT_ENABLED'
     | 'GEMINI_API_KEY'
+    | 'OBJECT_STORAGE_ENDPOINT'
+    | 'OBJECT_STORAGE_REGION'
+    | 'OBJECT_STORAGE_BUCKET'
+    | 'OBJECT_STORAGE_ACCESS_KEY_ID'
+    | 'OBJECT_STORAGE_SECRET_ACCESS_KEY'
   >,
   db: Database,
   mail: MailQueue,
@@ -378,6 +409,7 @@ export function createModulesFromEnv(
     appUrl: config.APP_PUBLIC_URL,
     resetExample: config.EXAMPLE_ACCOUNT_RESET,
     signatureCaKeys: config.SIGNATURE_CA_PUBLIC_KEYS,
+    storage: objectStorageOf(config),
     translation: createTranslationService(config, logger),
     policy: { idleHours: config.SESSION_TTL_HOURS, maxDays: config.SESSION_REMEMBER_DAYS, maxSessionsPerUser: 10 },
     assistant: {

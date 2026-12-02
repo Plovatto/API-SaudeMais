@@ -1,6 +1,6 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
-import { resultStatuses } from '../../database/schema/exam-results.js';
+import { resultImageTypes, resultStatuses } from '../../database/schema/exam-results.js';
 import { translatedOnRead } from '../content-translations/content-translations.model.js';
 import { registry } from '../../docs/registry.js';
 import { paginatedSchema } from '../../lib/pagination.js';
@@ -37,6 +37,16 @@ const itemViewSchema = resultItemSchema.extend({
   }),
 });
 
+const resultImageViewSchema = z.object({
+  url: z.url().openapi({ description: 'URL de leitura da imagem, válida por 5 minutos; peça o resultado de novo para renová-la.' }),
+  contentType: z.enum(resultImageTypes).openapi({ example: 'image/png' }),
+  sizeBytes: z.int().positive().openapi({ example: 48213 }),
+  description: z.string().openapi({
+    description: 'Texto alternativo da imagem.',
+    example: 'Ilustração de demonstração de uma radiografia de tórax.',
+  }),
+});
+
 const versionSchema = z.object({
   version: z.int().positive().openapi({ example: 2 }),
   status: z
@@ -52,6 +62,9 @@ const versionSchema = z.object({
     .string()
     .nullable()
     .openapi({ description: 'Laudo do exame de imagem; nulo em exame laboratorial.', example: null }),
+  images: z.array(resultImageViewSchema).openapi({
+    description: 'Imagens do exame de imagem; vazia quando não há imagem ou o armazenamento não está configurado.',
+  }),
 });
 
 export const examResultSchema = registry.register(
@@ -102,4 +115,5 @@ export const examResultSummaryPageSchema = registry.register(
 export type ExamResult = z.infer<typeof examResultSchema>;
 export type ExamResultVersion = z.infer<typeof versionSchema>;
 export type ExamResultSummary = z.infer<typeof examResultSummarySchema>;
+export type ResultImageView = z.infer<typeof resultImageViewSchema>;
 export type ResultItemView = z.infer<typeof itemViewSchema>;

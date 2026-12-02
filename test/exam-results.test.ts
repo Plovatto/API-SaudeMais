@@ -166,6 +166,7 @@ describe('patient exam results', () => {
         receivedAt: START.toISOString(),
         items: detailed(AMENDED_ITEMS),
         report: null,
+        images: [],
       },
       previous: [
         {
@@ -175,6 +176,7 @@ describe('patient exam results', () => {
           receivedAt: START.toISOString(),
           items: detailed(ITEMS),
           report: null,
+          images: [],
         },
       ],
     });

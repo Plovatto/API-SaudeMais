@@ -4,7 +4,12 @@ import { paginationQuery } from '../../lib/pagination.js';
 import { idParams } from '../../lib/params.js';
 import { clientOf } from '../../middleware/api-key.js';
 import { actorOf } from '../../middleware/auth.js';
-import { createClientSchema, resultInputSchema, worklistQuery } from './lab-integration.model.js';
+import {
+  createClientSchema,
+  imageUploadRequestSchema,
+  resultInputSchema,
+  worklistQuery,
+} from './lab-integration.model.js';
 import type { LabIntegrationService } from './lab-integration.service.js';
 
 export function createLabIntegrationController(service: LabIntegrationService) {
@@ -20,6 +25,9 @@ export function createLabIntegrationController(service: LabIntegrationService) {
     }) satisfies RequestHandler,
     worklist: (async (req, res) => {
       res.json(await service.worklist(worklistQuery.parse(req.query).date));
+    }) satisfies RequestHandler,
+    requestImageUpload: (async (req, res) => {
+      res.json(await service.requestImageUpload(imageUploadRequestSchema.parse(req.body)));
     }) satisfies RequestHandler,
     publish: (async (req, res) => {
       const receipt = await service.publish(resultInputSchema.parse(req.body), {

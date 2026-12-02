@@ -144,6 +144,15 @@ export class LabIntegrationRepository {
     return row;
   }
 
+  async examOf(examCode: string, now: Date) {
+    const [row] = await this.db
+      .select({ kind: examTypes.kind, eligible: eligibleAt(now) })
+      .from(bookings)
+      .innerJoin(examTypes, eq(examTypes.id, bookings.examTypeId))
+      .where(and(eq(bookings.publicCode, examCode), eq(bookings.kind, 'exam')));
+    return row;
+  }
+
   async resultOf(tx: Transaction, bookingId: string) {
     const [row] = await tx
       .select({ id: examResults.id, clientId: examResults.clientId, externalId: examResults.externalId })

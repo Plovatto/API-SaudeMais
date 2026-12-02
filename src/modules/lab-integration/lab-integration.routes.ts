@@ -21,6 +21,8 @@ import {
   clientConflicts,
   clientNotFound,
   examNotFound,
+  imagesNeedReport,
+  imagesUnavailable,
   issuedInFuture,
   notEligible,
   resultConflicts,
@@ -29,6 +31,8 @@ import {
   clientPageSchema,
   createClientSchema,
   createdClientSchema,
+  imageUploadRequestSchema,
+  imageUploadSchema,
   integrationClientSchema,
   resultInputSchema,
   resultReceiptSchema,
@@ -94,6 +98,34 @@ documentOperation({
 
 documentOperation({
   method: 'post',
+  path: `${labPath}/result-images`,
+  operationId: 'requestLabResultImageUpload',
+  tag: tags.integrations.name,
+  auth: labKeySecurity,
+  summary: 'Pedir a URL de envio de uma imagem do exame',
+  description: `Devolve uma URL pré-assinada, válida por 10 minutos, para enviar com \`PUT\` uma imagem PNG ou JPEG de até 2 MB ao armazenamento de objetos, e a \`objectKey\` que identifica o arquivo. O exame precisa existir, ser de imagem e estar elegível a resultado (\`NOT_ELIGIBLE\`, \`WRONG_RESULT_FORMAT\`). Depois do envio, publique o resultado com \`images\` (até 4, com \`objectKey\`, \`contentType\`, \`sizeBytes\`, \`sha256\` e \`description\`); a API confere que cada arquivo foi enviado com o mesmo tipo e tamanho (\`IMAGE_NOT_UPLOADED\`). Sem armazenamento configurado, responde 503 (\`IMAGES_UNAVAILABLE\`). ${labLimitNote}`,
+  body: imageUploadRequestSchema,
+  success: { status: 200, description: 'URL de envio.', schema: imageUploadSchema },
+  errors: {
+    401: invalidKeyResponse,
+    404: notFoundResponse(examNotFound),
+    422: errorResponse(
+      `Exame cancelado ou futuro (\`${notEligible.code}\`) ou que não é de imagem (\`WRONG_RESULT_FORMAT\`).`,
+      {
+        message: imagesNeedReport.message,
+        code: imagesNeedReport.code,
+        fields: { [imagesNeedReport.field]: imagesNeedReport.message },
+      },
+    ),
+    503: errorResponse('O armazenamento de imagens não está configurado (`IMAGES_UNAVAILABLE`).', {
+      message: imagesUnavailable,
+      code: 'IMAGES_UNAVAILABLE',
+    }),
+  },
+});
+
+documentOperation({
+  method: 'post',
   path: `${labPath}/results`,
   operationId: 'publishLabResult',
   tag: tags.integrations.name,
@@ -149,6 +181,7 @@ export function createLabIntegrationRouter({
   router.post(clientsPath, ...adminOnly, controller.createClient);
   router.post(`${clientsPath}/:id/revoke`, ...adminOnly, controller.revokeClient);
   router.get(`${labPath}/worklist`, ...labOnly, controller.worklist);
+  router.post(`${labPath}/result-images`, ...labOnly, controller.requestImageUpload);
   router.post(`${labPath}/results`, ...labOnly, controller.publish);
   return router;
 }

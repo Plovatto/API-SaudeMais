@@ -142,6 +142,8 @@ GEMINI_API_KEY=
 
 `ASSISTANT_ENABLED` (padrão `false`) liga o Assistente Saúde+; desligado, as rotas do assistente respondem `ASSISTANT_DISABLED` e o estado informa `enabled: false`. Ligado, exige `GEMINI_API_KEY` (chave da API Gemini do Google AI Studio), usada com o modelo `gemini-3.5-flash-lite` e, se ele falhar, `gemini-3.1-flash-lite`.
 
+`OBJECT_STORAGE_*` ligam o armazenamento das imagens dos exames de imagem em um bucket privado compatível com S3 (Cloudflare R2, AWS S3, Oracle Object Storage). `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_ACCESS_KEY_ID` e `OBJECT_STORAGE_SECRET_ACCESS_KEY` vêm juntos; `OBJECT_STORAGE_ENDPOINT` é o endereço S3 do provedor (deixe vazio na AWS) e `OBJECT_STORAGE_REGION` vale `auto` por padrão (no R2) ou o nome da região (na AWS). Use uma chave com acesso só a esse bucket. Sem elas, os resultados saem só com o laudo, e o simulador do laboratório publica sem imagem. A API entrega as imagens por URLs de leitura que valem 5 minutos, e o laboratório envia o arquivo direto ao bucket por uma URL de envio de 10 minutos.
+
 ## Tradução de Conteúdo
 
 A API tem um motor de tradução próprio em `src/translation/`, que roda no servidor e sem serviço externo. Ele é usado pela sugestão de tradução das rotas administrativas, pela tradução de textos livres e pelo preenchimento das traduções automáticas.

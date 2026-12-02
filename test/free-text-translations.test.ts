@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createSourceLocaleBackfill } from '@/jobs/source-locales.js';
 import { runWithLocale } from '@/lib/locale-context.js';
 import { FreeTextTranslator, type FreeText } from '@/modules/content-translations/content-translations.free-text.js';
+import { createImageSigner } from '@/modules/exam-results/exam-results.images.js';
 import { localizeVersions } from '@/modules/exam-results/exam-results.texts.js';
 import { TranslationService, type Translator } from '@/translation/index.js';
 import { fixedClock } from './support/fixed-clock.js';
@@ -332,13 +333,14 @@ describe('lab result items', () => {
             issuedAt: '2026-11-20T11:30:00.000Z',
             receivedAt: '2026-11-20T11:31:00.000Z',
             report: null,
+            images: [],
             items: [
               { name: 'Hemoglobina', value: 13.8, unit: 'g/dL', referenceRange: '12,0 a 16,0', flag: 'normal', range: { low: 12, high: 16 } },
               { name: 'Pesquisa de sangue oculto', value: 'Negativo', unit: null, referenceRange: 'Negativo', flag: 'normal', range: null },
             ],
           },
         },
-      ]),
+      ], createImageSigner(undefined)),
     );
 
     expect(version?.items).toEqual([
