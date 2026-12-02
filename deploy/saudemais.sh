@@ -17,7 +17,7 @@ Usage: sudo saudemais <command>
   up                apply configuration changes to the current image
   status            containers, memory, swap and disk
   logs [service]    follow the logs
-  job <name>        source-locales, machine-translations, maintenance, result-images, lab-simulator or sign-simulator
+  job <name>        source-locales, machine-translations, maintenance, result-images, reset-simulated-images [--apply], lab-simulator or sign-simulator
 EOF
 }
 
@@ -63,6 +63,39 @@ deploy() {
   return 1
 }
 
+publish_file() {
+  local source=$1 target=$2 mode=$3
+  if [[ -e $target ]] && cmp --silent "$source" "$target"; then
+    return 1
+  fi
+  install --mode "$mode" "$source" "$target.new"
+  mv --force "$target.new" "$target"
+}
+
+sync_deploy_files() {
+  local image=$1 dir container unit reload=0
+  dir=$(mktemp --directory "$STATE_DIR/sync.XXXXXX")
+  container=$(docker create "$image")
+  docker cp "$container:/app/deploy/." "$dir" >/dev/null
+  docker rm "$container" >/dev/null
+  if ! bash -n "$dir/saudemais.sh"; then
+    rm --recursive --force "$dir"
+    return 1
+  fi
+  publish_file "$dir/compose.yaml" "$APP_DIR/compose.yaml" 644 || true
+  publish_file "$dir/Caddyfile" "$APP_DIR/Caddyfile" 644 || true
+  for unit in "$dir"/systemd/*; do
+    if publish_file "$unit" "/etc/systemd/system/$(basename "$unit")" 644; then
+      reload=1
+    fi
+  done
+  if [[ $reload -eq 1 ]]; then
+    systemctl daemon-reload
+  fi
+  publish_file "$dir/saudemais.sh" /usr/local/bin/saudemais 755 || true
+  rm --recursive --force "$dir"
+}
+
 update() {
   if [[ -e $STATE_DIR/hold ]]; then
     echo "Updates are paused; run: sudo saudemais resume"
@@ -75,6 +108,8 @@ update() {
   if [[ $image == "$(state current)" || $image == "$(state failed)" || $image == "$(state rejected)" ]]; then
     return
   fi
+  docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image"
+  sync_deploy_files "$image" || echo "Could not refresh the deployment files from $image" >&2
   deploy "$image"
   docker image prune --force >/dev/null
 }
@@ -82,8 +117,8 @@ update() {
 job() {
   local name=${1:-} key
   case $name in
-    source-locales | machine-translations | maintenance | result-images)
-      compose run --rm --no-deps api node dist/jobs/run.js "$name"
+    source-locales | machine-translations | maintenance | result-images | reset-simulated-images)
+      compose run --rm --no-deps api node dist/jobs/run.js "$@"
       ;;
     lab-simulator | sign-simulator)
       key=LAB_API_KEY
@@ -156,7 +191,7 @@ case ${1:-} in
     compose logs --follow --tail 200 "$@"
     ;;
   job)
-    job "${2:-}"
+    job "${@:2}"
     ;;
   *)
     usage

@@ -21,6 +21,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=models /app/translation-models ./translation-models
 COPY drizzle ./drizzle
+COPY deploy ./deploy
 USER node
 EXPOSE 8080
 CMD ["node", "dist/server.js"]
