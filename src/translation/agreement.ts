@@ -26,15 +26,6 @@ const determiners: Partial<Record<TranslationLanguage, readonly Forms[]>> = {
     ['pelo', 'pela', 'pelos', 'pelas'],
     ['num', 'numa', 'nuns', 'numas'],
   ],
-  es: [
-    ['el', 'la', 'los', 'las'],
-    ['un', 'una', 'unos', 'unas'],
-    ['este', 'esta', 'estos', 'estas'],
-    ['ese', 'esa', 'esos', 'esas'],
-    ['nuestro', 'nuestra', 'nuestros', 'nuestras'],
-    ['del', 'de la', 'de los', 'de las'],
-    ['al', 'a la', 'a los', 'a las'],
-  ],
 };
 
 export const AMBIGUOUS_ARTICLES = new Set(['a', 'as']);
@@ -44,11 +35,6 @@ const feminine: Partial<Record<TranslationLanguage, { endings: RegExp; words: Se
     endings: /(?:a|ção|são|dade|gem|ise|ite|ose|ura|ência|ância|eza|ez)$/u,
     words: new Set(['dor', 'febre', 'tosse', 'pele', 'mão', 'cor', 'vez', 'fome', 'sede', 'urticária']),
     masculine: new Set(['dia', 'mapa', 'problema', 'sistema', 'sintoma', 'clima', 'tema', 'programa', 'edema', 'trauma']),
-  },
-  es: {
-    endings: /(?:a|ción|sión|dad|tad|tud|umbre|itis)$/u,
-    words: new Set(['fiebre', 'tos', 'piel', 'mano', 'sangre', 'gripe', 'nariz', 'leche', 'vez']),
-    masculine: new Set(['día', 'mapa', 'problema', 'sistema', 'síntoma', 'clima', 'tema', 'programa', 'edema', 'trauma']),
   },
 };
 

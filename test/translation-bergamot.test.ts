@@ -73,6 +73,7 @@ interface SetupOptions {
   callTimeoutMs?: number;
   firstWorkerDiesOn?: string;
   maxWaiting?: number;
+  pairs?: string[];
 }
 
 function setup(overrides: SetupOptions = {}) {
@@ -81,7 +82,7 @@ function setup(overrides: SetupOptions = {}) {
   const { logger, lines } = captureLogger();
   const readModel = vi.fn(overrides.readModel ?? ((_pair: string) => Promise.resolve(buffers())));
   const translator = new BergamotTranslator({
-    pairs: ['pt-en', 'en-pt', 'es-en', 'en-es'],
+    pairs: overrides.pairs ?? ['pt-en', 'en-pt'],
     version: 'test',
     idleUnloadMs: 15 * 60_000,
     callTimeoutMs: overrides.callTimeoutMs ?? 10_000,
@@ -117,18 +118,21 @@ describe('BergamotTranslator', () => {
     expect(workers[0]?.unreferenced).toBe(true);
   });
 
-  it('reuses a loaded direction and pivots through English when there is no direct model', async () => {
+  it('reuses a loaded direction and loads the other one only when asked', async () => {
     const { translator, workers, readModel } = setup();
     await translator.translate('Olá', 'pt', 'en');
-    expect(await translator.translate('Olá de novo', 'pt', 'es')).toBe('T(Olá de novo)');
-    expect(readModel.mock.calls.map(([pair]) => pair)).toEqual(['pt-en', 'en-es']);
+    expect(await translator.translate('Olá de novo', 'pt', 'en')).toBe('T(Olá de novo)');
+    expect(readModel.mock.calls.map(([pair]) => pair)).toEqual(['pt-en']);
+    expect(await translator.translate('Hello', 'en', 'pt')).toBe('T(Hello)');
+    expect(readModel.mock.calls.map(([pair]) => pair)).toEqual(['pt-en', 'en-pt']);
     const last = workers[0]?.calls.at(-1);
-    expect(last?.args[0]).toMatchObject({ models: [{ from: 'pt', to: 'en' }, { from: 'en', to: 'es' }] });
+    expect(last?.args[0]).toMatchObject({ models: [{ from: 'en', to: 'pt' }] });
   });
 
-  it('returns null for the same language or an unsupported direction', async () => {
-    const { translator, workers } = setup();
+  it('returns null for the same language or a direction without a model', async () => {
+    const { translator, workers } = setup({ pairs: ['pt-en'] });
     expect(await translator.translate('Hello', 'en', 'en')).toBeNull();
+    expect(await translator.translate('Hello', 'en', 'pt')).toBeNull();
     expect(workers).toHaveLength(0);
   });
 
@@ -294,7 +298,7 @@ describe('createTranslator', () => {
 
   it('creates the bergamot provider lazily, versioned by the pinned models', async () => {
     const translator = createTranslator({ ...config, TRANSLATION_PROVIDER: 'bergamot' }, captureLogger().logger);
-    expect(translator.version).toMatch(/^bergamot-0\.4\.16:pt-en@2\.0,en-pt@2\.1,es-en@2\.0,en-es@2\.1$/);
+    expect(translator.version).toMatch(/^bergamot-0\.4\.16:pt-en@2\.0,en-pt@2\.1$/);
     await translator.close();
   });
 });

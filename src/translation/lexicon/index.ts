@@ -1,7 +1,6 @@
 import type { TranslationLanguage } from '../languages.js';
 import { fold, words } from '../text.js';
 import { englishWords } from './en.js';
-import { spanishWords } from './es.js';
 import { portugueseWords } from './pt.js';
 
 export type LanguageScores = Record<TranslationLanguage, number>;
@@ -19,19 +18,17 @@ function wordList(source: string): WordList {
 const lists: Record<TranslationLanguage, WordList> = {
   pt: wordList(portugueseWords),
   en: wordList(englishWords),
-  es: wordList(spanishWords),
 };
 
 const spellingHints: Record<TranslationLanguage, RegExp> = {
   pt: /ção|ções|ões|ão|ãe|[ãõç]|nh|lh/u,
-  es: /ción|ciones|[ñ]|dad$|ll/u,
   en: /tion$|tions$|ness$|ing$|ly$|th|w|sh/u,
 };
 
 const HINT_WEIGHT = 0.5;
 
 export function emptyScores(): LanguageScores {
-  return { pt: 0, en: 0, es: 0 };
+  return { pt: 0, en: 0 };
 }
 
 export function isKnownWord(word: string): boolean {
@@ -54,7 +51,7 @@ function matchingLanguages(word: string, candidates: readonly TranslationLanguag
   return lookup(lower.slice(0, -1), candidates);
 }
 
-const GREETINGS = new Set(['olá', 'ola', 'oi', 'hola', 'hello', 'hi', 'hey', 'tchau', 'bye', 'adiós', 'chau']);
+const GREETINGS = new Set(['olá', 'ola', 'oi', 'hello', 'hi', 'hey', 'tchau', 'bye']);
 const GREETING_WEIGHT = 0.25;
 
 const bigrams: Record<TranslationLanguage, Set<string>> = {
@@ -66,7 +63,6 @@ const bigrams: Record<TranslationLanguage, Set<string>> = {
       .map((pair) => pair.trim()),
   ),
   pt: new Set(['não vou', 'não posso', 'estou com', 'tenho que', 'preciso de', 'por favor', 'muito obrigado']),
-  es: new Set(['no puedo', 'tengo que', 'necesito una', 'por favor', 'muchas gracias', 'estoy con']),
 };
 const BIGRAM_WEIGHT = 1;
 
@@ -89,6 +85,5 @@ export function lexiconScores(text: string, candidates: readonly TranslationLang
     const pair = `${lowered[index - 1]} ${lowered[index]}`;
     for (const language of candidates) if (bigrams[language].has(pair)) scores[language] += BIGRAM_WEIGHT;
   }
-  if (/[¿¡]/u.test(text) && candidates.includes('es')) scores.es += 1;
   return scores;
 }

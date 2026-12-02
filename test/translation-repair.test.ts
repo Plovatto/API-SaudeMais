@@ -38,19 +38,16 @@ describe('substituteUntranslated', () => {
 });
 
 describe('agreement', () => {
-  it('guesses gender and number of Portuguese and Spanish terms', () => {
+  it('guesses gender and number of Portuguese terms', () => {
     expect(inflectionOf('consulta', 'pt')).toEqual({ gender: 'f', plural: false });
     expect(inflectionOf('dor de cabeça', 'pt')).toEqual({ gender: 'f', plural: false });
     expect(inflectionOf('hemograma completo', 'pt')).toEqual({ gender: 'm', plural: false });
     expect(inflectionOf('triglicerídeos', 'pt')).toEqual({ gender: 'm', plural: true });
-    expect(inflectionOf('fiebre', 'es')).toEqual({ gender: 'f', plural: false });
-    expect(inflectionOf('electrocardiograma', 'es')).toEqual({ gender: 'm', plural: false });
   });
 
   it('fixes the determiner right before an inserted term', () => {
     expect(agreeBefore('Preciso remarcar meu X.', 21, 'consulta', 'pt')).toBe('Preciso remarcar minha X.');
     expect(agreeBefore('O X estará fechado.', 2, 'clínica', 'pt')).toBe('A X estará fechado.');
-    expect(agreeBefore('Necesito el resultado del X.', 26, 'ecografía', 'es')).toBe('Necesito el resultado de la X.');
     expect(agreeBefore('Vou a X amanhã.', 6, 'hemograma', 'pt')).toBe('Vou a X amanhã.');
   });
 

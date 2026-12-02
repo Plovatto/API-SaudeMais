@@ -152,11 +152,10 @@ describe('normalizeForTranslation', () => {
     expect(normalizeForTranslation('o marco da cidade', 'pt')).toBe('o marco da cidade');
   });
 
-  it('restores common Portuguese and Spanish endings', () => {
+  it('restores common Portuguese endings', () => {
     expect(normalizeForTranslation('licenca, informacoes, avaliacao, pressao, urgencia, possivel, Joao', 'pt')).toBe(
       'licença, informações, avaliação, pressão, urgência, possível, Joao',
     );
-    expect(normalizeForTranslation('la evaluacion y la presion', 'es')).toBe('la evaluación y la presión');
   });
 
   it('expands medical abbreviations only when written as such', () => {
@@ -180,10 +179,7 @@ describe('normalizeForTranslation', () => {
     expect(normalizeForTranslation('Ele sabe, não quer', 'pt')).toBe('Ele sabe, não quer');
   });
 
-  it('expands Spanish and English abbreviations', () => {
-    expect(normalizeForTranslation('xq cancelaron la cita? tb tengo analisis', 'es')).toBe(
-      'porque cancelaron la cita? también tengo análisis',
-    );
+  it('expands English abbreviations', () => {
     expect(normalizeForTranslation('pls confirm my appt tmrw, thx', 'en')).toBe(
       'please confirm my appointment tomorrow, thanks',
     );
@@ -247,17 +243,12 @@ describe('mask and unmask', () => {
     });
     expect(masked?.text).toBe('Exame dia 16 ⟦1⟧ com ⟦2⟧.');
     expect(masked && unmask('Exam on the 16th ⟦1⟧ with ⟦2⟧.', masked)).toBe('Exam on the 16th at 8h with Dra. Ana Souza.');
-    const spanish = mask('Cita a las 10:30 con la Dra. Marta Gómez.', {
-      protectedTerms: ['Marta Gómez'],
-      languages: { source: 'es', target: 'pt' },
-    });
-    expect(spanish && unmask(spanish.text, spanish)).toBe('Cita às 10:30 con a Dra. Marta Gómez.');
   });
 
   it('keeps the Portuguese preposition "a" before a name without title out of the mask', () => {
     const masked = mask('Falei a Maria Souza ontem.', {
       protectedTerms: ['Maria Souza'],
-      languages: { source: 'pt', target: 'es' },
+      languages: { source: 'pt', target: 'en' },
     });
     expect(masked?.text).toBe('Falei a ⟦1⟧ ontem.');
     expect(masked?.slots[0]?.value).toBe('Maria Souza');
@@ -284,7 +275,7 @@ describe('mask and unmask', () => {
 });
 
 describe('merged glossary', () => {
-  const tinnitus: GlossaryEntry = { pt: ['zumbido'], en: ['tinnitus'], es: ['acúfeno'] };
+  const tinnitus: GlossaryEntry = { pt: ['zumbido'], en: ['tinnitus'] };
   const custom = (terms: GlossaryEntry) => ({ builtInKey: null, active: true, terms });
   const englishOf = (merged: ReturnType<typeof mergeGlossary>, text: string) =>
     merged.matches(text, 'pt').map((match) => match.entry.en[0]);
@@ -301,7 +292,7 @@ describe('merged glossary', () => {
   it('adds custom entries and lets their terms win over a built-in one', () => {
     const merged = mergeGlossary([
       custom(tinnitus),
-      custom({ pt: ['enxaqueca'], en: ['migraine headache'], es: ['migraña'] }),
+      custom({ pt: ['enxaqueca'], en: ['migraine headache'] }),
     ]);
     expect(englishOf(merged, 'zumbido e enxaqueca')).toEqual(['tinnitus', 'migraine headache']);
     expect(englishOf(builtInGlossary, 'zumbido e enxaqueca')).toEqual(['migraine']);
@@ -309,7 +300,7 @@ describe('merged glossary', () => {
 
   it('replaces a built-in entry with an active override and drops it with an inactive one', () => {
     const replaced = mergeGlossary([
-      { builtInKey: 'dor-de-cabeca', active: true, terms: { pt: ['dor de cabeça'], en: ['head pain'], es: ['dolor de cabeza'] } },
+      { builtInKey: 'dor-de-cabeca', active: true, terms: { pt: ['dor de cabeça'], en: ['head pain'] } },
     ]);
     const disabled = mergeGlossary([{ builtInKey: 'dor-de-cabeca', active: false, terms: null }]);
     expect(englishOf(replaced, 'dor de cabeça e cefaleia')).toEqual(['head pain']);

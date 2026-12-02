@@ -39,7 +39,6 @@ const ARTICLE_WINDOW = 12;
 
 const articles: Record<TranslationLanguage, { pattern: RegExp | null; feminine: string; masculine: string }> = {
   pt: { pattern: /(?<!\p{L})(a|o)\s+$/iu, feminine: 'a', masculine: 'o' },
-  es: { pattern: /(?<!\p{L})(la|el)\s+$/iu, feminine: 'la', masculine: 'el' },
   en: { pattern: null, feminine: '', masculine: '' },
 };
 
@@ -52,7 +51,7 @@ function withArticle(text: string, start: number, end: number, options: MaskOpti
   const ambiguous = AMBIGUOUS_ARTICLES.has(article.toLowerCase()) && !startsWithTitle(name);
   if (!languages || !found || ambiguous) return { start, end, value: name, forced: false };
   const target = articles[languages.target];
-  const localized = ['a', 'la'].includes(article.toLowerCase()) ? target.feminine : target.masculine;
+  const localized = article.toLowerCase() === 'a' ? target.feminine : target.masculine;
   const value = localized ? `${capitalizeLike(article, localized)} ${name}` : capitalizeLike(article, name);
   return { start: start - before.length + found.index, end, value, forced: false };
 }
