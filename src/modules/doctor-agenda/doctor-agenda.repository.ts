@@ -27,7 +27,7 @@ import type { UntranslatedPage } from '../bookings/bookings.texts.js';
 import type { AgendaTab, DoctorAppointmentPage, DoctorAppointmentsQuery } from './doctor-agenda.model.js';
 import { shownName } from '../users/user.repository.js';
 
-const HOME_ITEMS = 3;
+const HOME_ITEMS = 4;
 
 const tabs: Record<AgendaTab, (now: Date) => { where: SQL | undefined; order: SQL }> = {
   pending: (now) => ({ where: futureWith('pending', now), order: asc(bookings.startsAt) }),

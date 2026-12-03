@@ -337,7 +337,7 @@ describe('GET /api/doctor/appointments filters', () => {
 });
 
 describe('GET /api/doctor/home', () => {
-  it('summarizes the São Paulo day, the next three requests, the counts and the latest notice', async () => {
+  it('summarizes the São Paulo day, the next four requests, the counts and the latest notice', async () => {
     const { token: doctor, doctor: owner } = await createDoctor(
       context,
       'inicio.medico@email.com',
@@ -367,7 +367,7 @@ describe('GET /api/doctor/home', () => {
     await moveTo(tomorrow.id, '2026-11-21T03:00:00.000Z');
     const yesterday = await book(second, owner, today('18:30'));
     await moveTo(yesterday.id, '2026-11-20T02:30:00.000Z');
-    await book(first, owner, slot('2026-11-23', '11:00'));
+    const nextWeek = await book(first, owner, slot('2026-11-23', '11:00'));
     const cancelled = await book(first, owner, today('19:00'));
     await cancel(first, cancelled.id, cancelled.startsAt);
 
@@ -387,7 +387,7 @@ describe('GET /api/doctor/home', () => {
       cancelled: 1,
       expired: 1,
     });
-    expect(ids(body.pending)).toEqual([pendingToday.id, lateToday.id, tomorrow.id]);
+    expect(ids(body.pending)).toEqual([pendingToday.id, lateToday.id, tomorrow.id, nextWeek.id]);
     expect(body.pending[0]?.actions).toEqual({ ...NO_ACTIONS, canConfirm: true, canCancel: true });
     expect(body).not.toHaveProperty('awaitingRecord');
     expect(body.counts).toEqual({ pending: 4, confirmed: 1, awaiting: 1, history: 6 });
