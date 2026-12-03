@@ -14,12 +14,12 @@ import type { DownloadedImage } from './exam-results.images.js';
 import type { ExamResult, ResultItemView } from './exam-results.model.js';
 
 const TONES = {
-  normal: { ink: '#1c6b45', band: '#e8f5ee' },
-  low: { ink: '#8a5600', band: '#fbf1de' },
-  high: { ink: '#b3302f', band: '#fbeaea' },
+  normal: { ink: '#1c6b45' },
+  low: { ink: '#8a5600' },
+  high: { ink: '#b3302f' },
 };
 const IMAGE_MAX_HEIGHT = 240;
-const COLUMNS = { name: PDF_MARGIN + 10, value: 250, reference: 360, flag: 480 };
+const COLUMNS = { name: PDF_MARGIN, value: 250, reference: 360, flag: 480 };
 
 const toneOf = (flag: ResultItemView['flag']) => (flag === 'normal' || flag === 'low' ? TONES[flag] : TONES.high);
 
@@ -49,38 +49,41 @@ export function renderResultPdf(
   const { booking, current } = result;
   const t = translator(locale);
   const dateTime = clinicDateTime(locale);
-  const { doc, width, banner, facts, fill, keepSpace, table, finish } = openPdf({
+  const { doc, width, letterhead, facts, keepSpace, table, finish } = openPdf({
     Title: `${t(text.report)} ${booking.examType.name}`,
-    Subject: booking.publicCode,
+    Subject: booking.examType.name,
   });
 
-  banner(`${booking.unit.name} · ${booking.unit.address}`, t(text.report), booking.publicCode);
-  doc.font('Helvetica-Bold').fontSize(16).fillColor(PDF_COLORS.ink).text(printable(booking.examType.name), { width });
-  doc.moveDown(0.6);
+  letterhead({
+    detail: `${booking.unit.name} · ${booking.unit.address}`,
+    kind: t(text.report),
+    meta: dateTime.format(new Date(current.issuedAt)),
+  });
+  doc.font('Helvetica-Bold').fontSize(18).fillColor(PDF_COLORS.ink).text(printable(booking.examType.name), { width });
+  doc.moveDown(0.8);
   facts([
     [t(text.patient), patientName],
-    [t(text.code), booking.publicCode],
     [t(text.performedAt), dateTime.format(new Date(booking.startsAt))],
     [t(text.issuedAt), dateTime.format(new Date(current.issuedAt))],
     ...(current.status === 'amended'
       ? [[t(text.version), t(amendedVersion(current.version))] satisfies [string, string]]
       : []),
   ]);
-  doc.y += 18;
+  doc.y += 20;
 
   if (current.items) {
     const items = current.items;
     const outOfRange = items.filter((item) => item.flag !== 'normal').length;
     const summary = outOfRange > 0 ? TONES.high : TONES.normal;
     const top = doc.y;
-    fill(top, 28, summary.band, 6);
+    doc.circle(PDF_MARGIN + 3.5, top + 5.5, 3.5).fill(summary.ink);
     doc
       .font('Helvetica-Bold')
       .fontSize(10)
       .fillColor(summary.ink)
-      .text(t(rangeSummary(outOfRange, items.length)), COLUMNS.name, top + 9, { width: width - 20 });
+      .text(t(rangeSummary(outOfRange, items.length)), PDF_MARGIN + 14, top, { width: width - 14 });
     doc.x = PDF_MARGIN;
-    doc.y = top + 42;
+    doc.y = top + 30;
     table(
       itemColumns(width, t),
       items.map((item) => {
@@ -90,17 +93,9 @@ export function renderResultPdf(
           { text: item.name, bold: abnormal },
           { text: formatValue(item, locale), color: abnormal ? ink : PDF_COLORS.ink, bold: true },
           { text: item.referenceRange ?? '—', color: PDF_COLORS.mute },
-          { text: t(text[item.flag]), color: ink, bold: abnormal },
+          { text: t(text[item.flag]), color: ink, bold: true },
         ];
       }),
-      undefined,
-      {
-        headerFill: PDF_COLORS.band,
-        rowFill: (index) => {
-          const flag = items[index]?.flag;
-          return flag && flag !== 'normal' ? toneOf(flag).band : undefined;
-        },
-      },
     );
   } else {
     doc.font('Helvetica-Bold').fontSize(11).fillColor(PDF_COLORS.brand).text(t(text.report));
@@ -131,13 +126,11 @@ export function renderResultPdf(
   }
 
   const note = t(resultPdfNote(dateTime.format(printedAt)));
-  const noteWidth = width - 24;
   doc.font('Helvetica').fontSize(8);
-  const noteHeight = doc.heightOfString(note, { width: noteWidth }) + 20;
-  doc.y += 18;
+  const noteHeight = doc.heightOfString(note, { width }) + 14;
+  doc.y += 22;
   keepSpace(noteHeight);
-  const top = doc.y;
-  fill(top, noteHeight, PDF_COLORS.band, 6);
-  doc.fillColor(PDF_COLORS.mute).text(note, PDF_MARGIN + 12, top + 10, { width: noteWidth });
-  return finish((page, pages) => t(resultPageFooter(booking.publicCode, page, pages)));
+  doc.x = PDF_MARGIN;
+  doc.fillColor(PDF_COLORS.mute).text(note, PDF_MARGIN, doc.y, { width });
+  return finish((page, pages) => t(resultPageFooter(booking.examType.name, page, pages)));
 }

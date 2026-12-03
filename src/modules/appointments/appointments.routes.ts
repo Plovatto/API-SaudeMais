@@ -49,7 +49,7 @@ documentOperation({
     404: notFoundResponse(doctorNotFound),
     409: conflictResponse(appointmentConflicts.slotTaken, patientConflict),
     422: errorResponse(
-      'Nonexistent slot (`OUTSIDE_AVAILABILITY`), unit closed on that day (`UNIT_CLOSED`), active bookings limit (`ACTIVE_LIMIT`), specialty the doctor does not cover (`SPECIALTY_MISMATCH`), appointment with oneself (`SELF_BOOKING`), suggested follow-up that is not open (`FOLLOW_UP_UNAVAILABLE`), follow-up appointment with another type (`FOLLOW_UP_VISIT_TYPE`) or follow-up with a doctor the patient never had a completed appointment with, without a suggested follow-up (`FOLLOW_UP_WITHOUT_VISIT`). ' + identityRequirementDoc,
+      'Nonexistent slot (`OUTSIDE_AVAILABILITY`), unit closed on that day (`UNIT_CLOSED`), active bookings limit (`ACTIVE_LIMIT`), specialty the doctor does not cover (`SPECIALTY_MISMATCH`), appointment with oneself (`SELF_BOOKING`), suggested follow-up that is not open (`FOLLOW_UP_UNAVAILABLE`), follow-up appointment with another type (`FOLLOW_UP_VISIT_TYPE`), follow-up with a doctor the patient never had a completed appointment with, without a suggested follow-up (`FOLLOW_UP_WITHOUT_VISIT`), or first visit with a doctor the patient already had a completed appointment with (`FIRST_VISIT_AFTER_VISIT`). ' + identityRequirementDoc,
       {
         message: outsideAvailability.message,
         code: outsideAvailability.code,

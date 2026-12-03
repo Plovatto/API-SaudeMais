@@ -14,7 +14,7 @@ export const resultPdfText = {
   report: { pt: 'Laudo', en: 'Report' },
   images: { pt: 'Imagens do exame', en: 'Exam images' },
   patient: { pt: 'Paciente', en: 'Patient' },
-  code: { pt: 'Código do exame', en: 'Exam code' },
+  unit: { pt: 'Unidade', en: 'Unit' },
   performedAt: { pt: 'Realizado em', en: 'Performed on' },
   issuedAt: { pt: 'Emitido em', en: 'Issued on' },
   version: { pt: 'Versão', en: 'Version' },
@@ -49,7 +49,7 @@ export const rangeSummary = (outOfRange: number, total: number): Message => {
   };
 };
 
-export const resultPageFooter = (publicCode: string, page: number, pages: number): Message => ({
-  pt: `Saúde+ · ${publicCode} · Página ${page} de ${pages}`,
-  en: `Saúde+ · ${publicCode} · Page ${page} of ${pages}`,
+export const resultPageFooter = (examName: string, page: number, pages: number): Message => ({
+  pt: `Saúde+ · ${examName} · Página ${page} de ${pages}`,
+  en: `Saúde+ · ${examName} · Page ${page} of ${pages}`,
 });
