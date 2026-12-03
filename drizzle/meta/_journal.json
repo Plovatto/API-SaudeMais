@@ -351,6 +351,13 @@
       "when": 1796274352080,
       "tag": "0049_drop_translation_glossary",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796312138211,
+      "tag": "0050_push_subscriptions",
+      "breakpoints": true
     }
   ]
 }

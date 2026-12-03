@@ -24,6 +24,7 @@ const shutdown = createShutdown({
   pool,
   flush: async () => {
     await scheduler?.settled();
+    await Promise.all([email.notifier.settled(), push.notifier.settled()]);
     await mail.drain();
     await prefill.settled();
     await translation.close();
@@ -63,7 +64,7 @@ process.on('unhandledRejection', (err) => {
   process.exit(1);
 });
 
-const { users, maintenance, translation, glossary, prefill, routers } = createModulesFromEnv(
+const { users, maintenance, translation, glossary, prefill, email, push, routers } = createModulesFromEnv(
   env,
   createDb(pool),
   mail,

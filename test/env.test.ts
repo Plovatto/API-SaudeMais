@@ -72,6 +72,20 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...dev, ...storage, OBJECT_STORAGE_ENDPOINT: 'ftp://files' })).toThrow(/OBJECT_STORAGE_ENDPOINT/);
   });
 
+  it('configures web push only with both VAPID keys and a mailto: or https: subject', () => {
+    const push = { VAPID_PUBLIC_KEY: 'public', VAPID_PRIVATE_KEY: 'private', VAPID_SUBJECT: 'mailto:ops@saudemais.test' };
+    expect(parseEnv({ ...dev, ...push })).toMatchObject(push);
+    expect(parseEnv({ ...dev, ...push, VAPID_SUBJECT: 'https://saudemais.test/contact' }).VAPID_SUBJECT).toBe(
+      'https://saudemais.test/contact',
+    );
+    expect(parseEnv(dev).VAPID_PUBLIC_KEY).toBeUndefined();
+    expect(() => parseEnv({ ...dev, VAPID_PUBLIC_KEY: 'public' })).toThrow(
+      /VAPID_PRIVATE_KEY: Required when web push is configured[\s\S]*VAPID_SUBJECT/,
+    );
+    expect(() => parseEnv({ ...dev, ...push, VAPID_SUBJECT: 'http://saudemais.test' })).toThrow(/VAPID_SUBJECT/);
+    expect(() => parseEnv({ ...dev, ...push, VAPID_SUBJECT: 'ops@saudemais.test' })).toThrow(/VAPID_SUBJECT/);
+  });
+
   it('pins up to five Ed25519 CA keys for signatures', () => {
     const first = 'MCowBQYDK2VwAyEAhLKUpINhCT58XJBHtlZ4URrTXtu0TI6yA9phrZUhQdc=';
     const second = 'MCowBQYDK2VwAyEAgQzs3aMLwPAYUdCPRQl7JAXEbEWJGeZ1Zu14JDOKvrw=';

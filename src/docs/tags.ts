@@ -29,7 +29,7 @@ export const tags = {
   notifications: {
     name: 'Notifications',
     description:
-      'Notices of the signed-in account, separated by the role of the open area (`role`). The client builds the text from `type` and `params`. Requires login.',
+      'Notices of the signed-in account, separated by the role of the open area (`role`). The client builds the text from `type` and `params`. Also holds the web push subscriptions of the browser (`/api/notifications/push`). Requires login.',
   },
   administration: {
     name: 'Administration',

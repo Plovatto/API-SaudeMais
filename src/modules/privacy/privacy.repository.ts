@@ -7,6 +7,7 @@ import { doctorProfiles } from '../../database/schema/doctor-profiles.js';
 import { emailPreferences } from '../../database/schema/email-preferences.js';
 import { notifications } from '../../database/schema/notifications.js';
 import { passwordResetTokens } from '../../database/schema/password-reset-tokens.js';
+import { pushSubscriptions } from '../../database/schema/push-subscriptions.js';
 import { sessions } from '../../database/schema/sessions.js';
 import { pendingSignUps, signUpMails } from '../../database/schema/sign-ups.js';
 import { termsAcceptances, users } from '../../database/schema/users.js';
@@ -61,6 +62,7 @@ export class PrivacyRepository {
     await tx.delete(sessions).where(eq(sessions.userId, id));
     await tx.delete(emailPreferences).where(eq(emailPreferences.userId, id));
     await tx.delete(notifications).where(eq(notifications.userId, id));
+    await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, id));
     await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, id));
     await tx.delete(assistantPendingActions).where(eq(assistantPendingActions.userId, id));
     await tx.delete(assistantConversations).where(eq(assistantConversations.userId, id));

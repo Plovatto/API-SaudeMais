@@ -54,6 +54,12 @@ const envSchema = z.object({
   OBJECT_STORAGE_BUCKET: z.string().min(1).optional(),
   OBJECT_STORAGE_ACCESS_KEY_ID: z.string().min(1).optional(),
   OBJECT_STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+  VAPID_SUBJECT: z
+    .string()
+    .regex(/^(mailto:\S+@\S+|https:\/\/\S+)$/, 'Use a mailto: address or an https: URL')
+    .optional(),
 });
 
 export interface Env {
@@ -87,6 +93,9 @@ export interface Env {
   OBJECT_STORAGE_BUCKET?: string | undefined;
   OBJECT_STORAGE_ACCESS_KEY_ID?: string | undefined;
   OBJECT_STORAGE_SECRET_ACCESS_KEY?: string | undefined;
+  VAPID_PUBLIC_KEY?: string | undefined;
+  VAPID_PRIVATE_KEY?: string | undefined;
+  VAPID_SUBJECT?: string | undefined;
 }
 
 const DEV_CORS_ORIGIN = 'http://localhost:5173';
@@ -129,6 +138,13 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
   if (storageSettings.some((name) => cleaned[name] !== undefined)) {
     for (const name of storageSettings) {
       if (cleaned[name] === undefined) problems.push(`${name}: Required when image storage is configured`);
+    }
+  }
+
+  const pushSettings = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const;
+  if (pushSettings.some((name) => cleaned[name] !== undefined)) {
+    for (const name of pushSettings) {
+      if (cleaned[name] === undefined) problems.push(`${name}: Required when web push is configured`);
     }
   }
 
