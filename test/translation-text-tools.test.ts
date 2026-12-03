@@ -11,7 +11,7 @@ import { mask, unmask } from '@/translation/masking.js';
 import { normalizeForTranslation } from '@/translation/normalization.js';
 import { protectedSpans, shoutLike, titleCaseNames } from '@/translation/protection.js';
 import { repeatedWord } from '@/translation/repair.js';
-import { joinSentences, splitSentences } from '@/translation/segments.js';
+import { joinSentences, splitDocument, splitSentences } from '@/translation/segments.js';
 import { fold, isShouting, sentenceCase } from '@/translation/text.js';
 import { loadCorpus } from '../scripts/translation-corpus.js';
 
@@ -122,6 +122,37 @@ describe('splitSentences', () => {
       expect(sentences, item.id).toEqual(expected);
       expect(joinSentences(splitSentences(item.text)), item.id).toBe(item.text);
     }
+  });
+});
+
+describe('splitDocument', () => {
+  const limits = { maxLength: 60, maxSentences: 3 };
+
+  it('keeps a text that already fits in one piece', () => {
+    expect(splitDocument('Fígado de tamanho normal.', limits)).toEqual(['Fígado de tamanho normal.']);
+  });
+
+  it('cuts at paragraphs first and joins back losslessly', () => {
+    const text = 'Fígado de tamanho normal e contornos regulares.\n\nVesícula biliar sem cálculos visíveis.';
+    const pieces = splitDocument(text, limits);
+    expect(pieces).toEqual(['Fígado de tamanho normal e contornos regulares.\n\n', 'Vesícula biliar sem cálculos visíveis.']);
+    expect(pieces.join('')).toBe(text);
+  });
+
+  it('falls back to sentences, then words, within the length and sentence limits', () => {
+    const text = 'Rim direito normal. Rim esquerdo normal. Baço normal. Pâncreas normal. Aorta de calibre preservado em todo o trajeto.';
+    const pieces = splitDocument(text, limits);
+    expect(pieces.join('')).toBe(text);
+    for (const piece of pieces) {
+      expect(piece.length).toBeLessThanOrEqual(limits.maxLength);
+      expect(splitSentences(piece).length).toBeLessThanOrEqual(limits.maxSentences);
+    }
+    expect(pieces[0]).toBe('Rim direito normal. Rim esquerdo normal. Baço normal. ');
+  });
+
+  it('slices a single word longer than the limit', () => {
+    const pieces = splitDocument('a'.repeat(130), limits);
+    expect(pieces.map((piece) => piece.length)).toEqual([60, 60, 10]);
   });
 });
 

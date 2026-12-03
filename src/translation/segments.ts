@@ -61,3 +61,51 @@ export function splitSentences(text: string): Sentence[] {
 export function joinSentences(sentences: readonly Sentence[]): string {
   return sentences.map((sentence) => sentence.text + sentence.trailing).join('');
 }
+
+function paragraphs(text: string): string[] {
+  const parts = text.split(/(\n[^\S\n]*\n\s*)/u);
+  const result: string[] = [];
+  for (let index = 0; index < parts.length; index += 2) result.push((parts[index] ?? '') + (parts[index + 1] ?? ''));
+  return result.filter(Boolean);
+}
+
+const sentencesOf = (text: string) => splitSentences(text).map((sentence) => sentence.text + sentence.trailing);
+
+const wordsOf = (text: string) => text.split(/(?<=\s)(?=\S)/u);
+
+const LEVELS = [paragraphs, sentencesOf, wordsOf];
+
+function slices(text: string, size: number): string[] {
+  const result: string[] = [];
+  for (let start = 0; start < text.length; start += size) result.push(text.slice(start, start + size));
+  return result;
+}
+
+function pack(parts: readonly string[], fits: (text: string) => boolean): string[] {
+  const result: string[] = [];
+  let current = '';
+  for (const part of parts) {
+    if (current && !fits(current + part)) {
+      result.push(current);
+      current = '';
+    }
+    current += part;
+  }
+  if (current) result.push(current);
+  return result;
+}
+
+export interface DocumentLimits {
+  maxLength: number;
+  maxSentences: number;
+}
+
+export function splitDocument(text: string, limits: DocumentLimits, level = 0): string[] {
+  const fits = (candidate: string) =>
+    candidate.length <= limits.maxLength && splitSentences(candidate).length <= limits.maxSentences;
+  if (fits(text)) return [text];
+  const split = LEVELS[level];
+  if (!split) return slices(text, limits.maxLength);
+  const parts = split(text).flatMap((part) => (fits(part) ? [part] : splitDocument(part, limits, level + 1)));
+  return pack(parts, fits);
+}
