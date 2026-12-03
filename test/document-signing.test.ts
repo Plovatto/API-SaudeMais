@@ -8,7 +8,7 @@ import { agendaHelpers, type Attending } from './support/agenda.js';
 import { binary } from './support/binary.js';
 import { slot } from './support/bookings.js';
 import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
-import { createLabKey, createSignatureKey, rowsOf } from './support/lab.js';
+import { createLabKey, createSignatureKey, rowsOf, valueOf } from './support/lab.js';
 import { as, createAdmin, signUp, START } from './support/users.js';
 
 const ca = newDemoCa();
@@ -285,6 +285,31 @@ describe('prescription types', () => {
     const delivered = await pdf(party.patient, `/api/patient/documents/${special.id}/pdf`);
     expect(delivered.status).toBe(200);
     expect((delivered.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  it('adds a special control prescription to the medication list only once it is signed', async () => {
+    const special = await issued(
+      prescription({
+        type: 'special_control',
+        patientAddress: 'Rua das Flores, 120, São Paulo/SP',
+        items: [{ medication: 'Metilfenidato 10 mg', dosage: '1 comprimido pela manhã', days: 30 }],
+      }),
+    );
+    const listed = async () => {
+      const response = await request(context.app)
+        .get(`/api/doctor/patients/${await valueOf<string>(context.db, sql`select id as value from users where email = ${'assinatura.paciente@email.com'}`)}/medications`)
+        .query({ status: 'in_use' })
+        .set(as(party.doctor))
+        .expect(200);
+      const { items } = response.body as { items: { name: string; status: string; endsOn: string | null }[] };
+      return items.filter((item) => item.name === 'Metilfenidato 10 mg');
+    };
+
+    expect(await listed()).toEqual([]);
+
+    await submit(authority.sign(await requestFor(special.id), START)).expect(201);
+
+    expect(await listed()).toEqual([expect.objectContaining({ status: 'in_use', endsOn: '2026-12-19' })]);
   });
 });
 

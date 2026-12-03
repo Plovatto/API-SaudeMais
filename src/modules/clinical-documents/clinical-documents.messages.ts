@@ -62,6 +62,7 @@ export const documentRules = {
   },
   patientAge: { pt: 'Informe a idade em anos, de 0 a 130.', en: 'Enter the age in years, from 0 to 130.' },
   patientSex: { pt: 'Escolha female ou male.', en: 'Choose female or male.' },
+  itemDays: { pt: 'Informe a duração em dias, de 1 a 365.', en: 'Enter the duration in days, from 1 to 365.' },
   typeFieldRequired: { pt: 'Este tipo de receita pede este campo.', en: 'This prescription type requires this field.' },
   typeFieldNotAllowed: {
     pt: 'Este campo não se aplica a este tipo de receita.',
@@ -94,6 +95,7 @@ export const documentPdfText = {
   medication: { pt: 'Medicamento', en: 'Medication' },
   dosage: { pt: 'Posologia', en: 'Dosage' },
   quantity: { pt: 'Quantidade', en: 'Quantity' },
+  duration: { pt: 'Duração', en: 'Duration' },
   instructions: { pt: 'Orientações', en: 'Instructions' },
   cid: { pt: 'CID', en: 'ICD' },
   note: { pt: 'Observações', en: 'Notes' },

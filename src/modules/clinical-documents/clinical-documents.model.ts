@@ -8,6 +8,7 @@ import {
   PATIENT_ADDRESS,
   PATIENT_AGE,
   patientSexes,
+  PRESCRIPTION_ITEM_DAYS,
   PRESCRIPTION_ITEMS,
   prescriptionTypes,
   type PrescriptionPayload,
@@ -63,6 +64,16 @@ const prescriptionItem = z.strictObject({
   quantity: optionalText(boundedText({ pt: 'A quantidade', en: 'The quantity' }, 1, 60)).openapi({
     example: '1 box with 21 capsules',
   }),
+  days: z
+    .int(localized(documentRules.itemDays))
+    .min(PRESCRIPTION_ITEM_DAYS.min, localized(documentRules.itemDays))
+    .max(PRESCRIPTION_ITEM_DAYS.max, localized(documentRules.itemDays))
+    .optional()
+    .openapi({
+      description:
+        "Treatment length in days, counted from the issue day. Leave it out for continuous use. Sets the end date in the patient's medication list.",
+      example: 7,
+    }),
 });
 
 const typeFields = {
@@ -272,6 +283,7 @@ const storedItem = z.object({
   dosage: z.string(),
   instructions: z.string().nullable(),
   quantity: z.string().nullable(),
+  days: z.int().optional(),
 });
 
 export const clinicalDocumentSchema = registry.register(

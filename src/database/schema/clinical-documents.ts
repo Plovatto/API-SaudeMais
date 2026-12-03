@@ -15,12 +15,14 @@ export const MAX_DOCUMENT_REVOKE_REASON = 300;
 export const MAX_DOCUMENT_PAYLOAD_BYTES = 16384;
 export const PRESCRIPTION_ITEMS = { min: 1, max: 20 } as const;
 export const CERTIFICATE_DAYS = { min: 1, max: 90 } as const;
+export const PRESCRIPTION_ITEM_DAYS = { min: 1, max: 365 } as const;
 
 export interface PrescriptionItem {
   medication: string;
   dosage: string;
   instructions: string | null;
   quantity: string | null;
+  days?: number;
 }
 
 export const prescriptionTypes = ['simple', 'antimicrobial', 'special_control'] as const;

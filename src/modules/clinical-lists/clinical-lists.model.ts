@@ -209,6 +209,10 @@ export const medicationSchema = registry.register(
     startedOn: z.iso.date().nullable(),
     status: z.enum(medicationStatuses).openapi({ example: 'in_use' }),
     stoppedOn: z.iso.date().nullable(),
+    endsOn: z.iso.date().nullable().openapi({
+      description: 'Last day of use set by a prescription with a treatment length; `null` for continuous use.',
+      example: '2026-12-08',
+    }),
     ...reported,
   }),
 );
