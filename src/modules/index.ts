@@ -37,6 +37,8 @@ import { createPasswordResetModule } from './password-reset/index.js';
 import { createPatientBookingsModule } from './patient-bookings/index.js';
 import { createPatientChartModule } from './patient-chart/index.js';
 import { createPrivacyModule } from './privacy/index.js';
+import { createPushModule, type PushClient, type PushConfig } from './push/index.js';
+import { pushSubscriptionsDataExport } from './push/push.data-export.js';
 import { createSeedModule } from './seed/index.js';
 import { createSignUpModule } from './sign-up/index.js';
 import { createTranslationGlossaryModule } from './translation-glossary/index.js';
@@ -65,15 +67,21 @@ export interface ModulesDeps {
   signatureCaKeys?: readonly string[];
   assistant?: AssistantConfig;
   storage?: ObjectStorage | undefined;
+  push?: PushConfig | undefined;
+  pushClient?: PushClient | undefined;
 }
 
 export function createModules(deps: ModulesDeps) {
   const sessions = new SessionCache(deps.clock);
   const translation = deps.translation ?? new TranslationService(noneTranslator);
   const email = createEmailNotificationsModule(deps);
+  const push = createPushModule({ db: deps.db, clock: deps.clock, config: deps.push, client: deps.pushClient });
   const notifications = createNotificationsModule({
     ...deps,
-    onDelivered: (deliveries) => email.notifier.deliver(deliveries),
+    onDelivered: (deliveries) => {
+      push.notifier.deliver(deliveries);
+      email.notifier.deliver(deliveries);
+    },
   });
   const users = createUsersModule({ ...deps, sessions });
   const passwordReset = createPasswordResetModule({ ...deps, sessions });
@@ -235,6 +243,7 @@ export function createModules(deps: ModulesDeps) {
       accountDataExport,
       sessionsDataExport,
       emailPreferencesDataExport,
+      pushSubscriptionsDataExport,
       bookingsDataExport,
       healthMetricsDataExport,
       examResultsDataExport,
@@ -310,6 +319,7 @@ export function createModules(deps: ModulesDeps) {
     appointments,
     notifications,
     email,
+    push,
     maintenance,
     translation,
     glossary,
@@ -344,6 +354,7 @@ export function createModules(deps: ModulesDeps) {
       clinicalDocuments.router,
       notifications.routerFor(users.requireAuth),
       email.routerFor(users.requireAuth),
+      push.routerFor(users.requireAuth),
       privacy.router,
       attendance.router,
       unitClosures.router,
@@ -379,6 +390,14 @@ export function objectStorageOf(
   });
 }
 
+export function pushConfigOf(
+  config: Pick<Env, 'VAPID_PUBLIC_KEY' | 'VAPID_PRIVATE_KEY' | 'VAPID_SUBJECT'>,
+): PushConfig | undefined {
+  const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey, VAPID_SUBJECT: subject } = config;
+  if (!publicKey || !privateKey || !subject) return undefined;
+  return { publicKey, privateKey, subject };
+}
+
 export function createModulesFromEnv(
   config: Pick<
     Env,
@@ -397,6 +416,9 @@ export function createModulesFromEnv(
     | 'OBJECT_STORAGE_BUCKET'
     | 'OBJECT_STORAGE_ACCESS_KEY_ID'
     | 'OBJECT_STORAGE_SECRET_ACCESS_KEY'
+    | 'VAPID_PUBLIC_KEY'
+    | 'VAPID_PRIVATE_KEY'
+    | 'VAPID_SUBJECT'
   >,
   db: Database,
   mail: MailQueue,
@@ -412,6 +434,7 @@ export function createModulesFromEnv(
     resetExample: config.EXAMPLE_ACCOUNT_RESET,
     signatureCaKeys: config.SIGNATURE_CA_PUBLIC_KEYS,
     storage: objectStorageOf(config),
+    push: pushConfigOf(config),
     translation: createTranslationService(config, logger),
     policy: { idleHours: config.SESSION_TTL_HOURS, maxDays: config.SESSION_REMEMBER_DAYS, maxSessionsPerUser: 10 },
     assistant: {

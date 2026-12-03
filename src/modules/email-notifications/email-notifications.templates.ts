@@ -62,6 +62,14 @@ const NOTICE_PATHS: Record<NotificationType, (bookingId: string | null, role: Ro
 const footerFor = (appUrl: string, role: Role, locale: Locale) =>
   translate(preferenceFooter(`${appUrl}${AREAS[role]}/perfil`), locale);
 
+export function noticeText(type: NotificationType, params: NotificationParams, role: Role, locale: Locale) {
+  const copy = NOTICE_COPY[type];
+  return {
+    title: translate(copy.subject, locale),
+    body: translate(copy.body({ at: dated(startOf(params, locale)), params, role }), locale),
+  };
+}
+
 export function noticeEmail(
   type: NotificationType,
   params: NotificationParams,
@@ -72,16 +80,13 @@ export function noticeEmail(
 ): MailMessage {
   const locale = recipientLocale(recipient.locale);
   const copy = NOTICE_COPY[type];
-  const subject = translate(copy.subject, locale);
+  const { title: subject, body } = noticeText(type, params, role, locale);
   return composeMail({
     to: recipient.email,
     locale,
     subject: `${subject} · ${BRAND}`,
     heading: subject,
-    paragraphs: [
-      translate(greeting(firstName(recipient.fullName)), locale),
-      translate(copy.body({ at: dated(startOf(params, locale)), params, role }), locale),
-    ],
+    paragraphs: [translate(greeting(firstName(recipient.fullName)), locale), body],
     link: { href: `${appUrl}${NOTICE_PATHS[type](bookingId, role)}`, label: translate(copy.label, locale) },
     footer: footerFor(appUrl, role, locale),
   });

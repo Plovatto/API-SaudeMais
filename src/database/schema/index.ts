@@ -13,6 +13,7 @@ export * from './health-metrics.js';
 export * from './integration-clients.js';
 export * from './notifications.js';
 export * from './password-reset-tokens.js';
+export * from './push-subscriptions.js';
 export * from './sessions.js';
 export * from './sign-ups.js';
 export * from './unit-closures.js';

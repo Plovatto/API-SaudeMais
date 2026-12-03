@@ -128,6 +128,9 @@ TRANSLATION_MODELS_DIR=translation-models
 TRANSLATION_IDLE_UNLOAD_MINUTES=15
 ASSISTANT_ENABLED=false
 GEMINI_API_KEY=
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=
 ```
 
 `ADMIN_EMAIL` e `ADMIN_PASSWORD` criam o primeiro administrador ao iniciar (senha com 12 ou mais caracteres).
@@ -141,6 +144,8 @@ GEMINI_API_KEY=
 `SIGNATURE_CA_PUBLIC_KEYS` fixa na API as chaves públicas Ed25519 (base64, separadas por vírgula, até 5 para trocar a AC sem invalidar assinaturas antigas) da AC Demonstração Saúde+. Sem ela, receitas e atestados ficam com a assinatura pendente e a verificação responde que não dá para conferir. `SIGN_API_URL`, `SIGN_API_KEY` (chave de escopo assinatura, `ssig_`, criada em Configurações → Integrações) e `SIGN_CA_PRIVATE_KEY` são usadas só pelo simulador do provedor de assinatura. Gere um par de demonstração com `npm run sign:simulate -- --new-ca`: a chave privada fica só no ambiente do simulador (no terminal ou nas variáveis do job, nunca no `.env` da API) e nunca vai para o repositório.
 
 `ASSISTANT_ENABLED` (padrão `false`) liga o Assistente Saúde+; desligado, as rotas do assistente respondem `ASSISTANT_DISABLED` e o estado informa `enabled: false`. Ligado, exige `GEMINI_API_KEY` (chave da API Gemini do Google AI Studio), usada com o modelo `gemini-3.5-flash-lite` e, se ele falhar, `gemini-3.1-flash-lite`.
+
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` (`mailto:` ou `https:`) ligam as notificações push da PWA e vêm juntas; falta uma, a API não sobe. Gere o par com `npx web-push generate-vapid-keys`. Sem elas, `GET /api/notifications/push/config` responde `publicKey: null` e nenhum push é enviado. Os avisos continuam chegando pelo app e por e-mail.
 
 `OBJECT_STORAGE_*` ligam o armazenamento das imagens dos exames de imagem em um bucket privado compatível com S3 (Cloudflare R2, AWS S3, Oracle Object Storage). `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_ACCESS_KEY_ID` e `OBJECT_STORAGE_SECRET_ACCESS_KEY` vêm juntos; `OBJECT_STORAGE_ENDPOINT` é o endereço S3 do provedor (deixe vazio na AWS) e `OBJECT_STORAGE_REGION` vale `auto` por padrão (no R2) ou o nome da região (na AWS). Use uma chave com acesso só a esse bucket. Sem elas, os resultados saem só com o laudo, e o simulador do laboratório publica sem imagem. A API entrega as imagens por URLs de leitura que valem 5 minutos, e o laboratório envia o arquivo direto ao bucket por uma URL de envio de 10 minutos.
 

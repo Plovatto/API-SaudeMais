@@ -11,10 +11,13 @@ import { createSourceLocaleBackfill } from './source-locales.js';
 const jobs: Record<string, (db: Database, pool: pg.Pool, flags: string[]) => Promise<unknown>> = {
   maintenance: async (db) => {
     const mail = new MailQueue(createMailer(env, logger), logger);
-    const { maintenance, email } = createModulesFromEnv(env, db, mail);
-    await maintenance.runExclusive();
-    await email.notifier.settled();
-    await mail.drain();
+    const { maintenance, email, push } = createModulesFromEnv(env, db, mail);
+    try {
+      await maintenance.runExclusive();
+    } finally {
+      await Promise.all([email.notifier.settled(), push.notifier.settled()]);
+      await mail.drain();
+    }
   },
   'result-images': (db, pool) => createResultImagesBackfill(db, objectStorageOf(env)).runExclusive(pool),
   'reset-simulated-images': (db, pool, flags) =>

@@ -1,5 +1,5 @@
-import { logger } from '../../config/logger.js';
 import type { EmailTopic } from '../../database/schema/email-preferences.js';
+import { BackgroundTasks } from '../../lib/background-tasks.js';
 import type { Clock } from '../../lib/clock.js';
 import { HOUR, MINUTE } from '../../lib/time.js';
 import type { MailQueue } from '../../mail/index.js';
@@ -12,7 +12,7 @@ import { noticeEmail, reminderEmail } from './email-notifications.templates.js';
 const REMINDER_SLACK = 10 * MINUTE;
 
 export class EmailNotifier {
-  private readonly pending = new Set<Promise<void>>();
+  private readonly tasks = new BackgroundTasks();
 
   constructor(
     private readonly repository: EmailNotificationsRepository,
@@ -22,14 +22,11 @@ export class EmailNotifier {
   ) {}
 
   deliver(deliveries: Delivery[]): void {
-    const delivery = this.send(deliveries)
-      .catch((err: unknown) => logger.error({ err }, 'Notification e-mails failed'))
-      .finally(() => this.pending.delete(delivery));
-    this.pending.add(delivery);
+    this.tasks.run(() => this.send(deliveries), 'Notification e-mails failed');
   }
 
-  async settled(): Promise<void> {
-    await Promise.all([...this.pending]);
+  settled(): Promise<void> {
+    return this.tasks.settled();
   }
 
   async remindUpcoming(): Promise<number> {

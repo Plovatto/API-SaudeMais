@@ -54,6 +54,7 @@ interface ExportDocument {
   account: { profile: { email: string; fullName: string }; roles: { role: string }[]; termsAccepted: unknown[] };
   sessions: Record<string, unknown>[];
   emailPreferences: unknown[];
+  pushSubscriptions: Record<string, unknown>[];
   bookings: { id: string; doctorName: string | null; notes: string | null; events: Record<string, unknown>[] }[];
   healthMetrics: unknown[];
   examResults: unknown[];
@@ -76,6 +77,8 @@ describe('GET /api/me/data-export', () => {
       .patch('/api/me/email-preferences')
       .set(as(token))
       .send({ preferences: [{ topic: 'booking_reminder', enabled: false }] });
+    const browser = { endpoint: 'https://fcm.googleapis.com/fcm/send/exports', keys: { p256dh: 'p256dh-secret', auth: 'auth-secret' } };
+    await request(context.app).put('/api/notifications/push/subscription').set(as(token)).send(browser).expect(204);
 
     const response = await exportData(token);
 
@@ -91,6 +94,11 @@ describe('GET /api/me/data-export', () => {
     expect(document.sessions.length).toBeGreaterThan(0);
     expect(JSON.stringify(document.sessions)).not.toMatch(/token/i);
     expect(document.emailPreferences).toEqual([expect.objectContaining({ topic: 'booking_reminder', enabled: false })]);
+    expect(document.pushSubscriptions).toEqual([
+      { endpoint: browser.endpoint, createdAt: expect.any(String) as unknown },
+    ]);
+    expect(response.text).not.toContain('p256dh-secret');
+    expect(response.text).not.toContain('auth-secret');
     expect(document.bookings.map(({ id }) => id)).toEqual([own.id]);
     expect(document.bookings[0]).toMatchObject({ doctorName: 'Dr. Carlos Mendes', notes: 'Dor de cabeça' });
     expect(document.bookings[0]?.events).toEqual([expect.objectContaining({ eventType: 'created', actorType: 'patient' })]);
@@ -210,6 +218,11 @@ describe('POST /api/me/deletion', () => {
       .patch('/api/me/email-preferences')
       .set(as(token))
       .send({ preferences: [{ topic: 'booking_reminder', enabled: false }] });
+    await request(context.app)
+      .put('/api/notifications/push/subscription')
+      .set(as(token))
+      .send({ endpoint: 'https://fcm.googleapis.com/fcm/send/despedida', keys: { p256dh: 'p256dh', auth: 'auth' } })
+      .expect(204);
 
     const response = await deleteAccount(token, { confirmation: ' excluir ' });
 
@@ -246,6 +259,7 @@ describe('POST /api/me/deletion', () => {
       select (select count(*) from sessions where user_id = ${id})
         + (select count(*) from email_preferences where user_id = ${id})
         + (select count(*) from notifications where user_id = ${id})
+        + (select count(*) from push_subscriptions where user_id = ${id})
         + (select count(*) from password_reset_tokens where user_id = ${id})
         + (select count(*) from attendance_tokens where booking_id = ${booking.id}) as total
     `);
