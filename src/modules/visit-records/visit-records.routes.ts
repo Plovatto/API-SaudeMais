@@ -28,20 +28,20 @@ const path = '/api/appointments/{id}/record';
 const carePlanPath = '/api/patient/care-plan';
 
 const auditNote =
-  'Cada leitura de uma evolução fica na auditoria como `clinical_note.read`, cada gravação como `clinical_note.created` ou `clinical_note.updated` com o número da versão, cada adendo como `clinical_note.addendum_created` e cada leitura do histórico como `clinical_note.history_read`, só com a consulta, nunca com o texto.';
+  'Each read of a note is recorded in the audit log as `clinical_note.read`, each save as `clinical_note.created` or `clinical_note.updated` with the version number, each addendum as `clinical_note.addendum_created` and each history read as `clinical_note.history_read`, with only the appointment, never the text.';
 
 const readAccess =
-  'Abre para o médico que atendeu a consulta e para outro médico que tenha com o paciente uma consulta confirmada ou concluída que começou há no máximo 30 dias, a mesma regra dos resultados de exame sem exigir o tipo avaliação de exames; para os demais, responde como inexistente.';
+  'Open to the doctor who saw the patient at the appointment and to another doctor who has with the patient a confirmed or completed appointment that started at most 30 days ago, the same rule as the exam results without requiring the exam assessment type; for everyone else, it responds as nonexistent.';
 
 documentOperation({
   method: 'get',
   path,
   operationId: 'getVisitRecord',
   tag: tags.doctor.name,
-  summary: 'Ver o registro de uma consulta',
-  description: `Registro do atendimento: evolução clínica completa (queixa, achados e conduta, privados, e as orientações ao paciente), exames pedidos e retorno sugerido, cada um com a situação calculada pelo agendamento ligado. A evolução vem na versão atual, com \`edited\` verdadeiro quando foi editada, e os adendos vêm em ordem de gravação. ${readAccess} \`canEdit\` só é verdadeiro para quem atendeu, até ${EDIT_WINDOW_HOURS} horas depois da conclusão; \`canAddend\`, para quem atendeu, depois desse prazo. ${auditNote} Limite: 120 requisições por minuto por IP.`,
+  summary: 'View the record of an appointment',
+  description: `Record of the visit: complete clinical note (complaint, findings and plan, which are private, and the instructions to the patient), requested exams and suggested follow-up, each with the status computed from the linked booking. The note comes in its current version, with \`edited\` true when it was edited, and the addenda come in the order they were saved. ${readAccess} \`canEdit\` is only true for the doctor who saw the patient, up to ${EDIT_WINDOW_HOURS} hours after completion; \`canAddend\`, for that doctor, after that window. ${auditNote} Limit: 120 requests per minute per IP.`,
   params: idParams,
-  success: { status: 200, description: 'Registro da consulta.', schema: visitRecordSchema },
+  success: { status: 200, description: 'Appointment record.', schema: visitRecordSchema },
   errors: { 403: forbiddenResponse, 404: notFoundResponse(appointmentNotFound) },
 });
 
@@ -50,17 +50,17 @@ documentOperation({
   path: `${path}/note`,
   operationId: 'updateClinicalNote',
   tag: tags.doctor.name,
-  summary: 'Editar a evolução de uma consulta',
-  description: `Cria a evolução de uma consulta concluída ou grava uma nova versão dela; a versão anterior nunca é sobrescrita e continua no histórico, com autor e data. Enviar os mesmos textos e códigos da versão atual não cria versão. Só o médico que a atendeu edita, até ${EDIT_WINDOW_HOURS} horas depois da conclusão; depois disso, ou se a consulta não foi concluída, a resposta é \`NOTE_LOCKED\` e nada muda (depois do prazo, use um adendo). A evolução tem no máximo ${MAX_NOTE_VERSIONS} versões (\`NOTE_VERSION_LIMIT\`). Campo ausente fica como está e texto vazio apaga o campo, mas a evolução precisa continuar com pelo menos um campo. O idioma do texto é detectado na gravação para a tradução na leitura. Em \`diagnoses\`, até 3 códigos CID-10 (hipótese ou confirmado) substituem os da versão atual; cada código com \`addToProblems\` (padrão) entra na lista de problemas do paciente, sem duplicar um problema ativo com o mesmo código. Pedidos de exame e retorno não mudam por aqui. Responde o registro atualizado; para os demais médicos, responde como inexistente. ${auditNote} Limite: 60 requisições por minuto por IP.`,
+  summary: 'Edit the note of an appointment',
+  description: `Creates the note of a completed appointment or saves a new version of it; the previous version is never overwritten and stays in the history, with author and date. Sending the same texts and codes as the current version does not create a version. Only the doctor who saw the patient can edit, up to ${EDIT_WINDOW_HOURS} hours after completion; after that, or if the appointment was not completed, the response is \`NOTE_LOCKED\` and nothing changes (after the window, use an addendum). The note has at most ${MAX_NOTE_VERSIONS} versions (\`NOTE_VERSION_LIMIT\`). An omitted field stays as is and empty text clears the field, but the note must keep at least one field. The language of the text is detected on save for translation on read. In \`diagnoses\`, up to 3 ICD-10 codes (hypothesis or confirmed) replace those of the current version; each code with \`addToProblems\` (default) is added to the patient problem list, without duplicating an active problem with the same code. Exam requests and follow-up do not change here. It responds with the updated record; for other doctors, it responds as nonexistent. ${auditNote} Limit: 60 requests per minute per IP.`,
   params: idParams,
   body: updateClinicalNoteSchema,
-  success: { status: 200, description: 'Evolução gravada.', schema: visitRecordSchema },
+  success: { status: 200, description: 'Note saved.', schema: visitRecordSchema },
   errors: {
     403: forbiddenResponse,
     404: notFoundResponse(appointmentNotFound),
     409: conflictResponse(visitRecordConflicts.noteLocked, visitRecordConflicts.versionLimit),
     422: errorResponse(
-      'A evolução ficaria sem nenhum campo (`NOTE_REQUIRED`) ou um código CID-10 não existe (`ICD_CODE_UNAVAILABLE`).',
+      'The note would be left with no fields (`NOTE_REQUIRED`) or an ICD-10 code does not exist (`ICD_CODE_UNAVAILABLE`).',
       fieldErrorExample(visitRecordRules.noteRequired),
     ),
   },
@@ -71,10 +71,10 @@ documentOperation({
   path: `${path}/history`,
   operationId: 'getClinicalNoteHistory',
   tag: tags.doctor.name,
-  summary: 'Ver o histórico da evolução',
-  description: `Todas as versões da evolução de uma consulta, da mais nova para a mais antiga, cada uma com autor, data e os textos completos, e os adendos com autor e data. Os textos livres vêm traduzidos para o idioma pedido. ${readAccess} ${auditNote} Limite: 120 requisições por minuto por IP.`,
+  summary: 'View the note history',
+  description: `All versions of the note of an appointment, from newest to oldest, each with author, date and the complete texts, and the addenda with author and date. Free-text fields come translated into the requested language. ${readAccess} ${auditNote} Limit: 120 requests per minute per IP.`,
   params: idParams,
-  success: { status: 200, description: 'Histórico da evolução.', schema: noteHistorySchema },
+  success: { status: 200, description: 'Note history.', schema: noteHistorySchema },
   errors: { 403: forbiddenResponse, 404: notFoundResponse(appointmentNotFound) },
 });
 
@@ -83,11 +83,11 @@ documentOperation({
   path: `${path}/addenda`,
   operationId: 'addClinicalNoteAddendum',
   tag: tags.doctor.name,
-  summary: 'Acrescentar um adendo à evolução',
-  description: `Grava um adendo imutável (autor, data e texto) à evolução de uma consulta concluída. Só o médico que a atendeu acrescenta, e só depois de encerrado o prazo de edição de ${EDIT_WINDOW_HOURS} horas (ou antes, se a evolução já chegou a ${MAX_NOTE_VERSIONS} versões), sem prazo final; sem evolução registrada, antes disso ou se a consulta não foi concluída, a resposta é \`ADDENDUM_LOCKED\`. No máximo ${MAX_ADDENDA} adendos por consulta (\`ADDENDUM_LIMIT\`). O idioma do texto é detectado na gravação para a tradução na leitura. Responde o registro atualizado; para os demais médicos, responde como inexistente. ${auditNote} Limite: 60 requisições por minuto por IP.`,
+  summary: 'Add an addendum to the note',
+  description: `Stores an immutable addendum (author, date and text) to the note of a completed appointment. Only the doctor who saw the patient can add one, and only after the ${EDIT_WINDOW_HOURS}-hour editing window has ended (or earlier, if the note has already reached ${MAX_NOTE_VERSIONS} versions), with no final deadline; without a recorded note, before that, or if the appointment was not completed, the response is \`ADDENDUM_LOCKED\`. At most ${MAX_ADDENDA} addenda per appointment (\`ADDENDUM_LIMIT\`). The language of the text is detected on save for translation on read. It responds with the updated record; for other doctors, it responds as nonexistent. ${auditNote} Limit: 60 requests per minute per IP.`,
   params: idParams,
   body: addendumInput,
-  success: { status: 201, description: 'Adendo gravado.', schema: visitRecordSchema },
+  success: { status: 201, description: 'Addendum saved.', schema: visitRecordSchema },
   errors: {
     403: forbiddenResponse,
     404: notFoundResponse(appointmentNotFound),
@@ -100,10 +100,10 @@ documentOperation({
   path: carePlanPath,
   operationId: 'getPatientCarePlan',
   tag: tags.patient.name,
-  summary: 'Ver os cuidados pendentes',
+  summary: 'View the pending care',
   description:
-    'Exames pedidos pelos médicos e retornos sugeridos que o paciente logado ainda não agendou, com o tipo de exame ou a especialidade, o médico, o prazo e a observação. Um pedido volta para a lista quando o agendamento que o atendia é cancelado, expira ou tem falta. Pedidos de exame ou especialidades desativados no catálogo não aparecem. Nunca traz a evolução clínica. Envie `id` como `examRequestId` em `POST /api/exam-bookings` ou como `followUpId` em `POST /api/appointments`. Até 50 itens de cada tipo. Limite: 120 requisições por minuto por IP.',
-  success: { status: 200, description: 'Cuidados pendentes.', schema: carePlanSchema },
+    'Exams requested by doctors and suggested follow-ups that the signed-in patient has not booked yet, with the exam type or specialty, the doctor, the deadline and the note. A request returns to the list when the booking that fulfilled it is cancelled, expires or is a no-show. Exam requests or specialties deactivated in the catalog do not appear. It never includes the clinical note. Send `id` as `examRequestId` in `POST /api/exam-bookings` or as `followUpId` in `POST /api/appointments`. Up to 50 items of each kind. Limit: 120 requests per minute per IP.',
+  success: { status: 200, description: 'Pending care.', schema: carePlanSchema },
   errors: { 403: forbiddenResponse },
 });
 

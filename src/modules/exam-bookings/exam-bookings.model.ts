@@ -23,8 +23,8 @@ const examStatuses = ['confirmed', 'cancelled', 'completed'] as const satisfies 
 export const PUBLIC_CODE_PATTERN = /^EX-[0-9A-HJKMNP-TV-Z]{6}$/;
 
 const offerShape = {
-  unitId: uuidParam.openapi({ description: 'Unidade escolhida.' }),
-  examTypeId: uuidParam.openapi({ description: 'Tipo de exame escolhido.' }),
+  unitId: uuidParam.openapi({ description: 'Chosen unit.' }),
+  examTypeId: uuidParam.openapi({ description: 'Chosen exam type.' }),
 };
 
 export const examAvailabilityQuery = withPeriodRules(
@@ -37,20 +37,20 @@ export const examAvailabilitySchema = registry.register(
     days: z
       .array(
         z.object({
-          date: z.iso.date().openapi({ description: 'Dia no fuso de São Paulo.', example: '2026-11-23' }),
+          date: z.iso.date().openapi({ description: 'Day in the São Paulo time zone.', example: '2026-11-23' }),
           slots: z
             .array(
               slotSchema.extend({
                 remaining: z.int().positive().openapi({
-                  description: 'Lugares livres na vaga: a capacidade menos os lugares (raias) ocupados no intervalo.',
+                  description: 'Free places in the slot: the capacity minus the places (lanes) taken in the interval.',
                   example: 3,
                 }),
               }),
             )
-            .openapi({ description: 'Vagas do dia com ao menos um lugar livre, em ordem.' }),
+            .openapi({ description: 'Slots of the day with at least one free place, in order.' }),
         }),
       )
-      .openapi({ description: 'Só os dias do período com ao menos uma vaga livre, em ordem.' }),
+      .openapi({ description: 'Only the days of the period with at least one free slot, in order.' }),
   }),
 );
 
@@ -60,11 +60,11 @@ export const bookExamSchema = registry.register(
     ...offerShape,
     startsAt: instant(
       { pt: 'Envie o startsAt de uma vaga da lista.', en: 'Send the startsAt of a slot from the list.' },
-      'Início da vaga, como veio da lista de vagas.',
+      'Start of the slot, as it came from the slot list.',
     ),
     notes: boundedText({ pt: 'O texto das observações', en: 'The notes' }, 0, 500, { multiline: true })
       .optional()
-      .openapi({ description: 'Observações para a unidade.', example: 'Tenho dificuldade de locomoção.' }),
+      .openapi({ description: 'Notes for the unit.', example: 'I have difficulty walking.' }),
     examRequestId: examRequestIdField,
   }),
 );
@@ -76,25 +76,25 @@ export const examBookingSchema = registry.register(
   z.object({
     id: z.uuid(),
     status: z.enum(examStatuses).openapi({
-      description: 'Situação do exame: nasce `confirmed` e pode ser `cancelled` ou `completed`.',
+      description: 'Exam status: starts as `confirmed` and can become `cancelled` or `completed`.',
       example: 'confirmed',
     }),
     publicCode: z
       .string()
       .regex(PUBLIC_CODE_PATTERN)
-      .openapi({ description: 'Código para apresentar na unidade.', example: 'EX-7F3K2Q' }),
+      .openapi({ description: 'Code to present at the unit.', example: 'EX-7F3K2Q' }),
     startsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:00:00.000Z' }),
     endsAt: z.iso.datetime().openapi({ example: '2026-11-23T11:10:00.000Z' }),
-    notes: z.string().nullable().openapi({ description: `Observações do paciente.${translatedOnRead}` }),
+    notes: z.string().nullable().openapi({ description: `Patient notes.${translatedOnRead}` }),
     examType: readerExamType.extend({
       preparationNotes: examTypeSchema.shape.preparationNotes.openapi({
-        description: `Orientações de preparo ${inReaderLanguage}.`,
+        description: `Preparation instructions ${inReaderLanguage}.`,
       }),
     }),
     unit: doctorSchema.shape.unit,
     hasResult: z
       .boolean()
-      .openapi({ description: 'Se o exame já tem resultado, aberto em `GET /api/patient/exam-results/{bookingId}`.' }),
+      .openapi({ description: 'Whether the exam already has a result, opened at `GET /api/patient/exam-results/{bookingId}`.' }),
     attendanceConfirmedAt,
     cancellation: cancellationSchema,
     createdAt: z.iso.datetime(),
@@ -102,7 +102,7 @@ export const examBookingSchema = registry.register(
     ...ratingStateShape,
     events: z
       .array(bookingEventSchema)
-      .openapi({ description: 'Histórico do exame, do mais antigo para o mais novo.' }),
+      .openapi({ description: 'Exam history, from oldest to newest.' }),
   }),
 );
 

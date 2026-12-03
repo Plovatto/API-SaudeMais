@@ -42,18 +42,18 @@ import {
 
 const clientsPath = '/api/admin/integration-clients';
 const labPath = '/api/integrations/lab';
-const labLimitNote = `Limite: ${INTEGRATION_LIMIT} requisições por minuto por chave.`;
+const labLimitNote = `Limit: ${INTEGRATION_LIMIT} requests per minute per key.`;
 
 documentOperation({
   method: 'get',
   path: clientsPath,
   operationId: 'adminListIntegrationClients',
   tag: tags.administration.name,
-  summary: 'Listar integrações',
+  summary: 'List integrations',
   description:
-    'Clientes de integração em ordem alfabética, com o prefixo visível da chave, o último uso e a revogação. A chave completa e o hash dela nunca são devolvidos. Limite: 120 requisições por minuto por IP.',
+    'Integration clients in alphabetical order, with the visible key prefix, the last use and the revocation. The full key and its hash are never returned. Limit: 120 requests per minute per IP.',
   query: paginationQuery,
-  success: { status: 200, description: 'Página de integrações.', schema: clientPageSchema },
+  success: { status: 200, description: 'Page of integrations.', schema: clientPageSchema },
   errors: { 403: forbiddenResponse },
 });
 
@@ -62,11 +62,11 @@ documentOperation({
   path: clientsPath,
   operationId: 'adminCreateIntegrationClient',
   tag: tags.administration.name,
-  summary: 'Criar integração',
+  summary: 'Create integration',
   description:
-    'Cria um cliente de integração e gera a chave de API do escopo `scope` (`slab_` para laboratório ou `ssig_` para assinatura, 8 letras ou números do prefixo, `_` e 43 caracteres do segredo de 32 bytes). A chave completa aparece só nesta resposta: a API guarda apenas o hash SHA-256. A criação fica na auditoria. Limite: 120 requisições por minuto por IP.',
+    'Creates an integration client and generates the API key for the `scope` (`slab_` for lab or `ssig_` for signature, 8 letters or digits of prefix, `_` and 43 characters of the 32-byte secret). The full key appears only in this response: the API stores only the SHA-256 hash. The creation is recorded in the audit log. Limit: 120 requests per minute per IP.',
   body: createClientSchema,
-  success: { status: 201, description: 'Integração criada, com a chave.', schema: createdClientSchema },
+  success: { status: 201, description: 'Integration created, with the key.', schema: createdClientSchema },
   errors: { 403: exampleRestrictedResponse, 409: conflictResponse(clientConflicts.integration_clients_name_key) },
 });
 
@@ -75,11 +75,11 @@ documentOperation({
   path: `${clientsPath}/{id}/revoke`,
   operationId: 'adminRevokeIntegrationClient',
   tag: tags.administration.name,
-  summary: 'Revogar a chave de uma integração',
+  summary: 'Revoke the key of an integration',
   description:
-    'Revoga a chave na hora: as próximas chamadas com ela recebem `INVALID_API_KEY`. Os resultados já publicados continuam guardados. Revogar de novo não muda nada e devolve a integração como está. A revogação fica na auditoria. Limite: 120 requisições por minuto por IP.',
+    'Revokes the key immediately: the next calls with it receive `INVALID_API_KEY`. Results already published remain stored. Revoking again changes nothing and returns the integration as it is. The revocation is recorded in the audit log. Limit: 120 requests per minute per IP.',
   params: idParams,
-  success: { status: 200, description: 'Integração revogada.', schema: integrationClientSchema },
+  success: { status: 200, description: 'Integration revoked.', schema: integrationClientSchema },
   errors: { 403: exampleRestrictedResponse, 404: notFoundResponse(clientNotFound) },
 });
 
@@ -89,10 +89,10 @@ documentOperation({
   operationId: 'getLabWorklist',
   tag: tags.integrations.name,
   auth: labKeySecurity,
-  summary: 'Ver os exames que aguardam resultado',
-  description: `Exames do dia \`date\` (fuso de São Paulo) que podem receber resultado e ainda não têm: confirmados cujo horário já começou ou concluídos. Exames cancelados, futuros ou com resultado ficam de fora. Cada exame vem só com o código público, o código do tipo de exame, a categoria (\`lab\` ou \`imaging\`) e o início, sem dados do paciente, em ordem de horário. ${labLimitNote}`,
+  summary: 'List the exams awaiting a result',
+  description: `Exams of the day \`date\` (São Paulo time zone) that can receive a result and do not have one yet: confirmed ones whose time has already started, or completed ones. Cancelled exams, future exams and exams with a result are left out. Each exam comes with only the public code, the exam type code, the category (\`lab\` or \`imaging\`) and the start, without patient data, in time order. ${labLimitNote}`,
   query: worklistQuery,
-  success: { status: 200, description: 'Exames que aguardam resultado.', schema: worklistSchema },
+  success: { status: 200, description: 'Exams awaiting a result.', schema: worklistSchema },
   errors: { 401: invalidKeyResponse },
 });
 
@@ -102,22 +102,22 @@ documentOperation({
   operationId: 'requestLabResultImageUpload',
   tag: tags.integrations.name,
   auth: labKeySecurity,
-  summary: 'Pedir a URL de envio de uma imagem do exame',
-  description: `Devolve uma URL pré-assinada, válida por 10 minutos, para enviar com \`PUT\` uma imagem PNG ou JPEG de até 2 MB ao armazenamento de objetos, e a \`objectKey\` que identifica o arquivo. O exame precisa existir, ser de imagem e estar elegível a resultado (\`NOT_ELIGIBLE\`, \`WRONG_RESULT_FORMAT\`). Depois do envio, publique o resultado com \`images\` (até 4, com \`objectKey\`, \`contentType\`, \`sizeBytes\`, \`sha256\` e \`description\`); a API confere que cada arquivo foi enviado com o mesmo tipo e tamanho (\`IMAGE_NOT_UPLOADED\`). Sem armazenamento configurado, responde 503 (\`IMAGES_UNAVAILABLE\`). ${labLimitNote}`,
+  summary: 'Request the upload URL of an exam image',
+  description: `Returns a pre-signed URL, valid for 10 minutes, to upload with \`PUT\` a PNG or JPEG image of up to 2 MB to object storage, and the \`objectKey\` that identifies the file. The exam must exist, be an imaging exam and be eligible for a result (\`NOT_ELIGIBLE\`, \`WRONG_RESULT_FORMAT\`). After the upload, publish the result with \`images\` (up to 4, with \`objectKey\`, \`contentType\`, \`sizeBytes\`, \`sha256\` and \`description\`); the API checks that each file was uploaded with the same type and size (\`IMAGE_NOT_UPLOADED\`). Without configured storage, it responds 503 (\`IMAGES_UNAVAILABLE\`). ${labLimitNote}`,
   body: imageUploadRequestSchema,
-  success: { status: 200, description: 'URL de envio.', schema: imageUploadSchema },
+  success: { status: 200, description: 'Upload URL.', schema: imageUploadSchema },
   errors: {
     401: invalidKeyResponse,
     404: notFoundResponse(examNotFound),
     422: errorResponse(
-      `Exame cancelado ou futuro (\`${notEligible.code}\`) ou que não é de imagem (\`WRONG_RESULT_FORMAT\`).`,
+      `Cancelled or future exam (\`${notEligible.code}\`) or an exam that is not an imaging exam (\`WRONG_RESULT_FORMAT\`).`,
       {
         message: imagesNeedReport.message,
         code: imagesNeedReport.code,
         fields: { [imagesNeedReport.field]: imagesNeedReport.message },
       },
     ),
-    503: errorResponse('O armazenamento de imagens não está configurado (`IMAGES_UNAVAILABLE`).', {
+    503: errorResponse('Image storage is not configured (`IMAGES_UNAVAILABLE`).', {
       message: imagesUnavailable,
       code: 'IMAGES_UNAVAILABLE',
     }),
@@ -130,12 +130,12 @@ documentOperation({
   operationId: 'publishLabResult',
   tag: tags.integrations.name,
   auth: labKeySecurity,
-  summary: 'Publicar o resultado de um exame',
-  description: `Publica o resultado do exame \`examCode\`, que precisa estar confirmado com o horário já iniciado ou concluído (\`NOT_ELIGIBLE\`). \`issuedAt\` aceita no máximo 5 minutos à frente do relógio da API (\`ISSUED_IN_FUTURE\`). Exame laboratorial recebe \`items\`; exame de imagem recebe \`report\` (\`WRONG_RESULT_FORMAT\`). A primeira publicação cria a versão 1 (201). Reenviar com o mesmo \`externalId\` e o mesmo conteúdo da versão atual não muda nada (200, \`unchanged\`). Conteúdo diferente com \`status\` \`amended\` cria uma nova versão (200, \`amended\`); com \`final\`, é recusado (\`RESULT_FINAL\`). Outro \`externalId\` para o mesmo exame é recusado (\`RESULT_EXISTS\`), assim como reaproveitar um \`externalId\` em outro exame (\`EXTERNAL_ID_TAKEN\`). As versões são imutáveis. Cada versão nova conclui o exame, registra o evento \`result_received\`, avisa o paciente com a notificação \`exam_result_available\` e fica na auditoria, sem o conteúdo do resultado. Publicações simultâneas do mesmo exame são feitas uma de cada vez. ${labLimitNote}`,
+  summary: 'Publish the result of an exam',
+  description: `Publishes the result of the exam \`examCode\`, which must be confirmed with its time already started, or completed (\`NOT_ELIGIBLE\`). \`issuedAt\` accepts at most 5 minutes ahead of the API clock (\`ISSUED_IN_FUTURE\`). A lab exam receives \`items\`; an imaging exam receives \`report\` (\`WRONG_RESULT_FORMAT\`). The first publication creates version 1 (201). Resending with the same \`externalId\` and the same content as the current version changes nothing (200, \`unchanged\`). Different content with \`status\` \`amended\` creates a new version (200, \`amended\`); with \`final\`, it is rejected (\`RESULT_FINAL\`). Another \`externalId\` for the same exam is rejected (\`RESULT_EXISTS\`), as is reusing an \`externalId\` on another exam (\`EXTERNAL_ID_TAKEN\`). Versions are immutable. Each new version completes the exam, records the \`result_received\` event, notifies the patient with the \`exam_result_available\` notification and is recorded in the audit log, without the result content. Simultaneous publications of the same exam are processed one at a time. ${labLimitNote}`,
   body: resultInputSchema,
   success: [
-    { status: 201, description: 'Resultado criado.', schema: resultReceiptSchema },
-    { status: 200, description: 'Reenvio sem efeito ou nova versão.', schema: resultReceiptSchema },
+    { status: 201, description: 'Result created.', schema: resultReceiptSchema },
+    { status: 200, description: 'Resubmission with no effect, or new version.', schema: resultReceiptSchema },
   ],
   errors: {
     401: invalidKeyResponse,
@@ -146,7 +146,7 @@ documentOperation({
       resultConflicts.exam_results_client_external_id_key,
     ),
     422: errorResponse(
-      `Exame cancelado ou futuro (\`${notEligible.code}\`), formato errado para o tipo de exame (\`WRONG_RESULT_FORMAT\`) ou emissão no futuro (\`${issuedInFuture.code}\`).`,
+      `Cancelled or future exam (\`${notEligible.code}\`), wrong format for the exam type (\`WRONG_RESULT_FORMAT\`) or issue time in the future (\`${issuedInFuture.code}\`).`,
       {
         message: notEligible.message,
         code: notEligible.code,

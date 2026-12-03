@@ -30,9 +30,9 @@ const draftFields = {
     .max(MAX_CLOSURE_UNITS)
     .refine(distinct, localized(closureRules.repeatedUnits))
     .nullable()
-    .openapi({ description: 'Unidades fechadas, sem repetição; `null` fecha todas as unidades.', example: null }),
-  startsOn: day('Primeiro dia fechado, no fuso de São Paulo.', '2026-12-24'),
-  endsOn: day(`Último dia fechado; no máximo ${MAX_CLOSURE_DAYS} dias contando o primeiro.`, '2026-12-25'),
+    .openapi({ description: 'Closed units, without repetition; `null` closes all units.', example: null }),
+  startsOn: day('First closed day, in the São Paulo time zone.', '2026-12-24'),
+  endsOn: day(`Last closed day; at most ${MAX_CLOSURE_DAYS} days counting the first.`, '2026-12-25'),
 };
 
 interface Period {
@@ -53,7 +53,7 @@ const cancelAffected = z
   .default(true)
   .openapi({
     description:
-      'Cancela na hora os agendamentos pendentes e confirmados das unidades no período, avisando pacientes e médicos. Padrão `true`.',
+      'Immediately cancels the pending and confirmed bookings of the units in the period, notifying patients and doctors. Defaults to `true`.',
   });
 
 const draftExample = { unitIds: null, startsOn: '2026-12-24', endsOn: '2026-12-25' };
@@ -82,25 +82,25 @@ export const createClosureSchema = registry.register(
             en: 'Choose the kind: holiday, maintenance or other.',
           }),
         )
-        .openapi({ description: 'Tipo: feriado (`holiday`), manutenção (`maintenance`) ou outro (`other`).' }),
+        .openapi({ description: 'Kind: holiday (`holiday`), maintenance (`maintenance`) or other (`other`).' }),
       reason: boundedText({ pt: 'O motivo', en: 'The reason' }, 1, MAX_CLOSURE_REASON).openapi({
-        description: 'Motivo, mostrado ao médico e como motivo do cancelamento ao paciente.',
-        example: 'Recesso de fim de ano',
+        description: 'Reason, shown to the doctor and as the cancellation reason to the patient.',
+        example: 'Year-end break',
       }),
       cancelAffected,
     }),
-  ).openapi({ example: { ...draftExample, kind: 'holiday', reason: 'Recesso de fim de ano', cancelAffected: true } }),
+  ).openapi({ example: { ...draftExample, kind: 'holiday', reason: 'Year-end break', cancelAffected: true } }),
 );
 
 export const closuresQuery = paginationQuery.extend({
   when: z.enum(closureWhens).default('upcoming').openapi({
     description:
-      '`upcoming` (padrão): em andamento e futuros, do mais próximo ao mais distante. `past`: já terminados, do mais recente ao mais antigo.',
+      '`upcoming` (default): ongoing and future, from nearest to farthest. `past`: already ended, from most recent to oldest.',
   }),
 });
 
 export const holidaysQuery = z.strictObject({
-  year: z.coerce.number().int().min(2000).max(2100).openapi({ description: 'Ano: o atual ou o próximo.', example: 2027 }),
+  year: z.coerce.number().int().min(2000).max(2100).openapi({ description: 'Year: the current or the next one.', example: 2027 }),
 });
 
 export const importHolidaysSchema = registry.register(
@@ -108,7 +108,7 @@ export const importHolidaysSchema = registry.register(
   z
     .strictObject({
       dates: z
-        .array(day('Data de um feriado nacional.', '2027-01-01'))
+        .array(day('Date of a national holiday.','2027-01-01'))
         .min(1, localized({ pt: 'Escolha ao menos um feriado.', en: 'Choose at least one holiday.' }))
         .max(holidayKeys.length)
         .refine(distinct, localized(closureRules.repeatedDates)),
@@ -117,21 +117,21 @@ export const importHolidaysSchema = registry.register(
     .openapi({ example: { dates: ['2027-01-01', '2027-04-21'], cancelAffected: true } }),
 );
 
-const unitRef = z.object({ id: z.uuid(), name: z.string().openapi({ example: 'Unidade Centro' }) });
+const unitRef = z.object({ id: z.uuid(), name: z.string().openapi({ example: 'Downtown Unit' }) });
 
-const reasonOut = z.string().openapi({ description: `Motivo.${translatedOnRead}`, example: 'Recesso de fim de ano' });
+const reasonOut = z.string().openapi({ description: `Reason.${translatedOnRead}`, example: 'Year-end break' });
 
 export const closureSchema = registry.register(
   'UnitClosure',
   z.object({
     id: z.uuid(),
-    unit: unitRef.nullable().openapi({ description: 'Unidade fechada; `null` quando vale para todas.' }),
-    startsOn: day('Primeiro dia fechado.', '2026-12-24'),
-    endsOn: day('Último dia fechado.', '2026-12-25'),
+    unit: unitRef.nullable().openapi({ description: 'Closed unit; `null` when it applies to all.' }),
+    startsOn: day('First closed day.', '2026-12-24'),
+    endsOn: day('Last closed day.', '2026-12-25'),
     kind: z.enum(closureKinds),
     reason: reasonOut,
     createdAt: z.iso.datetime(),
-    deletable: z.boolean().openapi({ description: 'Se ainda não começou e pode ser apagado.' }),
+    deletable: z.boolean().openapi({ description: 'Whether it has not started yet and can be deleted.' }),
   }),
 );
 
@@ -140,8 +140,8 @@ export const closurePageSchema = registry.register('UnitClosurePage', paginatedS
 export const createdClosuresSchema = registry.register(
   'CreatedUnitClosures',
   z.object({
-    items: z.array(closureSchema).openapi({ description: 'Fechamentos do pedido, inclusive os que já existiam.' }),
-    cancelledBookings: z.int().openapi({ description: 'Agendamentos cancelados por este pedido.', example: 3 }),
+    items: z.array(closureSchema).openapi({ description: 'Closures of the request, including those that already existed.' }),
+    cancelledBookings: z.int().openapi({ description: 'Bookings cancelled by this request.', example: 3 }),
   }),
 );
 
@@ -153,8 +153,8 @@ export const affectedBookingSchema = registry.register(
     startsAt: z.iso.datetime(),
     patientName: z.string().openapi({ example: 'Maria Souza' }),
     unit: unitRef,
-    doctorName: z.string().nullable().openapi({ description: 'Médico da consulta; `null` em exames.' }),
-    examName: z.string().nullable().openapi({ description: 'Exame; `null` em consultas.', example: null }),
+    doctorName: z.string().nullable().openapi({ description: 'Doctor of the appointment; `null` for exams.' }),
+    examName: z.string().nullable().openapi({ description: 'Exam; `null` for appointments.', example: null }),
   }),
 );
 
@@ -163,13 +163,13 @@ export const impactSchema = registry.register('UnitClosureImpact', paginatedSche
 export const holidaySchema = registry.register(
   'NationalHoliday',
   z.object({
-    date: day('Data do feriado.', '2027-01-01'),
+    date: day('Date of the holiday.', '2027-01-01'),
     key: z.enum(holidayKeys),
-    name: z.string().openapi({ description: 'Nome no idioma da requisição.', example: 'Confraternização Universal' }),
-    optional: z.boolean().openapi({ description: 'Ponto facultativo (Carnaval e Corpus Christi).' }),
-    registered: z.boolean().openapi({ description: 'Se já há um fechamento de todas as unidades neste dia.' }),
-    past: z.boolean().openapi({ description: 'Se a data já passou e não pode mais ser importada.' }),
-    affectedBookings: z.int().openapi({ description: 'Agendamentos ativos neste dia, em todas as unidades.' }),
+    name: z.string().openapi({ description: 'Name in the request language.', example: "New Year's Day" }),
+    optional: z.boolean().openapi({ description: 'Optional day off (Carnival and Corpus Christi).' }),
+    registered: z.boolean().openapi({ description: 'Whether a closure of all units already exists on this day.' }),
+    past: z.boolean().openapi({ description: 'Whether the date has already passed and can no longer be imported.' }),
+    affectedBookings: z.int().openapi({ description: 'Active bookings on this day, across all units.' }),
   }),
 );
 
@@ -181,11 +181,11 @@ export const holidaysSchema = registry.register(
 export const doctorClosureSchema = registry.register(
   'DoctorUnitClosure',
   z.object({
-    startsOn: day('Primeiro dia fechado.', '2026-12-24'),
-    endsOn: day('Último dia fechado.', '2026-12-25'),
+    startsOn: day('First closed day.', '2026-12-24'),
+    endsOn: day('Last closed day.', '2026-12-25'),
     kind: z.enum(closureKinds),
     reason: reasonOut,
-    allUnits: z.boolean().openapi({ description: 'Se o fechamento vale para todas as unidades.' }),
+    allUnits: z.boolean().openapi({ description: 'Whether the closure applies to all units.' }),
   }),
 );
 

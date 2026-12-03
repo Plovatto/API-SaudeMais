@@ -30,10 +30,10 @@ documentOperation({
   path: '/api/exam-availability',
   operationId: 'getExamAvailability',
   tag: tags.scheduling.name,
-  summary: 'Ver as vagas de um exame na unidade',
-  description: `Vagas do exame na unidade entre \`from\` e \`to\` (datas de São Paulo, até ${MAX_AVAILABILITY_DAYS} dias por vez), agrupadas por dia. Cada vaga dura o tempo do tipo de exame e começa na abertura da unidade, em passos dessa duração, cabendo inteira no horário do dia. \`remaining\` é quantos lugares ainda cabem na vaga: a capacidade da oferta menos os exames confirmados que a ocupam, contados por sobreposição de horário. Vagas sem lugar, antes da antecedência mínima ou depois do horizonte da política de agendamento não aparecem, e dias sem vaga ficam de fora. Unidade, tipo de exame ou oferta inativos ou inexistentes respondem \`NOT_FOUND\`. Para agendar, envie o \`startsAt\` recebido, sem montar o horário no cliente. Na tela de reagendar, envie \`rescheduling\` com o id do exame: ele deixa de ocupar lugar na lista, e o horário atual dele conta o lugar como livre. Limite: 120 requisições por minuto por IP.`,
+  summary: 'List the slots of an exam at a unit',
+  description: `Slots of the exam at the unit between \`from\` and \`to\` (São Paulo dates, up to ${MAX_AVAILABILITY_DAYS} days at a time), grouped by day. Each slot lasts as long as the exam type and starts when the unit opens, in steps of that duration, fitting entirely within the day's hours. \`remaining\` is how many places still fit in the slot: the offer capacity minus the confirmed exams that occupy it, counted by time overlap. Slots with no place left, before the minimum notice or after the horizon of the booking policy are not listed, and days without slots are left out. An inactive or nonexistent unit, exam type or offer responds \`NOT_FOUND\`. To book, send the \`startsAt\` you received, without building the time on the client. On the reschedule screen, send \`rescheduling\` with the exam id: it stops occupying a place in the list, and its current time counts that place as free. Limit: 120 requests per minute per IP.`,
   query: examAvailabilityQuery,
-  success: { status: 200, description: 'Dias com vagas livres.', schema: examAvailabilitySchema },
+  success: { status: 200, description: 'Days with free slots.', schema: examAvailabilitySchema },
   errors: { 403: forbiddenResponse, 404: notFoundResponse(examOfferNotFound) },
 });
 
@@ -42,15 +42,15 @@ documentOperation({
   path,
   operationId: 'bookExam',
   tag: tags.scheduling.name,
-  summary: 'Agendar um exame',
-  description: `Agenda o exame do paciente logado, que já nasce confirmado (\`confirmed\`) e recebe um código público (\`EX-\` e seis letras ou números) para apresentar na unidade. \`startsAt\` precisa ser o início de uma vaga devolvida por \`GET /api/exam-availability\`; o fim vem da duração atual do tipo de exame. O exame ocupa o menor lugar livre da vaga, até a capacidade da oferta. Os limites de agendamentos ativos futuros da política valem para todo paciente, sem exceção: no máximo \`maxActiveExams\` exames e \`maxActiveBookings\` agendamentos somando consultas e exames (\`ACTIVE_LIMIT\`). Se o último lugar é disputado ao mesmo tempo, só um paciente consegue; os outros recebem \`NO_CAPACITY\`. Com \`examRequestId\`, o exame atende, na mesma transação, um pedido de exame em aberto do paciente (veja \`GET /api/patient/care-plan\`), que precisa ser do mesmo tipo de exame; pedido de outra pessoa, já agendado ou de outro tipo responde \`EXAM_REQUEST_UNAVAILABLE\` e nada é gravado. Dois agendamentos simultâneos para o mesmo pedido: só um consegue. Limite: 60 requisições por minuto por IP.`,
+  summary: 'Book an exam',
+  description: `Books the exam for the logged-in patient, which starts as confirmed (\`confirmed\`) and gets a public code (\`EX-\` and six letters or digits) to present at the unit. \`startsAt\` must be the start of a slot returned by \`GET /api/exam-availability\`; the end comes from the current duration of the exam type. The exam takes the lowest free place in the slot, up to the offer capacity. The policy limits on future active bookings apply to every patient, without exception: at most \`maxActiveExams\` exams and \`maxActiveBookings\` bookings counting appointments and exams together (\`ACTIVE_LIMIT\`). If the last place is contested at the same time, only one patient succeeds; the others receive \`NO_CAPACITY\`. With \`examRequestId\`, the exam fulfills, in the same transaction, an open exam request of the patient (see \`GET /api/patient/care-plan\`), which must be for the same exam type; a request that belongs to someone else, is already booked or is for another type responds \`EXAM_REQUEST_UNAVAILABLE\` and nothing is saved. Two simultaneous bookings for the same request: only one succeeds. Limit: 60 requests per minute per IP.`,
   body: bookExamSchema,
-  success: { status: 201, description: 'Exame agendado.', schema: examBookingSchema },
+  success: { status: 201, description: 'Exam booked.', schema: examBookingSchema },
   errors: {
     403: forbiddenResponse,
     404: notFoundResponse(examOfferNotFound),
     409: conflictResponse(examConflicts.noCapacity, patientConflict),
-    422: errorResponse('Vaga inexistente (`OUTSIDE_AVAILABILITY`), unidade fechada no dia (`UNIT_CLOSED`), limite de agendamentos ativos (`ACTIVE_LIMIT`) ou pedido de exame que não está em aberto (`EXAM_REQUEST_UNAVAILABLE`). ' + identityRequirementDoc, {
+    422: errorResponse('Nonexistent slot (`OUTSIDE_AVAILABILITY`), unit closed on the day (`UNIT_CLOSED`), active bookings limit (`ACTIVE_LIMIT`) or exam request that is not open (`EXAM_REQUEST_UNAVAILABLE`). ' + identityRequirementDoc, {
       message: outsideExamAvailability.message,
       code: outsideExamAvailability.code,
       fields: { [outsideExamAvailability.field]: outsideExamAvailability.message },
@@ -63,11 +63,11 @@ documentOperation({
   path: `${path}/{id}`,
   operationId: 'getExamBooking',
   tag: tags.scheduling.name,
-  summary: 'Ver um exame',
+  summary: 'Get an exam',
   description:
-    'Detalhe do exame com unidade, tipo de exame e orientações de preparo, código público, observações, cancelamento e histórico. Abre só para o paciente dele; para os demais, responde como inexistente. Limite: 120 requisições por minuto por IP.',
+    'Exam detail with unit, exam type and preparation instructions, public code, notes, cancellation and history. Opens only for its patient; for everyone else, it responds as nonexistent. Limit: 120 requests per minute per IP.',
   params: idParams,
-  success: { status: 200, description: 'Exame.', schema: examBookingSchema },
+  success: { status: 200, description: 'Exam.', schema: examBookingSchema },
   errors: { 403: forbiddenResponse, 404: notFoundResponse(examBookingNotFound) },
 });
 
@@ -76,12 +76,12 @@ documentOperation({
   path: `${path}/{id}/cancel`,
   operationId: 'cancelExamBooking',
   tag: tags.scheduling.name,
-  summary: 'Cancelar um exame',
+  summary: 'Cancel an exam',
   description:
-    'Cancela um exame confirmado que ainda não começou e libera o lugar na vaga. Só o paciente dele cancela. Envie em `startsAt` o início que a tela mostrava: se o exame mudou, já começou ou já foi encerrado, a resposta é `INVALID_STATE` e nada muda. Dentro da janela da política (`examLateWindowHours`), o cancelamento fica marcado como tardio. Responde o detalhe atualizado; para os demais usuários, responde como inexistente. Limite: 60 requisições por minuto por IP.',
+    'Cancels a confirmed exam that has not started yet and frees the place in the slot. Only its patient can cancel it. Send in `startsAt` the start the screen was showing: if the exam changed, has already started or has already ended, the response is `INVALID_STATE` and nothing changes. Within the policy window (`examLateWindowHours`), the cancellation is marked as late. Responds with the updated detail; for other users, it responds as nonexistent. Limit: 60 requests per minute per IP.',
   params: idParams,
   body: cancelExamSchema,
-  success: { status: 200, description: 'Exame cancelado.', schema: examBookingSchema },
+  success: { status: 200, description: 'Exam cancelled.', schema: examBookingSchema },
   errors: {
     403: forbiddenResponse,
     404: notFoundResponse(examBookingNotFound),
@@ -94,12 +94,12 @@ documentOperation({
   path: `${path}/{id}/reschedule`,
   operationId: 'rescheduleExamBooking',
   tag: tags.scheduling.name,
-  summary: 'Reagendar um exame',
+  summary: 'Reschedule an exam',
   description:
-    'Troca o horário de um exame confirmado que ainda não começou, na mesma linha e em uma única transação: o exame continua confirmado e com o mesmo código, `reschedule_count` aumenta e o evento `rescheduled` guarda o horário anterior e o novo. O exame mantém o lugar (raia) atual se ele estiver livre no novo horário; senão, ocupa o menor lugar livre, até a capacidade da oferta. O lugar antigo só fica livre se o novo for garantido. Só o paciente dele reagenda. Envie em `startsAt` o início que a tela mostrava (se mudou, a resposta é `INVALID_STATE`) e em `newStartsAt` o início de uma vaga devolvida por `GET /api/exam-availability?rescheduling={id}`, em que o próprio exame não ocupa lugar. Dentro da janela da política (`examLateWindowHours`) o exame não pode ser reagendado (`RESCHEDULE_WINDOW_CLOSED`), só cancelado, e cada exame aceita até `maxReschedules` reagendamentos (`RESCHEDULE_LIMIT`). Erros sobre a nova vaga vêm em `fields.newStartsAt`. Responde o detalhe atualizado; para os demais usuários, responde como inexistente. Limite: 60 requisições por minuto por IP.',
+    'Changes the time of a confirmed exam that has not started yet, on the same row and in a single transaction: the exam stays confirmed and keeps the same code, `reschedule_count` increases and the `rescheduled` event stores the previous and the new time. The exam keeps its current place (lane) if it is free at the new time; otherwise, it takes the lowest free place, up to the offer capacity. The old place is only freed if the new one is guaranteed. Only its patient can reschedule it. Send in `startsAt` the start the screen was showing (if it changed, the response is `INVALID_STATE`) and in `newStartsAt` the start of a slot returned by `GET /api/exam-availability?rescheduling={id}`, in which the exam itself does not occupy a place. Within the policy window (`examLateWindowHours`) the exam cannot be rescheduled (`RESCHEDULE_WINDOW_CLOSED`), only cancelled, and each exam accepts up to `maxReschedules` reschedules (`RESCHEDULE_LIMIT`). Errors about the new slot come in `fields.newStartsAt`. Responds with the updated detail; for other users, it responds as nonexistent. Limit: 60 requests per minute per IP.',
   params: idParams,
   body: rescheduleSchema,
-  success: { status: 200, description: 'Exame reagendado.', schema: examBookingSchema },
+  success: { status: 200, description: 'Exam rescheduled.', schema: examBookingSchema },
   errors: {
     403: forbiddenResponse,
     404: notFoundResponse(examBookingNotFound),

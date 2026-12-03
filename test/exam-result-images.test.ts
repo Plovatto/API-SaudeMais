@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { imagesOf } from '@/lab-simulator/images.js';
 import { setupClinic, type Clinic } from './support/doctors.js';
 import { insertExam, offerOf } from './support/exams.js';
 import { createFakeObjectStorage, type FakeObjectStorage } from './support/fake-object-storage.js';
 import { createLabKey, ISSUED_AT, publishResult, valueOf, type Exam } from './support/lab.js';
+import { binary } from './support/binary.js';
 import { as, createAdmin, createPatient } from './support/users.js';
 
 const SHA = 'a'.repeat(64);
@@ -72,6 +74,10 @@ beforeAll(async () => {
   plain = await exam('ultrassom', 2);
 }, 60_000);
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe('lab result images', () => {
   it('hands out a private upload URL under the exam code', async () => {
     const body = (await requestUpload(imaging.code).expect(200)).body as {
@@ -124,6 +130,29 @@ describe('lab result images', () => {
     ]);
     expect(current.images[0]).toMatchObject({ contentType: 'image/png', sizeBytes: 1000 });
     expect(current.images[0]?.description).toMatch(/Ilustração de demonstração/);
+  });
+
+  it('puts the images in the pdf and still downloads it when they cannot be fetched', async () => {
+    const picture = imagesOf('EX-7F3K2Q', 'densitometria')[0];
+    if (!picture) throw new Error('No picture was generated');
+    const download = async () =>
+      (
+        await request(context.app)
+          .get(`/api/patient/exam-results/${imaging.id}/pdf`)
+          .set(as(patient))
+          .buffer(true)
+          .parse(binary)
+          .expect(200)
+      ).body as Buffer;
+    const embedded = (pdf: Buffer) => pdf.toString('latin1').split('/Subtype /Image').length - 1;
+
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response(new Uint8Array(picture.data))));
+    expect(embedded(await download())).toBe(2);
+
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('denied', { status: 403 })));
+    const withoutImages = await download();
+    expect(withoutImages.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(embedded(withoutImages)).toBe(0);
   });
 
   it('lists no images for a result published without them', async () => {

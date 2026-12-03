@@ -44,12 +44,12 @@ const ufs = [
 ] as const;
 
 export const usersQuery = paginationQuery.extend({
-  search: searchText.openapi({ description: 'Parte do nome (sem distinguir acentos nem maiúsculas) ou do e-mail.' }),
+  search: searchText.openapi({ description: 'Part of the name (ignoring accents and letter case) or of the e-mail.' }),
   role: z.enum(roles).optional().openapi({
     description:
-      'Só contas com este perfil. `patient` traz só quem é apenas paciente, sem perfil de médico nem de administrador.',
+      'Only accounts with this role. `patient` returns only people who are just patients, with no doctor or admin role.',
   }),
-  status: z.enum(['active', 'inactive']).optional().openapi({ description: 'Só contas ativas ou só desativadas.' }),
+  status: z.enum(['active', 'inactive']).optional().openapi({ description: 'Only active accounts or only deactivated ones.' }),
 });
 
 export const roleParams = z.strictObject({
@@ -89,7 +89,7 @@ const rqe = z
       en: 'Enter the RQE with digits only (up to 6), without leading zeros.',
     }),
   )
-  .openapi({ description: 'Registro de Qualificação de Especialista; opcional.', example: '12345' });
+  .openapi({ description: 'Specialist Qualification Registry (RQE); optional.', example: '12345' });
 
 const doctorSpecialtyInputSchema = registry.register(
   'DoctorSpecialtyInput',
@@ -115,7 +115,7 @@ const specialtiesInput = z
   )
   .openapi({
     description:
-      'Especialidades do médico, em ordem; a primeira é a principal. Todas precisam ser do mesmo conselho, e o total não pode passar de `maxDoctorSpecialties` da política quando a lista ganha uma especialidade nova.',
+      'Doctor specialties, in order; the first is the main one. All must belong to the same council, and the total cannot exceed the policy `maxDoctorSpecialties` when the list gains a new specialty.',
     example: [{ specialtyId: '0190f6a1-0000-7000-8000-000000000001', rqe: '12345' }],
   });
 
@@ -136,11 +136,11 @@ export const createUserSchema = registry.register(
           en: 'Choose the role: patient, doctor or admin.',
         })).openapi({
         description:
-          'Perfil da nova conta. Toda conta também é paciente; `doctor` e `admin` somam o próprio perfil ao de paciente.',
+          'Role of the new account. Every account is also a patient; `doctor` and `admin` add their own role to the patient role.',
         example: 'doctor',
       }),
       doctorProfile: doctorProfileInputSchema.optional().openapi({
-        description: 'Especialidades, unidade e registro. Obrigatório quando `role` é `doctor`; proibido nos outros perfis.',
+        description: 'Specialties, unit and registration. Required when `role` is `doctor`; not allowed for the other roles.',
       }),
     })
     .superRefine(({ role, doctorProfile }, context) => {
@@ -185,7 +185,7 @@ export const updateUserSchema = registry.register(
       phone: phoneChange,
       cpf: cpf.optional().openapi({
         description:
-          'Correção do CPF da pessoa, com ou sem pontuação; precisa ser válido e não pertencer a outra conta. A auditoria guarda só os valores antigo e novo mascarados.',
+          'Correction of the person CPF, with or without punctuation; it must be valid and not belong to another account. The audit log stores only the old and new values, masked.',
         example: '529.982.247-25',
       }),
     })
@@ -215,10 +215,10 @@ const doctorProfileSchema = registry.register(
   z.object({
     specialties: z
       .array(doctorSpecialtySchema)
-      .openapi({ description: 'Todas as especialidades do médico, em ordem; a primeira é a principal.' }),
+      .openapi({ description: 'All of the doctor specialties, in order; the first is the main one.' }),
     council: z.string().openapi({ example: 'CRM' }),
     unitId: z.uuid(),
-    unitName: readerName('Unidade Central'),
+    unitName: readerName('Central Unit'),
     registryNumber: z.string().openapi({ example: '123456' }),
     registryUf: z.string().openapi({ example: 'SP' }),
   }),
@@ -234,12 +234,12 @@ const adminUserSchema = registry.register(
       .nullable()
       .openapi({
         description:
-          'Quando a pessoa excluiu a própria conta. Conta excluída fica desativada para sempre, com nome e e-mail substituídos, e não pode ser reativada nem alterada.',
+          'When the person deleted their own account. A deleted account stays deactivated forever, with its name and e-mail replaced, and cannot be reactivated or changed.',
       }),
     createdAt: z.iso.datetime(),
     exceedsSpecialtyLimit: z.boolean().openapi({
       description:
-        'Verdadeiro quando o médico tem mais especialidades que o limite atual da política (o limite foi reduzido depois); ele mantém as que tem, mas não pode ganhar novas.',
+        'True when the doctor has more specialties than the current policy limit (the limit was lowered afterwards); they keep the ones they have but cannot gain new ones.',
     }),
   }),
 );
@@ -254,8 +254,8 @@ export const adminUserPageSchema = registry.register('AdminUserPage', paginatedS
 export const deactivationImpactSchema = registry.register(
   'DeactivationImpact',
   z.object({
-    futureAppointmentsAsPatient: z.number().int().openapi({ description: 'Consultas e exames futuros da pessoa.' }),
-    futureAppointmentsAsDoctor: z.number().int().openapi({ description: 'Consultas futuras que ela atende.' }),
+    futureAppointmentsAsPatient: z.number().int().openapi({ description: 'The person future appointments and exams.' }),
+    futureAppointmentsAsDoctor: z.number().int().openapi({ description: 'Future appointments they attend to.' }),
   }),
 );
 

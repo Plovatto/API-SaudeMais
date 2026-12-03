@@ -31,11 +31,11 @@ import type { AttendanceService } from './attendance.service.js';
 const path = '/api/attendance';
 
 const linkLimits =
-  'Limite: 30 requisições por IP a cada 15 minutos na prévia e 10 a cada 15 minutos para confirmar ou cancelar.';
+  'Limit: 30 requests per IP every 15 minutes on the preview and 10 every 15 minutes to confirm or cancel.';
 
 const tokenErrors = {
   400: errorResponse(
-    'Dados inválidos, ou token que não corresponde a nenhum link de presença (`INVALID_ATTENDANCE_TOKEN`).',
+    'Invalid data, or a token that does not match any attendance link (`INVALID_ATTENDANCE_TOKEN`).',
     { message: invalidAttendanceToken, code: 'INVALID_ATTENDANCE_TOKEN', fields: { token: invalidAttendanceToken } },
   ),
   409: conflictResponse(attendanceLinkExpired),
@@ -43,18 +43,18 @@ const tokenErrors = {
 };
 
 const tokenRule =
-  'O token vem do link do lembrete por e-mail (`/presenca#token=...`), criado quando o lembrete é enviado; só o hash fica guardado. Ele vale enquanto o agendamento está confirmado, no horário do lembrete, e até o horário começar. Se o agendamento passou, mudou de horário ou foi cancelado, ou se o link já foi usado para cancelar, a resposta é `ATTENDANCE_LINK_EXPIRED`, sem dados do agendamento.';
+  'The token comes from the reminder e-mail link (`/presenca#token=...`), created when the reminder is sent; only the hash is stored. It is valid while the booking is confirmed, at the reminder time, and until the start time. If the booking has passed, changed time or been cancelled, or if the link has already been used to cancel, the response is `ATTENDANCE_LINK_EXPIRED`, with no booking data.';
 
 documentOperation({
   method: 'post',
   path: `${path}/preview`,
   operationId: 'previewAttendance',
   tag: tags.attendance.name,
-  summary: 'Ver o resumo do agendamento pelo link de presença',
-  description: `Devolve só o necessário para a tela de presença: tipo, horário, médico e especialidade ou exame, unidade e endereço, se a presença já foi confirmada e se cancelar agora seria tardio. Não muda nada; usa POST para o token não ir para a URL nem para os logs. Sem login. ${tokenRule} ${linkLimits}`,
+  summary: 'View the booking summary through the attendance link',
+  description: `Returns only what the attendance screen needs: type, time, doctor and specialty or exam, unit and address, whether attendance has already been confirmed and whether cancelling now would be late. It changes nothing; it uses POST so the token does not go into the URL or the logs. No login. ${tokenRule} ${linkLimits}`,
   auth: publicSecurity,
   body: attendanceTokenSchema,
-  success: { status: 200, description: 'Resumo do agendamento.', schema: attendancePreviewSchema },
+  success: { status: 200, description: 'Booking summary.', schema: attendancePreviewSchema },
   errors: tokenErrors,
 });
 
@@ -63,11 +63,11 @@ documentOperation({
   path: `${path}/confirm`,
   operationId: 'confirmAttendance',
   tag: tags.attendance.name,
-  summary: 'Confirmar presença pelo link do lembrete',
-  description: `Marca que o paciente vai comparecer, registra o evento \`attendance_confirmed\` e devolve o resumo atualizado. Repetir é seguro: a primeira confirmação vale e nada muda. O link continua valendo para cancelar depois. Sem login. ${tokenRule} ${linkLimits}`,
+  summary: 'Confirm attendance through the reminder link',
+  description: `Marks that the patient will attend, records the \`attendance_confirmed\` event and returns the updated summary. Repeating is safe: the first confirmation counts and nothing changes. The link remains valid for cancelling afterwards. No login. ${tokenRule} ${linkLimits}`,
   auth: publicSecurity,
   body: attendanceTokenSchema,
-  success: { status: 200, description: 'Presença confirmada.', schema: attendancePreviewSchema },
+  success: { status: 200, description: 'Attendance confirmed.', schema: attendancePreviewSchema },
   errors: tokenErrors,
 });
 
@@ -76,11 +76,11 @@ documentOperation({
   path: `${path}/cancel`,
   operationId: 'cancelAttendance',
   tag: tags.attendance.name,
-  summary: 'Cancelar o agendamento pelo link do lembrete',
-  description: `Cancela o agendamento com as mesmas regras e efeitos do cancelamento pelo paciente no app: dentro da janela da política fica marcado como tardio, o evento \`cancelled\` é registrado, a vaga volta a ficar livre e, depois do commit, o médico recebe \`appointment_cancelled_by_patient\`. O motivo é opcional. O link vale uma vez só para cancelar. Sem login. ${tokenRule} ${linkLimits}`,
+  summary: 'Cancel the booking through the reminder link',
+  description: `Cancels the booking with the same rules and effects as the cancellation by the patient in the app: within the policy window it is flagged as late, the \`cancelled\` event is recorded, the slot becomes free again and, after the commit, the doctor receives \`appointment_cancelled_by_patient\`. The reason is optional. The link is valid only once for cancelling. No login. ${tokenRule} ${linkLimits}`,
   auth: publicSecurity,
   body: attendanceCancelSchema,
-  success: { status: 204, description: 'Agendamento cancelado.' },
+  success: { status: 204, description: 'Booking cancelled.' },
   errors: tokenErrors,
 });
 
@@ -89,12 +89,12 @@ documentOperation({
   path: '/api/patient/bookings/{id}/attendance',
   operationId: 'confirmOwnAttendance',
   tag: tags.attendance.name,
-  summary: 'Confirmar presença pelo app',
+  summary: 'Confirm attendance through the app',
   description:
-    'O paciente logado confirma que vai comparecer a uma consulta ou exame dele que está confirmado e ainda não começou, e o evento `attendance_confirmed` é registrado. Envie em `startsAt` o início que a tela mostrava: se o agendamento mudou, foi cancelado ou já começou, a resposta é `INVALID_STATE` e nada muda. Repetir é seguro e devolve a primeira confirmação. Para os demais usuários, responde como inexistente. Limite: 60 requisições por minuto por IP.',
+    'The logged-in patient confirms they will attend one of their own appointments or exams that is confirmed and has not started yet, and the `attendance_confirmed` event is recorded. Send in `startsAt` the start that the screen was showing: if the booking changed, was cancelled or has already started, the response is `INVALID_STATE` and nothing changes. Repeating is safe and returns the first confirmation. For other users, it responds as nonexistent. Limit: 60 requests per minute per IP.',
   params: idParams,
   body: confirmOwnAttendanceSchema,
-  success: { status: 200, description: 'Presença confirmada.', schema: ownAttendanceSchema },
+  success: { status: 200, description: 'Attendance confirmed.', schema: ownAttendanceSchema },
   errors: {
     403: forbiddenResponse,
     404: notFoundResponse(bookingNotFound),

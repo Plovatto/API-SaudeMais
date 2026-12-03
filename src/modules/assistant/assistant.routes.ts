@@ -33,27 +33,27 @@ export function assistantErrorDoc(description: string, first: AssistantErrorKey)
   return errorResponse(description, { code, message });
 }
 
-const disabledDoc = assistantErrorDoc('O assistente está desligado no servidor (`ASSISTANT_DISABLED`).', 'disabled');
+const disabledDoc = assistantErrorDoc('The assistant is turned off on the server (`ASSISTANT_DISABLED`).', 'disabled');
 const roleDoc = { 403: forbiddenResponse };
 const actionErrors = {
   404: notFoundResponse(actionNotFound),
   409: assistantErrorDoc(
-    'A ação já foi confirmada, cancelada ou vencida (`ASSISTANT_ACTION_RESOLVED`), outra mensagem desta conversa ainda está em andamento (`ASSISTANT_BUSY`) ou a conversa foi apagada (`ASSISTANT_CONVERSATION_RESET`).',
+    'The action was already confirmed, cancelled or expired (`ASSISTANT_ACTION_RESOLVED`), another message in this conversation is still in progress (`ASSISTANT_BUSY`) or the conversation was deleted (`ASSISTANT_CONVERSATION_RESET`).',
     'actionResolved',
   ),
   503: disabledDoc,
 };
-const limitsNote = `Limite diário por conta: ${ASSISTANT_DAILY_LIMITS.help} mensagens na ajuda e ${ASSISTANT_DAILY_LIMITS.reports} nos relatórios, contados no dia de São Paulo.`;
+const limitsNote = `Daily limit per account: ${ASSISTANT_DAILY_LIMITS.help} messages in help and ${ASSISTANT_DAILY_LIMITS.reports} in reports, counted by the São Paulo day.`;
 
 documentOperation({
   method: 'get',
   path: `${base}/state`,
   operationId: 'getAssistantState',
   tag: tags.assistant.name,
-  summary: 'Abrir o assistente',
-  description: `Estado do assistente para a área aberta: se está ligado, se falta aceitar o aviso de primeiro uso, o uso do dia, as últimas mensagens da conversa e as sugestões da última resposta. Com o assistente desligado no servidor, responde \`enabled: false\` sem mensagens. \`role\` precisa ser um perfil da conta e \`mode=reports\` só vale com \`role=admin\`. Os cartões de confirmação trazem o estado atual da ação. ${limitsNote} Limite: 120 leituras por minuto por IP.`,
+  summary: 'Open the assistant',
+  description: `Assistant state for the open area: whether it is turned on, whether the first-use notice still needs to be accepted, the usage for the day, the last messages of the conversation and the suggestions from the last reply. With the assistant turned off on the server, responds \`enabled: false\` with no messages. \`role\` must be one of the account's roles and \`mode=reports\` is only valid with \`role=admin\`. Confirmation cards carry the action's current state. ${limitsNote} Limit: 120 reads per minute per IP.`,
   query: assistantAreaQuery,
-  success: { status: 200, description: 'Estado do assistente.', schema: assistantStateSchema },
+  success: { status: 200, description: 'Assistant state.', schema: assistantStateSchema },
   errors: roleDoc,
 });
 
@@ -62,10 +62,10 @@ documentOperation({
   path: `${base}/consent`,
   operationId: 'acceptAssistantNotice',
   tag: tags.assistant.name,
-  summary: 'Aceitar o aviso do assistente',
+  summary: 'Accept the assistant notice',
   description:
-    'Guarda que a conta leu o aviso de primeiro uso (as mensagens vão para o Gemini do Google, no plano gratuito, sem dados clínicos nem de contato). Vale para todos os modos e perfis da conta e repetir não tem efeito. Limite: 60 requisições por minuto por IP.',
-  success: { status: 204, description: 'Aviso aceito.' },
+    'Records that the account has read the first-use notice (messages go to Google\'s Gemini, on the free plan, without clinical or contact data). Applies to all modes and roles of the account and repeating it has no effect. Limit: 60 requests per minute per IP.',
+  success: { status: 204, description: 'Notice accepted.' },
   errors: { 503: disabledDoc },
 });
 
@@ -74,22 +74,22 @@ documentOperation({
   path: `${base}/messages`,
   operationId: 'sendAssistantMessage',
   tag: tags.assistant.name,
-  summary: 'Enviar uma mensagem ao assistente',
-  description: `Envia a mensagem e devolve a do usuário e a resposta do assistente, sem streaming. O assistente lê as últimas ${ASSISTANT_CONTEXT_MESSAGES} mensagens da conversa e pode usar até ${MAX_TOOL_ROUNDS} rodadas de até ${MAX_TOOL_CALLS_PER_ROUND} ferramentas; leituras viram cartões e alterações viram um cartão de confirmação, que só é executado em \`/api/assistant/actions/{id}/confirm\` e vence em ${ACTION_TTL_MINUTES} minutos. Links são removidos do texto: telas, downloads e ações vêm como botões. Exige o aviso aceito (\`ASSISTANT_CONSENT_REQUIRED\`) e uma mensagem por vez em cada conversa (\`ASSISTANT_BUSY\`). Cada mensagem conta no limite do dia, e a contagem é devolvida quando o modelo falha ou a conversa some. ${limitsNote} Limite: ${MESSAGES_PER_MINUTE} mensagens por minuto por conta.`,
+  summary: 'Send a message to the assistant',
+  description: `Sends the message and returns the user's message and the assistant's reply, without streaming. The assistant reads the last ${ASSISTANT_CONTEXT_MESSAGES} messages of the conversation and can use up to ${MAX_TOOL_ROUNDS} rounds of up to ${MAX_TOOL_CALLS_PER_ROUND} tools; reads become cards and changes become a confirmation card, which is only executed at \`/api/assistant/actions/{id}/confirm\` and expires in ${ACTION_TTL_MINUTES} minutes. Links are removed from the text: screens, downloads and actions come as buttons. Requires the notice to be accepted (\`ASSISTANT_CONSENT_REQUIRED\`) and one message at a time per conversation (\`ASSISTANT_BUSY\`). Each message counts toward the daily limit, and the count is given back when the model fails or the conversation disappears. ${limitsNote} Limit: ${MESSAGES_PER_MINUTE} messages per minute per account.`,
   body: sendAssistantMessageSchema,
-  success: { status: 200, description: 'Mensagens novas e uso do dia.', schema: assistantReplySchema },
+  success: { status: 200, description: 'New messages and usage for the day.', schema: assistantReplySchema },
   errors: {
     ...roleDoc,
     409: assistantErrorDoc(
-      'Falta aceitar o aviso de primeiro uso (`ASSISTANT_CONSENT_REQUIRED`), outra mensagem desta conversa ainda está em andamento (`ASSISTANT_BUSY`) ou a conversa foi apagada enquanto a resposta era gerada (`ASSISTANT_CONVERSATION_RESET`).',
+      'The first-use notice has not been accepted (`ASSISTANT_CONSENT_REQUIRED`), another message in this conversation is still in progress (`ASSISTANT_BUSY`) or the conversation was deleted while the reply was being generated (`ASSISTANT_CONVERSATION_RESET`).',
       'consentRequired',
     ),
     429: assistantErrorDoc(
-      'Limite de mensagens do dia atingido (`ASSISTANT_DAILY_LIMIT`) ou muitas requisições seguidas (`TOO_MANY_REQUESTS`).',
+      'Daily message limit reached (`ASSISTANT_DAILY_LIMIT`) or too many requests in a row (`TOO_MANY_REQUESTS`).',
       'dailyLimit',
     ),
     503: assistantErrorDoc(
-      'Os dois modelos falharam, por exemplo por cota esgotada (`ASSISTANT_UNAVAILABLE`), ou o assistente está desligado (`ASSISTANT_DISABLED`).',
+      'Both models failed, for example because the quota is exhausted (`ASSISTANT_UNAVAILABLE`), or the assistant is turned off (`ASSISTANT_DISABLED`).',
       'unavailable',
     ),
   },
@@ -100,10 +100,10 @@ documentOperation({
   path: `${base}/actions/{id}/confirm`,
   operationId: 'confirmAssistantAction',
   tag: tags.assistant.name,
-  summary: 'Confirmar uma ação proposta',
-  description: `Executa a ação do cartão de confirmação, sem chamar o modelo e sem contar no limite do dia. A confirmação é atômica e vale uma vez; o perfil da conta é conferido de novo na hora. Devolve a mensagem com o cartão de resultado: sucesso, falha (com o motivo) ou vencida, quando passaram ${ACTION_TTL_MINUTES} minutos. Ação de outra conta responde como inexistente. Limite: 60 requisições por minuto por IP.`,
+  summary: 'Confirm a proposed action',
+  description: `Executes the action on the confirmation card, without calling the model and without counting toward the daily limit. Confirmation is atomic and single-use; the account's role is checked again on the spot. Returns the message with the result card: success, failure (with the reason) or expired, once ${ACTION_TTL_MINUTES} minutes have passed. An action from another account responds as nonexistent. Limit: 60 requests per minute per IP.`,
   params: idParams,
-  success: { status: 200, description: 'Mensagem com o resultado.', schema: assistantActionResultSchema },
+  success: { status: 200, description: 'Message with the outcome.', schema: assistantActionResultSchema },
   errors: actionErrors,
 });
 
@@ -112,11 +112,11 @@ documentOperation({
   path: `${base}/actions/{id}/cancel`,
   operationId: 'cancelAssistantAction',
   tag: tags.assistant.name,
-  summary: 'Cancelar uma ação proposta',
+  summary: 'Cancel a proposed action',
   description:
-    'Descarta a ação do cartão de confirmação, sem chamar o modelo e sem contar no limite do dia. Devolve a mensagem com o cartão de cancelada, ou de vencida se o prazo já tinha passado. Ação de outra conta responde como inexistente. Limite: 60 requisições por minuto por IP.',
+    'Discards the action on the confirmation card, without calling the model and without counting toward the daily limit. Returns the message with the cancelled card, or the expired card if the deadline had already passed. An action from another account responds as nonexistent. Limit: 60 requests per minute per IP.',
   params: idParams,
-  success: { status: 200, description: 'Mensagem com o resultado.', schema: assistantActionResultSchema },
+  success: { status: 200, description: 'Message with the outcome.', schema: assistantActionResultSchema },
   errors: actionErrors,
 });
 
@@ -125,10 +125,10 @@ documentOperation({
   path: `${base}/conversation`,
   operationId: 'resetAssistantConversation',
   tag: tags.assistant.name,
-  summary: 'Começar uma nova conversa',
-  description: `Apaga a conversa da área aberta, com as mensagens e as ações pendentes; o uso do dia não volta. Sem conversa, não tem efeito. Conversas paradas há ${CONVERSATION_RETENTION_DAYS} dias são apagadas sozinhas. Funciona mesmo com o assistente desligado. Limite: 60 requisições por minuto por IP.`,
+  summary: 'Start a new conversation',
+  description: `Deletes the conversation of the open area, with its messages and pending actions; the usage for the day is not restored. With no conversation, it has no effect. Conversations idle for ${CONVERSATION_RETENTION_DAYS} days are deleted automatically. Works even with the assistant turned off. Limit: 60 requests per minute per IP.`,
   query: assistantAreaQuery,
-  success: { status: 204, description: 'Conversa apagada.' },
+  success: { status: 204, description: 'Conversation deleted.' },
   errors: roleDoc,
 });
 

@@ -9,9 +9,7 @@ import {
   type Worklist,
 } from '../modules/lab-integration/lab-integration.model.js';
 
-import type { GeneratedImage } from './images.js';
-
-const IMAGE_TYPE = 'image/png';
+import type { GeneratedImage } from './generated-image.js';
 
 type Publication = ResultReceipt['outcome'] | DeliveryFailure;
 
@@ -21,17 +19,17 @@ export class LabClient extends IntegrationClient {
   }
 
   async uploadImage(examCode: string, image: GeneratedImage): Promise<ResultImageInput | DeliveryFailure> {
-    const sizeBytes = image.png.length;
+    const sizeBytes = image.data.length;
     const upload = await this.deliver(
       '/api/integrations/lab/result-images',
-      { examCode, contentType: IMAGE_TYPE, sizeBytes },
+      { examCode, contentType: image.contentType, sizeBytes },
       imageUploadSchema,
     );
     if (isDeliveryFailure(upload)) return upload;
-    if (!(await this.upload(upload.uploadUrl, image.png, upload.headers))) return { failed: 'network' };
+    if (!(await this.upload(upload.uploadUrl, image.data, upload.headers))) return { failed: 'network' };
     return {
       objectKey: upload.objectKey,
-      contentType: IMAGE_TYPE,
+      contentType: image.contentType,
       sizeBytes,
       sha256: image.sha256,
       description: image.description,

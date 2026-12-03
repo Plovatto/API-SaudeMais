@@ -18,28 +18,28 @@ export const MAX_AUDIT_PAGE = 100;
 export const auditLogsQuery = z
   .strictObject({
     from: civilDay.optional().openapi({
-      description: 'Primeiro dia, no fuso de São Paulo.',
+      description: 'First day, in São Paulo time.',
       example: '2026-11-01',
     }),
     to: civilDay.optional().openapi({
-      description: 'Último dia, incluído, no fuso de São Paulo.',
+      description: 'Last day, inclusive, in São Paulo time.',
       example: '2026-11-27',
     }),
     action: z.enum(auditActions).optional().openapi({
-      description: 'Só registros desta ação, entre as do catálogo.',
+      description: 'Only records of this action, among those in the catalog.',
       example: 'user.deactivated',
     }),
-    actorId: uuidParam.optional().openapi({ description: 'Só ações feitas por esta conta.' }),
+    actorId: uuidParam.optional().openapi({ description: 'Only actions performed by this account.' }),
     entityType: z.string().trim().min(1).max(40).optional().openapi({
-      description: 'Só registros deste tipo de item, como `user`, `unit` ou `settings`.',
+      description: 'Only records of this item type, such as `user`, `unit` or `settings`.',
       example: 'user',
     }),
     entityId: z.string().trim().min(1).max(64).optional().openapi({
-      description: 'Só registros deste item. Exige `entityType`.',
+      description: 'Only records of this item. Requires `entityType`.',
       example: '0190a5d2-7c1e-7b3a-9f4d-2e8b6c1a5f30',
     }),
     cursor: uuidParam.optional().openapi({
-      description: 'O `nextCursor` da resposta anterior, para buscar os registros mais antigos.',
+      description: 'The `nextCursor` of the previous response, to fetch the older records.',
     }),
     limit: z.coerce
       .number()
@@ -47,7 +47,7 @@ export const auditLogsQuery = z
       .min(1)
       .max(MAX_AUDIT_PAGE)
       .default(DEFAULT_AUDIT_PAGE)
-      .openapi({ description: `Quantos registros por resposta, de 1 a ${MAX_AUDIT_PAGE}.`, example: DEFAULT_AUDIT_PAGE }),
+      .openapi({ description: `How many records per response, from 1 to ${MAX_AUDIT_PAGE}.`, example: DEFAULT_AUDIT_PAGE }),
   })
   .refine(({ from, to }) => !from || !to || to >= from, endNotBeforeStart)
   .refine(({ entityId, entityType }) => !entityId || entityType !== undefined, entityNeedsType);
@@ -66,19 +66,19 @@ const auditLogSchema = registry.register(
     id: z.uuid(),
     createdAt: z.iso.datetime(),
     actorType: z.enum(actorTypes).openapi({
-      description: '`user` para contas, `integration` para sistemas externos e `system` para rotinas automáticas.',
+      description: '`user` for accounts, `integration` for external systems and `system` for automatic routines.',
     }),
     actor: nullableRef(actorSchema).openapi({
-      description: 'Conta que agiu. Nulo para rotinas automáticas, integrações, contas que não existem mais e contas excluídas pela própria pessoa.',
+      description: 'Account that acted. Null for automatic routines, integrations, accounts that no longer exist and accounts deleted by the person themselves.',
     }),
     action: z
       .string()
-      .openapi({ description: 'Ação registrada, como `user.deactivated`.', example: 'user.deactivated' }),
+      .openapi({ description: 'Recorded action, such as `user.deactivated`.', example: 'user.deactivated' }),
     entityType: z.string().nullable().openapi({ example: 'user' }),
     entityId: z.string().nullable().openapi({ example: '0190a5d2-7c1e-7b3a-9f4d-2e8b6c1a5f30' }),
     metadata: z
       .record(z.string(), z.unknown())
-      .openapi({ description: 'Detalhes da ação, como os campos alterados. Nunca guarda senhas nem chaves.' }),
+      .openapi({ description: 'Details of the action, such as the changed fields. Never stores passwords or keys.' }),
     ip: z.string().nullable().openapi({ example: '203.0.113.7' }),
   }),
 );
@@ -88,7 +88,7 @@ export const auditLogPageSchema = registry.register(
   z.object({
     items: z.array(auditLogSchema),
     nextCursor: z.uuid().nullable().openapi({
-      description: 'Envie em `cursor` para buscar os registros seguintes. Nulo quando não há mais.',
+      description: 'Send in `cursor` to fetch the next records. Null when there are no more.',
     }),
   }),
 );

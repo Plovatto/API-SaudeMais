@@ -56,6 +56,7 @@ export const clinicalListsDataExport: DataExportSection = {
         startedOn: medications.startedOn,
         status: medications.status,
         stoppedOn: medications.stoppedOn,
+        endsOn: medications.endsOn,
         ...reported(medications),
       })
       .from(medications)

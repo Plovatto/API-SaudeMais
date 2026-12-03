@@ -46,21 +46,21 @@ import {
 const doctorBase = '/api/doctor/patients/{patientId}';
 const patientBase = '/api/patient/health';
 
-const careLink = `Exige que o médico logado tenha com o paciente um pedido de consulta a confirmar que ainda não começou ou uma consulta confirmada ou concluída que começou há no máximo ${CARE_LINK_DAYS} dias (a mesma regra de \`GET ${doctorBase}/summary\`); sem esse vínculo, inclusive com um paciente inexistente, a resposta é 403 \`${noCareLink.code}\`.`;
-const readAudit = 'Cada leitura fica na auditoria como `patient_chart.read`, só com o paciente e a parte lida.';
-const writeAudit = 'Cada gravação fica na auditoria com o registro e o paciente, nunca com o conteúdo.';
+const careLink = `Requires the signed-in doctor to have, with the patient, an appointment request awaiting confirmation that has not started yet, or a confirmed or completed appointment that started at most ${CARE_LINK_DAYS} days ago (the same rule as \`GET ${doctorBase}/summary\`); without this link, including for a nonexistent patient, the response is 403 \`${noCareLink.code}\`.`;
+const readAudit = 'Each read is audited as `patient_chart.read`, with only the patient and the part read.';
+const writeAudit = 'Each write is audited with the record and the patient, never with the content.';
 const removalNote =
-  'A remoção corrige um registro feito por engano: ele sai das leituras, mas continua guardado com quem removeu e quando, e aparece na exportação de dados do paciente.';
-const readLimit = 'Limite: 120 requisições por minuto por IP.';
-const writeLimit = 'Limite: 60 requisições por minuto por IP.';
+  'Removal corrects a record made by mistake: it disappears from reads, but is still kept with who removed it and when, and appears in the patient data export.';
+const readLimit = 'Limit: 120 requests per minute per IP.';
+const writeLimit = 'Limit: 60 requests per minute per IP.';
 
 const doctorForbidden = errorResponse(
-  `Sem o perfil de médico (\`FORBIDDEN\`) ou sem vínculo de atendimento com o paciente (\`${noCareLink.code}\`).`,
+  `Missing the doctor role (\`FORBIDDEN\`) or no care link with the patient (\`${noCareLink.code}\`).`,
   noCareLink,
 );
 const missing = notFoundResponse(entryNotFound);
 const futureDate = errorResponse(
-  'Data depois de hoje (`DATE_IN_FUTURE`), fim antes do início (`DATE_ORDER`) ou data de fim num registro ainda aberto (`END_DATE_WITHOUT_CLOSE`).',
+  'Date after today (`DATE_IN_FUTURE`), end before start (`DATE_ORDER`) or an end date on a record that is still open (`END_DATE_WITHOUT_CLOSE`).',
   fieldErrorExample(clinicalListRules.futureDate),
 );
 
@@ -100,7 +100,7 @@ const documentPatient = ({ path, errors, description, ...doc }: Doc) =>
 
 const created = (description: string, schema: z.ZodType) => ({ status: 201 as const, description, schema });
 const ok = (description: string, schema: z.ZodType) => ({ status: 200 as const, description, schema });
-const removed = { status: 204 as const, description: 'Registro removido.' };
+const removed = { status: 204 as const, description: 'Record removed.' };
 const notFoundOnly: Record<404, ResponseConfig> = { 404: missing };
 const ownReportErrors = { 404: missing, 409: conflictResponse(clinicalListConflicts.alreadyConfirmed) };
 
@@ -109,9 +109,9 @@ documentDoctor(
     method: 'get',
     path: '/clinical-summary',
     operationId: 'getClinicalSummary',
-    summary: 'Ver o resumo clínico de um paciente',
-    description: `Lista de problemas do prontuário: situação de alergias e alergias (as graves primeiro), problemas ativos com as hipóteses separadas dos confirmados, medicamentos em uso, pendências (exames pedidos ainda sem resultado e retornos sugeridos não agendados, com o atraso) e a última consulta concluída com a evolução. Até ${SUMMARY_LIMIT} itens por lista. Pedidos, retornos e evoluções de outros médicos seguem a regra de \`GET /api/appointments/{id}/record\`: só aparecem para quem atendeu o paciente nos últimos 30 dias; sem essa permissão, a evolução vem nula com \`noteHidden\`. Cada evolução mostrada fica na auditoria como \`clinical_note.read\`.`,
-    success: ok('Resumo clínico.', clinicalSummarySchema),
+    summary: 'View a patient clinical summary',
+    description: `Chart problem list: allergy status and allergies (severe ones first), active problems with hypotheses separated from confirmed ones, medications in use, pending items (requested exams without a result yet and suggested follow-ups not booked, with how overdue they are) and the latest completed appointment with its progress note. Up to ${SUMMARY_LIMIT} items per list. Requests, follow-ups and progress notes from other doctors follow the rule of \`GET /api/appointments/{id}/record\`: they only appear to someone who saw the patient in the last 30 days; without that permission, the progress note is null with \`noteHidden\`. Each progress note shown is audited as \`clinical_note.read\`.`,
+    success: ok('Clinical summary.', clinicalSummarySchema),
   },
   false,
 );
@@ -121,10 +121,10 @@ documentDoctor(
     method: 'get',
     path: '/allergies',
     operationId: 'listPatientAllergies',
-    summary: 'Listar as alergias de um paciente',
-    description: `Alergias registradas por médicos ou relatadas pelo paciente, as graves primeiro. Até ${LIST_PAGE_SIZE} por página.`,
+    summary: 'List a patient allergies',
+    description: `Allergies recorded by doctors or reported by the patient, severe ones first. Up to ${LIST_PAGE_SIZE} per page.`,
     query: allergyListQuery,
-    success: ok('Página de alergias.', allergyPageSchema),
+    success: ok('Page of allergies.', allergyPageSchema),
   },
   false,
 );
@@ -133,11 +133,11 @@ documentDoctor({
   method: 'post',
   path: '/allergies',
   operationId: 'createPatientAllergy',
-  summary: 'Registrar uma alergia',
+  summary: 'Record an allergy',
   description:
-    'Registra uma alergia confirmada pelo médico logado. Se o paciente estava marcado como "nega alergias", a marcação sai. A mesma substância não pode estar duas vezes na lista, sem distinguir maiúsculas.',
+    'Records an allergy confirmed by the signed-in doctor. If the patient was marked as "denies allergies", the mark is removed. The same substance cannot be in the list twice, ignoring case.',
   body: allergyInput,
-  success: created('Alergia registrada.', allergySchema),
+  success: created('Allergy recorded.', allergySchema),
   errors: { 409: conflictResponse(clinicalListConflicts.duplicateAllergy) },
 });
 
@@ -145,10 +145,10 @@ documentDoctor({
   method: 'patch',
   path: '/allergies/{id}',
   operationId: 'updatePatientAllergy',
-  summary: 'Mudar uma alergia',
-  description: 'Muda os campos enviados de uma alergia do paciente, inclusive de um relato do paciente.',
+  summary: 'Change an allergy',
+  description: 'Changes the fields sent on a patient allergy, including a patient self-report.',
   body: allergyUpdate,
-  success: ok('Alergia atualizada.', allergySchema),
+  success: ok('Allergy updated.', allergySchema),
   errors: { 404: missing, 409: conflictResponse(clinicalListConflicts.duplicateAllergy) },
 });
 
@@ -156,9 +156,9 @@ documentDoctor({
   method: 'post',
   path: '/allergies/{id}/confirm',
   operationId: 'confirmPatientAllergy',
-  summary: 'Confirmar uma alergia relatada pelo paciente',
-  description: 'Marca um relato do paciente como confirmado pelo médico logado. Registro já confirmado fica como está.',
-  success: ok('Alergia confirmada.', allergySchema),
+  summary: 'Confirm an allergy reported by the patient',
+  description: 'Marks a patient self-report as confirmed by the signed-in doctor. An already confirmed record stays as it is.',
+  success: ok('Allergy confirmed.', allergySchema),
   errors: notFoundOnly,
 });
 
@@ -166,7 +166,7 @@ documentDoctor({
   method: 'delete',
   path: '/allergies/{id}',
   operationId: 'removePatientAllergy',
-  summary: 'Remover uma alergia registrada por engano',
+  summary: 'Remove an allergy recorded by mistake',
   description: removalNote,
   success: removed,
   errors: notFoundOnly,
@@ -176,11 +176,11 @@ documentDoctor({
   method: 'put',
   path: '/allergy-status',
   operationId: 'setPatientAllergyStatus',
-  summary: 'Marcar se o paciente nega alergias',
+  summary: 'Mark whether the patient denies allergies',
   description:
-    'Registra que o paciente nega alergias (`no_known_allergies`) ou volta para não informado (`unknown`). Negar alergias só vale sem alergias na lista.',
+    'Records that the patient denies allergies (`no_known_allergies`) or goes back to not informed (`unknown`). Denying allergies only applies with no allergies in the list.',
   body: allergyStatusInput,
-  success: ok('Situação de alergias.', allergyStatusSchema),
+  success: ok('Allergy status.', allergyStatusSchema),
   errors: { 409: conflictResponse(clinicalListConflicts.allergiesRecorded) },
 });
 
@@ -189,10 +189,10 @@ documentDoctor(
     method: 'get',
     path: '/problems',
     operationId: 'listPatientProblems',
-    summary: 'Listar os problemas de um paciente',
-    description: `Problemas e hipóteses com o código CID-10, os ativos primeiro. Até ${LIST_PAGE_SIZE} por página.`,
+    summary: 'List a patient problems',
+    description: `Problems and hypotheses with the ICD-10 code, active ones first. Up to ${LIST_PAGE_SIZE} per page.`,
     query: problemListQuery,
-    success: ok('Página de problemas.', problemPageSchema),
+    success: ok('Page of problems.', problemPageSchema),
   },
   false,
 );
@@ -201,15 +201,15 @@ documentDoctor({
   method: 'post',
   path: '/problems',
   operationId: 'createPatientProblem',
-  summary: 'Registrar um problema',
+  summary: 'Record a problem',
   description:
-    'Registra um problema ativo com um código CID-10 de `GET /api/icd-codes`, como hipótese ou confirmado. O mesmo código não pode estar ativo duas vezes. O paciente só vê os problemas confirmados.',
+    'Records an active problem with an ICD-10 code from `GET /api/icd-codes`, as a hypothesis or confirmed. The same code cannot be active twice. The patient only sees confirmed problems.',
   body: problemInput,
-  success: created('Problema registrado.', problemSchema),
+  success: created('Problem recorded.', problemSchema),
   errors: {
     409: conflictResponse(clinicalListConflicts.duplicateProblem),
     422: errorResponse(
-      'Código CID-10 inexistente (`ICD_CODE_UNAVAILABLE`), consulta de origem de outro paciente ou médico (`ORIGIN_APPOINTMENT_UNAVAILABLE`) ou data depois de hoje (`DATE_IN_FUTURE`).',
+      'Nonexistent ICD-10 code (`ICD_CODE_UNAVAILABLE`), origin appointment of another patient or doctor (`ORIGIN_APPOINTMENT_UNAVAILABLE`) or date after today (`DATE_IN_FUTURE`).',
       fieldErrorExample(clinicalListRules.icdUnavailable),
     ),
   },
@@ -219,11 +219,11 @@ documentDoctor({
   method: 'patch',
   path: '/problems/{id}',
   operationId: 'updatePatientProblem',
-  summary: 'Mudar ou resolver um problema',
+  summary: 'Change or resolve a problem',
   description:
-    'Muda a verificação, o início ou a situação. Resolver grava `resolvedOn` (hoje se não for enviado); reativar apaga a data e falha se o mesmo código já estiver ativo.',
+    'Changes the verification, the onset or the status. Resolving stores `resolvedOn` (today if not sent); reactivating clears the date and fails if the same code is already active.',
   body: problemUpdate,
-  success: ok('Problema atualizado.', problemSchema),
+  success: ok('Problem updated.', problemSchema),
   errors: { 404: missing, 409: conflictResponse(clinicalListConflicts.duplicateProblem), 422: futureDate },
 });
 
@@ -231,7 +231,7 @@ documentDoctor({
   method: 'delete',
   path: '/problems/{id}',
   operationId: 'removePatientProblem',
-  summary: 'Remover um problema registrado por engano',
+  summary: 'Remove a problem recorded by mistake',
   description: removalNote,
   success: removed,
   errors: notFoundOnly,
@@ -242,10 +242,10 @@ documentDoctor(
     method: 'get',
     path: '/medications',
     operationId: 'listPatientMedications',
-    summary: 'Listar os medicamentos de um paciente',
-    description: `Medicamentos em uso e suspensos, os em uso primeiro. Até ${LIST_PAGE_SIZE} por página.`,
+    summary: 'List a patient medications',
+    description: `Medications in use and stopped, those in use first. Up to ${LIST_PAGE_SIZE} per page.`,
     query: medicationListQuery,
-    success: ok('Página de medicamentos.', medicationPageSchema),
+    success: ok('Page of medications.', medicationPageSchema),
   },
   false,
 );
@@ -254,10 +254,10 @@ documentDoctor({
   method: 'post',
   path: '/medications',
   operationId: 'createPatientMedication',
-  summary: 'Registrar um medicamento em uso',
-  description: 'Registra um medicamento em uso confirmado pelo médico logado.',
+  summary: 'Record a medication in use',
+  description: 'Records a medication in use confirmed by the signed-in doctor.',
   body: medicationInput,
-  success: created('Medicamento registrado.', medicationSchema),
+  success: created('Medication recorded.', medicationSchema),
   errors: { 422: futureDate },
 });
 
@@ -265,10 +265,10 @@ documentDoctor({
   method: 'patch',
   path: '/medications/{id}',
   operationId: 'updatePatientMedication',
-  summary: 'Mudar ou suspender um medicamento',
-  description: 'Muda os campos enviados. Suspender grava `stoppedOn` (hoje se não for enviado); voltar ao uso apaga a data.',
+  summary: 'Change or stop a medication',
+  description: 'Changes the fields sent. Stopping stores `stoppedOn` (today if not sent); resuming use clears the date.',
   body: medicationUpdate,
-  success: ok('Medicamento atualizado.', medicationSchema),
+  success: ok('Medication updated.', medicationSchema),
   errors: { 404: missing, 422: futureDate },
 });
 
@@ -276,9 +276,9 @@ documentDoctor({
   method: 'post',
   path: '/medications/{id}/confirm',
   operationId: 'confirmPatientMedication',
-  summary: 'Confirmar um medicamento relatado pelo paciente',
-  description: 'Marca um relato do paciente como confirmado pelo médico logado. Registro já confirmado fica como está.',
-  success: ok('Medicamento confirmado.', medicationSchema),
+  summary: 'Confirm a medication reported by the patient',
+  description: 'Marks a patient self-report as confirmed by the signed-in doctor. An already confirmed record stays as it is.',
+  success: ok('Medication confirmed.', medicationSchema),
   errors: notFoundOnly,
 });
 
@@ -286,32 +286,32 @@ documentDoctor({
   method: 'delete',
   path: '/medications/{id}',
   operationId: 'removePatientMedication',
-  summary: 'Remover um medicamento registrado por engano',
+  summary: 'Remove a medication recorded by mistake',
   description: removalNote,
   success: removed,
   errors: notFoundOnly,
 });
 
 const ownReport =
-  'Só vale para os próprios relatos ainda não confirmados por um médico; depois da confirmação a resposta é `ENTRY_CONFIRMED`. Registros de médicos e de outros pacientes respondem como inexistentes.';
+  'Only applies to the patient own reports not yet confirmed by a doctor; after confirmation the response is `ENTRY_CONFIRMED`. Records by doctors and by other patients respond as nonexistent.';
 
 documentPatient({
   method: 'get',
   path: '',
   operationId: 'getMyHealth',
-  summary: 'Ver minha saúde',
-  description: `Situação de alergias e alergias (confirmadas e relatadas pelo paciente, com \`source\` e \`confirmedBy\`), problemas ativos confirmados pelos médicos (nunca as hipóteses) e medicamentos em uso. Até ${SUMMARY_LIMIT} itens por lista.`,
-  success: ok('Minha saúde.', patientHealthSchema),
+  summary: 'View my health',
+  description: `Allergy status and allergies (confirmed and reported by the patient, with \`source\` and \`confirmedBy\`), active problems confirmed by doctors (never the hypotheses) and medications in use. Up to ${SUMMARY_LIMIT} items per list.`,
+  success: ok('My health.', patientHealthSchema),
 });
 
 documentPatient({
   method: 'post',
   path: '/allergies',
   operationId: 'reportMyAllergy',
-  summary: 'Relatar uma alergia',
-  description: 'Registra uma alergia relatada pelo paciente, que fica como relato até um médico confirmar. Tira a marcação "nego alergias".',
+  summary: 'Report an allergy',
+  description: 'Records an allergy reported by the patient, which stays as a self-report until a doctor confirms it. Removes the "I have no allergies" mark.',
   body: allergyInput,
-  success: created('Alergia relatada.', allergySchema),
+  success: created('Allergy reported.', allergySchema),
   errors: { 409: conflictResponse(clinicalListConflicts.duplicateAllergy) },
 });
 
@@ -319,10 +319,10 @@ documentPatient({
   method: 'patch',
   path: '/allergies/{id}',
   operationId: 'updateMyAllergy',
-  summary: 'Mudar uma alergia relatada',
-  description: `Muda os campos enviados. ${ownReport}`,
+  summary: 'Change a reported allergy',
+  description: `Changes the fields sent. ${ownReport}`,
   body: allergyUpdate,
-  success: ok('Alergia atualizada.', allergySchema),
+  success: ok('Allergy updated.', allergySchema),
   errors: { 404: missing, 409: conflictResponse(clinicalListConflicts.alreadyConfirmed, clinicalListConflicts.duplicateAllergy) },
 });
 
@@ -330,7 +330,7 @@ documentPatient({
   method: 'delete',
   path: '/allergies/{id}',
   operationId: 'removeMyAllergy',
-  summary: 'Remover uma alergia relatada',
+  summary: 'Remove a reported allergy',
   description: `${removalNote} ${ownReport}`,
   success: removed,
   errors: ownReportErrors,
@@ -340,11 +340,11 @@ documentPatient({
   method: 'put',
   path: '/allergy-status',
   operationId: 'setMyAllergyStatus',
-  summary: 'Informar que não tenho alergias',
+  summary: 'Report that I have no allergies',
   description:
-    'Registra que o paciente nega alergias (`no_known_allergies`) ou volta para não informado (`unknown`). Negar alergias só vale sem alergias na lista.',
+    'Records that the patient denies allergies (`no_known_allergies`) or goes back to not informed (`unknown`). Denying allergies only applies with no allergies in the list.',
   body: allergyStatusInput,
-  success: ok('Situação de alergias.', allergyStatusSchema),
+  success: ok('Allergy status.', allergyStatusSchema),
   errors: { 409: conflictResponse(clinicalListConflicts.allergiesRecorded) },
 });
 
@@ -352,10 +352,10 @@ documentPatient({
   method: 'post',
   path: '/medications',
   operationId: 'reportMyMedication',
-  summary: 'Relatar um medicamento em uso',
-  description: 'Registra um medicamento relatado pelo paciente, que fica como relato até um médico confirmar.',
+  summary: 'Report a medication in use',
+  description: 'Records a medication reported by the patient, which stays as a self-report until a doctor confirms it.',
   body: medicationInput,
-  success: created('Medicamento relatado.', medicationSchema),
+  success: created('Medication reported.', medicationSchema),
   errors: { 422: futureDate },
 });
 
@@ -363,10 +363,10 @@ documentPatient({
   method: 'patch',
   path: '/medications/{id}',
   operationId: 'updateMyMedication',
-  summary: 'Mudar um medicamento relatado',
-  description: `Muda os campos enviados, inclusive a suspensão. ${ownReport}`,
+  summary: 'Change a reported medication',
+  description: `Changes the fields sent, including stopping it. ${ownReport}`,
   body: medicationUpdate,
-  success: ok('Medicamento atualizado.', medicationSchema),
+  success: ok('Medication updated.', medicationSchema),
   errors: { ...ownReportErrors, 422: futureDate },
 });
 
@@ -374,7 +374,7 @@ documentPatient({
   method: 'delete',
   path: '/medications/{id}',
   operationId: 'removeMyMedication',
-  summary: 'Remover um medicamento relatado',
+  summary: 'Remove a reported medication',
   description: `${removalNote} ${ownReport}`,
   success: removed,
   errors: ownReportErrors,

@@ -32,9 +32,9 @@ export const signatureRequestsQuery = z.strictObject({
     .min(1)
     .max(MAX_SIGNATURE_REQUESTS)
     .default(MAX_SIGNATURE_REQUESTS)
-    .openapi({ description: `Quantos pedidos devolver, de 1 a ${MAX_SIGNATURE_REQUESTS}.`, example: 20 }),
+    .openapi({ description: `How many requests to return, from 1 to ${MAX_SIGNATURE_REQUESTS}.`, example: 20 }),
   after: documentId.optional().openapi({
-    description: 'Continua a fila depois deste `documentId`, para pular pedidos que o provedor não conseguiu assinar.',
+    description: 'Continues the queue after this `documentId`, to skip requests the provider could not sign.',
   }),
 });
 
@@ -44,7 +44,7 @@ export const signatureRequestsSchema = registry.register(
     z.object({
       documentId: z.uuid(),
       kind: z.enum(signableDocumentKinds).openapi({ example: 'prescription' }),
-      digest: z.string().openapi({ description: 'SHA-256 do documento, em hexadecimal.', example: 'a3f1'.repeat(16) }),
+      digest: z.string().openapi({ description: 'SHA-256 digest of the document, in hexadecimal.', example: 'a3f1'.repeat(16) }),
       digestAlgorithm: z.literal(DIGEST_ALGORITHM),
       requestedAt: z.iso.datetime(),
       signer: signerSchema,
@@ -63,7 +63,7 @@ export const signatureInputSchema = registry.register(
         localized({ pt: 'Envie a assinatura Ed25519 em base64.', en: 'Send the Ed25519 signature in base64.' }),
       )
       .openapi({
-        description: `Assinatura ${SIGNATURE_ALGORITHM} (64 bytes, base64) da mensagem \`saude-mais/clinical-document-signature/v1\\n<digest>\`.`,
+        description: `${SIGNATURE_ALGORITHM} signature (64 bytes, base64) of the message\`saude-mais/clinical-document-signature/v1\\n<digest>\`.`,
         example: `${'A'.repeat(85)}Q==`,
       }),
     certificate: z
@@ -74,7 +74,7 @@ export const signatureInputSchema = registry.register(
         localized({ pt: 'Envie o certificado emitido pela AC.', en: 'Send the certificate issued by the CA.' }),
       )
       .openapi({
-        description: `Certificado da ${DEMO_CA_NAME}: dados em JSON e assinatura da AC, ambos em base64url, separados por ponto.`,
+        description: `Certificate from ${DEMO_CA_NAME}: JSON data and the CA signature, both base64url-encoded and separated by a dot.`,
         example: `eyJ2IjoxfQ.${'A'.repeat(86)}`,
       }),
     signedAt: instant(
@@ -89,7 +89,7 @@ export const signatureReceiptSchema = registry.register(
   z.object({
     documentId: z.uuid(),
     outcome: z.enum(signatureOutcomes).openapi({
-      description: '`signed` quando a assinatura foi aceita agora e `unchanged` no reenvio da mesma assinatura.',
+      description: '`signed` when the signature was accepted now and `unchanged` when the same signature is resubmitted.',
     }),
   }),
 );
@@ -107,7 +107,7 @@ export const signatureSummarySchema = registry.register(
   z.object({
     status: z.enum(signatureStatuses).openapi({
       description:
-        '`unsigned` para declarações e documentos anteriores à assinatura digital, `pending` enquanto o provedor não assina, `signed` com a assinatura gravada e `cancelled` quando o documento foi revogado antes de assinar.',
+        '`unsigned` for declarations and documents issued before digital signing, `pending` while the provider has not signed, `signed` once the signature is stored and `cancelled` when the document was revoked before being signed.',
       example: 'signed',
     }),
     signedAt: z.iso.datetime().nullable(),
@@ -120,16 +120,16 @@ export const signatureCheckSchema = registry.register(
   z.object({
     status: z.enum(signatureChecks).openapi({
       description:
-        '`valid` quando o certificado é da AC fixada, a assinatura confere e o documento não mudou; `invalid` se algo falhar; `unverifiable` quando a API não tem a chave da AC configurada.',
+        '`valid` when the certificate comes from the pinned CA, the signature matches and the document has not changed; `invalid` if anything fails; `unverifiable` when the API has no CA key configured.',
       example: 'valid',
     }),
     intact: z
       .boolean()
       .nullable()
-      .openapi({ description: 'Se o conteúdo atual tem o mesmo resumo SHA-256 que foi assinado; nulo sem assinatura.' }),
+      .openapi({ description: 'Whether the current content has the same SHA-256 digest that was signed; null when unsigned.' }),
     signedAt: z.iso.datetime().nullable(),
     certificate: certificateView.nullable(),
-    environment: z.literal('demonstration').nullable().openapi({ description: 'Sempre ambiente de demonstração.' }),
+    environment: z.literal('demonstration').nullable().openapi({ description: 'Always the demonstration environment.' }),
   }),
 );
 

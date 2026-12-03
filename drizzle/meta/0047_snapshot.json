@@ -1,5 +1,5 @@
 {
-  "id": "b104bbc7-a95d-4dd4-96e9-b8541957399d",
+  "id": "36fc1251-3055-4441-a56f-ad11db05b2dd",
   "prevId": "4edf6039-25ee-4bd9-854f-4fadb356716b",
   "version": "7",
   "dialect": "postgresql",
@@ -2397,11 +2397,11 @@
       "checkConstraints": {
         "content_translations_entity_type_check": {
           "name": "content_translations_entity_type_check",
-          "value": "entity_type in ('specialty', 'unit', 'exam_type', 'announcement', 'booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note_version', 'exam_request', 'follow_up', 'clinical_note_addendum', 'allergy', 'medication')"
+          "value": "entity_type in ('specialty', 'unit', 'exam_type', 'announcement', 'booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note_version', 'exam_request', 'follow_up', 'clinical_note_addendum', 'allergy', 'medication', 'icd_code')"
         },
         "content_translations_field_check": {
           "name": "content_translations_field_check",
-          "value": "(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'exam_type' and field = 'preparation_notes' and (char_length(text) <= 1000 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'title' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'body' and (char_length(text) <= 500 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'booking' and field in ('notes', 'cancel_reason') and char_length(text) <= 2000) or (entity_type = 'doctor_time_off' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and char_length(text) <= 2000) or (entity_type = 'unit_closure' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'visit_rating' and field = 'comment' and char_length(text) <= 2000) or (entity_type = 'clinical_note_version' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions', 'assessment') and char_length(text) <= 8000) or (entity_type in ('exam_request', 'follow_up') and field = 'note' and char_length(text) <= 2000) or (entity_type = 'clinical_note_addendum' and field = 'text' and char_length(text) <= 8000) or (entity_type = 'allergy' and field in ('substance', 'reaction') and char_length(text) <= 2000) or (entity_type = 'medication' and field = 'instructions' and char_length(text) <= 2000)"
+          "value": "(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'exam_type' and field = 'preparation_notes' and (char_length(text) <= 1000 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'title' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'body' and (char_length(text) <= 500 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'booking' and field in ('notes', 'cancel_reason') and char_length(text) <= 2000) or (entity_type = 'doctor_time_off' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and char_length(text) <= 2000) or (entity_type = 'unit_closure' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'visit_rating' and field = 'comment' and char_length(text) <= 2000) or (entity_type = 'clinical_note_version' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions', 'assessment') and char_length(text) <= 8000) or (entity_type in ('exam_request', 'follow_up') and field = 'note' and char_length(text) <= 2000) or (entity_type = 'clinical_note_addendum' and field = 'text' and char_length(text) <= 8000) or (entity_type = 'allergy' and field in ('substance', 'reaction') and char_length(text) <= 2000) or (entity_type = 'medication' and field = 'instructions' and char_length(text) <= 2000) or (entity_type = 'icd_code' and field = 'name' and char_length(text) <= 2000)"
         },
         "content_translations_locale_check": {
           "name": "content_translations_locale_check",
@@ -2421,7 +2421,7 @@
         },
         "content_translations_machine_only_check": {
           "name": "content_translations_machine_only_check",
-          "value": "not (entity_type in ('booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note_version', 'exam_request', 'follow_up', 'clinical_note_addendum', 'allergy', 'medication')) or origin = 'machine'"
+          "value": "not (entity_type in ('booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note_version', 'exam_request', 'follow_up', 'clinical_note_addendum', 'allergy', 'medication', 'icd_code')) or origin = 'machine'"
         },
         "content_translations_text_check": {
           "name": "content_translations_text_check",
@@ -4349,6 +4349,197 @@
         "sign_up_mails_network_check": {
           "name": "sign_up_mails_network_check",
           "value": "char_length(network) between 1 and 64"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.translation_glossary_entries": {
+      "name": "translation_glossary_entries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "built_in_key": {
+          "name": "built_in_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "translation_glossary_entries_created_by_fkey": {
+          "name": "translation_glossary_entries_created_by_fkey",
+          "tableFrom": "translation_glossary_entries",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "translation_glossary_entries_updated_by_fkey": {
+          "name": "translation_glossary_entries_updated_by_fkey",
+          "tableFrom": "translation_glossary_entries",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "translation_glossary_entries_built_in_key_key": {
+          "name": "translation_glossary_entries_built_in_key_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "built_in_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "translation_glossary_entries_built_in_key_check": {
+          "name": "translation_glossary_entries_built_in_key_check",
+          "value": "built_in_key ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(built_in_key) <= 80"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.translation_glossary_terms": {
+      "name": "translation_glossary_terms",
+      "schema": "",
+      "columns": {
+        "entry_id": {
+          "name": "entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "term": {
+          "name": "term",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "folded": {
+          "name": "folded",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "translation_glossary_terms_entry_id_fkey": {
+          "name": "translation_glossary_terms_entry_id_fkey",
+          "tableFrom": "translation_glossary_terms",
+          "tableTo": "translation_glossary_entries",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "translation_glossary_terms_pkey": {
+          "name": "translation_glossary_terms_pkey",
+          "columns": [
+            "entry_id",
+            "language",
+            "position"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "translation_glossary_terms_language_folded_key": {
+          "name": "translation_glossary_terms_language_folded_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "language",
+            "folded"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "translation_glossary_terms_language_check": {
+          "name": "translation_glossary_terms_language_check",
+          "value": "language in ('pt', 'en', 'es')"
+        },
+        "translation_glossary_terms_position_check": {
+          "name": "translation_glossary_terms_position_check",
+          "value": "position between 0 and 7"
+        },
+        "translation_glossary_terms_term_check": {
+          "name": "translation_glossary_terms_term_check",
+          "value": "char_length(term) between 1 and 80 and term ~ '\\S'"
+        },
+        "translation_glossary_terms_folded_check": {
+          "name": "translation_glossary_terms_folded_check",
+          "value": "char_length(folded) between 1 and 80 and folded ~ '\\S'"
         }
       },
       "isRLSEnabled": false

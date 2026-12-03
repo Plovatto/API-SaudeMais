@@ -8,7 +8,7 @@ import type { Page, Pagination } from '../../lib/pagination.js';
 import { noExamReview, resultNotFound } from './exam-results.messages.js';
 import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { ExamResult, ExamResultSummary } from './exam-results.model.js';
-import { createImageSigner, type ImageSigner } from './exam-results.images.js';
+import { createImageSigner, downloadImages, type ImageSigner } from './exam-results.images.js';
 import { renderResultPdf, resultFileName } from './exam-results.pdf.js';
 import type { ExamResultsRepository, StoredListing } from './exam-results.repository.js';
 import { localizeResults, localizeVersions } from './exam-results.texts.js';
@@ -69,7 +69,7 @@ export class ExamResultsService {
     const result = await this.patientResult(bookingId, actor, locale);
     return {
       fileName: resultFileName(result, locale),
-      pdf: await renderResultPdf(result, patientName, this.clock.now(), locale),
+      pdf: await renderResultPdf(result, patientName, this.clock.now(), locale, await downloadImages(result.current.images)),
     };
   }
 

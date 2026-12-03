@@ -12,6 +12,7 @@ import {
   type ExtraConfigColumn,
 } from 'drizzle-orm/pg-core';
 import { bookings } from './bookings.js';
+import { clinicalDocuments } from './clinical-documents.js';
 import { citext, hasText, isOneOf, timestamps, timestamptz, uuidv7Id } from './columns.js';
 import { doctorProfiles } from './doctor-profiles.js';
 import { diagnosisVerifications, icdCodes } from './icd-codes.js';
@@ -201,6 +202,8 @@ export const medications = pgTable(
     startedOn: date('started_on', { mode: 'string' }),
     status: text('status', { enum: medicationStatuses }).notNull(),
     stoppedOn: date('stopped_on', { mode: 'string' }),
+    endsOn: date('ends_on', { mode: 'string' }),
+    originDocumentId: uuid('origin_document_id'),
     ...reportedColumns(),
   },
   (table) => [
@@ -213,5 +216,14 @@ export const medications = pgTable(
       'medications_stop_check',
       sql`(status = 'stopped') = (stopped_on is not null) and (stopped_on is null or started_on is null or stopped_on >= started_on)`,
     ),
+    check('medications_end_check', sql`ends_on is null or started_on is null or ends_on >= started_on`),
+    foreignKey({
+      name: 'medications_origin_document_id_fkey',
+      columns: [table.originDocumentId],
+      foreignColumns: [clinicalDocuments.id],
+    }).onDelete('restrict'),
+    index('medications_origin_document_id_idx')
+      .on(table.originDocumentId)
+      .where(sql`origin_document_id is not null`),
   ],
 );

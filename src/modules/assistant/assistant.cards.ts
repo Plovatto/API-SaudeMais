@@ -45,14 +45,14 @@ export const insightTones = ['positive', 'negative', 'neutral'] as const;
 
 const screen = z.enum(assistantScreens).openapi({
   description:
-    'Chave da tela no cliente, nunca uma URL. Paciente: `patient.*`; médico: `doctor.*`; administrador: `admin.*`; todos: `notifications`. As telas de um registro (`patient.reschedule-appointment`, `patient.reschedule-exam`, `patient.exam-result`, `doctor.patient`, `admin.user`) recebem `params.id`.',
+    'Key of the screen in the client, never a URL. Patient: `patient.*`; doctor: `doctor.*`; administrator: `admin.*`; everyone: `notifications`. Screens for a single record (`patient.reschedule-appointment`, `patient.reschedule-exam`, `patient.exam-result`, `doctor.patient`, `admin.user`) take `params.id`.',
   example: 'patient.bookings',
 });
 
 const period = z.object(periodShape);
 const valueFormat = z.enum(valueFormats).openapi({
   description:
-    'Como mostrar o número: contagem (`count`), porcentagem de 0 a 100 (`percent`), nota de 1 a 5 (`rating`), horas (`hours`) ou dias (`days`).',
+    'How to display the number: count (`count`), percentage from 0 to 100 (`percent`), rating from 1 to 5 (`rating`), hours (`hours`) or days (`days`).',
   example: 'count',
 });
 
@@ -66,7 +66,7 @@ export const assistantButtonActionSchema = registry.register(
         params: z
           .record(z.string(), z.string())
           .optional()
-          .openapi({ description: 'Parâmetros da tela, como `id`.', example: { id: '0190a5d2-7c1e-7b3a-9f4d-2e8b6c1a5f30' } }),
+          .openapi({ description: 'Screen parameters, such as `id`.', example: { id: '0190a5d2-7c1e-7b3a-9f4d-2e8b6c1a5f30' } }),
       }),
       z.object({
         type: z.literal('download'),
@@ -75,20 +75,20 @@ export const assistantButtonActionSchema = registry.register(
       }),
       z.object({
         type: z.literal('prompt'),
-        text: z.string().openapi({ description: 'Enviado como nova mensagem do usuário.', example: 'Quais horários há amanhã?' }),
+        text: z.string().openapi({ description: 'Sent as a new user message.', example: 'What slots are available tomorrow?' }),
       }),
       z.object({ type: z.literal('apply-period'), ...periodShape }),
     ])
     .openapi({
       description:
-        'O que o botão faz: abrir uma tela (`navigate`), baixar um arquivo (`download`), enviar um texto como nova mensagem (`prompt`) ou aplicar o período na página de relatórios (`apply-period`, só em relatórios).',
+        'What the button does: open a screen (`navigate`), download a file (`download`), send a text as a new message (`prompt`) or apply the period on the reports page (`apply-period`, reports only).',
     }),
 );
 
 export const assistantButtonSchema = registry.register(
   'AssistantButton',
   z.object({
-    label: z.string().openapi({ example: 'Ver agendamentos' }),
+    label: z.string().openapi({ example: 'View bookings' }),
     action: assistantButtonActionSchema,
   }),
 );
@@ -97,7 +97,7 @@ const buttons = z.array(assistantButtonSchema);
 
 export const assistantButtonsCardSchema = registry.register(
   'AssistantButtonsCard',
-  z.object({ type: z.literal('buttons'), buttons }).openapi({ description: 'Grupo de botões de ação.' }),
+  z.object({ type: z.literal('buttons'), buttons }).openapi({ description: 'Group of action buttons.' }),
 );
 
 export const assistantConfirmCardSchema = registry.register(
@@ -105,18 +105,18 @@ export const assistantConfirmCardSchema = registry.register(
   z
     .object({
       type: z.literal('confirm'),
-      actionId: z.uuid().openapi({ description: 'Ação a confirmar ou cancelar.' }),
-      title: z.string().openapi({ example: 'Agendar consulta' }),
+      actionId: z.uuid().openapi({ description: 'Action to confirm or cancel.' }),
+      title: z.string().openapi({ example: 'Book appointment' }),
       fields: z
         .array(z.object({ label: z.string(), value: z.string() }))
-        .openapi({ example: [{ label: 'Data', value: '25/11/2026 às 14:00' }] }),
+        .openapi({ example: [{ label: 'Date', value: 'Nov 25, 2026, 2:00 PM' }] }),
       state: z.enum(assistantActionStatuses).openapi({
         description:
-          'Estado atual da ação, lido na hora: pendente (`pending`), confirmada (`confirmed`), cancelada (`cancelled`), vencida (`expired`) ou com falha (`failed`).',
+          'Current state of the action, read on the spot: pending (`pending`), confirmed (`confirmed`), cancelled (`cancelled`), expired (`expired`) or failed (`failed`).',
         example: 'pending',
       }),
     })
-    .openapi({ description: 'Ação proposta pelo assistente, que só acontece quando o usuário confirma.' }),
+    .openapi({ description: 'Action proposed by the assistant, which only happens when the user confirms.' }),
 );
 
 export const assistantResultCardSchema = registry.register(
@@ -125,11 +125,11 @@ export const assistantResultCardSchema = registry.register(
     .object({
       type: z.literal('result'),
       tone: z.enum(cardTones).openapi({ example: 'success' }),
-      title: z.string().openapi({ example: 'Consulta agendada' }),
+      title: z.string().openapi({ example: 'Appointment booked' }),
       text: z.string().optional(),
       buttons: buttons.optional(),
     })
-    .openapi({ description: 'Resultado de uma ação confirmada, cancelada ou vencida.' }),
+    .openapi({ description: 'Outcome of an action that was confirmed, cancelled or expired.' }),
 );
 
 export const assistantListCardSchema = registry.register(
@@ -148,9 +148,9 @@ export const assistantListCardSchema = registry.register(
           buttons: buttons.optional(),
         }),
       ),
-      empty: z.string().optional().openapi({ description: 'Texto para a lista vazia.' }),
+      empty: z.string().optional().openapi({ description: 'Text for the empty list.' }),
     })
-    .openapi({ description: 'Lista de registros, como agendamentos ou avisos.' }),
+    .openapi({ description: 'List of records, such as bookings or notices.' }),
 );
 
 export const assistantMetricCardSchema = registry.register(
@@ -166,10 +166,10 @@ export const assistantMetricCardSchema = registry.register(
       delta: z
         .object({ absolute: z.number(), percent: z.number().nullable() })
         .optional()
-        .openapi({ description: 'Variação contra o período anterior; `percent` é nulo quando o anterior é zero.' }),
-      better: z.enum(['up', 'down']).openapi({ description: 'Se subir é bom (`up`) ou ruim (`down`).' }),
+        .openapi({ description: 'Change against the previous period; `percent` is null when the previous value is zero.' }),
+      better: z.enum(['up', 'down']).openapi({ description: 'Whether an increase is good (`up`) or bad (`down`).' }),
     })
-    .openapi({ description: 'Número de um período, calculado no servidor, com a comparação opcional.' }),
+    .openapi({ description: 'Number for a period, computed on the server, with an optional comparison.' }),
 );
 
 export const assistantChartCardSchema = registry.register(
@@ -184,7 +184,7 @@ export const assistantChartCardSchema = registry.register(
         z.object({ label: z.string(), points: z.array(z.object({ label: z.string(), value: z.number() })) }),
       ),
     })
-    .openapi({ description: 'Gráfico de linhas ou barras.' }),
+    .openapi({ description: 'Line or bar chart.' }),
 );
 
 export const assistantTableCardSchema = registry.register(
@@ -196,7 +196,7 @@ export const assistantTableCardSchema = registry.register(
       columns: z.array(z.object({ key: z.string(), label: z.string(), format: valueFormat.optional() })),
       rows: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.null()]))),
     })
-    .openapi({ description: 'Tabela; cada linha usa as chaves de `columns`.' }),
+    .openapi({ description: 'Table; each row uses the keys of `columns`.' }),
 );
 
 export const assistantInsightsCardSchema = registry.register(
@@ -210,11 +210,11 @@ export const assistantInsightsCardSchema = registry.register(
           tone: z.enum(insightTones),
           title: z.string(),
           text: z.string(),
-          prompt: z.string().openapi({ description: 'Pergunta para detalhar o ponto.' }),
+          prompt: z.string().openapi({ description: 'Question to drill into the point.' }),
         }),
       ),
     })
-    .openapi({ description: 'O que mudou no período, em tópicos.' }),
+    .openapi({ description: 'What changed in the period, as bullet points.' }),
 );
 
 export const assistantCardSchema = registry.register(
@@ -230,7 +230,7 @@ export const assistantCardSchema = registry.register(
       assistantTableCardSchema,
       assistantInsightsCardSchema,
     ])
-    .openapi({ description: 'Cartão mostrado junto da resposta; o tipo vem em `type`.' }),
+    .openapi({ description: 'Card shown alongside the reply; the kind is in `type`.' }),
 );
 
 export type AssistantButton = z.infer<typeof assistantButtonSchema>;

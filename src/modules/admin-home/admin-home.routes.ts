@@ -12,10 +12,10 @@ documentOperation({
   path: '/api/admin/home',
   operationId: 'getAdminHome',
   tag: tags.administration.name,
-  summary: 'Ver os números do painel',
+  summary: 'View the dashboard figures',
   description:
-    'Contagens do painel do administrador: pacientes e médicos com conta ativa e consultas de hoje no fuso de São Paulo. Contas desativadas não entram. Limite: 120 requisições por minuto por IP.',
-  success: { status: 200, description: 'Números do painel.', schema: adminHomeSchema },
+    'Administrator dashboard counts: patients and doctors with an active account and appointments of the current day in São Paulo time. Deactivated accounts are not included. Limit: 120 requests per minute per IP.',
+  success: { status: 200, description: 'Dashboard figures.', schema: adminHomeSchema },
   errors: { 403: forbiddenResponse },
 });
 

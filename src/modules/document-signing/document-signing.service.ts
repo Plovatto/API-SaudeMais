@@ -6,6 +6,7 @@ import type { Clock } from '../../lib/clock.js';
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
 import { retryOnDeadlock } from '../../lib/pg-errors.js';
 import { MINUTE } from '../../lib/time.js';
+import type { MedicationRecorder } from '../clinical-lists/clinical-lists.service.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import {
   certificateIssuer,
@@ -40,12 +41,16 @@ interface Settlement {
 export const deliveredOnSignature = (kind: string, payload: unknown) =>
   kind === 'prescription' && (payload as PrescriptionPayload).type === 'special_control';
 
+export const prescribedItems = (kind: string, payload: unknown) =>
+  kind === 'prescription' ? (payload as PrescriptionPayload).items : [];
+
 export class DocumentSigningService {
   constructor(
     private readonly repository: DocumentSigningRepository,
     private readonly verifier: SignatureVerifier,
     private readonly notifications: NotificationsService,
     private readonly clock: Clock,
+    private readonly medications: MedicationRecorder,
   ) {}
 
   requests({ limit, after }: SignatureRequestsQuery): Promise<SignatureRequests> {
@@ -114,7 +119,15 @@ export class DocumentSigningService {
       metadata: { bookingId: facts.bookingId, kind: facts.kind, serial: certificate.body.serial },
       ip,
     });
-    const afterCommit = deliveredOnSignature(facts.kind, facts.payload)
+    const delivered = deliveredOnSignature(facts.kind, facts.payload);
+    if (delivered) {
+      await this.medications.addFromPrescription(
+        tx,
+        { actorId: facts.doctorId, ip: null },
+        { documentId, patientId: facts.patientId, now, items: prescribedItems(facts.kind, facts.payload) },
+      );
+    }
+    const afterCommit = delivered
       ? await this.notifications.notify(tx, [
           {
             userId: facts.patientId,

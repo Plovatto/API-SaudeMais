@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,7 @@ import type { SignatureCheckView } from '@/modules/document-signing/document-sig
 import { agendaHelpers, UNKNOWN_ID, type Attending, type Item } from './support/agenda.js';
 import { binary } from './support/binary.js';
 import { slot } from './support/bookings.js';
+import { valueOf } from './support/lab.js';
 import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
 import { as, cpfFor, signUp, START } from './support/users.js';
 
@@ -263,6 +265,159 @@ describe('listing and revoking', () => {
       context.db.execute(sql`update clinical_documents set payload = '{"items": []}' where id = ${document.id}`),
     ).rejects.toThrow();
     await expect(context.db.execute(sql`delete from clinical_documents where id = ${document.id}`)).rejects.toThrow();
+  });
+});
+
+describe('medication list', () => {
+  interface Listed {
+    id: string;
+    name: string;
+    instructions: string | null;
+    startedOn: string | null;
+    status: string;
+    stoppedOn: string | null;
+    endsOn: string | null;
+    source: string;
+    confirmedBy: { id: string } | null;
+  }
+
+  const medicationsOfPatient = async () => {
+    const path = `/api/doctor/patients/${await valueOf<string>(context.db, sql`select id as value from users where email = ${PATIENT_EMAIL}`)}/medications`;
+    const listed: Listed[] = [];
+    for (let page = 1; ; page++) {
+      const response = await request(context.app).get(path).query({ page }).set(as(party.doctor)).expect(200);
+      const { items, total } = response.body as { items: Listed[]; total: number };
+      listed.push(...items);
+      if (items.length === 0 || listed.length >= total) return listed;
+    }
+  };
+  const named = async (name: string) => (await medicationsOfPatient()).filter((item) => item.name.toLowerCase() === name.toLowerCase());
+  const prescribing = (items: Record<string, unknown>[], type = 'simple') => ({
+    kind: 'prescription',
+    content: { type, ...(type === 'special_control' && { patientAddress: 'Rua das Flores, 120, São Paulo/SP' }), items },
+  });
+
+  it('adds the prescribed medications as in use, with the dosage and the last day of the treatment', async () => {
+    await issued(
+      prescribing([
+        { medication: 'Cefalexina 500 mg', dosage: '1 cápsula de 6 em 6 horas', days: 7 },
+        { medication: 'Losartana 50 mg', dosage: '1 comprimido pela manhã' },
+      ]),
+    );
+
+    expect(await named('Cefalexina 500 mg')).toEqual([
+      expect.objectContaining({
+        instructions: '1 cápsula de 6 em 6 horas',
+        startedOn: '2026-11-20',
+        status: 'in_use',
+        endsOn: '2026-11-26',
+        source: 'doctor',
+        confirmedBy: expect.objectContaining({ id: party.owner.id }) as unknown,
+      }),
+    ]);
+    expect(await named('Losartana 50 mg')).toEqual([expect.objectContaining({ status: 'in_use', endsOn: null })]);
+  });
+
+  it('updates the medication already in use instead of repeating it', async () => {
+    await request(context.app)
+      .post('/api/patient/health/medications')
+      .set(as(party.patient))
+      .send({ name: 'Omeprazol 20 mg', instructions: 'Quando lembro' })
+      .expect(201);
+
+    await issued(prescribing([{ medication: 'OMEPRAZOL 20 mg', dosage: '1 cápsula em jejum', days: 30 }]));
+
+    expect(await named('Omeprazol 20 mg')).toEqual([
+      expect.objectContaining({
+        name: 'Omeprazol 20 mg',
+        instructions: '1 cápsula em jejum',
+        endsOn: '2026-12-19',
+        source: 'patient',
+        confirmedBy: expect.objectContaining({ id: party.owner.id }) as unknown,
+      }),
+    ]);
+  });
+
+  it('stops only the medications the revoked prescription added', async () => {
+    await request(context.app)
+      .post('/api/patient/health/medications')
+      .set(as(party.patient))
+      .send({ name: 'Sinvastatina 20 mg' })
+      .expect(201);
+    const document = await issued(
+      prescribing([
+        { medication: 'Prednisona 20 mg', dosage: '1 comprimido ao dia', days: 5 },
+        { medication: 'Sinvastatina 20 mg', dosage: '1 comprimido à noite' },
+      ]),
+    );
+
+    await revoke(party.doctor, document.id, 'Troca de medicamento.').expect(200);
+
+    expect(await named('Prednisona 20 mg')).toEqual([expect.objectContaining({ status: 'stopped', stoppedOn: '2026-11-20' })]);
+    expect(await named('Sinvastatina 20 mg')).toEqual([expect.objectContaining({ status: 'in_use' })]);
+  });
+
+  it('waits for the signature before listing a special control prescription', async () => {
+    await issued(prescribing([{ medication: 'Clonazepam 2 mg', dosage: '1 comprimido à noite', days: 30 }], 'special_control'));
+
+    expect(await named('Clonazepam 2 mg')).toEqual([]);
+  });
+
+  it('fills the list from prescriptions issued before, keeping the older ones as history and never the revoked ones', async () => {
+    const backfill = readFileSync(new URL('../drizzle/0048_medication_prescription_origin.sql', import.meta.url), 'utf8')
+      .split('--> statement-breakpoint')
+      .map((statement) => statement.trim())
+      .find((statement) => statement.startsWith('INSERT INTO "medications"'));
+    const older = await issued(prescribing([{ medication: 'Azitromicina 500 mg', dosage: '1 comprimido ao dia', days: 5 }]));
+    context.clock.advance(60_000);
+    const newer = await issued(
+      prescribing([
+        { medication: 'azitromicina 500 mg', dosage: '1 comprimido ao dia por 3 dias', days: 3 },
+        { medication: 'Loratadina 10 mg', dosage: '1 comprimido à noite' },
+      ]),
+    );
+    const revoked = await issued(prescribing([{ medication: 'Nimesulida 100 mg', dosage: '1 comprimido de 12 em 12 horas' }]));
+    await revoke(party.doctor, revoked.id, 'Troca de medicamento.').expect(200);
+    await context.db.execute(
+      sql`delete from medications where origin_document_id in (${older.id}, ${newer.id}, ${revoked.id})`,
+    );
+
+    const backfillAt = (instant: Date) =>
+      context.db.execute(sql.raw((backfill ?? '').replaceAll('now()', `'${instant.toISOString()}'::timestamptz`)));
+    const clearPrescribed = () =>
+      context.db.execute(sql`delete from medications where origin_document_id in (${older.id}, ${newer.id})`);
+
+    await backfillAt(context.clock.now());
+
+    expect(await named('Azitromicina 500 mg')).toEqual([
+      expect.objectContaining({
+        instructions: '1 comprimido ao dia por 3 dias',
+        startedOn: '2026-11-20',
+        endsOn: '2026-11-22',
+        status: 'in_use',
+        source: 'doctor',
+      }),
+    ]);
+    expect(await named('Loratadina 10 mg')).toEqual([expect.objectContaining({ status: 'in_use', endsOn: null })]);
+    expect(await named('Nimesulida 100 mg')).toEqual([]);
+    expect(await named('Clonazepam 2 mg')).toEqual([]);
+    expect(await named('Sinvastatina 20 mg')).toHaveLength(1);
+
+    await clearPrescribed();
+    await backfillAt(new Date(context.clock.now().getTime() + 40 * 86_400_000));
+
+    expect(await named('Loratadina 10 mg')).toEqual([
+      expect.objectContaining({ status: 'stopped', startedOn: '2026-11-20', stoppedOn: '2026-12-20' }),
+    ]);
+  });
+
+  it('refuses a treatment length outside 1 to 365 days', async () => {
+    const appointment = await startedToday();
+
+    for (const days of [0, 366, 2.5]) {
+      const response = await issue(party.doctor, appointment.id, prescribing([{ medication: 'Ibuprofeno', dosage: 'Se dor', days }]));
+      expect(response.status).toBe(400);
+    }
   });
 });
 

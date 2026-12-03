@@ -33,10 +33,10 @@ documentOperation({
   path,
   operationId: 'getDoctorSchedule',
   tag: tags.doctor.name,
-  summary: 'Ver a agenda semanal',
+  summary: 'View the weekly schedule',
   description:
-    'Os 7 dias da semana do médico logado, com as faixas de atendimento em minutos desde 00:00, o horário da unidade dele e a duração de cada consulta. Sem agenda salva, todos os dias vêm inativos e sem faixas. Sem duração própria, vale a da especialidade (`isSpecialtyDefault`). Limite: 120 requisições por minuto por IP.',
-  success: { status: 200, description: 'Agenda do médico.', schema: scheduleSchema },
+    'The 7 days of the week of the logged-in doctor, with the service ranges in minutes since 00:00, the hours of their unit and the duration of each appointment. With no saved schedule, all days come inactive and with no ranges. Without a duration of their own, the specialty duration applies (`isSpecialtyDefault`). Limit: 120 requests per minute per IP.',
+  success: { status: 200, description: 'Doctor schedule.', schema: scheduleSchema },
   errors: { 403: forbiddenResponse, 404: profileMissing },
 });
 
@@ -45,15 +45,15 @@ documentOperation({
   path,
   operationId: 'saveDoctorSchedule',
   tag: tags.doctor.name,
-  summary: 'Salvar a agenda semanal',
+  summary: 'Save the weekly schedule',
   description:
-    'Substitui a agenda inteira de uma vez: envie os 7 dias, cada um com `isActive` e as faixas em minutos desde 00:00 (de 0 a 1440, início antes do fim). Dia inativo guarda as faixas e não gera vagas. As faixas de um dia não podem se sobrepor, mas podem se encostar, e precisam caber no horário da unidade do médico. `appointmentDurationMin` muda a duração das próximas vagas e consultas (15, 20, 30, 45 ou 60 minutos); `null` volta para a duração da especialidade e, sem o campo, nada muda. Consultas já marcadas mantêm o horário. Nenhuma consulta é cancelada: `warnings` lista as consultas futuras que ficaram fora das novas faixas. Limite: 30 requisições por minuto por IP.',
+    'Replaces the entire schedule at once: send the 7 days, each with `isActive` and the ranges in minutes since 00:00 (from 0 to 1440, start before end). An inactive day keeps its ranges and generates no slots. The ranges of a day cannot overlap, but they can touch each other, and they must fit within the hours of the doctor\'s unit. `appointmentDurationMin` changes the duration of the next slots and appointments (15, 20, 30, 45 or 60 minutes); `null` goes back to the specialty duration and, without the field, nothing changes. Appointments already booked keep their time. No appointment is cancelled: `warnings` lists the future appointments that ended up outside the new ranges. Limit: 30 requests per minute per IP.',
   body: saveScheduleSchema,
-  success: { status: 200, description: 'Agenda salva.', schema: savedScheduleSchema },
+  success: { status: 200, description: 'Schedule saved.', schema: savedScheduleSchema },
   errors: {
     403: forbiddenResponse,
     404: profileMissing,
-    422: errorResponse('Faixas sobrepostas (`OVERLAP`) ou fora do horário da unidade (`OUTSIDE_UNIT_HOURS`).', {
+    422: errorResponse('Overlapping ranges (`OVERLAP`) or outside the unit hours (`OUTSIDE_UNIT_HOURS`).', {
       message: scheduleMessages.overlap.message,
       code: scheduleMessages.overlap.code,
       fields: { 'days.1.ranges.1': scheduleMessages.overlap.message },
@@ -66,10 +66,10 @@ documentOperation({
   path: timeOffPath,
   operationId: 'listDoctorTimeOff',
   tag: tags.doctor.name,
-  summary: 'Listar folgas e bloqueios',
+  summary: 'List days off and blocks',
   description:
-    'Os dias bloqueados do médico logado, de hoje em diante, em ordem de data. Dia bloqueado não gera vagas. Limite: 120 requisições por minuto por IP.',
-  success: { status: 200, description: 'Dias bloqueados.', schema: z.array(timeOffSchema) },
+    'The blocked days of the logged-in doctor, from today onward, in date order. A blocked day generates no slots. Limit: 120 requests per minute per IP.',
+  success: { status: 200, description: 'Blocked days.', schema: z.array(timeOffSchema) },
   errors: { 403: forbiddenResponse, 404: profileMissing },
 });
 
@@ -78,17 +78,17 @@ documentOperation({
   path: timeOffPath,
   operationId: 'createDoctorTimeOff',
   tag: tags.doctor.name,
-  summary: 'Bloquear um dia',
+  summary: 'Block a day',
   description:
-    `Bloqueia um dia inteiro, de hoje até ${MAX_BOOKING_HORIZON_DAYS} dias à frente, mesmo além do prazo de agendamento, com um motivo opcional de até 80 caracteres. Pacientes deixam de ver vagas no dia e não conseguem marcar nem reagendar para ele (\`OUTSIDE_AVAILABILITY\`). Nenhuma consulta é cancelada: \`warnings\` lista as consultas pendentes ou confirmadas que já estavam marcadas no dia. Limite: 30 requisições por minuto por IP.`,
+    `Blocks an entire day, from today up to ${MAX_BOOKING_HORIZON_DAYS} days ahead, even beyond the booking deadline, with an optional reason of up to 80 characters. Patients stop seeing slots on that day and cannot book or reschedule to it (\`OUTSIDE_AVAILABILITY\`). No appointment is cancelled: \`warnings\` lists the pending or confirmed appointments already booked on that day. Limit: 30 requests per minute per IP.`,
   body: createTimeOffSchema,
-  success: { status: 201, description: 'Dia bloqueado.', schema: createdTimeOffSchema },
+  success: { status: 201, description: 'Day blocked.', schema: createdTimeOffSchema },
   errors: {
     403: forbiddenResponse,
     404: profileMissing,
     409: conflictResponse(scheduleMessages.timeOffExists),
     422: errorResponse(
-      `Data já passou (\`PAST_DATE\`) ou fica a mais de ${MAX_BOOKING_HORIZON_DAYS} dias (\`DATE_TOO_FAR\`).`,
+      `Date is in the past (\`PAST_DATE\`) or is more than ${MAX_BOOKING_HORIZON_DAYS} days away (\`DATE_TOO_FAR\`).`,
       { message: tooFar.message, code: tooFar.code, fields: { [tooFar.field]: tooFar.message } },
     ),
   },
@@ -99,18 +99,18 @@ documentOperation({
   path: `${timeOffPath}/{date}`,
   operationId: 'deleteDoctorTimeOff',
   tag: tags.doctor.name,
-  summary: 'Desbloquear um dia',
+  summary: 'Unblock a day',
   description:
-    'Remove o bloqueio de hoje ou de um dia futuro, que volta a gerar vagas pela agenda semanal. Limite: 30 requisições por minuto por IP.',
+    'Removes the block on today or on a future day, which goes back to generating slots from the weekly schedule. Limit: 30 requests per minute per IP.',
   params: timeOffParams,
-  success: { status: 204, description: 'Dia desbloqueado.' },
+  success: { status: 204, description: 'Day unblocked.' },
   errors: {
     403: forbiddenResponse,
-    404: errorResponse('Médico sem perfil ou dia não bloqueado (`NOT_FOUND`).', {
+    404: errorResponse('Doctor without a profile or day not blocked (`NOT_FOUND`).', {
       message: scheduleMessages.timeOffMissing,
       code: 'NOT_FOUND',
     }),
-    422: errorResponse('Data já passou (`PAST_DATE`).', {
+    422: errorResponse('Date is in the past (`PAST_DATE`).', {
       message: pastDate.message,
       code: pastDate.code,
       fields: { [pastDate.field]: pastDate.message },

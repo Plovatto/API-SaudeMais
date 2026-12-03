@@ -10,6 +10,7 @@ import { detectSourceLocale, type FreeText, type FreeTextTranslator } from '../c
 import { appointmentNotFound } from '../appointments/appointments.messages.js';
 import { icdAvailable } from '../clinical-lists/clinical-lists.repository.js';
 import type { VisitProblems } from '../clinical-lists/clinical-lists.service.js';
+import { translateIcdsOf } from '../icd-codes/icd-codes.names.js';
 import type { Delivery, NotificationsService } from '../notifications/notifications.service.js';
 import { visitRecordConflicts, visitRecordRules } from './visit-records.messages.js';
 import type {
@@ -196,14 +197,17 @@ export class VisitRecordsService {
     const now = this.clock.now();
     const stored = await this.repository.find(bookingId, actor.actorId, now, currentLocale());
     if (!stored) throw notFound(appointmentNotFound);
-    const { note, diagnoses, addenda, requests, followUp, completed, isAuthor } = stored;
+    const { note, addenda, requests, followUp, completed, isAuthor } = stored;
     const until = editableUntil(completed);
     const noteTexts: FreeText[] = note ? noteFreeTexts(note.versionId, note, note.sourceLocale) : [];
-    const translated = await this.freeText.translate([
-      ...noteTexts,
-      ...addenda.map(addendumText),
-      ...requests.map((item) => requestNoteText('exam_request', item.id, item.note, item.noteLocale)),
-      ...(followUp ? [requestNoteText('follow_up', bookingId, followUp.note, followUp.noteLocale)] : []),
+    const [translated, diagnoses] = await Promise.all([
+      this.freeText.translate([
+        ...noteTexts,
+        ...addenda.map(addendumText),
+        ...requests.map((item) => requestNoteText('exam_request', item.id, item.note, item.noteLocale)),
+        ...(followUp ? [requestNoteText('follow_up', bookingId, followUp.note, followUp.noteLocale)] : []),
+      ]),
+      translateIcdsOf(this.freeText, stored.diagnoses),
     ]);
     const textAt = (index: number) => translated[index] ?? null;
     if ((note || addenda.length > 0) && audited) {
@@ -241,10 +245,13 @@ export class VisitRecordsService {
   async history(bookingId: string, actor: Actor): Promise<NoteHistory> {
     const stored = await this.repository.history(bookingId, actor.actorId, this.clock.now());
     if (!stored) throw notFound(appointmentNotFound);
-    const { versions, diagnoses, addenda } = stored;
-    const translated = await this.freeText.translate([
-      ...versions.flatMap((item) => noteFreeTexts(item.versionId, item, item.sourceLocale)),
-      ...addenda.map(addendumText),
+    const { versions, addenda } = stored;
+    const [translated, diagnoses] = await Promise.all([
+      this.freeText.translate([
+        ...versions.flatMap((item) => noteFreeTexts(item.versionId, item, item.sourceLocale)),
+        ...addenda.map(addendumText),
+      ]),
+      translateIcdsOf(this.freeText, stored.diagnoses),
     ]);
     const fields = noteKeys.length;
     if (versions.length > 0 || addenda.length > 0) {

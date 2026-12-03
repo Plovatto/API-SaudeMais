@@ -26,10 +26,10 @@ const score = z
   .int(SCORE_RANGE)
   .min(MIN_RATING_SCORE, SCORE_RANGE)
   .max(MAX_RATING_SCORE, SCORE_RANGE)
-  .openapi({ description: `Nota de ${MIN_RATING_SCORE} a ${MAX_RATING_SCORE} estrelas.`, example: 5 });
+  .openapi({ description: `Score from ${MIN_RATING_SCORE} to ${MAX_RATING_SCORE} stars.`, example: 5 });
 
 const tagDescription =
-  'Etiquetas do que se destacou: pontualidade (`punctuality`), atenção (`attention`), clareza nas explicações (`clarity`), estrutura da unidade (`facility`) e facilidade para agendar (`booking_ease`).';
+  'Tags for what stood out: punctuality (`punctuality`), attention (`attention`), clarity of explanations (`clarity`), unit facilities (`facility`) and ease of booking (`booking_ease`).';
 
 const tag = z.enum(visitRatingTags, localized({ pt: 'Escolha uma etiqueta válida.', en: 'Choose a valid tag.' }));
 
@@ -45,12 +45,12 @@ export const rateVisitSchema = registry.register(
         TAGS_ONCE,
       )
       .default([])
-      .openapi({ description: `${tagDescription} Cada uma no máximo uma vez.`, example: ['punctuality', 'clarity'] }),
+      .openapi({ description: `${tagDescription} Each at most once.`, example: ['punctuality', 'clarity'] }),
     comment: boundedText({ pt: 'O comentário', en: 'The comment' }, 0, MAX_RATING_COMMENT, { multiline: true })
       .optional()
       .openapi({
-        description: 'Comentário livre e opcional. Espaços nas pontas são removidos; vazio vale como sem comentário.',
-        example: 'Fui muito bem atendida.',
+        description: 'Optional free-text comment. Leading and trailing spaces are removed; empty counts as no comment.',
+        example: 'I was very well taken care of.',
       }),
   }),
 );
@@ -63,21 +63,21 @@ export const visitRatingSchema = registry.register(
     comment: z
       .string()
       .nullable()
-      .openapi({ description: `Comentário do paciente; nulo sem comentário.${translatedOnRead}`, example: null }),
-    createdAt: z.iso.datetime().openapi({ description: 'Quando a avaliação foi enviada.', example: '2026-11-24T12:00:00.000Z' }),
+      .openapi({ description: `Comment from the patient; null without a comment.${translatedOnRead}`, example: null }),
+    createdAt: z.iso.datetime().openapi({ description: 'When the rating was submitted.', example: '2026-11-24T12:00:00.000Z' }),
   }),
 );
 
 export const ratingStateShape = {
   rating: nullableRef(visitRatingSchema).openapi({
-    description: 'Avaliação que o paciente deu a este agendamento; nula enquanto não avaliou e sempre nula para quem não é o paciente.',
+    description: 'Rating the patient gave to this booking; null until rated and always null for anyone who is not the patient.',
   }),
   canRate: z.boolean().openapi({
-    description: `Se o paciente ainda pode avaliar: agendamento concluído, sem avaliação e há até ${RATING_WINDOW_DAYS} dias da conclusão. Sempre falso para quem não é o paciente.`,
+    description: `Whether the patient can still rate: completed booking, not yet rated and within ${RATING_WINDOW_DAYS} days of completion. Always false for anyone who is not the patient.`,
     example: false,
   }),
   rateUntil: z.iso.datetime().nullable().openapi({
-    description: `Até quando dá para avaliar (${RATING_WINDOW_DAYS} dias depois da conclusão); nulo quando \`canRate\` é falso.`,
+    description: `Until when the rating is possible (${RATING_WINDOW_DAYS} days after completion); null when \`canRate\` is false.`,
     example: null,
   }),
 };

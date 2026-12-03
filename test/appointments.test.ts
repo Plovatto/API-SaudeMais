@@ -195,7 +195,7 @@ describe('POST /api/appointments', () => {
     });
   });
 
-  it('books a follow-up only with a doctor the patient has already seen', async () => {
+  it('books a follow-up only with a doctor already seen and a first visit only with a new one', async () => {
     const patient = await createPatient(context, 'retorno@email.com');
     const seenBefore = async (doctor: Doctor) => {
       const listed = await request(context.app).get('/api/doctors').query({ id: doctor.id }).set(as(patient)).expect(200);
@@ -206,6 +206,7 @@ describe('POST /api/appointments', () => {
     const visit = await book(patient, appointment(carlos, slot('2026-12-04', '11:00'))).expect(201);
     const beforeVisit = await seenBefore(carlos);
     await context.db.execute(sql`update bookings set status = 'completed' where id = ${(visit.body as Appointment).id}`);
+    const firstAgain = await book(patient, appointment(carlos, slot('2026-12-07', '11:00')));
     const followUp = await book(patient, appointment(carlos, slot('2026-12-07', '11:00'), { visitType: 'follow_up' }));
     const otherDoctor = await book(patient, appointment(ana, slot('2026-12-08', '11:00'), { visitType: 'follow_up' }));
 
@@ -214,6 +215,8 @@ describe('POST /api/appointments', () => {
     expect(beforeVisit).toBe(false);
     expect(await seenBefore(carlos)).toBe(true);
     expect(await seenBefore(ana)).toBe(false);
+    expect(firstAgain.status).toBe(422);
+    expect(firstAgain.body).toMatchObject({ code: 'FIRST_VISIT_AFTER_VISIT', fields: { visitType: anyText } });
     expect(followUp.status).toBe(201);
     expect(otherDoctor.status).toBe(422);
   });

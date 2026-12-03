@@ -6,3 +6,7 @@
 !src
 !drizzle
 !scripts/fetch-translation-models.mjs
+!deploy/saudemais.sh
+!deploy/compose.yaml
+!deploy/Caddyfile
+!deploy/systemd

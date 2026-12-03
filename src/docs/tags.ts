@@ -1,60 +1,60 @@
 export const tags = {
   system: {
-    name: 'Sistema',
-    description: 'Estado do servidor. Não exige login e não consulta o banco.',
+    name: 'System',
+    description: 'Server status. Requires no login and does not query the database.',
   },
   accounts: {
-    name: 'Contas',
-    description: 'Cadastro, login e logout. A sessão é um token opaco enviado em `Authorization: Bearer <token>`.',
+    name: 'Accounts',
+    description: 'Sign-up, login and logout. The session is an opaque token sent in `Authorization: Bearer <token>`.',
   },
-  profile: { name: 'Perfil', description: 'Dados, senha e sessões da própria conta. Exige login.' },
+  profile: { name: 'Profile', description: 'Data, password and sessions of the signed-in account. Requires login.' },
   catalog: {
-    name: 'Catálogo',
-    description: 'Especialidades, unidades e tipos de exame ativos, usados nos agendamentos. Exige login.',
+    name: 'Catalog',
+    description: 'Active specialties, units and exam types, used in bookings. Requires login.',
   },
   scheduling: {
-    name: 'Agendamento',
+    name: 'Scheduling',
     description:
-      'Médicos, vagas livres, pedidos de consulta, agendamento de exames e cancelamento. Exige o perfil de paciente; o detalhe e o cancelamento de uma consulta também abrem para o médico que a atende.',
+      'Doctors, free slots, appointment requests, exam booking and cancellation. Requires the patient role; the detail and cancellation of an appointment are also open to the doctor who attends it.',
   },
   patient: {
-    name: 'Paciente',
-    description: 'Início, agendamentos e resultados de exame do paciente logado. Exige o perfil de paciente.',
+    name: 'Patient',
+    description: 'Home, bookings and exam results of the signed-in patient. Requires the patient role.',
   },
   doctor: {
-    name: 'Médico',
+    name: 'Doctor',
     description:
-      'Agenda e rotina do médico logado e resultados de exame dos pacientes em avaliação de exames. Exige o perfil de médico.',
+      'Agenda and routine of the signed-in doctor and exam results of patients under exam review. Requires the doctor role.',
   },
   notifications: {
-    name: 'Notificações',
+    name: 'Notifications',
     description:
-      'Avisos da conta logada, separados pelo perfil da área aberta (`role`). O cliente monta o texto a partir de `type` e `params`. Exige login.',
+      'Notices of the signed-in account, separated by the role of the open area (`role`). The client builds the text from `type` and `params`. Requires login.',
   },
   administration: {
-    name: 'Administração',
+    name: 'Administration',
     description:
-      'Usuários, papéis e perfis médicos; cadastro de especialidades, unidades, horários, exames, ofertas e da política de agendamento. Só administradores.',
+      'Users, roles and doctor profiles; catalog of specialties, units, hours, exams, offers and the booking policy. Administrators only.',
   },
   integrations: {
-    name: 'Integrações',
+    name: 'Integrations',
     description:
-      'Rotas do laboratório parceiro, autenticadas pela chave de API no cabeçalho `X-Api-Key`: lista de exames que aguardam resultado e publicação de resultados; e do provedor de assinatura digital: fila de documentos a assinar e envio das assinaturas. Não usam sessão nem devolvem dados pessoais.',
+      'Routes of the partner laboratory, authenticated by the API key in the `X-Api-Key` header: list of exams awaiting a result and result publishing; and of the digital signature provider: queue of documents to sign and signature submission. They use no session and return no personal data.',
   },
   attendance: {
-    name: 'Presença',
+    name: 'Attendance',
     description:
-      'Confirmação de presença pelo paciente: pelo link do lembrete por e-mail, sem login, autorizada pelo token do link, e pelo app, com o perfil de paciente.',
+      'Attendance confirmation by the patient: through the reminder e-mail link, with no login, authorized by the link token, and through the app, with the patient role.',
   },
   documents: {
-    name: 'Documentos',
+    name: 'Documents',
     description:
-      'Conferência pública de receitas, atestados e declarações pelo código de verificação impresso no PDF. Não exige login e, do paciente, devolve só o CPF mascarado.',
+      'Public verification of prescriptions, certificates and declarations by the verification code printed on the PDF. Requires no login and returns only the masked CPF of the patient.',
   },
   assistant: {
-    name: 'Assistente',
+    name: 'Assistant',
     description:
-      'Assistente Saúde+: conversa guardada por conta, modo (`help` ou `reports`) e perfil da área aberta, aviso de primeiro uso, limite diário de mensagens e confirmação das ações propostas. As respostas vêm do Gemini (Google), que recebe só o necessário: nunca conteúdo de exame, prontuário, diagnóstico, CPF ou contatos. Exige login.',
+      'Saúde+ assistant: conversation stored per account, mode (`help` or `reports`) and role of the open area, first-use notice, daily message limit and confirmation of proposed actions. Answers come from Gemini (Google), which receives only what is needed: never exam content, chart, diagnosis, CPF or contacts. Requires login.',
   },
 } as const;
 

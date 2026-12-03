@@ -12,10 +12,10 @@ documentOperation({
   path: '/api/admin/audit-logs',
   operationId: 'adminListAuditLogs',
   tag: tags.administration.name,
-  summary: 'Consultar o registro de auditoria',
-  description: `Lista, do mais recente para o mais antigo, o que administradores, integrações e rotinas fizeram: alterações de contas, perfis médicos, catálogo, política, chaves de integração e leitura de resultados. Cada registro traz a conta que agiu (\`actor\`, nulo para rotinas, integrações e contas que não existem mais), a \`action\`, o item afetado e os \`metadata\` com os campos alterados, nunca senhas nem chaves. Filtros: \`from\` e \`to\` (dias no fuso de São Paulo, o último incluído), \`action\` (do catálogo de ações), \`actorId\`, \`entityType\` e \`entityId\`. A paginação é por cursor, estável mesmo com novos registros: envie em \`cursor\` o \`nextCursor\` da resposta anterior até ele vir nulo. Devolve ${DEFAULT_AUDIT_PAGE} registros por padrão e até ${MAX_AUDIT_PAGE} com \`limit\`. Os registros são apagados após o prazo de retenção definido na política (\`auditRetentionDays\`). Limite: 60 requisições por minuto por IP.`,
+  summary: 'Query the audit log',
+  description: `Lists, newest first, what administrators, integrations and routines did: changes to accounts, doctor profiles, catalog, policy, integration keys and reading of results. Each record carries the account that acted (\`actor\`, null for routines, integrations and accounts that no longer exist), the \`action\`, the affected item and the \`metadata\` with the changed fields, never passwords or keys. Filters: \`from\` and \`to\` (days in São Paulo time, the last one inclusive), \`action\` (from the action catalog), \`actorId\`, \`entityType\` and \`entityId\`. Pagination is cursor-based, stable even with new records: send the \`nextCursor\` of the previous response in \`cursor\` until it comes back null. Returns ${DEFAULT_AUDIT_PAGE} records by default and up to ${MAX_AUDIT_PAGE} with \`limit\`. Records are deleted after the retention period defined in the policy (\`auditRetentionDays\`). Limit: 60 requests per minute per IP.`,
   query: auditLogsQuery,
-  success: { status: 200, description: 'Página de registros de auditoria.', schema: auditLogPageSchema },
+  success: { status: 200, description: 'Page of audit log records.', schema: auditLogPageSchema },
   errors: { 403: forbiddenResponse },
 });
 

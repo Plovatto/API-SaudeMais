@@ -43,7 +43,7 @@ describe('API documentation quality', () => {
   it('explains the conventions shared by every route', async () => {
     const { document } = await loadDocument();
 
-    for (const section of ['Erros', 'Códigos de erro', 'Autenticação', 'Datas', 'Paginação']) {
+    for (const section of ['Errors', 'Error codes', 'Authentication', 'Dates', 'Pagination']) {
       expect(document.info.description).toContain(`## ${section}`);
     }
     expect(document.info.contact).toBeDefined();
@@ -53,7 +53,7 @@ describe('API documentation quality', () => {
   it('points requests made from the page at the server that serves it', async () => {
     const { document } = await loadDocument();
 
-    expect(document.servers).toEqual([{ url: '/', description: 'Servidor desta página' }]);
+    expect(document.servers).toEqual([{ url: '/', description: 'Server of this page' }]);
   });
 
   it('describes every tag and uses only declared tags', async () => {

@@ -189,6 +189,7 @@ export function createModules(deps: ModulesDeps) {
     requireAuth: users.requireAuth,
     notifications: notifications.service,
     verifier: signatureVerifier,
+    medications: clinicalLists.service,
   });
   const documentSigning = createDocumentSigningModule({
     db: deps.db,
@@ -196,6 +197,7 @@ export function createModules(deps: ModulesDeps) {
     verifier: signatureVerifier,
     notifications: notifications.service,
     integrations: labIntegration.service,
+    medications: clinicalLists.service,
   });
   const adminHome = createAdminHomeModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
   const announcements = createAnnouncementsModule({
@@ -243,7 +245,7 @@ export function createModules(deps: ModulesDeps) {
       assistantDataExport,
     ],
   });
-  const icdCodes = createIcdCodesModule({ db: deps.db, requireAuth: users.requireAuth });
+  const icdCodes = createIcdCodesModule({ db: deps.db, requireAuth: users.requireAuth, freeText });
   const seed = createSeedModule({
     db: deps.db,
     users: users.service,
@@ -315,6 +317,7 @@ export function createModules(deps: ModulesDeps) {
     prefill,
     privacy,
     unitClosures,
+    clinicalLists,
     clinicalDocuments,
     assistant,
     routers: [

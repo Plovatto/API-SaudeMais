@@ -42,7 +42,19 @@ export const SUMMARY_LINES: SummaryLine[] = [
   { label: text.cancelledBySystem, value: ({ cancelledBy }) => cancelledBy.system },
 ];
 
-export const SERIES_COLUMNS: { key: StatusKey; label: Message }[] = [
+const bothKinds = (report: AdminReport, value: (totals: KindTotals) => number) =>
+  SUMMARY_KINDS.reduce((sum, kind) => sum + value(kind.of(report)), 0);
+
+export const HEADLINES: { label: Message; of: (report: AdminReport) => number }[] = [
+  { label: text.bookings, of: (report) => bothKinds(report, ({ total }) => total) },
+  { label: text.appointments, of: ({ appointments }) => appointments.total },
+  { label: text.exams, of: ({ exams }) => exams.total },
+  { label: text.completed, of: (report) => bothKinds(report, ({ completed }) => completed) },
+  { label: text.noShow, of: (report) => bothKinds(report, ({ noShow }) => noShow) },
+  { label: text.cancelled, of: (report) => bothKinds(report, ({ cancelled }) => cancelled) },
+];
+
+export const SERIES_COLUMNS:{ key: StatusKey; label: Message }[] = [
   { key: 'total', label: text.total },
   { key: 'completed', label: text.completed },
   { key: 'noShow', label: text.noShow },

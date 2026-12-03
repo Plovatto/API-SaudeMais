@@ -45,7 +45,7 @@ const nonEmptyIssue = localized({
 export const offerParams = z.strictObject({ id: uuidParam, examTypeId: uuidParam });
 
 const specialtyFields = {
-  name: catalogName.openapi({ example: 'Cardiologia' }),
+  name: catalogName.openapi({ example: 'Cardiology' }),
   council: z
     .string()
     .trim()
@@ -57,8 +57,8 @@ const specialtyFields = {
         en: 'Use the council acronym, from 3 to 10 letters.',
       }),
     )
-    .openapi({ description: 'Conselho profissional da especialidade.', example: 'CRM' }),
-  appointmentDurationMin: duration(10, 240).openapi({ description: 'Duração padrão da consulta.', example: 30 }),
+    .openapi({ description: 'Professional council of the specialty.', example: 'CRM' }),
+  appointmentDurationMin: duration(10, 240).openapi({ description: 'Default appointment duration.', example: 30 }),
 };
 
 const specialtyTranslations = translationsInput({ name: specialtyFields.name }, { name: 'Cardiology' });
@@ -98,8 +98,8 @@ export const adminSpecialtySchema = registry.register(
 const unitHourSchema = endsAfterStart(
   z.strictObject({
     weekday,
-    openMin: startMinute.openapi({ description: 'Abertura, em minutos desde 00:00.', example: 480 }),
-    closeMin: endMinute.openapi({ description: 'Fechamento, em minutos desde 00:00.', example: 1080 }),
+    openMin: startMinute.openapi({ description: 'Opening time, in minutes since 00:00.', example: 480 }),
+    closeMin: endMinute.openapi({ description: 'Closing time, in minutes since 00:00.', example: 1080 }),
   }),
   'openMin',
   'closeMin',
@@ -108,11 +108,11 @@ const unitHourSchema = endsAfterStart(
 
 const unitHours = weekList(unitHourSchema)
   .max(7)
-  .openapi({ description: 'Horário de cada dia em que a unidade abre; dias ausentes ficam fechados.' });
+  .openapi({ description: 'Hours for each day the unit is open; days left out are closed.' });
 
 const unitFields = {
-  name: catalogName.openapi({ example: 'Unidade Central' }),
-  address: boundedText({ pt: 'O endereço', en: 'The address' }, 5, 200).openapi({ example: 'Rua das Flores, 123 - Centro' }),
+  name: catalogName.openapi({ example: 'Central Unit' }),
+  address: boundedText({ pt: 'O endereço', en: 'The address' }, 5, 200).openapi({ example: '123 Flower Street - Downtown' }),
   phone: phoneNumber.openapi({ example: '(11) 3333-4444' }),
   hours: unitHours,
 };
@@ -166,13 +166,13 @@ const examTypeFields = {
         en: 'Use lowercase letters, numbers and _, starting with a letter.',
       }),
     )
-    .openapi({ description: 'Código estável, usado na integração com o laboratório.', example: 'hemograma' }),
-  name: catalogName.openapi({ example: 'Hemograma' }),
-  kind: z.enum(examKinds).openapi({ description: '`lab` para exames laboratoriais, `imaging` para imagem.' }),
+    .openapi({ description: 'Stable code, used in the laboratory integration.', example: 'hemograma' }),
+  name: catalogName.openapi({ example: 'Complete blood count' }),
+  kind: z.enum(examKinds).openapi({ description: '`lab` for laboratory exams, `imaging` for imaging.' }),
   durationMin: duration(5, 240).openapi({ example: 15 }),
   preparationNotes: boundedText({ pt: 'O texto das orientações', en: 'The instructions text' }, 0, 1000, { multiline: true })
     .nullable()
-    .openapi({ example: 'Jejum de 8 horas.' }),
+    .openapi({ example: '8-hour fast.' }),
 };
 
 const examTypeTranslations = translationsInput(
@@ -210,14 +210,14 @@ export const examTypeSchema = registry.register(
 );
 
 export const inReaderLanguage =
-  'no idioma da requisição (`Accept-Language`): a tradução revisada quando existe, senão o texto original';
+  'in the request language (`Accept-Language`): the reviewed translation when one exists, otherwise the original text';
 
 export const readerName = (example: string) =>
-  z.string().openapi({ description: `Nome ${inReaderLanguage}.`, example });
+  z.string().openapi({ description: `Name ${inReaderLanguage}.`, example });
 
 export const readerExamType = examTypeSchema
   .pick({ id: true, kind: true })
-  .extend({ name: readerName('Hemograma') });
+  .extend({ name: readerName('Complete blood count') });
 
 export const adminExamTypeSchema = registry.register(
   'AdminExamType',
@@ -234,7 +234,7 @@ export const saveOfferSchema = registry.register(
       .int()
       .min(1, localized({ pt: 'A capacidade mínima é 1.', en: 'The minimum capacity is 1.' }))
       .max(50, localized({ pt: 'A capacidade máxima é 50.', en: 'The maximum capacity is 50.' }))
-      .openapi({ description: 'Quantos exames iguais a unidade faz ao mesmo tempo.', example: 3 }),
+      .openapi({ description: 'How many identical exams the unit performs at the same time.', example: 3 }),
     isActive: z.boolean().default(true),
   }),
 );
@@ -243,7 +243,7 @@ export const examOfferSchema = registry.register(
   'ExamOffer',
   z.object({
     examTypeId: z.uuid(),
-    examTypeName: z.string().openapi({ example: 'Hemograma' }),
+    examTypeName: z.string().openapi({ example: 'Complete blood count' }),
     capacityPerSlot: z.number().int(),
     isActive: z.boolean(),
   }),
@@ -254,48 +254,48 @@ const activeLimitField = (description: string) =>
 
 const policyFields = {
   appointmentLateWindowHours: z.number().int().min(0).max(168).openapi({
-    description: 'Antecedência, em horas, abaixo da qual cancelar uma consulta é tardio e reagendar é bloqueado.',
+    description: 'Notice, in hours, below which cancelling an appointment counts as late and rescheduling is blocked.',
     example: 24,
   }),
-  examLateWindowHours: z.number().int().min(0).max(168).openapi({ description: 'O mesmo, para exames.', example: 2 }),
+  examLateWindowHours: z.number().int().min(0).max(168).openapi({ description: 'The same, for exams.', example: 2 }),
   maxReschedules: z
     .number()
     .int()
     .min(0)
     .max(10)
-    .openapi({ description: 'Reagendamentos por agendamento.', example: 2 }),
+    .openapi({ description: 'Reschedules per booking.', example: 2 }),
   bookingHorizonDays: z
     .number()
     .int()
     .min(1)
     .max(MAX_BOOKING_HORIZON_DAYS)
-    .openapi({ description: 'Até quantos dias à frente se agenda.', example: 60 }),
+    .openapi({ description: 'How many days ahead bookings can be made.', example: 60 }),
   minLeadMinutes: z
     .number()
     .int()
     .min(0)
     .max(10080)
-    .openapi({ description: 'Antecedência mínima, em minutos, para agendar.', example: 60 }),
+    .openapi({ description: 'Minimum notice, in minutes, to make a booking.', example: 60 }),
   maxActiveBookings: activeLimitField(
-    'Agendamentos ativos futuros (pendentes ou confirmados) que cada paciente pode ter ao mesmo tempo, somando consultas e exames.',
+    'Future active bookings (pending or confirmed) that each patient can have at the same time, counting appointments and exams together.',
   ),
-  maxActiveAppointments: activeLimitField('Consultas ativas futuras que cada paciente pode ter ao mesmo tempo.'),
-  maxActiveExams: activeLimitField('Exames ativos futuros que cada paciente pode ter ao mesmo tempo.'),
+  maxActiveAppointments: activeLimitField('Future active appointments that each patient can have at the same time.'),
+  maxActiveExams: activeLimitField('Future active exams that each patient can have at the same time.'),
   reminderLeadHours: z.number().int().min(1).max(168).openapi({
-    description: 'Antecedência, em horas, do e-mail de lembrete enviado para agendamentos confirmados.',
+    description: 'Notice, in hours, of the reminder e-mail sent for confirmed bookings.',
     example: 24,
   }),
   notificationRetentionDays: z.number().int().min(7).max(730).openapi({
-    description: 'Dias em que as notificações são mantidas antes de serem apagadas pela rotina de limpeza.',
+    description: 'Days notifications are kept before the cleanup job deletes them.',
     example: 90,
   }),
   auditRetentionDays: z.number().int().min(30).max(1825).openapi({
-    description: 'Dias em que os registros de auditoria são mantidos antes de serem apagados pela rotina de limpeza.',
+    description: 'Days audit records are kept before the cleanup job deletes them.',
     example: 180,
   }),
   maxDoctorSpecialties: z.number().int().min(1).max(MAX_DOCTOR_SPECIALTIES).openapi({
     description:
-      'Quantas especialidades cada médico pode ter. Baixar o limite não tira especialidades de ninguém: só impede que um médico acima dele ganhe novas.',
+      'How many specialties each doctor can have. Lowering the limit does not remove specialties from anyone: it only stops a doctor above it from gaining new ones.',
     example: DEFAULT_DOCTOR_SPECIALTIES,
   }),
 };
@@ -312,12 +312,12 @@ export const policyInputSchema = registry.register(
 export const policySchema = registry.register('Policy', z.object({ ...policyFields, updatedAt: z.iso.datetime() }));
 
 export const unitsQuery = z.strictObject({
-  examTypeId: uuidParam.optional().openapi({ description: 'Só unidades que oferecem o exame.' }),
+  examTypeId: uuidParam.optional().openapi({ description: 'Only units that offer the exam.' }),
 });
 
 export const catalogPageQuery = paginationQuery.extend({
   search: searchText.openapi({
-    description: 'Parte do nome em qualquer idioma (original ou tradução revisada), sem distinguir acentos nem maiúsculas.',
+    description: 'Part of the name in any language (original or reviewed translation), ignoring accents and letter case.',
     example: 'cardio',
   }),
 });

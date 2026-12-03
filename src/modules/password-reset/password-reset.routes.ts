@@ -15,12 +15,12 @@ documentOperation({
   path: '/api/password-reset/request',
   operationId: 'requestPasswordReset',
   tag: tags.accounts.name,
-  summary: 'Pedir link para redefinir a senha',
+  summary: 'Request a password reset link',
   description:
-    'Envia ao e-mail um link válido por 30 minutos. A resposta é sempre 204 e sai antes de qualquer busca, exista ou não uma conta ativa com o e-mail, para não revelar quem tem conta. Só contas ativas recebem o link, no máximo um a cada 30 segundos e 5 por hora; fora disso nada é enviado. Pedir de novo invalida o link anterior. Limite: 10 pedidos por IP a cada 15 minutos e 30 por dia.',
+    'Sends the e-mail a link valid for 30 minutes. The response is always 204 and is sent before any lookup, whether or not an active account exists with the e-mail, so it does not reveal who has an account. Only active accounts receive the link, at most one every 30 seconds and 5 per hour; beyond that nothing is sent. Requesting again invalidates the previous link. Limit: 10 requests per IP every 15 minutes and 30 per day.',
   auth: publicSecurity,
   body: resetRequestSchema,
-  success: { status: 204, description: 'Pedido recebido. Se houver conta ativa com o e-mail, o link segue por e-mail.' },
+  success: { status: 204, description: 'Request received. If an active account exists with the e-mail, the link follows by e-mail.' },
 });
 
 documentOperation({
@@ -28,14 +28,14 @@ documentOperation({
   path: '/api/password-reset/confirm',
   operationId: 'confirmPasswordReset',
   tag: tags.accounts.name,
-  summary: 'Criar uma nova senha com o link',
+  summary: 'Set a new password with the link',
   description:
-    'Troca a senha usando o token do link, seja o de redefinição ou o de criação de senha enviado quando um administrador cadastra a conta. O token vale uma vez só; depois da troca, todas as sessões da conta são encerradas. Limite: 20 tentativas por IP a cada 15 minutos.',
+    'Changes the password using the link token, either the reset one or the password-creation one sent when an administrator creates the account. The token is single-use; after the change, all sessions of the account are ended. Limit: 20 attempts per IP every 15 minutes.',
   auth: publicSecurity,
   body: resetConfirmSchema,
-  success: { status: 204, description: 'Senha redefinida.' },
+  success: { status: 204, description: 'Password reset.' },
   errors: {
-    400: errorResponse('Dados inválidos, ou link inválido, usado ou vencido (`INVALID_RESET_TOKEN`).', {
+    400: errorResponse('Invalid data, or invalid, used or expired link (`INVALID_RESET_TOKEN`).', {
       message: INVALID_RESET_TOKEN_MESSAGE,
       code: 'INVALID_RESET_TOKEN',
       fields: { token: INVALID_RESET_TOKEN_MESSAGE },

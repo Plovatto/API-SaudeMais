@@ -11,14 +11,14 @@ import { readerName } from '../catalog/catalog.model.js';
 export const MAX_AVAILABILITY_DAYS = 31;
 
 export const doctorsQuery = paginationQuery.extend({
-  specialtyId: uuidParam.optional().openapi({ description: 'Só médicos que atendem esta especialidade, entre todas as dele.' }),
-  id: uuidParam.optional().openapi({ description: 'Só este médico, por exemplo o do retorno sugerido.' }),
-  search: searchText.openapi({ description: 'Parte do nome do médico, sem distinguir acentos nem maiúsculas.' }),
+  specialtyId: uuidParam.optional().openapi({ description: 'Only doctors who cover this specialty, among all of theirs.' }),
+  id: uuidParam.optional().openapi({ description: 'Only this doctor, for example the one from the suggested follow-up.' }),
+  search: searchText.openapi({ description: 'Part of the doctor name, ignoring accents and letter case.' }),
 });
 
 export const specialtyRefSchema = z.object({
   id: z.uuid(),
-  name: readerName('Nutrição'),
+  name: readerName('Nutrition'),
   council: z.string().openapi({ example: 'CRN' }),
 });
 
@@ -28,7 +28,7 @@ export const doctorSpecialtySchema = registry.register(
     rqe: z
       .string()
       .nullable()
-      .openapi({ description: 'Registro de Qualificação de Especialista, quando informado.', example: '12345' }),
+      .openapi({ description: 'Specialist Qualification Registry (RQE), when provided.', example: '12345' }),
   }),
 );
 
@@ -37,13 +37,13 @@ export const doctorSchema = registry.register(
   z.object({
     id: z.uuid(),
     fullName: z.string().openapi({ example: 'Dra. Ana Ferreira' }),
-    specialty: specialtyRefSchema.openapi({ description: 'Especialidade principal: a primeira de `specialties`, ou seja, a primeira especialidade ativa do médico.' }),
+    specialty: specialtyRefSchema.openapi({ description: 'Primary specialty: the first of `specialties`, that is, the first active specialty of the doctor.' }),
     specialties: z.array(doctorSpecialtySchema).openapi({
-      description: 'Especialidades ativas que o médico atende, na ordem definida; a primeira é a principal.',
+      description: 'Active specialties the doctor covers, in the defined order; the first is the primary one.',
     }),
     unit: z.object({
       id: z.uuid(),
-      name: readerName('Unidade Central'),
+      name: readerName('Central Unit'),
       address: z.string().openapi({ example: 'Rua das Flores, 123 - Centro, São Paulo - SP' }),
       phone: z.string().openapi({ example: '+551133334444' }),
     }),
@@ -53,7 +53,7 @@ export const doctorSchema = registry.register(
     }),
     seenBefore: z.boolean().openapi({
       description:
-        'Se você já teve uma consulta concluída com este médico. Só então dá para marcar um retorno (`follow_up`) sem um retorno sugerido.',
+        'Whether you have already had a completed appointment with this doctor. Only then can you book a follow-up (`follow_up`) without a suggested follow-up.',
       example: true,
     }),
   }),
@@ -67,8 +67,8 @@ export const civilDay = z.iso.date(localized({
 }));
 
 export const periodShape = {
-  from: civilDay.openapi({ description: 'Primeiro dia, no fuso de São Paulo.', example: '2026-11-23' }),
-  to: civilDay.openapi({ description: 'Último dia, incluído.', example: '2026-11-27' }),
+  from: civilDay.openapi({ description: 'First day, in the São Paulo time zone.', example: '2026-11-23' }),
+  to: civilDay.openapi({ description: 'Last day, inclusive.', example: '2026-11-27' }),
 };
 
 export const endNotBeforeStart = {
@@ -97,7 +97,7 @@ export function withPeriodRules<T extends z.ZodType<{ from: string; to: string }
 export const reschedulingShape = {
   rescheduling: uuidParam.optional().openapi({
     description:
-      'Agendamento do paciente logado que está sendo reagendado: ele não ocupa a vaga dele na lista, para a tela de reagendar oferecer também os horários que ele libera. Ignorado se o agendamento não for do paciente logado.',
+      'Booking of the logged-in patient that is being rescheduled: it does not occupy its own slot in the list, so the reschedule screen also offers the times it frees up. Ignored if the booking does not belong to the logged-in patient.',
   }),
 };
 
@@ -114,11 +114,11 @@ export const availabilitySchema = registry.register(
     days: z
       .array(
         z.object({
-          date: z.iso.date().openapi({ description: 'Dia no fuso de São Paulo.', example: '2026-11-23' }),
-          slots: z.array(slotSchema).openapi({ description: 'Vagas livres do dia, em ordem.' }),
+          date: z.iso.date().openapi({ description: 'Day in the São Paulo time zone.', example: '2026-11-23' }),
+          slots: z.array(slotSchema).openapi({ description: 'Free slots of the day, in order.' }),
         }),
       )
-      .openapi({ description: 'Só os dias do período com ao menos uma vaga livre, em ordem.' }),
+      .openapi({ description: 'Only the days of the period with at least one free slot, in order.' }),
   }),
 );
 

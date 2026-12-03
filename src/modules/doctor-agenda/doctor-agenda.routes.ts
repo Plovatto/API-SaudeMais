@@ -15,10 +15,10 @@ documentOperation({
   path: `${path}/home`,
   operationId: 'getDoctorHome',
   tag: tags.doctor.name,
-  summary: 'Ver o início do médico',
+  summary: 'View the doctor home',
   description:
-    'O resumo das consultas de hoje no fuso de São Paulo, os 3 próximos pedidos a confirmar, os totais das abas da agenda e o aviso mais recente do perfil de médico. Cada consulta traz as ações permitidas, como na agenda. Os totais e as listas saem de uma mesma leitura consistente. Limite: 120 requisições por minuto por IP.',
-  success: { status: 200, description: 'Início do médico.', schema: doctorHomeSchema },
+    'The summary of today\'s appointments in the São Paulo time zone, the next 3 requests to confirm, the totals of the schedule tabs and the most recent notice of the doctor profile. Each appointment carries the allowed actions, as in the schedule. The totals and the lists come from a single consistent read. Limit: 120 requests per minute per IP.',
+  success: { status: 200, description: 'Doctor home.', schema: doctorHomeSchema },
   errors,
 });
 
@@ -27,11 +27,11 @@ documentOperation({
   path: `${path}/appointments`,
   operationId: 'listDoctorAppointments',
   tag: tags.doctor.name,
-  summary: 'Listar a agenda do médico',
+  summary: 'List the doctor schedule',
   description:
-    'Consultas do médico logado na aba escolhida em `tab`, com o paciente (nome e telefone), a especialidade, a unidade e as observações. A aba `all` traz todas as consultas, em qualquer situação, em ordem de horário, para montar a semana e a lista do dia. Os filtros se combinam: `from` e `to` limitam aos dias do período, incluídos, no fuso de São Paulo, e `search` procura no nome do paciente, sem distinguir acentos nem maiúsculas. `to` anterior a `from` responde 400. O médico só vê as próprias consultas. Cada item traz o que o médico pode fazer (`actions`), para o cliente não repetir as regras. `counts` traz os totais das abas sem os filtros `from`, `to` e `search`, os mesmos em qualquer aba. Limite: 120 requisições por minuto por IP.',
+    'Appointments of the logged-in doctor on the tab chosen in `tab`, with the patient (name and phone number), the specialty, the unit and the notes. The `all` tab carries all appointments, in any status, in time order, to build the week and the day list. The filters combine: `from` and `to` limit the results to the days of the period, inclusive, in the São Paulo time zone, and `search` looks in the patient name, ignoring accents and letter case. `to` earlier than `from` responds 400. The doctor only sees their own appointments. Each item carries what the doctor can do (`actions`), so the client does not repeat the rules. `counts` carries the totals of the tabs without the `from`, `to` and `search` filters, the same on any tab. Limit: 120 requests per minute per IP.',
   query: doctorAppointmentsQuery,
-  success: { status: 200, description: 'Página da agenda.', schema: doctorAppointmentPageSchema },
+  success: { status: 200, description: 'Schedule page.', schema: doctorAppointmentPageSchema },
   errors,
 });
 
