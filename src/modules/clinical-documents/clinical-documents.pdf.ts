@@ -191,7 +191,7 @@ export function renderDocumentPdf(
 ): Promise<Buffer> {
   const layout = documentLayout(printableDocument, signature, locale, appUrl);
   const { unit, document } = printableDocument;
-  const { doc, width, pair, header, keepSpace, finish } = openPdf({
+  const { doc, width, pair, letterhead, keepSpace, finish } = openPdf({
     Title: layout.title,
     Subject: document.verificationCode,
   });
@@ -202,11 +202,7 @@ export function renderDocumentPdf(
     });
 
   const renderCopy = (copy: string | null) => {
-    header(`${unit.name} · ${unit.address}`);
-    if (copy) {
-      doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.mute).text(printable(copy.toUpperCase()), { width, align: 'right' });
-      doc.moveDown(0.4);
-    }
+    letterhead({ detail: `${unit.name} · ${unit.address}`, kind: layout.title, meta: copy ?? undefined });
     doc.font('Helvetica-Bold').fontSize(16).fillColor(PDF_COLORS.ink).text(printable(layout.title.toUpperCase()));
     doc.moveDown(0.4);
     for (const [label, value] of layout.header) pair(label, value);
