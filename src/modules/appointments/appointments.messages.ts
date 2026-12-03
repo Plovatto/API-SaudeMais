@@ -84,4 +84,12 @@ export const appointmentRules = {
       en: 'A follow-up can only be booked with a doctor you have already seen. Choose another visit type.',
     },
   },
+  firstVisitAfterVisit: {
+    code: 'FIRST_VISIT_AFTER_VISIT',
+    field: 'visitType',
+    message: {
+      pt: 'Você já se consultou com este médico, então não pode marcar uma primeira consulta. Escolha outro tipo de consulta.',
+      en: 'You have already seen this doctor, so you cannot book a first visit. Choose another visit type.',
+    },
+  },
 } satisfies Record<string, FieldConflict>;

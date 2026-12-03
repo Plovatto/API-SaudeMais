@@ -71,6 +71,7 @@ export function registerPatientActions(registry: ToolRegistry, services: Service
         };
       }
       if (visitType === 'follow_up' && !doctor.seenBefore) return { response: { error: 'follow_up_without_visit' } };
+      if (visitType === 'first_visit' && doctor.seenBefore) return { response: { error: 'first_visit_after_visit' } };
       const instant = instantOfLocal(startsAt);
       const day = clinicDay(instant);
       const { days } = await doctorSlots(doctorId, userId, day);

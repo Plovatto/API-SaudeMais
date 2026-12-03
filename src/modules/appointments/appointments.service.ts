@@ -185,8 +185,10 @@ export class AppointmentsService {
     if (!context) throw notFound(doctorNotFound);
     await this.bookings.ensureActiveLimit(tx, patientId, 'appointment', now);
     if (!context.specialtyIds.includes(specialtyId)) throw unprocessableField(appointmentRules.specialtyMismatch);
-    if (visitType === 'follow_up' && !followUpId && !(await hasCompletedVisit(tx, patientId, doctorId)))
+    const seenBefore = await hasCompletedVisit(tx, patientId, doctorId);
+    if (visitType === 'follow_up' && !followUpId && !seenBefore)
       throw unprocessableField(appointmentRules.followUpWithoutVisit);
+    if (visitType === 'first_visit' && seenBefore) throw unprocessableField(appointmentRules.firstVisitAfterVisit);
     const startsAt = new Date(input.startsAt);
     const endsAt = slotEnd(context, startsAt, now);
     const id = await this.repository.create(tx, {
