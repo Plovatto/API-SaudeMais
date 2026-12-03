@@ -6,15 +6,11 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "high fever",
-      "es": "fiebre alta"
+      "en": "high fever"
     },
     "mustContain": {
       "en": [
         "high fever"
-      ],
-      "es": [
-        "fiebre alta"
       ]
     }
   },
@@ -25,15 +21,11 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "back pain",
-      "es": "dolor de espalda"
+      "en": "back pain"
     },
     "mustContain": {
       "en": [
         "back pain"
-      ],
-      "es": [
-        "dolor de espalda"
       ]
     }
   },
@@ -44,8 +36,7 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "thank you",
-      "es": "gracias"
+      "en": "thank you"
     }
   },
   {
@@ -55,15 +46,11 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "reschedule appointment",
-      "es": "reprogramar cita"
+      "en": "reschedule appointment"
     },
     "mustContain": {
       "en": [
         "reschedule appointment"
-      ],
-      "es": [
-        "reprogramar cita"
       ]
     }
   },
@@ -74,8 +61,7 @@
     "authorLocale": "pt",
     "category": "no_accent",
     "references": {
-      "en": "I won't be able to go",
-      "es": "no voy a poder ir"
+      "en": "I won't be able to go"
     }
   },
   {
@@ -85,15 +71,11 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "headache",
-      "es": "dolor de cabeza"
+      "en": "headache"
     },
     "mustContain": {
       "en": [
         "headache"
-      ],
-      "es": [
-        "dolor de cabeza"
       ]
     }
   },
@@ -104,15 +86,11 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "dizziness",
-      "es": "mareo"
+      "en": "dizziness"
     },
     "mustContain": {
       "en": [
         "dizziness"
-      ],
-      "es": [
-        "mareo"
       ]
     }
   },
@@ -123,15 +101,11 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "shortness of breath",
-      "es": "falta de aire"
+      "en": "shortness of breath"
     },
     "mustContain": {
       "en": [
         "shortness of breath"
-      ],
-      "es": [
-        "falta de aire"
       ]
     }
   },
@@ -142,15 +116,11 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "high blood pressure",
-      "es": "presión alta"
+      "en": "high blood pressure"
     },
     "mustContain": {
       "en": [
         "high blood pressure"
-      ],
-      "es": [
-        "presión alta"
       ]
     }
   },
@@ -161,15 +131,11 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "dry cough",
-      "es": "tos seca"
+      "en": "dry cough"
     },
     "mustContain": {
       "en": [
         "dry cough"
-      ],
-      "es": [
-        "tos seca"
       ]
     }
   },
@@ -180,8 +146,7 @@
     "authorLocale": "pt",
     "category": "abbreviation",
     "references": {
-      "en": "can you confirm?",
-      "es": "¿confirmas?"
+      "en": "can you confirm?"
     }
   },
   {
@@ -191,8 +156,7 @@
     "authorLocale": "pt",
     "category": "abbreviation",
     "references": {
-      "en": "why did you cancel?",
-      "es": "¿por qué cancelaste?"
+      "en": "why did you cancel?"
     }
   },
   {
@@ -223,8 +187,7 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "good morning",
-      "es": "buenos días"
+      "en": "good morning"
     }
   },
   {
@@ -234,15 +197,11 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "medical certificate",
-      "es": "certificado médico"
+      "en": "medical certificate"
     },
     "mustContain": {
       "en": [
         "medical certificate"
-      ],
-      "es": [
-        "certificado médico"
       ]
     }
   },
@@ -253,15 +212,11 @@
     "authorLocale": "pt",
     "category": "lab_item",
     "references": {
-      "en": "blood test",
-      "es": "análisis de sangre"
+      "en": "blood test"
     },
     "mustContain": {
       "en": [
         "blood test"
-      ],
-      "es": [
-        "análisis de sangre"
       ]
     }
   },
@@ -272,15 +227,11 @@
     "authorLocale": "pt",
     "category": "lab_item",
     "references": {
-      "en": "complete blood count",
-      "es": "hemograma completo"
+      "en": "complete blood count"
     },
     "mustContain": {
       "en": [
         "complete blood count"
-      ],
-      "es": [
-        "hemograma completo"
       ]
     }
   },
@@ -291,15 +242,11 @@
     "authorLocale": "pt",
     "category": "lab_item",
     "references": {
-      "en": "fasting blood glucose",
-      "es": "glucemia en ayunas"
+      "en": "fasting blood glucose"
     },
     "mustContain": {
       "en": [
         "fasting blood glucose"
-      ],
-      "es": [
-        "glucemia en ayunas"
       ]
     }
   },
@@ -310,15 +257,11 @@
     "authorLocale": "pt",
     "category": "lab_item",
     "references": {
-      "en": "ultrasound",
-      "es": "ecografía"
+      "en": "ultrasound"
     },
     "mustContain": {
       "en": [
         "ultrasound"
-      ],
-      "es": [
-        "ecografía"
       ]
     }
   },
@@ -329,15 +272,11 @@
     "authorLocale": "pt",
     "category": "lab_item",
     "references": {
-      "en": "chest X-ray",
-      "es": "radiografía de tórax"
+      "en": "chest X-ray"
     },
     "mustContain": {
       "en": [
         "X-ray"
-      ],
-      "es": [
-        "radiografía"
       ]
     }
   },
@@ -348,15 +287,11 @@
     "authorLocale": "pt",
     "category": "lab_item",
     "references": {
-      "en": "total cholesterol",
-      "es": "colesterol total"
+      "en": "total cholesterol"
     },
     "mustContain": {
       "en": [
         "total cholesterol"
-      ],
-      "es": [
-        "colesterol total"
       ]
     }
   },
@@ -367,15 +302,11 @@
     "authorLocale": "pt",
     "category": "lab_item",
     "references": {
-      "en": "triglycerides",
-      "es": "triglicéridos"
+      "en": "triglycerides"
     },
     "mustContain": {
       "en": [
         "triglycerides"
-      ],
-      "es": [
-        "triglicéridos"
       ]
     }
   },
@@ -421,15 +352,11 @@
     "authorLocale": "pt",
     "category": "preparation",
     "references": {
-      "en": "8-hour fast",
-      "es": "ayuno de 8 horas"
+      "en": "8-hour fast"
     },
     "mustContain": {
       "en": [
         "8-hour fast"
-      ],
-      "es": [
-        "ayuno de 8 horas"
       ]
     }
   },
@@ -440,15 +367,11 @@
     "authorLocale": "pt",
     "category": "preparation",
     "references": {
-      "en": "full bladder",
-      "es": "vejiga llena"
+      "en": "full bladder"
     },
     "mustContain": {
       "en": [
         "full bladder"
-      ],
-      "es": [
-        "vejiga llena"
       ]
     }
   },
@@ -459,15 +382,11 @@
     "authorLocale": "pt",
     "category": "preparation",
     "references": {
-      "en": "doctor's referral",
-      "es": "orden médica"
+      "en": "doctor's referral"
     },
     "mustContain": {
       "en": [
         "doctor's referral"
-      ],
-      "es": [
-        "orden médica"
       ]
     }
   },
@@ -513,8 +432,7 @@
     "authorLocale": "pt",
     "category": "no_accent",
     "references": {
-      "en": "see you tomorrow",
-      "es": "hasta mañana"
+      "en": "see you tomorrow"
     }
   },
   {
@@ -524,8 +442,7 @@
     "authorLocale": "pt",
     "category": "scheduling",
     "references": {
-      "en": "can it be at 14h?",
-      "es": "¿puede ser a las 14h?"
+      "en": "can it be at 14h?"
     }
   },
   {
@@ -542,15 +459,11 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "chest pain",
-      "es": "dolor de pecho"
+      "en": "chest pain"
     },
     "mustContain": {
       "en": [
         "chest pain"
-      ],
-      "es": [
-        "dolor de pecho"
       ]
     }
   },
@@ -561,15 +474,11 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "blurred vision",
-      "es": "visión borrosa"
+      "en": "blurred vision"
     },
     "mustContain": {
       "en": [
         "blurred vision"
-      ],
-      "es": [
-        "visión borrosa"
       ]
     }
   },
@@ -580,15 +489,11 @@
     "authorLocale": "pt",
     "category": "scheduling",
     "references": {
-      "en": "follow-up appointment",
-      "es": "consulta de seguimiento"
+      "en": "follow-up appointment"
     },
     "mustContain": {
       "en": [
         "follow-up appointment"
-      ],
-      "es": [
-        "consulta de seguimiento"
       ]
     }
   },
@@ -599,15 +504,11 @@
     "authorLocale": "pt",
     "category": "scheduling",
     "references": {
-      "en": "first appointment",
-      "es": "primera consulta"
+      "en": "first appointment"
     },
     "mustContain": {
       "en": [
         "first appointment"
-      ],
-      "es": [
-        "primera consulta"
       ]
     }
   },
@@ -618,15 +519,11 @@
     "authorLocale": "pt",
     "category": "short",
     "references": {
-      "en": "without health insurance",
-      "es": "sin seguro médico"
+      "en": "without health insurance"
     },
     "mustContain": {
       "en": [
         "health insurance"
-      ],
-      "es": [
-        "seguro médico"
       ]
     }
   },
@@ -637,15 +534,11 @@
     "authorLocale": "pt",
     "category": "lab_item",
     "references": {
-      "en": "MRI",
-      "es": "resonancia magnética"
+      "en": "MRI"
     },
     "mustContain": {
       "en": [
         "MRI"
-      ],
-      "es": [
-        "resonancia magnética"
       ]
     }
   },
@@ -656,19 +549,13 @@
     "authorLocale": "en",
     "category": "note",
     "references": {
-      "en": "Patient reports headache and dizziness for three days, no fever. Advised to monitor high blood pressure and return in one week.",
-      "es": "El paciente refiere dolor de cabeza y mareo desde hace tres días, sin fiebre. Se le indicó controlar la presión alta y volver en una semana."
+      "en": "Patient reports headache and dizziness for three days, no fever. Advised to monitor high blood pressure and return in one week."
     },
     "mustContain": {
       "en": [
         "headache",
         "dizziness",
         "high blood pressure"
-      ],
-      "es": [
-        "dolor de cabeza",
-        "mareo",
-        "presión alta"
       ]
     }
   },
@@ -679,8 +566,7 @@
     "authorLocale": "en",
     "category": "note",
     "references": {
-      "en": "I requested a complete blood count and fasting blood glucose. The patient must attend after an 8-hour fast with photo ID.",
-      "es": "Solicité hemograma completo y glucemia en ayunas. El paciente debe presentarse con ayuno de 8 horas y documento con foto."
+      "en": "I requested a complete blood count and fasting blood glucose. The patient must attend after an 8-hour fast with photo ID."
     },
     "mustContain": {
       "en": [
@@ -688,12 +574,6 @@
         "fasting blood glucose",
         "8-hour fast",
         "photo ID"
-      ],
-      "es": [
-        "hemograma completo",
-        "glucemia en ayunas",
-        "ayuno de 8 horas",
-        "documento con foto"
       ]
     }
   },
@@ -704,17 +584,11 @@
     "authorLocale": "pt",
     "category": "numbers_units",
     "references": {
-      "en": "Urinalysis result normal. Urea at 28 mg/dL and creatinine at 1 mg/dL, within the reference range.",
-      "es": "Resultado normal del examen de orina. Urea en 28 mg/dL y creatinina en 1 mg/dL, dentro de los valores de referencia."
+      "en": "Urinalysis result normal. Urea at 28 mg/dL and creatinine at 1 mg/dL, within the reference range."
     },
     "mustContain": {
       "en": [
         "urinalysis",
-        "28 mg/dL",
-        "1 mg/dL"
-      ],
-      "es": [
-        "examen de orina",
         "28 mg/dL",
         "1 mg/dL"
       ]
@@ -727,19 +601,12 @@
     "authorLocale": "pt",
     "category": "numbers_units",
     "references": {
-      "en": "Total cholesterol 210 mg/dL, LDL 130 mg/dL and triglycerides 160 mg/dL. I recommend a light diet and regular physical activity.",
-      "es": "Colesterol total 210 mg/dL, LDL 130 mg/dL y triglicéridos 160 mg/dL. Recomiendo una dieta ligera y actividad física regular."
+      "en": "Total cholesterol 210 mg/dL, LDL 130 mg/dL and triglycerides 160 mg/dL. I recommend a light diet and regular physical activity."
     },
     "mustContain": {
       "en": [
         "total cholesterol",
         "triglycerides",
-        "210 mg/dL",
-        "130 mg/dL"
-      ],
-      "es": [
-        "colesterol total",
-        "triglicéridos",
         "210 mg/dL",
         "130 mg/dL"
       ]
@@ -752,17 +619,12 @@
     "authorLocale": "pt",
     "category": "numbers_units",
     "references": {
-      "en": "Blood pressure of 140/90 mmHg at the appointment. Continues regular medications and should return in 30 days.",
-      "es": "Presión arterial de 140/90 mmHg en la consulta. Mantiene los medicamentos de uso continuo y debe volver en 30 días."
+      "en": "Blood pressure of 140/90 mmHg at the appointment. Continues regular medications and should return in 30 days."
     },
     "mustContain": {
       "en": [
         "140/90 mmHg",
         "regular medications"
-      ],
-      "es": [
-        "140/90 mmHg",
-        "medicamentos de uso continuo"
       ]
     }
   },
@@ -773,17 +635,12 @@
     "authorLocale": "pt",
     "category": "note",
     "references": {
-      "en": "Patient with diabetes and high blood pressure, under follow-up. Request glycated hemoglobin before the next follow-up appointment.",
-      "es": "Paciente con diabetes e hipertensión, en seguimiento. Solicitar hemoglobina glucosilada antes del próximo control."
+      "en": "Patient with diabetes and high blood pressure, under follow-up. Request glycated hemoglobin before the next follow-up appointment."
     },
     "mustContain": {
       "en": [
         "diabetes",
         "glycated hemoglobin"
-      ],
-      "es": [
-        "diabetes",
-        "hemoglobina glucosilada"
       ]
     }
   },
@@ -794,19 +651,13 @@
     "authorLocale": "pt",
     "category": "note",
     "references": {
-      "en": "Physical exam unremarkable. Clear lungs, no shortness of breath at rest. Specialist referral to a cardiologist requested.",
-      "es": "Examen físico sin alteraciones. Pulmones limpios, sin falta de aire en reposo. Derivación al cardiólogo solicitada."
+      "en": "Physical exam unremarkable. Clear lungs, no shortness of breath at rest. Specialist referral to a cardiologist requested."
     },
     "mustContain": {
       "en": [
         "shortness of breath",
         "specialist referral",
         "cardiologist"
-      ],
-      "es": [
-        "falta de aire",
-        "derivación",
-        "cardiólogo"
       ]
     }
   },
@@ -817,17 +668,12 @@
     "authorLocale": "en",
     "category": "note",
     "references": {
-      "en": "Good afternoon, doctor. I would like to know if I can have the blood test at a laboratory near my home, since I live far from the clinic.",
-      "es": "Buenas tardes, doctora. Quisiera saber si puedo hacerme el análisis de sangre en un laboratorio cerca de casa, porque vivo lejos de la clínica."
+      "en": "Good afternoon, doctor. I would like to know if I can have the blood test at a laboratory near my home, since I live far from the clinic."
     },
     "mustContain": {
       "en": [
         "blood test",
         "clinic"
-      ],
-      "es": [
-        "análisis de sangre",
-        "clínica"
       ]
     }
   },
@@ -843,12 +689,6 @@
         "insomnia",
         "fatigue",
         "psychologist"
-      ],
-      "es": [
-        "ansiedad",
-        "insomnio",
-        "cansancio",
-        "psicólogo"
       ]
     }
   },
@@ -859,17 +699,12 @@
     "authorLocale": "pt",
     "category": "note",
     "references": {
-      "en": "Mammogram and breast ultrasound unremarkable. Next check-up in 12 months.",
-      "es": "Mamografía y ecografía de mama sin alteraciones. Próximo control en 12 meses."
+      "en": "Mammogram and breast ultrasound unremarkable. Next check-up in 12 months."
     },
     "mustContain": {
       "en": [
         "mammogram",
         "ultrasound"
-      ],
-      "es": [
-        "mamografía",
-        "ecografía"
       ]
     }
   },
@@ -885,12 +720,6 @@
         "dry cough",
         "drink water",
         "shortness of breath"
-      ],
-      "es": [
-        "fiebre alta",
-        "tos seca",
-        "beber agua",
-        "falta de aire"
       ]
     }
   },
@@ -901,15 +730,11 @@
     "authorLocale": "en",
     "category": "cancel_reason",
     "references": {
-      "en": "A business trip came up and I won't be able to attend on Thursday.",
-      "es": "Surgió un viaje de trabajo y no voy a poder asistir el jueves."
+      "en": "A business trip came up and I won't be able to attend on Thursday."
     },
     "mustContain": {
       "en": [
         "business trip"
-      ],
-      "es": [
-        "viaje de trabajo"
       ]
     }
   },
@@ -922,9 +747,6 @@
     "mustContain": {
       "en": [
         "medical certificate"
-      ],
-      "es": [
-        "certificado médico"
       ]
     }
   },
@@ -935,17 +757,12 @@
     "authorLocale": "en",
     "category": "cancel_reason",
     "references": {
-      "en": "My health insurance did not authorize the procedure. I will sort it out with the insurance plan and reschedule later.",
-      "es": "Mi seguro médico no autorizó el procedimiento. Lo resolveré con el convenio y reprogramo después."
+      "en": "My health insurance did not authorize the procedure. I will sort it out with the insurance plan and reschedule later."
     },
     "mustContain": {
       "en": [
         "health insurance",
         "health insurance plan"
-      ],
-      "es": [
-        "seguro médico",
-        "convenio médico"
       ]
     }
   },
@@ -958,9 +775,6 @@
     "mustContain": {
       "en": [
         "transportation problem"
-      ],
-      "es": [
-        "problema de transporte"
       ]
     }
   },
@@ -973,9 +787,6 @@
     "mustContain": {
       "en": [
         "scheduling conflict"
-      ],
-      "es": [
-        "conflicto de horario"
       ]
     }
   },
@@ -986,15 +797,11 @@
     "authorLocale": "pt",
     "category": "cancel_reason",
     "references": {
-      "en": "Family emergency, I need to cancel today's appointment. Thank you for understanding.",
-      "es": "Emergencia familiar, necesito cancelar la consulta de hoy. Gracias por la comprensión."
+      "en": "Family emergency, I need to cancel today's appointment. Thank you for understanding."
     },
     "mustContain": {
       "en": [
         "family emergency"
-      ],
-      "es": [
-        "emergencia familiar"
       ]
     }
   },
@@ -1005,8 +812,7 @@
     "authorLocale": "pt",
     "category": "cancel_reason",
     "references": {
-      "en": "My symptoms improved and I no longer need the appointment. Thank you!",
-      "es": "Mis síntomas mejoraron y ya no necesito la consulta. ¡Gracias!"
+      "en": "My symptoms improved and I no longer need the appointment. Thank you!"
     }
   },
   {
@@ -1018,9 +824,6 @@
     "mustContain": {
       "en": [
         "doctor's office"
-      ],
-      "es": [
-        "consultorio"
       ]
     }
   },
@@ -1031,8 +834,7 @@
     "authorLocale": "pt",
     "category": "no_accent",
     "references": {
-      "en": "I can't make it tomorrow, something came up at work",
-      "es": "no puedo ir mañana, tuve un imprevisto en el trabajo"
+      "en": "I can't make it tomorrow, something came up at work"
     }
   },
   {
@@ -1042,15 +844,11 @@
     "authorLocale": "pt",
     "category": "abbreviation",
     "references": {
-      "en": "Why did the clinic cancel my appointment? Can you reschedule it for Friday?",
-      "es": "¿Por qué la clínica canceló mi cita? ¿Puedes reprogramarla para el viernes?"
+      "en": "Why did the clinic cancel my appointment? Can you reschedule it for Friday?"
     },
     "mustContain": {
       "en": [
         "clinic"
-      ],
-      "es": [
-        "clínica"
       ]
     }
   },
@@ -1068,15 +866,11 @@
     "authorLocale": "en",
     "category": "scheduling",
     "references": {
-      "en": "I would like to book an appointment with a dermatologist next week, preferably in the morning.",
-      "es": "Quisiera agendar una consulta con un dermatólogo la próxima semana, de preferencia por la mañana."
+      "en": "I would like to book an appointment with a dermatologist next week, preferably in the morning."
     },
     "mustContain": {
       "en": [
         "dermatologist"
-      ],
-      "es": [
-        "dermatólogo"
       ]
     }
   },
@@ -1087,17 +881,12 @@
     "authorLocale": "pt",
     "category": "scheduling",
     "references": {
-      "en": "Is there an available time slot for a telehealth visit on Friday?",
-      "es": "¿Hay horario disponible para teleconsulta el viernes?"
+      "en": "Is there an available time slot for a telehealth visit on Friday?"
     },
     "mustContain": {
       "en": [
         "available time slot",
         "telehealth visit"
-      ],
-      "es": [
-        "horario disponible",
-        "teleconsulta"
       ]
     }
   },
@@ -1112,11 +901,6 @@
         "follow-up appointment",
         "cardiologist",
         "20/03/2026"
-      ],
-      "es": [
-        "consulta de seguimiento",
-        "cardiólogo",
-        "20/03/2026"
       ]
     }
   },
@@ -1130,10 +914,6 @@
       "en": [
         "waiting list",
         "orthopedist"
-      ],
-      "es": [
-        "lista de espera",
-        "ortopedista"
       ]
     }
   },
@@ -1148,11 +928,6 @@
         "in-person appointment",
         "clinic",
         "arrive early"
-      ],
-      "es": [
-        "consulta presencial",
-        "clínica",
-        "llegar con anticipación"
       ]
     }
   },
@@ -1166,10 +941,6 @@
       "en": [
         "routine checkup",
         "general practitioner"
-      ],
-      "es": [
-        "chequeo de rutina",
-        "médico general"
       ]
     }
   },
@@ -1180,19 +951,13 @@
     "authorLocale": "en",
     "category": "scheduling",
     "references": {
-      "en": "My son needs a pediatrician urgently. What are the clinic's opening hours?",
-      "es": "Mi hijo necesita un pediatra con urgencia. ¿Cuál es el horario de atención de la clínica?"
+      "en": "My son needs a pediatrician urgently. What are the clinic's opening hours?"
     },
     "mustContain": {
       "en": [
         "pediatrician",
         "opening hours",
         "clinic"
-      ],
-      "es": [
-        "pediatra",
-        "horario de atención",
-        "clínica"
       ]
     }
   },
@@ -1203,8 +968,7 @@
     "authorLocale": "pt",
     "category": "scheduling",
     "references": {
-      "en": "Are you open on Saturdays? I need a time after 18:00.",
-      "es": "¿Atienden los sábados? Necesito un horario después de las 18:00."
+      "en": "Are you open on Saturdays? I need a time after 18:00."
     }
   },
   {
@@ -1217,10 +981,6 @@
       "en": [
         "insurance card",
         "14:00"
-      ],
-      "es": [
-        "tarjeta del seguro",
-        "14:00"
       ]
     }
   },
@@ -1231,15 +991,11 @@
     "authorLocale": "pt",
     "category": "scheduling",
     "references": {
-      "en": "I need a second opinion about the diagnosis. Can I schedule with another doctor?",
-      "es": "Necesito una segunda opinión sobre el diagnóstico. ¿Se puede agendar con otro médico?"
+      "en": "I need a second opinion about the diagnosis. Can I schedule with another doctor?"
     },
     "mustContain": {
       "en": [
         "second opinion"
-      ],
-      "es": [
-        "segunda opinión"
       ]
     }
   },
@@ -1250,17 +1006,12 @@
     "authorLocale": "en",
     "category": "preparation",
     "references": {
-      "en": "For the blood test a 12-hour fast is required. Avoid alcohol the day before.",
-      "es": "Para el análisis de sangre se necesita ayuno de 12 horas. Evite el alcohol la víspera."
+      "en": "For the blood test a 12-hour fast is required. Avoid alcohol the day before."
     },
     "mustContain": {
       "en": [
         "blood test",
         "12-hour fast"
-      ],
-      "es": [
-        "análisis de sangre",
-        "ayuno de 12 horas"
       ]
     }
   },
@@ -1274,10 +1025,6 @@
       "en": [
         "ultrasound",
         "full bladder"
-      ],
-      "es": [
-        "ecografía",
-        "vejiga llena"
       ]
     }
   },
@@ -1288,19 +1035,13 @@
     "authorLocale": "pt",
     "category": "preparation",
     "references": {
-      "en": "Bring the doctor's referral, photo ID and previous exams on the day of the procedure.",
-      "es": "Traiga la orden médica, documento con foto y exámenes anteriores el día del procedimiento."
+      "en": "Bring the doctor's referral, photo ID and previous exams on the day of the procedure."
     },
     "mustContain": {
       "en": [
         "doctor's referral",
         "photo ID",
         "previous exams"
-      ],
-      "es": [
-        "orden médica",
-        "documento con foto",
-        "exámenes anteriores"
       ]
     }
   },
@@ -1315,11 +1056,6 @@
         "MRI",
         "remove metal objects",
         "comfortable clothing"
-      ],
-      "es": [
-        "resonancia magnética",
-        "retirar objetos metálicos",
-        "ropa cómoda"
       ]
     }
   },
@@ -1335,12 +1071,6 @@
         "bowel preparation",
         "light diet",
         "companion"
-      ],
-      "es": [
-        "colonoscopía",
-        "preparación intestinal",
-        "dieta ligera",
-        "acompañante"
       ]
     }
   },
@@ -1354,10 +1084,6 @@
       "en": [
         "midstream urine",
         "urine sample"
-      ],
-      "es": [
-        "orina de chorro medio",
-        "muestra de orina"
       ]
     }
   },
@@ -1371,10 +1097,6 @@
       "en": [
         "regular medications",
         "avoid caffeine"
-      ],
-      "es": [
-        "medicamentos de uso continuo",
-        "evitar cafeína"
       ]
     }
   },
@@ -1385,17 +1107,12 @@
     "authorLocale": "en",
     "category": "preparation",
     "references": {
-      "en": "Did you sign the consent form? It is mandatory for the sedation.",
-      "es": "¿Firmó el consentimiento informado? Es obligatorio para la sedación."
+      "en": "Did you sign the consent form? It is mandatory for the sedation."
     },
     "mustContain": {
       "en": [
         "consent form",
         "sedation"
-      ],
-      "es": [
-        "consentimiento informado",
-        "sedación"
       ]
     }
   },
@@ -1408,9 +1125,6 @@
     "mustContain": {
       "en": [
         "complete blood count"
-      ],
-      "es": [
-        "hemograma completo"
       ]
     }
   },
@@ -1435,15 +1149,11 @@
     "authorLocale": "pt",
     "category": "no_accent",
     "references": {
-      "en": "I couldn't fast, can I take the blood test another day?",
-      "es": "no pude hacer el ayuno, ¿puedo hacerme el análisis de sangre otro día?"
+      "en": "I couldn't fast, can I take the blood test another day?"
     },
     "mustContain": {
       "en": [
         "blood test"
-      ],
-      "es": [
-        "análisis de sangre"
       ]
     }
   },
@@ -1456,9 +1166,6 @@
     "mustContain": {
       "en": [
         "medical certificate"
-      ],
-      "es": [
-        "certificado médico"
       ]
     }
   },
@@ -1469,15 +1176,11 @@
     "authorLocale": "pt",
     "category": "abbreviation",
     "references": {
-      "en": "What time does the clinic open on Saturday? I'll come early in the morning",
-      "es": "¿A qué hora abre la clínica el sábado? Voy temprano por la mañana"
+      "en": "What time does the clinic open on Saturday? I'll come early in the morning"
     },
     "mustContain": {
       "en": [
         "clinic"
-      ],
-      "es": [
-        "clínica"
       ]
     }
   },
@@ -1490,9 +1193,6 @@
     "mustContain": {
       "en": [
         "front desk"
-      ],
-      "es": [
-        "recepción"
       ]
     }
   },
@@ -1506,10 +1206,6 @@
       "en": [
         "headache",
         "dizziness"
-      ],
-      "es": [
-        "dolor de cabeza",
-        "mareo"
       ]
     }
   },
@@ -1523,10 +1219,6 @@
       "en": [
         "health insurance",
         "insurance card"
-      ],
-      "es": [
-        "seguro médico",
-        "tarjeta del seguro"
       ]
     }
   },
@@ -1539,9 +1231,6 @@
     "mustContain": {
       "en": [
         "high fever"
-      ],
-      "es": [
-        "fiebre alta"
       ]
     }
   },
@@ -1555,10 +1244,6 @@
       "en": [
         "urinalysis",
         "stool test"
-      ],
-      "es": [
-        "examen de orina",
-        "examen de heces"
       ]
     }
   },
@@ -1576,16 +1261,10 @@
     "authorLocale": "en",
     "category": "proper_names",
     "references": {
-      "en": "Appointment with Dra. Ana Souza tomorrow at 10:00 at Clínica São Lucas.",
-      "es": "Consulta con Dra. Ana Souza mañana a las 10:00 en Clínica São Lucas."
+      "en": "Appointment with Dra. Ana Souza tomorrow at 10:00 at Clínica São Lucas."
     },
     "mustContain": {
       "en": [
-        "Dra. Ana Souza",
-        "Clínica São Lucas",
-        "10:00"
-      ],
-      "es": [
         "Dra. Ana Souza",
         "Clínica São Lucas",
         "10:00"
@@ -1603,15 +1282,10 @@
     "authorLocale": "pt",
     "category": "proper_names",
     "references": {
-      "en": "Dr. Carlos Mendes sees patients on Tuesdays at Hospital Santa Clara.",
-      "es": "El Dr. Carlos Mendes atiende los martes en el Hospital Santa Clara."
+      "en": "Dr. Carlos Mendes sees patients on Tuesdays at Hospital Santa Clara."
     },
     "mustContain": {
       "en": [
-        "Dr. Carlos Mendes",
-        "Hospital Santa Clara"
-      ],
-      "es": [
         "Dr. Carlos Mendes",
         "Hospital Santa Clara"
       ]
@@ -1631,10 +1305,6 @@
       "en": [
         "Maria Oliveira",
         "Dr. Paulo Lima"
-      ],
-      "es": [
-        "Maria Oliveira",
-        "Dr. Paulo Lima"
       ]
     },
     "protectedTerms": [
@@ -1650,10 +1320,6 @@
     "category": "proper_names",
     "mustContain": {
       "en": [
-        "Joana Ferreira",
-        "Vida Plena"
-      ],
-      "es": [
         "Joana Ferreira",
         "Vida Plena"
       ]
@@ -1674,11 +1340,6 @@
         "Pedro Alves",
         "Dr. Rafael Costa",
         "cardiologist"
-      ],
-      "es": [
-        "Pedro Alves",
-        "Dr. Rafael Costa",
-        "cardiólogo"
       ]
     },
     "protectedTerms": [
@@ -1697,11 +1358,6 @@
         "Carla Nunes",
         "Dra. Beatriz Rocha",
         "9:30"
-      ],
-      "es": [
-        "Carla Nunes",
-        "Dra. Beatriz Rocha",
-        "9:30"
       ]
     },
     "protectedTerms": [
@@ -1716,16 +1372,11 @@
     "authorLocale": "pt",
     "category": "numbers_units",
     "references": {
-      "en": "Fasting blood glucose of 98 mg/dL, as expected.",
-      "es": "Glucemia en ayunas de 98 mg/dL, dentro de lo esperado."
+      "en": "Fasting blood glucose of 98 mg/dL, as expected."
     },
     "mustContain": {
       "en": [
         "fasting blood glucose",
-        "98 mg/dL"
-      ],
-      "es": [
-        "glucemia en ayunas",
         "98 mg/dL"
       ]
     }
@@ -1737,14 +1388,10 @@
     "authorLocale": "pt",
     "category": "numbers_units",
     "references": {
-      "en": "Take 1 tablet of 50 mg every 12 hours for 7 days.",
-      "es": "Tomar 1 comprimido de 50 mg cada 12 horas durante 7 días."
+      "en": "Take 1 tablet of 50 mg every 12 hours for 7 days."
     },
     "mustContain": {
       "en": [
-        "50 mg"
-      ],
-      "es": [
         "50 mg"
       ]
     }
@@ -1760,11 +1407,6 @@
         "high blood pressure",
         "125/80 mmHg",
         "72 kg"
-      ],
-      "es": [
-        "presión alta",
-        "125/80 mmHg",
-        "72 kg"
       ]
     }
   },
@@ -1775,15 +1417,10 @@
     "authorLocale": "pt",
     "category": "numbers_units",
     "references": {
-      "en": "Appointment rescheduled to 22/04/2026 at 16:30.",
-      "es": "Consulta reprogramada para el 22/04/2026 a las 16:30."
+      "en": "Appointment rescheduled to 22/04/2026 at 16:30."
     },
     "mustContain": {
       "en": [
-        "22/04/2026",
-        "16:30"
-      ],
-      "es": [
         "22/04/2026",
         "16:30"
       ]
@@ -1798,10 +1435,6 @@
     "mustContain": {
       "en": [
         "vitamin D",
-        "18 ng/mL"
-      ],
-      "es": [
-        "vitamina D",
         "18 ng/mL"
       ]
     }
@@ -1818,12 +1451,6 @@
         "hemoglobin",
         "11 g/dL",
         "25 ng/mL"
-      ],
-      "es": [
-        "ferritina",
-        "hemoglobina",
-        "11 g/dL",
-        "25 ng/mL"
       ]
     }
   },
@@ -1837,10 +1464,6 @@
       "en": [
         "emergency room",
         "94%"
-      ],
-      "es": [
-        "sala de urgencias",
-        "94%"
       ]
     }
   },
@@ -1851,16 +1474,11 @@
     "authorLocale": "en",
     "category": "announcement",
     "references": {
-      "en": "The clinic will not be open on the 21/04 holiday. Appointments will resume the next day.",
-      "es": "La clínica no abrirá el feriado del 21/04. Las consultas se reanudarán al día siguiente."
+      "en": "The clinic will not be open on the 21/04 holiday. Appointments will resume the next day."
     },
     "mustContain": {
       "en": [
         "clinic",
-        "21/04"
-      ],
-      "es": [
-        "clínica",
         "21/04"
       ]
     }
@@ -1876,11 +1494,6 @@
         "opening hours",
         "8:00",
         "18:00"
-      ],
-      "es": [
-        "horario de atención",
-        "8:00",
-        "18:00"
       ]
     }
   },
@@ -1893,9 +1506,6 @@
     "mustContain": {
       "en": [
         "flu"
-      ],
-      "es": [
-        "gripe"
       ]
     }
   },
@@ -1911,12 +1521,6 @@
         "general practitioner",
         "nutritionist",
         "available time slot"
-      ],
-      "es": [
-        "teleconsulta",
-        "médico general",
-        "nutricionista",
-        "horario disponible"
       ]
     }
   },
@@ -1931,11 +1535,6 @@
         "blood draw",
         "7:00",
         "10:00"
-      ],
-      "es": [
-        "toma de sangre",
-        "7:00",
-        "10:00"
       ]
     }
   },
@@ -1946,15 +1545,11 @@
     "authorLocale": "pt",
     "category": "announcement",
     "references": {
-      "en": "The new MRI machine is now available. Book your exam through the app.",
-      "es": "El nuevo equipo de resonancia magnética ya está disponible. Agende su examen por la aplicación."
+      "en": "The new MRI machine is now available. Book your exam through the app."
     },
     "mustContain": {
       "en": [
         "MRI"
-      ],
-      "es": [
-        "resonancia magnética"
       ]
     }
   },
@@ -1967,9 +1562,6 @@
     "mustContain": {
       "en": [
         "doctor's referral"
-      ],
-      "es": [
-        "orden médica"
       ]
     }
   },
@@ -1982,9 +1574,6 @@
     "mustContain": {
       "en": [
         "mammogram"
-      ],
-      "es": [
-        "mamografía"
       ]
     }
   },
@@ -1995,15 +1584,10 @@
     "authorLocale": "pt",
     "category": "announcement",
     "references": {
-      "en": "Our pediatrics team now also sees patients on Saturdays, from 8:00 to 12:00.",
-      "es": "Nuestro equipo de pediatría ahora también atiende los sábados, de 8:00 a 12:00."
+      "en": "Our pediatrics team now also sees patients on Saturdays, from 8:00 to 12:00."
     },
     "mustContain": {
       "en": [
-        "8:00",
-        "12:00"
-      ],
-      "es": [
         "8:00",
         "12:00"
       ]
@@ -2016,8 +1600,7 @@
     "authorLocale": "pt",
     "category": "cancellation",
     "references": {
-      "en": "I can't, I don't want to.",
-      "es": "No puedo, no quiero."
+      "en": "I can't, I don't want to."
     }
   },
   {

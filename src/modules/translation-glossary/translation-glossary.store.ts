@@ -1,36 +1,11 @@
 import { logger } from '../../config/logger.js';
 import type { Clock } from '../../lib/clock.js';
-import {
-  builtInGlossary,
-  mergeGlossary,
-  type Glossary,
-  type GlossaryEntry,
-  type GlossarySource,
-} from '../../translation/index.js';
-import type { GlossaryTerms } from './translation-glossary.model.js';
-import type { GlossarySnapshot, StoredEntry, TranslationGlossaryRepository } from './translation-glossary.repository.js';
+import { builtInGlossary, type Glossary, type GlossarySource } from '../../translation/index.js';
+import { generatedGlossary } from './translation-glossary.generation.js';
+import type { GlossarySnapshot, TranslationGlossaryRepository } from './translation-glossary.repository.js';
 
 const CHECK_INTERVAL_MS = 10_000;
 const FIRST_LOAD_RETRY_MS = 1_000;
-
-export const toGlossaryTerms = (entry: GlossaryEntry): GlossaryTerms => ({
-  pt: [...entry.pt],
-  en: [...entry.en],
-  es: [...entry.es],
-});
-
-export function toGlossaryEntry(terms: GlossaryTerms | null): GlossaryEntry | null {
-  const [pt, ...ptRest] = terms?.pt ?? [];
-  const [en, ...enRest] = terms?.en ?? [];
-  const [es, ...esRest] = terms?.es ?? [];
-  return pt && en && es ? { pt: [pt, ...ptRest], en: [en, ...enRest], es: [es, ...esRest] } : null;
-}
-
-export function mergedGlossary(entries: readonly StoredEntry[]): Glossary {
-  return mergeGlossary(
-    entries.map(({ builtInKey, active, terms }) => ({ builtInKey, active, terms: toGlossaryEntry(terms) })),
-  );
-}
 
 export class GlossaryStore implements GlossarySource {
   private glossary: Glossary = builtInGlossary;
@@ -59,7 +34,7 @@ export class GlossaryStore implements GlossarySource {
     try {
       await this.load();
     } catch (err) {
-      logger.warn({ err }, 'Translation glossary could not be reloaded');
+      logger.warn({ err }, 'Translation glossary could not be generated');
     }
   }
 
@@ -89,7 +64,7 @@ export class GlossaryStore implements GlossarySource {
     if (generation < this.installed) return;
     this.installed = generation;
     if (snapshot.fingerprint === this.fingerprint) return;
-    this.glossary = mergedGlossary(snapshot.entries);
+    this.glossary = generatedGlossary(snapshot);
     this.fingerprint = snapshot.fingerprint;
   }
 }

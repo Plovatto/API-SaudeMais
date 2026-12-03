@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Glossary } from '@/translation/glossary/index.js';
 import type { TranslationLanguage } from '@/translation/languages.js';
 import {
   MAX_CHUNK_LENGTH,
@@ -221,7 +222,7 @@ describe('TranslationService', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('caches translations per text, source, target and engine version', async () => {
+  it('caches translations per text, source, target, glossary and engine version', async () => {
     const { translator, calls } = fakeTranslator((text: string) => `EN:${text}`);
     const service = new TranslationService(translator);
     const options = { target: 'en' as const, authorLocale: 'pt' as const };
@@ -229,7 +230,7 @@ describe('TranslationService', () => {
     const first = calls.length;
     await service.translate('Estou com febre e tosse seca há três dias.', options);
     expect(calls).toHaveLength(first);
-    await service.translate('Estou com febre e tosse seca há três dias.', { ...options, target: 'es' });
+    await service.translate('Estou com febre e tosse seca há três dias.', { ...options, glossary: new Glossary([]) });
     expect(calls.length).toBeGreaterThan(first);
   });
 

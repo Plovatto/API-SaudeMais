@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { detectLanguage } from '../src/translation/detection/detect-language.js';
 import { containsVariant, glossary } from '../src/translation/glossary/index.js';
-import type { TranslationLanguage } from '../src/translation/languages.js';
+import { translationLanguages, type TranslationLanguage } from '../src/translation/languages.js';
 
-const language = z.enum(['pt', 'en', 'es']);
+const language = z.enum(translationLanguages);
 const perLanguage = <T extends z.ZodType>(value: T) => z.partialRecord(language, value);
 
 const item = z.object({
@@ -24,7 +24,7 @@ export type CorpusItem = z.infer<typeof item>;
 export type CorpusName = 'golden' | 'heldout';
 
 const files: Record<CorpusName, string[]> = {
-  golden: ['pt', 'en', 'es', 'untranslatable', 'mixed'],
+  golden: ['pt', 'en', 'untranslatable', 'mixed'],
   heldout: ['heldout'],
 };
 

@@ -17,7 +17,7 @@ interface FastTextModule {
   getLIDModel: () => Promise<LanguageIdentifier>;
 }
 
-const ELD_SUBSET = ['pt', 'en', 'es', 'gl', 'ca', 'it', 'fr'];
+const ELD_SUBSET = ['pt', 'en', 'gl', 'ca', 'it', 'fr'];
 const FASTTEXT_TOP = 20;
 const ELD_SHARPNESS = 4;
 

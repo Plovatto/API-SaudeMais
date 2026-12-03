@@ -26,7 +26,6 @@ interface TranslationResult {
   target: { text: string };
 }
 
-const PIVOT: TranslationLanguage = 'en';
 const DEFAULT_CALL_TIMEOUT_MS = 10_000;
 const DEFAULT_LOAD_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_WAITING = 200;
@@ -62,10 +61,10 @@ export class BergamotTranslator implements Translator {
   }
 
   async translate(text: string, from: TranslationLanguage, to: TranslationLanguage): Promise<string | null> {
-    const route = this.route(from, to);
-    if (!route || this.closed) return null;
+    const pair = this.route(from, to);
+    if (!pair || this.closed) return null;
     try {
-      return await this.semaphore.run(() => this.runOrStop(text, route));
+      return await this.semaphore.run(() => this.runOrStop(text, pair));
     } catch (error) {
       this.fail(error, from, to);
       return null;
@@ -87,20 +86,15 @@ export class BergamotTranslator implements Translator {
     await this.stopWorker();
   }
 
-  private route(from: TranslationLanguage, to: TranslationLanguage): string[] | null {
-    if (from === to) return null;
-    const pairs = new Set(this.options.pairs);
-    const direct = `${from}-${to}`;
-    if (pairs.has(direct)) return [direct];
-    const first = `${from}-${PIVOT}`;
-    const second = `${PIVOT}-${to}`;
-    return pairs.has(first) && pairs.has(second) ? [first, second] : null;
+  private route(from: TranslationLanguage, to: TranslationLanguage): string | null {
+    const pair = `${from}-${to}`;
+    return from !== to && this.options.pairs.includes(pair) ? pair : null;
   }
 
-  private async runOrStop(text: string, route: string[]): Promise<string> {
+  private async runOrStop(text: string, pair: string): Promise<string> {
     if (this.closed) throw new TranslatorClosedError();
     try {
-      return await this.run(text, route);
+      return await this.run(text, pair);
     } catch (error) {
       if (error instanceof WorkerTimeoutError || !(await this.workerAlive())) await this.stopWorker();
       throw error;
@@ -116,15 +110,14 @@ export class BergamotTranslator implements Translator {
     );
   }
 
-  private async run(text: string, route: string[]): Promise<string> {
+  private async run(text: string, pair: string): Promise<string> {
     const client = await this.worker();
-    for (const pair of route) await this.ensureLoaded(client, pair);
-    const now = this.options.clock.now().getTime();
-    for (const pair of route) this.loaded.set(pair, now);
+    await this.ensureLoaded(client, pair);
+    this.loaded.set(pair, this.options.clock.now().getTime());
     this.scheduleIdleCheck();
     const [result] = await client.call<TranslationResult[]>(
       'translate',
-      [{ models: route.map(direction), texts: [{ text, html: false, qualityScores: false }] }],
+      [{ models: [direction(pair)], texts: [{ text, html: false, qualityScores: false }] }],
       this.callTimeoutMs,
     );
     if (!result) throw new Error('Translation worker returned no result');

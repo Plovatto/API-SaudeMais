@@ -6,8 +6,7 @@
     "authorLocale": "en",
     "category": "short",
     "references": {
-      "pt": "Obrigado!",
-      "es": "¡Gracias!"
+      "pt": "Obrigado!"
     }
   },
   {
@@ -17,15 +16,11 @@
     "authorLocale": "en",
     "category": "short",
     "references": {
-      "pt": "dor no peito",
-      "es": "dolor de pecho"
+      "pt": "dor no peito"
     },
     "mustContain": {
       "pt": [
         "dor no peito"
-      ],
-      "es": [
-        "dolor de pecho"
       ]
     }
   },
@@ -36,15 +31,11 @@
     "authorLocale": "en",
     "category": "short",
     "references": {
-      "pt": "dor de garganta",
-      "es": "dolor de garganta"
+      "pt": "dor de garganta"
     },
     "mustContain": {
       "pt": [
         "dor de garganta"
-      ],
-      "es": [
-        "dolor de garganta"
       ]
     }
   },
@@ -55,15 +46,11 @@
     "authorLocale": "en",
     "category": "short",
     "references": {
-      "pt": "febre alta",
-      "es": "fiebre alta"
+      "pt": "febre alta"
     },
     "mustContain": {
       "pt": [
         "febre alta"
-      ],
-      "es": [
-        "fiebre alta"
       ]
     }
   },
@@ -74,15 +61,11 @@
     "authorLocale": "en",
     "category": "short",
     "references": {
-      "pt": "dor de cabeça",
-      "es": "dolor de cabeza"
+      "pt": "dor de cabeça"
     },
     "mustContain": {
       "pt": [
         "dor de cabeça"
-      ],
-      "es": [
-        "dolor de cabeza"
       ]
     }
   },
@@ -93,8 +76,7 @@
     "authorLocale": "en",
     "category": "short",
     "references": {
-      "pt": "remarcar, por favor",
-      "es": "reprogramar, por favor"
+      "pt": "remarcar, por favor"
     }
   },
   {
@@ -111,8 +93,7 @@
     "authorLocale": "en",
     "category": "abbreviation",
     "references": {
-      "pt": "por favor, confirme a consulta",
-      "es": "por favor, confirma la cita"
+      "pt": "por favor, confirme a consulta"
     }
   },
   {
@@ -122,8 +103,7 @@
     "authorLocale": "en",
     "category": "abbreviation",
     "references": {
-      "pt": "você pode vir amanhã?",
-      "es": "¿puedes venir mañana?"
+      "pt": "você pode vir amanhã?"
     }
   },
   {
@@ -140,15 +120,11 @@
     "authorLocale": "en",
     "category": "short",
     "references": {
-      "pt": "tontura",
-      "es": "mareo"
+      "pt": "tontura"
     },
     "mustContain": {
       "pt": [
         "tontura"
-      ],
-      "es": [
-        "mareo"
       ]
     }
   },
@@ -159,15 +135,11 @@
     "authorLocale": "en",
     "category": "short",
     "references": {
-      "pt": "falta de ar",
-      "es": "falta de aire"
+      "pt": "falta de ar"
     },
     "mustContain": {
       "pt": [
         "falta de ar"
-      ],
-      "es": [
-        "falta de aire"
       ]
     }
   },
@@ -178,15 +150,11 @@
     "authorLocale": "en",
     "category": "lab_item",
     "references": {
-      "pt": "exame de sangue",
-      "es": "análisis de sangre"
+      "pt": "exame de sangue"
     },
     "mustContain": {
       "pt": [
         "exame de sangue"
-      ],
-      "es": [
-        "análisis de sangre"
       ]
     }
   },
@@ -197,14 +165,10 @@
     "authorLocale": "en",
     "category": "lab_item",
     "references": {
-      "pt": "hemograma completo",
-      "es": "hemograma completo"
+      "pt": "hemograma completo"
     },
     "mustContain": {
       "pt": [
-        "hemograma completo"
-      ],
-      "es": [
         "hemograma completo"
       ]
     }
@@ -216,15 +180,11 @@
     "authorLocale": "en",
     "category": "lab_item",
     "references": {
-      "pt": "glicemia em jejum",
-      "es": "glucemia en ayunas"
+      "pt": "glicemia em jejum"
     },
     "mustContain": {
       "pt": [
         "glicemia em jejum"
-      ],
-      "es": [
-        "glucemia en ayunas"
       ]
     }
   },
@@ -235,15 +195,11 @@
     "authorLocale": "en",
     "category": "lab_item",
     "references": {
-      "pt": "exame de urina",
-      "es": "examen de orina"
+      "pt": "exame de urina"
     },
     "mustContain": {
       "pt": [
         "exame de urina"
-      ],
-      "es": [
-        "examen de orina"
       ]
     }
   },
@@ -254,15 +210,11 @@
     "authorLocale": "en",
     "category": "lab_item",
     "references": {
-      "pt": "raio-x",
-      "es": "radiografía"
+      "pt": "raio-x"
     },
     "mustContain": {
       "pt": [
         "raio-x"
-      ],
-      "es": [
-        "radiografía"
       ]
     }
   },
@@ -273,15 +225,11 @@
     "authorLocale": "en",
     "category": "lab_item",
     "references": {
-      "pt": "ultrassom",
-      "es": "ecografía"
+      "pt": "ultrassom"
     },
     "mustContain": {
       "pt": [
         "ultrassom"
-      ],
-      "es": [
-        "ecografía"
       ]
     }
   },
@@ -292,15 +240,11 @@
     "authorLocale": "en",
     "category": "lab_item",
     "references": {
-      "pt": "ressonância magnética",
-      "es": "resonancia magnética"
+      "pt": "ressonância magnética"
     },
     "mustContain": {
       "pt": [
         "ressonância magnética"
-      ],
-      "es": [
-        "resonancia magnética"
       ]
     }
   },
@@ -311,14 +255,10 @@
     "authorLocale": "en",
     "category": "lab_item",
     "references": {
-      "pt": "colesterol total",
-      "es": "colesterol total"
+      "pt": "colesterol total"
     },
     "mustContain": {
       "pt": [
-        "colesterol total"
-      ],
-      "es": [
         "colesterol total"
       ]
     }
@@ -337,15 +277,11 @@
     "authorLocale": "en",
     "category": "lab_item",
     "references": {
-      "pt": "função da tireoide",
-      "es": "función tiroidea"
+      "pt": "função da tireoide"
     },
     "mustContain": {
       "pt": [
         "função da tireoide"
-      ],
-      "es": [
-        "función tiroidea"
       ]
     }
   },
@@ -356,15 +292,11 @@
     "authorLocale": "en",
     "category": "short",
     "references": {
-      "pt": "atestado médico",
-      "es": "certificado médico"
+      "pt": "atestado médico"
     },
     "mustContain": {
       "pt": [
         "atestado médico"
-      ],
-      "es": [
-        "certificado médico"
       ]
     }
   },
@@ -375,15 +307,11 @@
     "authorLocale": "en",
     "category": "short",
     "references": {
-      "pt": "plano de saúde",
-      "es": "seguro médico"
+      "pt": "plano de saúde"
     },
     "mustContain": {
       "pt": [
         "plano de saúde"
-      ],
-      "es": [
-        "seguro médico"
       ]
     }
   },
@@ -401,15 +329,11 @@
     "authorLocale": "en",
     "category": "preparation",
     "references": {
-      "pt": "bexiga cheia",
-      "es": "vejiga llena"
+      "pt": "bexiga cheia"
     },
     "mustContain": {
       "pt": [
         "bexiga cheia"
-      ],
-      "es": [
-        "vejiga llena"
       ]
     }
   },
@@ -420,15 +344,11 @@
     "authorLocale": "en",
     "category": "preparation",
     "references": {
-      "pt": "documento com foto",
-      "es": "documento con foto"
+      "pt": "documento com foto"
     },
     "mustContain": {
       "pt": [
         "documento com foto"
-      ],
-      "es": [
-        "documento con foto"
       ]
     }
   },
@@ -439,15 +359,11 @@
     "authorLocale": "en",
     "category": "scheduling",
     "references": {
-      "pt": "consulta de retorno",
-      "es": "consulta de seguimiento"
+      "pt": "consulta de retorno"
     },
     "mustContain": {
       "pt": [
         "consulta de retorno"
-      ],
-      "es": [
-        "consulta de seguimiento"
       ]
     }
   },
@@ -458,15 +374,11 @@
     "authorLocale": "en",
     "category": "scheduling",
     "references": {
-      "pt": "primeira consulta",
-      "es": "primera consulta"
+      "pt": "primeira consulta"
     },
     "mustContain": {
       "pt": [
         "primeira consulta"
-      ],
-      "es": [
-        "primera consulta"
       ]
     }
   },
@@ -477,8 +389,7 @@
     "authorLocale": "en",
     "category": "short",
     "references": {
-      "pt": "obrigado, doutor",
-      "es": "gracias, doctor"
+      "pt": "obrigado, doutor"
     }
   },
   {
@@ -495,8 +406,7 @@
     "authorLocale": "en",
     "category": "short",
     "references": {
-      "pt": "estou me sentindo melhor",
-      "es": "me siento mejor"
+      "pt": "estou me sentindo melhor"
     }
   },
   {
@@ -513,19 +423,13 @@
     "authorLocale": "pt",
     "category": "note",
     "references": {
-      "pt": "Estou com dor de garganta e tosse seca há quatro dias, com febre alta à noite. Devo ir à consulta ou esperar?",
-      "es": "Tengo dolor de garganta y tos seca desde hace cuatro días, con fiebre alta por la noche. ¿Debo ir o esperar?"
+      "pt": "Estou com dor de garganta e tosse seca há quatro dias, com febre alta à noite. Devo ir à consulta ou esperar?"
     },
     "mustContain": {
       "pt": [
         "dor de garganta",
         "tosse seca",
         "febre alta"
-      ],
-      "es": [
-        "dolor de garganta",
-        "tos seca",
-        "fiebre alta"
       ]
     }
   },
@@ -536,15 +440,11 @@
     "authorLocale": "en",
     "category": "cancel_reason",
     "references": {
-      "pt": "Preciso cancelar minha consulta amanhã porque tenho uma emergência familiar. Sinto muito.",
-      "es": "Necesito cancelar mi cita de mañana porque tengo una emergencia familiar. Lo siento mucho."
+      "pt": "Preciso cancelar minha consulta amanhã porque tenho uma emergência familiar. Sinto muito."
     },
     "mustContain": {
       "pt": [
         "emergência familiar"
-      ],
-      "es": [
-        "emergencia familiar"
       ]
     }
   },
@@ -555,19 +455,13 @@
     "authorLocale": "pt",
     "category": "scheduling",
     "references": {
-      "pt": "Você poderia remarcar minha consulta de retorno com o cardiologista para a próxima semana? Tenho uma viagem de trabalho.",
-      "es": "¿Podría reprogramar mi cita de seguimiento con el cardiólogo para la próxima semana? Tengo un viaje de trabajo."
+      "pt": "Você poderia remarcar minha consulta de retorno com o cardiologista para a próxima semana? Tenho uma viagem de trabalho."
     },
     "mustContain": {
       "pt": [
         "consulta de retorno",
         "cardiologista",
         "viagem de trabalho"
-      ],
-      "es": [
-        "consulta de seguimiento",
-        "cardiólogo",
-        "viaje de trabajo"
       ]
     }
   },
@@ -582,11 +476,6 @@
         "carteirinha do plano",
         "atestado médico",
         "clínica"
-      ],
-      "es": [
-        "tarjeta del seguro",
-        "certificado médico",
-        "clínica"
       ]
     }
   },
@@ -597,8 +486,7 @@
     "authorLocale": "pt",
     "category": "preparation",
     "references": {
-      "pt": "O médico solicitou um hemograma completo e um exame de urina. Chegue com antecedência e traga documento com foto.",
-      "es": "El médico solicitó un hemograma completo y un examen de orina. Llegue temprano y traiga documento con foto."
+      "pt": "O médico solicitou um hemograma completo e um exame de urina. Chegue com antecedência e traga documento com foto."
     },
     "mustContain": {
       "pt": [
@@ -606,12 +494,6 @@
         "exame de urina",
         "chegar com antecedência",
         "documento com foto"
-      ],
-      "es": [
-        "hemograma completo",
-        "examen de orina",
-        "llegar con anticipación",
-        "documento con foto"
       ]
     }
   },
@@ -626,11 +508,6 @@
         "ultrassom",
         "bexiga cheia",
         "beber água"
-      ],
-      "es": [
-        "ecografía",
-        "vejiga llena",
-        "beber agua"
       ]
     }
   },
@@ -641,8 +518,7 @@
     "authorLocale": "pt",
     "category": "note",
     "references": {
-      "pt": "Paciente refere dor no peito e falta de ar aos esforços. Teste ergométrico e eletrocardiograma agendados para 12/05/2026.",
-      "es": "El paciente refiere dolor de pecho y falta de aire al esfuerzo. Prueba de esfuerzo y electrocardiograma programados para el 12/05/2026."
+      "pt": "Paciente refere dor no peito e falta de ar aos esforços. Teste ergométrico e eletrocardiograma agendados para 12/05/2026."
     },
     "mustContain": {
       "pt": [
@@ -650,13 +526,6 @@
         "falta de ar",
         "teste ergométrico",
         "eletrocardiograma",
-        "12/05/2026"
-      ],
-      "es": [
-        "dolor de pecho",
-        "falta de aire",
-        "prueba de esfuerzo",
-        "electrocardiograma",
         "12/05/2026"
       ]
     }
@@ -668,19 +537,13 @@
     "authorLocale": "en",
     "category": "numbers_units",
     "references": {
-      "pt": "Glicose 105 mg/dL e creatinina 1 mg/dL, ambas dentro do valor de referência.",
-      "es": "Glucosa 105 mg/dL y creatinina 1 mg/dL, ambas dentro del rango de referencia."
+      "pt": "Glicose 105 mg/dL e creatinina 1 mg/dL, ambas dentro do valor de referência."
     },
     "mustContain": {
       "pt": [
         "creatinina",
         "105 mg/dL",
         "valor de referência"
-      ],
-      "es": [
-        "creatinina",
-        "105 mg/dL",
-        "valor de referencia"
       ]
     }
   },
@@ -691,17 +554,12 @@
     "authorLocale": "en",
     "category": "announcement",
     "references": {
-      "pt": "A clínica ficará fechada em 07/09 por causa do feriado. O horário de atendimento volta ao normal na segunda-feira.",
-      "es": "La clínica estará cerrada el 07/09 por el feriado. El horario de atención vuelve a la normalidad el lunes."
+      "pt": "A clínica ficará fechada em 07/09 por causa do feriado. O horário de atendimento volta ao normal na segunda-feira."
     },
     "mustContain": {
       "pt": [
         "clínica",
         "horário de atendimento"
-      ],
-      "es": [
-        "clínica",
-        "horario de atención"
       ]
     }
   },
@@ -716,11 +574,6 @@
         "teleconsulta",
         "dermatologista",
         "nutricionista"
-      ],
-      "es": [
-        "teleconsulta",
-        "dermatólogo",
-        "nutricionista"
       ]
     }
   },
@@ -734,10 +587,6 @@
       "pt": [
         "gripe",
         "recepção"
-      ],
-      "es": [
-        "gripe",
-        "recepción"
       ]
     }
   },
@@ -748,8 +597,7 @@
     "authorLocale": "en",
     "category": "cancel_reason",
     "references": {
-      "pt": "Fui internado ontem à noite, então não posso comparecer ao exame na quinta-feira. Podemos remarcar?",
-      "es": "Me internaron anoche, así que no puedo asistir al examen del jueves. ¿Podemos reprogramar?"
+      "pt": "Fui internado ontem à noite, então não posso comparecer ao exame na quinta-feira. Podemos remarcar?"
     }
   },
   {
@@ -759,16 +607,10 @@
     "authorLocale": "en",
     "category": "proper_names",
     "references": {
-      "pt": "Consulta com Dr. Emily Carter em 18/03/2026 às 09:15 na Riverside Clinic.",
-      "es": "Cita con Dr. Emily Carter el 18/03/2026 a las 09:15 en Riverside Clinic."
+      "pt": "Consulta com Dr. Emily Carter em 18/03/2026 às 09:15 na Riverside Clinic."
     },
     "mustContain": {
       "pt": [
-        "Dr. Emily Carter",
-        "Riverside Clinic",
-        "18/03/2026"
-      ],
-      "es": [
         "Dr. Emily Carter",
         "Riverside Clinic",
         "18/03/2026"
@@ -786,14 +628,10 @@
     "authorLocale": "en",
     "category": "proper_names",
     "references": {
-      "pt": "Por favor, envie os resultados para o Dr. Michael Brown antes da minha próxima visita.",
-      "es": "Por favor, envíe los resultados al Dr. Michael Brown antes de mi próxima visita."
+      "pt": "Por favor, envie os resultados para o Dr. Michael Brown antes da minha próxima visita."
     },
     "mustContain": {
       "pt": [
-        "Dr. Michael Brown"
-      ],
-      "es": [
         "Dr. Michael Brown"
       ]
     },
@@ -808,14 +646,10 @@
     "authorLocale": "en",
     "category": "proper_names",
     "references": {
-      "pt": "Laura Wilson pediu para mudar a visita para a tarde.",
-      "es": "Laura Wilson pidió cambiar su visita para la tarde."
+      "pt": "Laura Wilson pediu para mudar a visita para a tarde."
     },
     "mustContain": {
       "pt": [
-        "Laura Wilson"
-      ],
-      "es": [
         "Laura Wilson"
       ]
     },
@@ -830,14 +664,10 @@
     "authorLocale": "en",
     "category": "numbers_units",
     "references": {
-      "pt": "Tomar 2 comprimidos de 500 mg a cada 8 horas por 5 dias após as refeições.",
-      "es": "Tomar 2 comprimidos de 500 mg cada 8 horas durante 5 días después de las comidas."
+      "pt": "Tomar 2 comprimidos de 500 mg a cada 8 horas por 5 dias após as refeições."
     },
     "mustContain": {
       "pt": [
-        "500 mg"
-      ],
-      "es": [
         "500 mg"
       ]
     }
@@ -852,10 +682,6 @@
       "pt": [
         "pressão alta",
         "150/95 mmHg"
-      ],
-      "es": [
-        "presión alta",
-        "150/95 mmHg"
       ]
     }
   },
@@ -867,12 +693,6 @@
     "category": "numbers_units",
     "mustContain": {
       "pt": [
-        "vitamina D",
-        "ferritina",
-        "20 ng/mL",
-        "30 ng/mL"
-      ],
-      "es": [
         "vitamina D",
         "ferritina",
         "20 ng/mL",
@@ -890,10 +710,6 @@
       "pt": [
         "perda de peso",
         "68 kg"
-      ],
-      "es": [
-        "pérdida de peso",
-        "68 kg"
       ]
     }
   },
@@ -904,15 +720,11 @@
     "authorLocale": "en",
     "category": "scheduling",
     "references": {
-      "pt": "Você tem algum horário disponível no sábado? Só posso ir de manhã.",
-      "es": "¿Tiene algún horario disponible el sábado? Solo puedo ir por la mañana."
+      "pt": "Você tem algum horário disponível no sábado? Só posso ir de manhã."
     },
     "mustContain": {
       "pt": [
         "horário disponível"
-      ],
-      "es": [
-        "horario disponible"
       ]
     }
   },
@@ -928,12 +740,6 @@
         "ressonância magnética",
         "prontuário",
         "clínica"
-      ],
-      "es": [
-        "segunda opinión",
-        "resonancia magnética",
-        "historia clínica",
-        "clínica"
       ]
     }
   },
@@ -944,19 +750,13 @@
     "authorLocale": "pt",
     "category": "preparation",
     "references": {
-      "pt": "Por favor, retire objetos metálicos e joias antes da tomografia. Use roupas confortáveis.",
-      "es": "Por favor, retire objetos metálicos y joyas antes de la tomografía. Use ropa cómoda."
+      "pt": "Por favor, retire objetos metálicos e joias antes da tomografia. Use roupas confortáveis."
     },
     "mustContain": {
       "pt": [
         "retirar objetos metálicos",
         "tomografia computadorizada",
         "roupas confortáveis"
-      ],
-      "es": [
-        "retirar objetos metálicos",
-        "tomografía computarizada",
-        "ropa cómoda"
       ]
     }
   },
@@ -972,12 +772,6 @@
         "evitar cafeína",
         "coleta de sangue",
         "pedido médico"
-      ],
-      "es": [
-        "evitar alcohol",
-        "evitar cafeína",
-        "toma de sangre",
-        "orden médica"
       ]
     }
   },
@@ -992,11 +786,6 @@
         "preparo intestinal",
         "colonoscopia",
         "acompanhante"
-      ],
-      "es": [
-        "preparación intestinal",
-        "colonoscopía",
-        "acompañante"
       ]
     }
   },
@@ -1007,15 +796,11 @@
     "authorLocale": "en",
     "category": "cancel_reason",
     "references": {
-      "pt": "Desculpe, perdi minha consulta esta manhã. Existe taxa de cancelamento?",
-      "es": "Disculpe, falté a mi cita de esta mañana. ¿Hay cargo por cancelación?"
+      "pt": "Desculpe, perdi minha consulta esta manhã. Existe taxa de cancelamento?"
     },
     "mustContain": {
       "pt": [
         "taxa de cancelamento"
-      ],
-      "es": [
-        "cargo por cancelación"
       ]
     }
   },
@@ -1029,10 +814,6 @@
       "pt": [
         "convênio",
         "reembolso"
-      ],
-      "es": [
-        "convenio médico",
-        "reembolso"
       ]
     }
   },
@@ -1045,9 +826,6 @@
     "mustContain": {
       "pt": [
         "conflito de agenda"
-      ],
-      "es": [
-        "conflicto de horario"
       ]
     }
   },
@@ -1074,9 +852,6 @@
     "mustContain": {
       "pt": [
         "laudo"
-      ],
-      "es": [
-        "informe médico"
       ]
     }
   },
@@ -1090,10 +865,6 @@
       "pt": [
         "pediatra",
         "consulta de retorno"
-      ],
-      "es": [
-        "pediatra",
-        "consulta de seguimiento"
       ]
     }
   },
@@ -1109,12 +880,6 @@
         "plaquetas",
         "leucócitos",
         "13 g/dL"
-      ],
-      "es": [
-        "hemoglobina",
-        "plaquetas",
-        "leucocitos",
-        "13 g/dL"
       ]
     }
   },
@@ -1129,11 +894,6 @@
         "sala de espera",
         "check-in",
         "recepção"
-      ],
-      "es": [
-        "sala de espera",
-        "registro de llegada",
-        "recepción"
       ]
     }
   },
@@ -1144,19 +904,13 @@
     "authorLocale": "en",
     "category": "note",
     "references": {
-      "pt": "Você pode me dar uma receita para a enxaqueca? A dor de cabeça volta toda semana.",
-      "es": "¿Puede darme una receta para la migraña? El dolor de cabeza vuelve cada semana."
+      "pt": "Você pode me dar uma receita para a enxaqueca? A dor de cabeça volta toda semana."
     },
     "mustContain": {
       "pt": [
         "receita médica",
         "enxaqueca",
         "dor de cabeça"
-      ],
-      "es": [
-        "receta médica",
-        "migraña",
-        "dolor de cabeza"
       ]
     }
   },
@@ -1172,12 +926,6 @@
         "tosse",
         "febre",
         "pediatra"
-      ],
-      "es": [
-        "moqueo",
-        "tos",
-        "fiebre",
-        "pediatra"
       ]
     }
   },
@@ -1192,11 +940,6 @@
         "fisioterapeuta",
         "ortopedista",
         "dor lombar"
-      ],
-      "es": [
-        "fisioterapeuta",
-        "ortopedista",
-        "dolor lumbar"
       ]
     }
   },
@@ -1212,12 +955,6 @@
         "audiometria",
         "08:00",
         "10:30"
-      ],
-      "es": [
-        "espirometría",
-        "audiometría",
-        "08:00",
-        "10:30"
       ]
     }
   },
@@ -1228,19 +965,13 @@
     "authorLocale": "pt",
     "category": "preparation",
     "references": {
-      "pt": "Por favor, traga seus exames anteriores, seu documento de identidade e o termo de consentimento assinado.",
-      "es": "Por favor, traiga sus exámenes anteriores, su documento de identidad y el consentimiento informado firmado."
+      "pt": "Por favor, traga seus exames anteriores, seu documento de identidade e o termo de consentimento assinado."
     },
     "mustContain": {
       "pt": [
         "exames anteriores",
         "documento de identidade",
         "termo de consentimento"
-      ],
-      "es": [
-        "exámenes anteriores",
-        "documento de identidad",
-        "consentimiento informado"
       ]
     }
   },
@@ -1252,11 +983,6 @@
     "category": "proper_names",
     "mustContain": {
       "pt": [
-        "Dr. Olivia Martin",
-        "St. Mary Hospital",
-        "03/06/2026"
-      ],
-      "es": [
         "Dr. Olivia Martin",
         "St. Mary Hospital",
         "03/06/2026"
@@ -1276,9 +1002,6 @@
     "mustContain": {
       "pt": [
         "palpitações"
-      ],
-      "es": [
-        "palpitaciones"
       ]
     }
   },
@@ -1292,10 +1015,6 @@
       "pt": [
         "amostra de urina",
         "jato médio"
-      ],
-      "es": [
-        "muestra de orina",
-        "orina de chorro medio"
       ]
     }
   },
@@ -1309,10 +1028,6 @@
       "pt": [
         "mamografia",
         "densitometria óssea"
-      ],
-      "es": [
-        "mamografía",
-        "densitometría ósea"
       ]
     }
   },
@@ -1323,17 +1038,12 @@
     "authorLocale": "en",
     "category": "preparation",
     "references": {
-      "pt": "Jejum de 8 horas é obrigatório antes do exame de sangue, água é permitida.",
-      "es": "El ayuno de 8 horas es obligatorio antes del análisis de sangre, se permite el agua."
+      "pt": "Jejum de 8 horas é obrigatório antes do exame de sangue, água é permitida."
     },
     "mustContain": {
       "pt": [
         "jejum de 8 horas",
         "exame de sangue"
-      ],
-      "es": [
-        "ayuno de 8 horas",
-        "análisis de sangre"
       ]
     }
   },
@@ -1348,11 +1058,6 @@
         "diabetes",
         "asma",
         "medicamentos de uso contínuo"
-      ],
-      "es": [
-        "diabetes",
-        "asma",
-        "medicamentos de uso continuo"
       ]
     }
   },
@@ -1372,9 +1077,6 @@
     "mustContain": {
       "pt": [
         "cancelamento pela clínica"
-      ],
-      "es": [
-        "cancelación por parte de la clínica"
       ]
     }
   },
@@ -1387,9 +1089,6 @@
     "mustContain": {
       "pt": [
         "pronto-socorro"
-      ],
-      "es": [
-        "sala de urgencias"
       ]
     }
   },
@@ -1401,10 +1100,6 @@
     "category": "scheduling",
     "mustContain": {
       "pt": [
-        "psiquiatra",
-        "psicólogo"
-      ],
-      "es": [
         "psiquiatra",
         "psicólogo"
       ]
@@ -1420,10 +1115,6 @@
       "pt": [
         "encaminhamento",
         "endocrinologista"
-      ],
-      "es": [
-        "derivación",
-        "endocrinólogo"
       ]
     }
   }

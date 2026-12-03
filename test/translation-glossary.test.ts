@@ -1,334 +1,186 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_GLOSSARY_ENTRIES } from '@/database/schema/translation-glossary.js';
+import { specialties } from '@/database/schema/catalog.js';
+import { contentTranslations } from '@/database/schema/content-translations.js';
+import { contentHash } from '@/modules/content-translations/content-translations.texts.js';
+import {
+  catalogEntries,
+  generatedGlossary,
+  type CatalogName,
+  type CatalogNameTranslation,
+} from '@/modules/translation-glossary/translation-glossary.generation.js';
 import { TranslationGlossaryRepository } from '@/modules/translation-glossary/translation-glossary.repository.js';
 import { GlossaryStore } from '@/modules/translation-glossary/translation-glossary.store.js';
-import { builtInEntries, builtInGlossary, TranslationService, type Translator } from '@/translation/index.js';
-import { anyText, as, buildUsersApp, login, registerAndLogin } from './support/users.js';
+import { builtInGlossary, glossary, type Glossary } from '@/translation/glossary/index.js';
+import { TranslationService, translationLanguages, type Translator } from '@/translation/index.js';
+import { as, buildUsersApp, createAdmin, registerAndLogin } from './support/users.js';
 
-const ADMIN = { email: 'admin.glossario@saudemais.test', password: 'admin-segura-123' };
-const MISSING = '00000000-0000-7000-8000-000000000000';
-const PATH = '/api/admin/translation-glossary';
+const englishOf = (source: Glossary, text: string) => source.matches(text, 'pt').map((match) => match.entry.en[0]);
 
-const engine = { calls: [] as string[] };
+const name = (
+  entity: CatalogName['entity'],
+  id: string,
+  text: string,
+  sourceLocale: CatalogName['sourceLocale'] = 'pt',
+): CatalogName => ({ entity, id, name: text, sourceLocale });
 
-const translator: Translator = {
-  version: 'glossary-test-1',
-  translate: (text, _from, to) => {
-    engine.calls.push(text);
-    return Promise.resolve(`[${to}] ${text}`);
-  },
-  close: () => Promise.resolve(),
-};
+const translated = (
+  entity: string,
+  id: string,
+  locale: CatalogNameTranslation['locale'],
+  text: string,
+  source: string,
+  origin: CatalogNameTranslation['origin'] = 'human',
+): CatalogNameTranslation => ({ entity, id, locale, text, origin, sourceHash: contentHash(source) });
 
-interface Item {
-  id: string | null;
-  builtInKey: string | null;
-  origin: string;
-  active: boolean;
-  terms: { pt: string[]; en: string[]; es: string[] } | null;
-  builtIn: { pt: string[]; en: string[]; es: string[] } | null;
-  updatedAt: string | null;
-}
+describe('catalog glossary entries', () => {
+  it('pairs each catalog name with its reviewed translation in the other language', () => {
+    const entries = catalogEntries({
+      names: [name('specialty', 's1', 'Otorrinolaringologia'), name('unit', 'u1', 'Riverside  Clinic', 'en')],
+      translations: [
+        translated('specialty', 's1', 'en', 'Otorhinolaryngology', 'Otorrinolaringologia'),
+        translated('unit', 'u1', 'pt', ' Clínica Beira-Rio ', 'Riverside  Clinic'),
+      ],
+    });
 
-interface Page {
-  items: Item[];
-  page: number;
-  pageSize: number;
-  total: number;
-}
+    expect(entries).toEqual([
+      { pt: ['Otorrinolaringologia'], en: ['Otorhinolaryngology'] },
+      { pt: ['Clínica Beira-Rio'], en: ['Riverside Clinic'] },
+    ]);
+  });
 
-type Context = Awaited<ReturnType<typeof setup>>;
+  it('skips machine, outdated, blank and unrelated translations instead of guessing a counterpart', () => {
+    const entries = catalogEntries({
+      names: [
+        name('specialty', 's1', 'Medicina do Sono'),
+        name('specialty', 's2', 'Geriatria'),
+        name('specialty', 's3', 'Mastologia'),
+        name('exam_type', 'e1', 'Audiometria'),
+        name('unit', 'u1', 'Unidade Norte'),
+      ],
+      translations: [
+        translated('specialty', 's1', 'en', 'Sleep Medicine', 'Medicina do Sono', 'machine'),
+        translated('specialty', 's2', 'en', 'Geriatrics', 'Gerontologia'),
+        translated('specialty', 's3', 'en', '   ', 'Mastologia'),
+        translated('unit', 'e1', 'en', 'Audiometry', 'Audiometria'),
+        translated('unit', 'u1', 'pt', 'Unidade Norte', 'Unidade Norte'),
+      ],
+    });
 
-async function setup() {
-  const context = await buildUsersApp({ translation: new TranslationService(translator) });
-  await context.modules.users.bootstrap(ADMIN);
-  const session = (await login(context.app, ADMIN).expect(200)).body as { token: string; user: { id: string } };
-  const patient = await registerAndLogin(context.app);
-  return { ...context, admin: session.token, adminId: session.user.id, patient };
-}
-
-let context: Context;
-
-const call = (method: 'get' | 'post' | 'patch' | 'delete', path: string, body?: object, token = context.admin) => {
-  const pending = request(context.app)[method](path).set(as(token));
-  return body ? pending.send(body) : pending;
-};
-
-const tinnitus = { pt: ['zumbido'], en: ['tinnitus'], es: ['acúfeno'] };
-
-const create = async (body: object) => (await call('post', PATH, body).expect(201)).body as Item;
-
-const remove = (id: string | null) => call('delete', `${PATH}/${id ?? MISSING}`).expect(204);
-
-const audited = async (action: string) =>
-  (
-    await context.db.execute<{ actor_id: string; entity_id: string; metadata: Record<string, unknown> }>(
-      sql`select actor_id, entity_id, metadata from audit_logs where action = ${action} order by id`,
-    )
-  ).rows;
-
-beforeAll(async () => {
-  context = await setup();
-}, 60_000);
-
-beforeEach(async () => {
-  await context.db.execute(sql`delete from translation_glossary_entries`);
-  await context.modules.glossary.store.reload();
-  engine.calls = [];
-});
-
-describe('translation glossary access', () => {
-  it('requires a session and the admin role', async () => {
-    await request(context.app).get(PATH).expect(401);
-    await call('get', PATH, undefined, context.patient).expect(403);
-    await call('post', PATH, { terms: tinnitus }, context.patient).expect(403);
-    await call('patch', `${PATH}/${MISSING}`, { active: false }, context.patient).expect(403);
-    await call('delete', `${PATH}/${MISSING}`, undefined, context.patient).expect(403);
+    expect(entries).toEqual([]);
   });
 });
 
-describe('translation glossary administration', () => {
-  it('lists the built-in entries with search, origin filter and pagination', async () => {
-    const all = (await call('get', `${PATH}?pageSize=50`).expect(200)).body as Page;
-    expect(all.total).toBe(builtInEntries.size);
-    expect(all.items).toHaveLength(50);
-
-    const found = (await call('get', `${PATH}?search=CABECA`).expect(200)).body as Page;
-    expect(found.items.map((item) => item.builtInKey)).toContain('dor-de-cabeca');
-    expect(found.items.find((item) => item.builtInKey === 'dor-de-cabeca')).toMatchObject({
-      id: null,
-      origin: 'built_in',
-      active: true,
-      terms: { en: ['headache'] },
-    });
-
-    await create({ terms: tinnitus });
-    const custom = (await call('get', `${PATH}?origin=custom`).expect(200)).body as Page;
-    expect(custom).toMatchObject({ total: 1, items: [{ origin: 'custom', terms: tinnitus, builtIn: null }] });
-  });
-
-  it('creates an entry with normalized terms and audits it', async () => {
-    const created = await create({ terms: { pt: ['  zumbido \t no   ouvido ', 'zumbido'], en: ['tinnitus'], es: ['acúfeno'] } });
-
-    expect(created).toMatchObject({
-      id: anyText,
-      builtInKey: null,
-      origin: 'custom',
-      active: true,
-      terms: { pt: ['zumbido no ouvido', 'zumbido'], en: ['tinnitus'], es: ['acúfeno'] },
-    });
-    expect(await audited('translation_glossary.created')).toContainEqual({
-      actor_id: context.adminId,
-      entity_id: created.id,
-      metadata: { builtInKey: null, term: 'zumbido no ouvido', active: true },
-    });
-  });
-
-  it.each([
-    ['no terms', {}],
-    ['an empty language', { terms: { ...tinnitus, en: [] } }],
-    ['a blank term', { terms: { ...tinnitus, es: ['   '] } }],
-    ['a term without letters', { terms: { ...tinnitus, es: ['--'] } }],
-    ['a repeated term', { terms: { ...tinnitus, pt: ['zumbido', 'ZUMBÍDO'] } }],
-    ['a missing language', { terms: { pt: ['zumbido'], en: ['tinnitus'] } }],
-    ['terms for a disabled built-in', { builtInKey: 'dor-de-cabeca', active: false, terms: tinnitus }],
-    ['a malformed key', { builtInKey: 'Dor de cabeça', active: false }],
-    ['too long a term', { terms: { ...tinnitus, pt: ['a'.repeat(81)] } }],
-    ['too many variants', { terms: { ...tinnitus, en: Array.from({ length: 9 }, (_, index) => `ringing ${index}`) } }],
-  ])('refuses %s', async (_name, body) => {
-    const response = await call('post', PATH, body);
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
-  });
-
-  it('refuses a term already used in the same language, in the language of the request', async () => {
-    await create({ terms: tinnitus });
-
-    const response = await call('post', PATH, { terms: { pt: ['ruído'], en: ['Tinnitus'], es: ['ruido'] } }).set(
-      'Accept-Language',
-      'en',
-    );
-
-    expect(response.status).toBe(409);
-    expect(response.body).toEqual({
-      code: 'TERM_TAKEN',
-      message: 'One of these terms is already in another glossary entry in the same language.',
-      fields: { terms: 'One of these terms is already in another glossary entry in the same language.' },
-    });
-  });
-
-  it('overrides or disables a built-in entry once and refuses unknown keys', async () => {
-    const disabled = await create({ builtInKey: 'dor-de-cabeca', active: false });
-    expect(disabled).toMatchObject({ origin: 'override', active: false, terms: null, builtIn: { en: ['headache'] } });
-
-    const again = await call('post', PATH, { builtInKey: 'dor-de-cabeca', terms: tinnitus });
-    expect(again.status).toBe(409);
-    expect(again.body).toMatchObject({ code: 'BUILT_IN_OVERRIDDEN', fields: { builtInKey: anyText } });
-
-    const unknown = await call('post', PATH, { builtInKey: 'termo-que-nao-existe', active: false });
-    expect(unknown.status).toBe(422);
-    expect(unknown.body).toMatchObject({ code: 'UNKNOWN_BUILT_IN' });
-
-    const listed = (await call('get', `${PATH}?search=cefaleia`).expect(200)).body as Page;
-    expect(listed.items).toEqual([expect.objectContaining({ id: disabled.id, origin: 'override', active: false })]);
-  });
-
-  it('updates terms and activity, keeping a disabled built-in without terms', async () => {
-    const override = await create({
-      builtInKey: 'dor-de-cabeca',
-      terms: { pt: ['dor de cabeça'], en: ['head pain'], es: ['dolor de cabeza'] },
-    });
-
-    const renamed = (await call('patch', `${PATH}/${override.id}`, { terms: { ...tinnitus, pt: ['dor de cabeça'] } }).expect(200))
-      .body as Item;
-    expect(renamed.terms).toEqual({ ...tinnitus, pt: ['dor de cabeça'] });
-
-    const disabled = (await call('patch', `${PATH}/${override.id}`, { active: false }).expect(200)).body as Item;
-    expect(disabled).toMatchObject({ active: false, terms: null });
-
-    const termsOnly = await call('patch', `${PATH}/${override.id}`, { terms: tinnitus }).set('Accept-Language', 'en');
-    expect(termsOnly.status).toBe(400);
-    expect(termsOnly.body).toMatchObject({
-      fields: { terms: 'This built-in entry is disabled; send `active: true` with the terms to use them.' },
-    });
-
-    const reactivated = await call('patch', `${PATH}/${override.id}`, { active: true });
-    expect(reactivated.status).toBe(400);
-    expect(reactivated.body).toMatchObject({ fields: { terms: anyText } });
-
-    await call('patch', `${PATH}/${override.id}`, { active: false, terms: tinnitus }).expect(400);
-    await call('patch', `${PATH}/${override.id}`, {}).expect(400);
-    await call('patch', `${PATH}/${MISSING}`, { active: false }).expect(404);
-    expect((await audited('translation_glossary.updated')).filter((row) => row.entity_id === override.id)).toHaveLength(2);
-  });
-
-  it('refuses taking the term of another entry on update', async () => {
-    await create({ terms: tinnitus });
-    const other = await create({ terms: { pt: ['ruído'], en: ['noise'], es: ['ruido'] } });
-
-    const response = await call('patch', `${PATH}/${other.id}`, { terms: { ...tinnitus, pt: ['ruído'] } });
-
-    expect(response.status).toBe(409);
-    expect(response.body).toMatchObject({ code: 'TERM_TAKEN' });
-  });
-
-  it('deletes an entry, audits it and answers 404 afterwards', async () => {
-    const created = await create({ terms: tinnitus });
-
-    await remove(created.id);
-
-    await call('delete', `${PATH}/${created.id}`).expect(404);
-    expect(await audited('translation_glossary.deleted')).toContainEqual({
-      actor_id: context.adminId,
-      entity_id: created.id,
-      metadata: { builtInKey: null, term: 'zumbido' },
-    });
-  });
-
-  it(`accepts at most ${MAX_GLOSSARY_ENTRIES} administrator entries`, async () => {
-    await context.db.execute(
-      sql`insert into translation_glossary_entries (active) select false from generate_series(1, ${MAX_GLOSSARY_ENTRIES})`,
-    );
-
-    const response = await call('post', PATH, { terms: tinnitus });
-
-    expect(response.status).toBe(422);
-    expect(response.body).toMatchObject({ code: 'GLOSSARY_LIMIT_REACHED' });
-  });
-});
-
-describe('glossary in machine translations', () => {
-  const visible = async () => {
-    const response = await call('get', '/api/announcements?role=patient', undefined, context.patient)
-      .set('Accept-Language', 'en')
-      .expect(200);
-    await context.modules.freeText.settled();
-    await context.modules.prefill.settled();
-    return (response.body as { items: { title: string }[] }).items.map((item) => item.title);
+describe('generated glossary', () => {
+  const catalog = {
+    names: [name('specialty', 's1', 'Otorrinolaringologia'), name('exam_type', 'e1', 'Hemograma completo')],
+    translations: [
+      translated('specialty', 's1', 'en', 'Otorhinolaryngology', 'Otorrinolaringologia'),
+      translated('exam_type', 'e1', 'en', 'Full blood panel', 'Hemograma completo'),
+    ],
   };
 
-  const announce = (title: string, translations?: object) =>
-    call('post', '/api/admin/announcements', {
-      title,
-      body: 'Atendimento no posto central durante a semana.',
-      audienceRoles: ['patient'],
-      ...(translations && { translations }),
-    }).expect(201);
+  it('adds the exam analytes and the reviewed catalog names after the curated entries', () => {
+    const generated = generatedGlossary(catalog);
+
+    expect(englishOf(generated, 'Otorrinolaringologia')).toEqual(['Otorhinolaryngology']);
+    expect(englishOf(generated, 'Neutrófilos')).toEqual(['Neutrophils']);
+    expect(englishOf(builtInGlossary, 'Otorrinolaringologia e neutrófilos')).toEqual([]);
+    expect(generated.entries.slice(0, glossary.length)).toEqual(glossary);
+  });
+
+  it('lets the curated entry win when a generated one shares a term', () => {
+    const generated = generatedGlossary(catalog);
+
+    expect(englishOf(generated, 'hemograma completo')).toEqual(englishOf(builtInGlossary, 'hemograma completo'));
+    expect(generated.entries.some((entry) => entry.en.includes('Full blood panel'))).toBe(false);
+  });
+
+  it('only speaks Portuguese and English', () => {
+    expect(translationLanguages).toEqual(['pt', 'en']);
+    for (const entry of generatedGlossary(catalog).entries) expect(Object.keys(entry).sort()).toEqual(['en', 'pt']);
+  });
+});
+
+describe('glossary store', () => {
+  let context: Awaited<ReturnType<typeof buildUsersApp>>;
+  let repository: TranslationGlossaryRepository;
+
+  const addSpecialty = async (specialtyName: string, isActive = true) => {
+    const [row] = await context.db
+      .insert(specialties)
+      .values({ name: specialtyName, council: 'CRM', isActive })
+      .returning({ id: specialties.id });
+    if (!row) throw new Error('Specialty was not created');
+    return row.id;
+  };
+
+  const translateName = (id: string, source: string, text: string, origin: 'human' | 'machine' = 'human') =>
+    context.db.insert(contentTranslations).values({
+      entityType: 'specialty',
+      entityId: id,
+      field: 'name',
+      locale: 'en',
+      text,
+      origin,
+      sourceLocale: 'pt',
+      sourceHash: contentHash(source),
+    });
 
   beforeAll(async () => {
-    await announce('Atendimento para dor de cabeça e zumbido');
-    await announce('Vacinação contra a gripe na unidade');
-    await announce('Mutirão de exames', { en: { title: 'Exam drive', body: 'Care at the central clinic during the week.' } });
-    await context.modules.prefill.settled();
+    context = await buildUsersApp();
+    repository = new TranslationGlossaryRepository(context.db);
+  }, 60_000);
+
+  beforeEach(async () => {
+    await context.db.execute(sql`delete from content_translations`);
+    await context.db.execute(sql`delete from specialties`);
   });
 
-  const titles = async () => [...(await visible())].sort();
+  it('builds the glossary from active catalog names with reviewed translations only', async () => {
+    await translateName(await addSpecialty('Otorrinolaringologia'), 'Otorrinolaringologia', 'Otorhinolaryngology');
+    await translateName(await addSpecialty('Medicina do Sono'), 'Medicina do Sono', 'Sleep Medicine', 'machine');
+    await translateName(await addSpecialty('Geriatria', false), 'Geriatria', 'Geriatrics');
 
-  it('uses custom, overridden and disabled entries and re-translates only the affected texts', async () => {
-    expect(await titles()).toContain('[en] Atendimento para headache e zumbido');
-    expect(await titles()).toContain('[en] Atendimento para headache e zumbido');
-    expect(engine.calls.filter((text) => text.includes('Vacinação'))).toHaveLength(0);
-    engine.calls = [];
+    const current = await new GlossaryStore(repository, context.clock).current();
 
-    const custom = await create({ terms: tinnitus });
-    expect(await titles()).toContain('[en] Atendimento para headache e tinnitus');
-    expect(engine.calls.some((text) => text.includes('zumbido'))).toBe(true);
-    expect(engine.calls.some((text) => text.includes('Vacinação'))).toBe(false);
-
-    const override = await create({
-      builtInKey: 'dor-de-cabeca',
-      terms: { pt: ['dor de cabeça'], en: ['head pain'], es: ['dolor de cabeza'] },
-    });
-    expect(await titles()).toContain('[en] Atendimento para head pain e tinnitus');
-
-    await call('patch', `${PATH}/${override.id}`, { active: false }).expect(200);
-    expect(await titles()).toContain('[en] Atendimento para dor de cabeça e tinnitus');
-
-    await remove(override.id);
-    await remove(custom.id);
-    expect(await titles()).toContain('[en] Atendimento para headache e zumbido');
-    expect(await titles()).toContain('Exam drive');
-    expect(engine.calls.some((text) => text.includes('Mutirão'))).toBe(false);
+    expect(englishOf(current, 'Otorrinolaringologia, medicina do sono e geriatria')).toEqual(['Otorhinolaryngology']);
   });
 
-  it('stores the digest of the glossary used with each machine translation', async () => {
-    await visible();
-    const hashes = async () =>
-      (
-        await context.db.execute<{ glossary_hash: string }>(
-          sql`select ct.glossary_hash from content_translations ct join announcements a on a.id = ct.entity_id
-              where ct.origin = 'machine' and ct.field = 'title' and a.title like 'Atendimento%'`,
-        )
-      ).rows.map((row) => row.glossary_hash);
-    const before = await hashes();
+  it('changes the fingerprint for catalog names and reviewed translations, not for machine ones', async () => {
+    const sleep = await addSpecialty('Medicina do Sono');
+    const empty = await repository.fingerprint();
 
-    await create({ terms: tinnitus });
-    await visible();
+    await translateName(sleep, 'Medicina do Sono', 'Sleep Medicine', 'machine');
+    expect(await repository.fingerprint()).toBe(empty);
 
-    expect(before).toHaveLength(1);
-    expect(await hashes()).toEqual([expect.not.stringMatching(before[0] ?? '')]);
+    await context.db
+      .update(contentTranslations)
+      .set({ origin: 'human' })
+      .where(and(eq(contentTranslations.entityId, sleep), eq(contentTranslations.locale, 'en')));
+    const reviewed = await repository.fingerprint();
+    expect(reviewed).not.toBe(empty);
+
+    await context.db.update(specialties).set({ name: 'Medicina do Sono e Vigília' }).where(eq(specialties.id, sleep));
+    expect(await repository.fingerprint()).not.toBe(reviewed);
   });
 
-  it('keeps machine translations stored before the glossary hash existed until a used entry changes', async () => {
-    await visible();
-    await context.db.execute(sql`update content_translations set glossary_hash = null where origin = 'machine'`);
-    engine.calls = [];
-
-    await visible();
-    expect(engine.calls).toEqual([]);
-
-    await create({ terms: tinnitus });
-    expect(await titles()).toContain('[en] Atendimento para headache e tinnitus');
-    expect(engine.calls.some((text) => text.includes('Vacinação'))).toBe(false);
-  });
-
-  it('retries the first glossary load sooner than the check interval', async () => {
-    const repository = new TranslationGlossaryRepository(context.db);
-    const snapshot = vi.spyOn(repository, 'snapshot').mockRejectedValueOnce(new Error('database down'));
+  it('picks up catalog changes after the check interval', async () => {
     const store = new GlossaryStore(repository, context.clock);
-    await create({ terms: tinnitus });
+    const before = await store.current();
+
+    await translateName(await addSpecialty('Mastologia'), 'Mastologia', 'Breast surgery');
+    expect((await store.current()).version).toBe(before.version);
+    context.clock.advance(10_000);
+
+    await vi.waitFor(async () => expect(englishOf(await store.current(), 'Mastologia')).toEqual(['Breast surgery']));
+  });
+
+  it('retries the first load sooner than the check interval', async () => {
+    const failing = new TranslationGlossaryRepository(context.db);
+    const snapshot = vi.spyOn(failing, 'snapshot').mockRejectedValueOnce(new Error('database down'));
+    const store = new GlossaryStore(failing, context.clock);
 
     expect(await store.current()).toBe(builtInGlossary);
     context.clock.advance(1_000);
@@ -336,26 +188,44 @@ describe('glossary in machine translations', () => {
     expect((await store.current()).version).not.toBe(builtInGlossary.version);
     expect(snapshot).toHaveBeenCalledTimes(2);
   });
+});
 
-  it('lets a reviewed translation replace a machine one', async () => {
-    const created = (await announce('Plantão para enxaqueca no sábado')).body as { id: string };
-    expect(await titles()).toContain('[en] Plantão para migraine no sábado');
+describe('generated glossary in machine translations', () => {
+  const translator: Translator = {
+    version: 'generated-glossary-test-1',
+    translate: (text, _from, to) => Promise.resolve(`[${to}] ${text}`),
+    close: () => Promise.resolve(),
+  };
 
-    await call('patch', `/api/admin/announcements/${created.id}`, {
-      translations: { en: { title: 'Saturday migraine clinic' } },
-    }).expect(200);
+  it('translates a reviewed catalog name the same way inside free text', async () => {
+    const context = await buildUsersApp({ translation: new TranslationService(translator) });
+    const admin = await createAdmin(context, 'admin.glossario@saudemais.test');
+    const patient = await registerAndLogin(context.app);
+    const call = (path: string, body: object) => request(context.app).post(path).set(as(admin)).send(body);
 
-    expect(await titles()).toContain('Saturday migraine clinic');
-  });
+    await call('/api/admin/specialties', {
+      name: 'Otorrinolaringologia',
+      council: 'CRM',
+      translations: { en: { name: 'Otorhinolaryngology' } },
+    }).expect(201);
+    await context.modules.glossary.store.reload();
+    await call('/api/admin/announcements', {
+      title: 'Mutirão de otorrinolaringologia',
+      body: 'Atendimento no posto central durante a semana.',
+      audienceRoles: ['patient'],
+    }).expect(201);
+    await context.modules.prefill.settled();
 
-  it('picks up changes made by another server after the check interval', async () => {
-    const other = new GlossaryStore(new TranslationGlossaryRepository(context.db), context.clock);
-    const before = await other.current();
+    const response = await request(context.app)
+      .get('/api/announcements?role=patient')
+      .set(as(patient))
+      .set('Accept-Language', 'en')
+      .expect(200);
+    await context.modules.freeText.settled();
+    await context.modules.prefill.settled();
 
-    await create({ terms: tinnitus });
-    expect((await other.current()).version).toBe(before.version);
-    context.clock.advance(10_000);
-
-    await vi.waitFor(async () => expect((await other.current()).version).not.toBe(before.version));
-  });
+    expect((response.body as { items: { title: string }[] }).items.map((item) => item.title)).toEqual([
+      expect.stringMatching(/otorhinolaryngology/i),
+    ]);
+  }, 60_000);
 });

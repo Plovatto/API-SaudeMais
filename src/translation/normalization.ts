@@ -104,48 +104,6 @@ const portuguese: Replacements = {
   farmacia: 'farmácia',
 };
 
-const spanish: Replacements = {
-  q: 'que',
-  xq: 'porque',
-  pq: 'porque',
-  tb: 'también',
-  tmb: 'también',
-  tambien: 'también',
-  porfa: 'por favor',
-  d: 'de',
-  despues: 'después',
-  dia: 'día',
-  dias: 'días',
-  medico: 'médico',
-  medica: 'médica',
-  analisis: 'análisis',
-  ecografia: 'ecografía',
-  presion: 'presión',
-  informacion: 'información',
-  atencion: 'atención',
-  cancelacion: 'cancelación',
-  reprogramacion: 'reprogramación',
-  estomago: 'estómago',
-  nauseas: 'náuseas',
-  sintoma: 'síntoma',
-  sintomas: 'síntomas',
-  aqui: 'aquí',
-  clinica: 'clínica',
-  telefono: 'teléfono',
-  direccion: 'dirección',
-  proxima: 'próxima',
-  proximo: 'próximo',
-  ultimo: 'último',
-  sabado: 'sábado',
-  miercoles: 'miércoles',
-  corazon: 'corazón',
-  vision: 'visión',
-  oido: 'oído',
-  todavia: 'todavía',
-  quizas: 'quizás',
-  manana: 'mañana',
-};
-
 const english: Replacements = {
   u: 'you',
   ur: 'your',
@@ -164,7 +122,7 @@ const english: Replacements = {
   doc: 'doctor',
 };
 
-const replacements: Record<TranslationLanguage, Replacements> = { pt: portuguese, es: spanish, en: english };
+const replacements: Record<TranslationLanguage, Replacements> = { pt: portuguese, en: english };
 
 const ESTOU_CONTEXT =
   'bem|mal|doente|gripad[oa]|cansad[oa]|melhor|pior|com|sem|aqui|indo|chegando|esperando|atrasad[oa]|preocupad[oa]|grávida|gravida|passando|sentindo|precisando|tomando|saindo|em|no|na';
@@ -190,22 +148,16 @@ const contextRules: Record<TranslationLanguage, [RegExp, string][]> = {
     [/(?<!\p{L})(\p{Ll}{3,})ivel(?!\p{L})/gu, '$1ível'],
     [/(?<!\p{L})(\p{Ll}*[^\P{Ll}aeiouãáéíóú])ao(?!\p{L})/gu, '$1ão'],
   ],
-  es: [
-    [/(?<!\p{L})(\p{Ll}{2,})cion(?!\p{L})/gu, '$1ción'],
-    [/(?<!\p{L})(\p{Ll}{2,})sion(?!\p{L})/gu, '$1sión'],
-  ],
   en: [],
 };
 
 const exactReplacements: Record<TranslationLanguage, Replacements> = {
   pt: { HAS: 'hipertensão arterial', DM: 'diabetes mellitus', DM2: 'diabetes mellitus tipo 2' },
-  es: { HTA: 'hipertensión arterial' },
   en: {},
 };
 
 const slashAbbreviations: Record<TranslationLanguage, Replacements> = {
   pt: { 'p/': 'para', 'c/': 'com', 's/': 'sem' },
-  es: { 'c/': 'con', 's/': 'sin' },
   en: { 'w/': 'with', 'w/o': 'without' },
 };
 

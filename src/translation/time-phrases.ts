@@ -6,7 +6,6 @@ import { capitalizeLike, WORD_START } from './text.js';
 const prepositions: Record<TranslationLanguage, { source: string; target: string }> = {
   pt: { source: 'às|as', target: 'às' },
   en: { source: 'at', target: 'at' },
-  es: { source: 'a las|a la', target: 'a las' },
 };
 
 const patterns = new Map<TranslationLanguage, RegExp>();

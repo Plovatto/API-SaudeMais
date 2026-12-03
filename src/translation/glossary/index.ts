@@ -1,9 +1,9 @@
-import type { TranslationLanguage } from '../languages.js';
+import { translationLanguages, type TranslationLanguage } from '../languages.js';
 import { capitalizeLike, escapeRegExp, fold, WORD_END, WORD_START } from '../text.js';
 import { appointmentTerms } from './appointments.js';
 import { cancellationTerms } from './cancellation.js';
 import type { GlossaryEntry } from './glossary-entry.js';
-import { Glossary, isAcronym, type GlossaryMatch } from './glossary.js';
+import { Glossary, isAcronym, variantKey, type GlossaryMatch } from './glossary.js';
 import { labTerms } from './lab.js';
 import { medicationTerms } from './medications.js';
 import { preparationTerms } from './preparation.js';
@@ -29,27 +29,18 @@ export interface GlossarySource {
 
 export const builtInGlossarySource: GlossarySource = { current: () => Promise.resolve(builtInGlossary) };
 
-export function builtInKey(entry: GlossaryEntry): string {
-  return fold(entry.pt[0])
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/gu, '');
-}
+const termKeys = (entry: GlossaryEntry): string[] =>
+  translationLanguages.flatMap((language) => entry[language].map((variant) => `${language}:${variantKey(variant)}`));
 
-export const builtInEntries: ReadonlyMap<string, GlossaryEntry> = new Map(glossary.map((entry) => [builtInKey(entry), entry]));
-
-export interface GlossaryOverride {
-  builtInKey: string | null;
-  active: boolean;
-  terms: GlossaryEntry | null;
-}
-
-export function mergeGlossary(overrides: readonly GlossaryOverride[]): Glossary {
-  const replaced = new Set(overrides.flatMap(({ builtInKey: key }) => (key === null ? [] : [key])));
-  const admin = overrides.flatMap(({ builtInKey: key, active, terms }) =>
-    active && terms && (key === null || builtInEntries.has(key)) ? [terms] : [],
-  );
-  const builtIns = [...builtInEntries].flatMap(([key, entry]) => (replaced.has(key) ? [] : [entry]));
-  return new Glossary([...admin, ...builtIns]).warm();
+export function extendGlossary(generated: readonly GlossaryEntry[]): Glossary {
+  const taken = new Set(glossary.flatMap(termKeys));
+  const added = generated.filter((entry) => {
+    const keys = termKeys(entry);
+    if (keys.some((key) => taken.has(key))) return false;
+    for (const key of keys) taken.add(key);
+    return true;
+  });
+  return new Glossary([...glossary, ...added]).warm();
 }
 
 export function forcedTranslation(entry: GlossaryEntry, original: string, target: TranslationLanguage): string {

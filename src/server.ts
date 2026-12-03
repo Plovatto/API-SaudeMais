@@ -63,7 +63,11 @@ process.on('unhandledRejection', (err) => {
   process.exit(1);
 });
 
-const { users, maintenance, translation, prefill, routers } = createModulesFromEnv(env, createDb(pool), mail);
+const { users, maintenance, translation, glossary, prefill, routers } = createModulesFromEnv(
+  env,
+  createDb(pool),
+  mail,
+);
 
 try {
   await runMigrations(pool);
@@ -79,6 +83,7 @@ try {
   process.exit(1);
 }
 
+await glossary.store.reload();
 prefill.start(pool);
 
 const app = createApp({ routers });

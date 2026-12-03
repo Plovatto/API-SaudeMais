@@ -82,7 +82,7 @@ export function createModules(deps: ModulesDeps) {
     users: users.service,
     notifications: notifications.service,
   });
-  const glossary = createTranslationGlossaryModule({ db: deps.db, clock: deps.clock, requireAuth: users.requireAuth });
+  const glossary = createTranslationGlossaryModule({ db: deps.db, clock: deps.clock });
   const contentTranslations = createContentTranslationsModule({
     db: deps.db,
     clock: deps.clock,
@@ -331,7 +331,6 @@ export function createModules(deps: ModulesDeps) {
       adminAudit.router,
       announcements.router,
       contentTranslations.router,
-      glossary.router,
       doctorSchedule.router,
       doctors.router,
       appointments.router,

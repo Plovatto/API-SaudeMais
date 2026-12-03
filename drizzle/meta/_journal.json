@@ -344,6 +344,13 @@
       "when": 1796256398768,
       "tag": "0048_medication_prescription_origin",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796274352080,
+      "tag": "0049_drop_translation_glossary",
+      "breakpoints": true
     }
   ]
 }

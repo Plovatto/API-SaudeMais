@@ -1,4 +1,4 @@
-export const translationLanguages = ['pt', 'en', 'es'] as const;
+export const translationLanguages = ['pt', 'en'] as const;
 export type TranslationLanguage = (typeof translationLanguages)[number];
 
 export function isTranslationLanguage(value: unknown): value is TranslationLanguage {
