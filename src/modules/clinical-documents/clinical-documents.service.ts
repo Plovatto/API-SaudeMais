@@ -10,9 +10,10 @@ import type { Locale } from '../../lib/locale.js';
 import type { Page, Pagination } from '../../lib/pagination.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
 import { appointmentNotFound } from '../appointments/appointments.messages.js';
+import type { MedicationRecorder } from '../clinical-lists/clinical-lists.service.js';
 import { documentDigest } from '../document-signing/document-signing.crypto.js';
 import { requestSignature } from '../document-signing/document-signing.repository.js';
-import { deliveredOnSignature } from '../document-signing/document-signing.service.js';
+import { deliveredOnSignature, prescribedItems } from '../document-signing/document-signing.service.js';
 import type { SignatureVerifier } from '../document-signing/document-signing.verifier.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import { documentConflicts, documentNotFound, documentRules } from './clinical-documents.messages.js';
@@ -73,6 +74,7 @@ export class ClinicalDocumentsService {
     private readonly clock: Clock,
     private readonly appUrl: string,
     private readonly verifier: SignatureVerifier,
+    private readonly medications: MedicationRecorder,
   ) {}
 
   async issue(bookingId: string, actor: Actor, input: IssueDocumentInput, locale: Locale): Promise<ClinicalDocument> {
@@ -106,7 +108,17 @@ export class ClinicalDocumentsService {
           requestedAt: now,
         });
       }
-      const afterCommit = deliveredOnSignature(facts.kind, facts.payload)
+      const held = deliveredOnSignature(facts.kind, facts.payload);
+      const items = prescribedItems(facts.kind, facts.payload);
+      if (!held && items.length > 0) {
+        await this.medications.addFromPrescription(tx, actor, {
+          documentId: facts.id,
+          patientId: appointment.patientId,
+          now,
+          items,
+        });
+      }
+      const afterCommit = held
         ? undefined
         : await this.notifications.notify(tx, [
             {
@@ -142,7 +154,11 @@ export class ClinicalDocumentsService {
   async revoke(id: string, actor: Actor, reason: string): Promise<ClinicalDocument> {
     const ofMine = and(withId(id), ofDoctor(actor.actorId));
     await this.repository.transaction(async (tx) => {
-      if ((await this.repository.revoke(tx, ofMine, reason, this.clock.now(), actor)) > 0) return;
+      const now = this.clock.now();
+      if ((await this.repository.revoke(tx, ofMine, reason, now, actor)) > 0) {
+        await this.medications.stopFromPrescription(tx, actor, id, now);
+        return;
+      }
       const current = await this.repository.find(ofMine, tx);
       if (!current) throw notFound(documentNotFound);
       throw conflictError(documentConflicts.revoked);

@@ -337,6 +337,13 @@
       "when": 1796221090154,
       "tag": "0047_icd_name_translations",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796256398768,
+      "tag": "0048_medication_prescription_origin",
+      "breakpoints": true
     }
   ]
 }

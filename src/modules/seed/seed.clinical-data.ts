@@ -206,6 +206,7 @@ export const EXAMPLE_PATIENT_DOCUMENTS: readonly { dayOffset: number; documents:
             {
               medication: 'Nitrofurantoína 100 mg',
               dosage: '1 cápsula de 6 em 6 horas',
+              days: 7,
               instructions: 'Tomar por 7 dias, mesmo se os sintomas melhorarem.',
               quantity: '28 cápsulas',
             },
@@ -249,7 +250,6 @@ export const DEMO_CHARTS: readonly DemoChart[] = [
       { icd: 'N39.0', verification: 'confirmed', onsetDaysAgo: 320, resolvedDaysAgo: 306 },
     ],
     medications: [
-      { name: 'Loratadina', dose: '10 mg', instructions: '1 comprimido à noite nas crises.', source: 'doctor' },
       { name: 'Omeprazol', dose: '20 mg', instructions: 'Em jejum, quando tem azia.', source: 'patient' },
       { name: 'Nitrofurantoína', dose: '100 mg', startedDaysAgo: 320, stoppedDaysAgo: 313, source: 'doctor' },
     ],

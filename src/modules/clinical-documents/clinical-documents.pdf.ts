@@ -72,11 +72,12 @@ function contentOf(document: ClinicalDocument, patientName: string, locale: Loca
       const days = PRESCRIPTION_VALIDITY_DAYS[type];
       return {
         paragraphs: [],
-        blocks: document.content.items.map(({ medication, dosage, quantity, instructions }, index) => ({
+        blocks: document.content.items.map(({ medication, dosage, quantity, days: itemDays, instructions }, index) => ({
           heading: `${index + 1}. ${medication}`,
           pairs: pairs([
             [t(text.dosage), dosage],
             [t(text.quantity), quantity],
+            [t(text.duration), itemDays === undefined ? null : t(certificateDays(itemDays))],
             [t(text.instructions), instructions],
           ]),
         })),

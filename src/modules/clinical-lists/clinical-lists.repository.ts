@@ -69,6 +69,7 @@ const medicationColumns = {
   startedOn: medications.startedOn,
   status: medications.status,
   stoppedOn: medications.stoppedOn,
+  endsOn: medications.endsOn,
   ...reportedColumns(medications),
 };
 
@@ -249,6 +250,42 @@ export async function currentMedication(tx: Transaction, scope: EntryScope) {
     .where(and(eq(medications.id, scope.id), activeOf(medications, scope.patientId)))
     .for('update');
   return row;
+}
+
+export async function medicationInUseNamed(tx: Transaction, patientId: string, name: string) {
+  const [row] = await tx
+    .select({
+      id: medications.id,
+      startedOn: medications.startedOn,
+      confirmedBy: medications.confirmedBy,
+      originDocumentId: medications.originDocumentId,
+    })
+    .from(medications)
+    .where(
+      and(
+        activeOf(medications, patientId),
+        eq(medications.status, 'in_use'),
+        sql`lower(${medications.name}) = lower(${name})`,
+      ),
+    )
+    .orderBy(desc(medications.createdAt), desc(medications.id))
+    .limit(1)
+    .for('update');
+  return row;
+}
+
+export function stopPrescribed(tx: Transaction, documentId: string, stoppedOn: string, now: Date) {
+  return tx
+    .update(medications)
+    .set({ status: 'stopped', stoppedOn, updatedAt: now })
+    .where(
+      and(
+        eq(medications.originDocumentId, documentId),
+        eq(medications.status, 'in_use'),
+        isNull(medications.removedAt),
+      ),
+    )
+    .returning({ id: medications.id, patientId: medications.patientId });
 }
 
 export async function currentAllergy(tx: Transaction, scope: EntryScope) {

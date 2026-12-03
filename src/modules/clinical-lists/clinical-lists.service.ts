@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
+import type { PrescriptionItem } from '../../database/schema/clinical-documents.js';
 import { allergies, medications, problems, type EntrySource } from '../../database/schema/clinical-lists.js';
 import { conflictError, notFound, unprocessableField } from '../../lib/app-error.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
@@ -10,7 +11,7 @@ import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import { DEFAULT_LOCALE } from '../../lib/locale.js';
 import type { Page } from '../../lib/pagination.js';
-import { civilDateIn, CLINIC_TIME_ZONE } from '../../lib/time.js';
+import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
 import { detectSourceLocale, type FreeText, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { translateIcdsOf } from '../icd-codes/icd-codes.names.js';
 import { hasCareLink, openChart, type ChartSection } from '../patient-chart/patient-chart.repository.js';
@@ -49,6 +50,7 @@ import {
   insertProblem,
   lastCompletedVisit,
   lockPatientLists,
+  medicationInUseNamed,
   medicationStatusWhere,
   ownAppointment,
   pageFrom,
@@ -60,6 +62,7 @@ import {
   selectMedications,
   selectProblems,
   setNoKnownAllergies,
+  stopPrescribed,
   updateReported,
   type AllergyRow,
   type EntryScope,
@@ -72,7 +75,10 @@ const problemConflicts = {
   problems_patient_id_icd_code_id_key: clinicalListConflicts.duplicateProblem,
   problems_resolution_check: clinicalListRules.dateOrder,
 };
-const medicationConflicts = { medications_stop_check: clinicalListRules.dateOrder };
+const medicationConflicts = {
+  medications_stop_check: clinicalListRules.dateOrder,
+  medications_end_check: clinicalListRules.dateOrder,
+};
 
 const auditedSnapshot = { isolationLevel: 'repeatable read' } as const;
 
@@ -89,7 +95,19 @@ export interface VisitProblems {
   diagnoses: readonly { icdCodeId: string; verification: DiagnosisVerification }[];
 }
 
+export interface PrescribedMedications {
+  documentId: string;
+  patientId: string;
+  now: Date;
+  items: readonly PrescriptionItem[];
+}
+
+export type MedicationRecorder = Pick<ClinicalListsService, 'addFromPrescription' | 'stopFromPrescription'>;
+
 type Kind = 'allergy' | 'medication' | 'problem';
+
+const lastDayOf = (startedOn: string, days: number | undefined) =>
+  days === undefined ? null : civilDate(Date.parse(startedOn) + (days - 1) * DAY);
 
 const tables = { allergy: allergies, medication: medications, problem: problems } as const;
 
@@ -565,6 +583,56 @@ export class ClinicalListsService {
       return row.id;
     });
     return this.medication(id);
+  }
+
+  async addFromPrescription(tx: Transaction, actor: Actor, prescription: PrescribedMedications): Promise<void> {
+    const { documentId, patientId, now, items } = prescription;
+    const writer: Writer = { actor, patientId, source: 'doctor' };
+    const startedOn = civilDateIn(CLINIC_TIME_ZONE, now);
+    await lockPatientLists(tx, patientId);
+    for (const { medication, dosage, days } of items) {
+      const endsOn = lastDayOf(startedOn, days);
+      const sourceLocale = (await detectSourceLocale(dosage)) ?? currentLocale();
+      const current = await medicationInUseNamed(tx, patientId, medication);
+      if (current) {
+        const confirming = current.confirmedBy === null;
+        await tx
+          .update(medications)
+          .set({
+            instructions: dosage,
+            endsOn,
+            sourceLocale,
+            ...(confirming && { confirmedBy: actor.actorId, confirmedAt: now }),
+            ...(current.originDocumentId && { originDocumentId: documentId }),
+            updatedAt: now,
+          })
+          .where(eq(medications.id, current.id));
+        await this.audit(tx, writer, 'medication.updated', 'medication', current.id);
+        if (confirming) await this.audit(tx, writer, 'medication.confirmed', 'medication', current.id);
+        continue;
+      }
+      const [row] = await tx
+        .insert(medications)
+        .values({
+          name: medication,
+          dose: null,
+          instructions: dosage,
+          startedOn,
+          status: 'in_use',
+          endsOn,
+          originDocumentId: documentId,
+          ...this.recorded(writer, now),
+          sourceLocale,
+        })
+        .returning({ id: medications.id });
+      if (row) await this.audit(tx, writer, 'medication.created', 'medication', row.id);
+    }
+  }
+
+  async stopFromPrescription(tx: Transaction, actor: Actor, documentId: string, now: Date): Promise<void> {
+    for (const { id, patientId } of await stopPrescribed(tx, documentId, civilDateIn(CLINIC_TIME_ZONE, now), now)) {
+      await this.audit(tx, { actor, patientId, source: 'doctor' }, 'medication.updated', 'medication', id);
+    }
   }
 
   async updateMedication(writer: Writer, id: string, input: MedicationUpdate): Promise<Medication> {

@@ -520,8 +520,9 @@ describe('phase 20 demo clinic', () => {
       { code: 'N39.0', status: 'resolved', verification: 'confirmed' },
     ]);
     expect(medications).toEqual([
-      { name: 'Loratadina', status: 'in_use', source: 'doctor' },
+      { name: 'Loratadina 10 mg', status: 'in_use', source: 'doctor' },
       { name: 'Nitrofurantoína', status: 'stopped', source: 'doctor' },
+      { name: 'Nitrofurantoína 100 mg', status: 'in_use', source: 'doctor' },
       { name: 'Omeprazol', status: 'in_use', source: 'patient' },
     ]);
     expect(documents).toEqual([

@@ -12,13 +12,13 @@ interface Journal {
   entries: { tag: string }[];
 }
 
-function migrationsBefore(tag: string): string {
+function migrationsUntil(tag: string, { including = false } = {}): string {
   const journal = JSON.parse(readFileSync(join(migrationsFolder, 'meta', '_journal.json'), 'utf8')) as Journal;
   const index = journal.entries.findIndex((entry) => entry.tag === tag);
   if (index < 0) throw new Error(`Migration ${tag} not found`);
-  const folder = mkdtempSync(join(tmpdir(), 'migrations-before-'));
+  const folder = mkdtempSync(join(tmpdir(), 'migrations-until-'));
   mkdirSync(join(folder, 'meta'));
-  const entries = journal.entries.slice(0, index);
+  const entries = journal.entries.slice(0, including ? index + 1 : index);
   for (const { tag: name } of entries) copyFileSync(join(migrationsFolder, `${name}.sql`), join(folder, `${name}.sql`));
   writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify({ ...journal, entries }));
   return folder;
@@ -32,6 +32,7 @@ const certificate = { startDate: '2026-11-20', days: 2, includeCid: false, cid: 
 describe(`${BACKFILL} backfill on PostgreSQL`, () => {
   let pool: pg.Pool;
   let earlier = '';
+  let through = '';
   const ids: Record<'legacy' | 'revoked' | 'typed' | 'certificate', string> = {
     legacy: '',
     revoked: '',
@@ -41,7 +42,8 @@ describe(`${BACKFILL} backfill on PostgreSQL`, () => {
 
   beforeAll(async () => {
     pool = await createCleanPool();
-    earlier = migrationsBefore(BACKFILL);
+    earlier = migrationsUntil(BACKFILL);
+    through = migrationsUntil(BACKFILL, { including: true });
     await runMigrations(pool, earlier);
     const client = await pool.connect();
     try {
@@ -69,12 +71,13 @@ describe(`${BACKFILL} backfill on PostgreSQL`, () => {
     } finally {
       client.release();
     }
-    await runMigrations(pool);
+    await runMigrations(pool, through);
   });
 
   afterAll(async () => {
     await pool.end();
     rmSync(earlier, { recursive: true, force: true });
+    rmSync(through, { recursive: true, force: true });
   });
 
   const payloadOf = async (id: string) =>
