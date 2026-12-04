@@ -15,6 +15,7 @@ const userColumns = {
   email: users.email,
   phone: users.phone,
   locale: users.locale,
+  localeChosen: users.localeChosen,
 };
 
 export const publicUserColumns = {
@@ -83,6 +84,7 @@ export interface ProfileChanges {
   birthDate?: string;
   sex?: Sex;
   locale?: Locale;
+  localeChosen?: boolean;
 }
 
 export interface NewUser {

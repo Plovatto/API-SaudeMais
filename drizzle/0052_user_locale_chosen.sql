@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "locale_chosen" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_locale_chosen_check" CHECK (not locale_chosen or locale is not null);

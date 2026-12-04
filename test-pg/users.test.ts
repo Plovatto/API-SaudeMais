@@ -64,6 +64,20 @@ describe('users on PostgreSQL', () => {
     );
   });
 
+  it('starts every account as an automatic language and refuses a manual choice without a language', async () => {
+    const { rows } = await pool.query<{ locale_chosen: boolean }>(
+      "select locale_chosen from users where email = 'diana@email.com'",
+    );
+    expect(rows).toEqual([{ locale_chosen: false }]);
+    await expect(
+      pool.query("update users set locale = null, locale_chosen = true where email = 'diana@email.com'"),
+    ).rejects.toThrow(/users_locale_chosen_check/);
+    await pool.query("update users set locale = 'en', locale_chosen = true where email = 'diana@email.com'");
+    await expect(pool.query("update users set locale = null where email = 'diana@email.com'")).rejects.toThrow(
+      /users_locale_chosen_check/,
+    );
+  });
+
   it('creates one account when two links of the same e-mail are confirmed at once', async () => {
     const links = [createSessionToken(), createSessionToken()];
     for (const { tokenHash } of links) {

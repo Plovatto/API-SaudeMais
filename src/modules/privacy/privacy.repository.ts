@@ -84,6 +84,7 @@ export class PrivacyRepository {
         cpf: null,
         sex: null,
         locale: null,
+        localeChosen: false,
         passwordHash,
         passwordChangedAt: now,
         deactivatedAt: now,

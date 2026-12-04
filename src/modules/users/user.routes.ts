@@ -88,7 +88,7 @@ documentOperation({
   tag: tags.profile.name,
   summary: 'Update personal and identification data',
   description:
-    'Updates only the fields sent; if one of them is refused, nothing changes. The date of birth cannot be in the future (São Paulo time zone) or before 1900, and cannot be removed. The CPF can only be provided while the account has none: once saved, only the clinic staff can correct it, so that the account does not change identity. The sex can be corrected but not removed. The e-mail cannot be changed in this version. Limits: 120 profile requests per minute per IP and 10 refused changes per account every hour.',
+    'Updates only the fields sent; if one of them is refused, nothing changes. The date of birth cannot be in the future (São Paulo time zone) or before 1900, and cannot be removed. The CPF can only be provided while the account has none: once saved, only the clinic staff can correct it, so that the account does not change identity. The sex can be corrected but not removed. The e-mail cannot be changed in this version. The language goes with `localeChosen`: the client saves the system language with `localeChosen: false` on each sign-in while the person has not picked one, and `localeChosen: true` when the person switches it by hand; omitting the flag counts as automatic. Limits: 120 profile requests per minute per IP and 10 refused changes per account every hour.',
   body: updateProfileSchema,
   success: { status: 200, description: 'Data updated.', schema: profileSchema },
   errors: {
