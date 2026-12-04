@@ -57,6 +57,7 @@ describe('POST /api/users/verify-email', () => {
         email: 'ana.silva@email.com',
         phone: '+5511987654321',
         locale: 'pt',
+        localeChosen: false,
         roles: ['patient'],
       },
     });
