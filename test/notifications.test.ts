@@ -12,7 +12,7 @@ import {
   anyText,
   as,
   buildAdminApp,
-  buildUsersApp,
+  type buildUsersApp,
   login,
   registerAndVerify,
   registration,
