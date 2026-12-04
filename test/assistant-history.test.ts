@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { replayWindow, stripUrls, toAiMessages, type ReplayedMessage } from '@/modules/assistant/assistant.history.js';
+import type { AssistantMessageView } from '@/modules/assistant/assistant.model.js';
+import { localizeMessages } from '@/modules/assistant/assistant.texts.js';
+import type { FreeText, FreeTextTranslator } from '@/modules/content-translations/content-translations.free-text.js';
+import { hashedField } from '@/modules/content-translations/content-translations.machine.js';
 import { KeyedLock } from '@/lib/keyed-lock.js';
 
 const call = { functionCall: { id: 'c1', name: 'suggest_replies', args: {} } };
@@ -79,5 +83,80 @@ describe('KeyedLock', () => {
     release?.();
     release?.();
     expect(lock.tryAcquire('a')).not.toBeNull();
+  });
+});
+
+describe('localizeMessages', () => {
+  const MESSAGE_ID = '0190a5d2-7c1e-7b3a-9f4d-2e8b6c1a5f30';
+  const message: AssistantMessageView = {
+    id: MESSAGE_ID,
+    author: 'model',
+    text: 'Você tem uma consulta amanhã.',
+    cards: [
+      {
+        type: 'list',
+        title: 'Próximos agendamentos',
+        items: [
+          {
+            id: 'booking-1',
+            title: 'Cardiologia',
+            badge: { label: 'Confirmada', tone: 'success' },
+            buttons: [{ label: 'Ver agendamento', action: { type: 'navigate', screen: 'patient.bookings', params: { id: 'booking-1' } } }],
+          },
+        ],
+      },
+      {
+        type: 'table',
+        title: 'Consultas por especialidade',
+        columns: [{ key: 'specialty', label: 'Especialidade' }, { key: 'total', label: 'Total', format: 'count' }],
+        rows: [{ specialty: 'Cardiologia', total: 3 }],
+      },
+    ],
+    suggestions: ['Remarcar'],
+    createdAt: '2026-11-20T12:00:00.000Z',
+  };
+
+  it('translates every visible text of the reply and keeps keys, identifiers, screens and numbers', async () => {
+    const asked: FreeText[] = [];
+    const freeText = {
+      translate: (texts: readonly FreeText[]) => {
+        asked.push(...texts);
+        return Promise.resolve(texts.map((item) => item.text && `[en] ${item.text}`));
+      },
+    } as unknown as FreeTextTranslator;
+
+    const [localized] = await localizeMessages(freeText, [message], 'en');
+
+    expect(localized).toEqual({
+      ...message,
+      text: '[en] Você tem uma consulta amanhã.',
+      cards: [
+        {
+          type: 'list',
+          title: '[en] Próximos agendamentos',
+          items: [
+            {
+              id: 'booking-1',
+              title: '[en] Cardiologia',
+              badge: { label: '[en] Confirmada', tone: 'success' },
+              buttons: [
+                { label: '[en] Ver agendamento', action: { type: 'navigate', screen: 'patient.bookings', params: { id: 'booking-1' } } },
+              ],
+            },
+          ],
+        },
+        {
+          type: 'table',
+          title: '[en] Consultas por especialidade',
+          columns: [{ key: 'specialty', label: '[en] Especialidade' }, { key: 'total', label: '[en] Total', format: 'count' }],
+          rows: [{ specialty: '[en] Cardiologia', total: 3 }],
+        },
+      ],
+      suggestions: ['[en] Remarcar'],
+    });
+    expect(asked.every((item) => item.entity === 'assistant_message' && item.id === MESSAGE_ID)).toBe(true);
+    expect(asked.map((item) => item.field)).toEqual(
+      expect.arrayContaining(['text', hashedField('card', 'Confirmada'), hashedField('suggestion', 'Remarcar')]),
+    );
   });
 });

@@ -9,6 +9,7 @@ import { KeyedLock } from '../../lib/keyed-lock.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import { translate, type Message } from '../../lib/messages.js';
 import { CLINIC_TIME_ZONE, civilDateIn } from '../../lib/time.js';
+import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { mergeCards, type AssistantCard, type AssistantResultCard } from './assistant.cards.js';
 import { flattenLists, replayWindow, stripUrls, toAiMessages } from './assistant.history.js';
 import { actionNotFound, actionTexts, assistantErrors, emptyReply } from './assistant.messages.js';
@@ -25,6 +26,7 @@ import {
   type SendAssistantMessageInput,
 } from './assistant.model.js';
 import { systemInstruction } from './assistant.prompt.js';
+import { localizeMessages } from './assistant.texts.js';
 import { starterSuggestions } from './knowledge/index.js';
 import { fixButtons } from './tools/cards.js';
 import type { AssistantRepository, NewAction, NewMessage, StoredAction, StoredMessage } from './assistant.repository.js';
@@ -76,6 +78,7 @@ export class AssistantService {
     private readonly clock: Clock,
     private readonly tools: ToolRegistry,
     private readonly provider: AiProvider | null,
+    private readonly freeText: FreeTextTranslator,
   ) {}
 
   async state(userId: string, area: AssistantArea): Promise<AssistantState> {
@@ -364,16 +367,19 @@ export class AssistantService {
   async toViews(messages: StoredMessage[], now: Date): Promise<AssistantMessageView[]> {
     const actionIds = messages.flatMap(({ cards }) => cards.flatMap((card) => (card.type === 'confirm' ? [card.actionId] : [])));
     const states = await this.repository.actionStates(actionIds, now);
-    return messages.map(({ id, author, text, cards, suggestions, createdAt }) => ({
-      id,
-      author,
-      text: text ?? '',
-      cards: cards.map((card) =>
-        card.type === 'confirm' ? { ...card, state: states.get(card.actionId) ?? card.state } : card,
-      ),
-      suggestions,
-      createdAt: createdAt.toISOString(),
-    }));
+    return localizeMessages(
+      this.freeText,
+      messages.map(({ id, author, text, cards, suggestions, createdAt }) => ({
+        id,
+        author,
+        text: text ?? '',
+        cards: cards.map((card) =>
+          card.type === 'confirm' ? { ...card, state: states.get(card.actionId) ?? card.state } : card,
+        ),
+        suggestions,
+        createdAt: createdAt.toISOString(),
+      })),
+    );
   }
 
   private requireProvider(): AiProvider {
