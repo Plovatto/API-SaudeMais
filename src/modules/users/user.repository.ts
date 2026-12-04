@@ -45,6 +45,12 @@ export function hasOnlyRole(role: Role): SQL<boolean> {
 
 export const identityComplete = sql<boolean>`(${users.cpf} is not null and ${users.sex} is not null and ${users.birthDate} is not null)`;
 
+const ADMIN_SET_LOCK = 727_003;
+
+export async function lockAdminSet(tx: Transaction): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${ADMIN_SET_LOCK}, 0)`);
+}
+
 const EMAIL_LOCK = 727_006;
 
 export async function lockEmail(tx: Transaction, email: string): Promise<void> {

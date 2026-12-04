@@ -13,7 +13,7 @@ import type { MailQueue } from '../../mail/index.js';
 import { unauthenticated } from '../../middleware/auth.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
 import { unusablePasswordHash } from '../users/user.password.js';
-import { otherActiveAdmins } from '../users/user.repository.js';
+import { lockAdminSet, otherActiveAdmins } from '../users/user.repository.js';
 import { TERMS_VERSION, type UserService } from '../users/user.service.js';
 import type { SessionCache } from '../users/user.session-cache.js';
 import { farewellEmail } from './privacy.mail.js';
@@ -78,6 +78,7 @@ export class PrivacyService {
     const { farewell, afterCommit } = await retryOnDeadlock(() =>
       this.repository.transaction(async (tx) => {
         const now = this.clock.now();
+        await lockAdminSet(tx);
         const account = await this.repository.lockAccount(tx, userId);
         if (!account || account.anonymizedAt) throw unauthenticated();
         if (account.roles.includes('admin') && (await otherActiveAdmins(tx, userId)) === 0)

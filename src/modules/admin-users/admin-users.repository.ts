@@ -20,10 +20,8 @@ import {
   type DoctorProfileRow,
   type DoctorSpecialtyInput,
 } from '../doctors/doctor-specialties.js';
-import { hasOnlyRole, hasRole, publicUserColumns } from '../users/user.repository.js';
+import { hasOnlyRole, hasRole, lockAdminSet, publicUserColumns } from '../users/user.repository.js';
 import type { AdminUser, AdminUserDetail, DoctorProfile, UsersQuery } from './admin-users.model.js';
-
-const ADMIN_SET_LOCK = 727_003;
 
 const adminUserColumns = {
   ...publicUserColumns,
@@ -113,7 +111,7 @@ export class AdminUserRepository {
 
   mutate<T>(id: string, work: (tx: Transaction, user: LockedUser) => Promise<T>, adminSet = false) {
     return this.db.transaction(async (tx): Promise<T | undefined> => {
-      if (adminSet) await tx.execute(sql`select pg_advisory_xact_lock(${ADMIN_SET_LOCK}, 0)`);
+      if (adminSet) await lockAdminSet(tx);
       const [user] = await tx
         .select({
           id: users.id,

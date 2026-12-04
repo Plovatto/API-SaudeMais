@@ -99,6 +99,27 @@ describe('admins on PostgreSQL', () => {
     expect(await activeAdmins()).toBe(1);
   });
 
+  it('never lets two admins delete their own accounts at the same time', async () => {
+    const first = await session(ADMIN);
+    await makeAdmin(first.token, OTHER.email, OTHER.password);
+    const second = await session(OTHER);
+    const deleteOwnAccount = (token: string, password: string) =>
+      request(context.app)
+        .post('/api/me/deletion')
+        .set(as(token))
+        .send({ currentPassword: password, confirmation: 'EXCLUIR' });
+
+    const results = await Promise.all([
+      deleteOwnAccount(first.token, ADMIN.password),
+      deleteOwnAccount(second.token, OTHER.password),
+    ]);
+
+    const [winner, loser] = results.map((response) => response.status).sort();
+    expect(winner).toBe(204);
+    expect([401, 409]).toContain(loser);
+    expect(await activeAdmins()).toBe(1);
+  });
+
   it('ends with one account when a link is confirmed while an admin creates the same e-mail', async () => {
     const admin = await session(ADMIN);
     const { token, tokenHash } = createSessionToken();
