@@ -452,3 +452,24 @@ describe('unavailable doctors', () => {
     }
   });
 });
+
+describe('patient booking and cancelling loop', () => {
+  it('stops one patient from notifying a doctor over and over, without touching other patients', async () => {
+    const patient = await signUp(context.app, 'repete@email.com');
+    const bystander = await signUp(context.app, 'vizinha@email.com');
+    const created = (await book(patient, appointment(carlos, slot('2026-11-27', '11:00'))).expect(201)).body as Appointment;
+    const cancel = (token: string) =>
+      request(context.app)
+        .post(`/api/appointments/${created.id}/cancel`)
+        .set(as(token))
+        .send({ startsAt: created.startsAt });
+
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 30; attempt += 1) statuses.push((await cancel(patient)).status);
+
+    expect(statuses.slice(0, 29)).not.toContain(429);
+    expect(statuses[29]).toBe(429);
+    expect((await book(patient, appointment(carlos, slot('2026-11-27', '11:30')))).status).toBe(429);
+    await book(bystander, appointment(carlos, slot('2026-11-27', '12:00'))).expect(201);
+  });
+});

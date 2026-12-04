@@ -9,7 +9,8 @@ import {
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import { idParams } from '../../lib/params.js';
-import { guarded, noStore } from '../../middleware/auth.js';
+import { authOf, guarded, noStore } from '../../middleware/auth.js';
+import { HOUR } from '../../lib/time.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import {
   identityRequirementDoc,
@@ -33,6 +34,7 @@ import {
 } from './appointments.model.js';
 
 const path = '/api/appointments';
+const PATIENT_ACTIONS_PER_HOUR = 30;
 const { outsideAvailability, reasonRequired } = appointmentRules;
 
 documentOperation({
@@ -213,13 +215,23 @@ export function createAppointmentsRouter({
 }: AppointmentsRouterDeps): Router {
   const readLimit = limitRequests(120);
   const writeLimit = limitRequests(60);
+  const patientActionLimit = limitRequests(PATIENT_ACTIONS_PER_HOUR, HOUR, {
+    keyGenerator: (req) => authOf(req).user.id,
+    skip: (req) => !authOf(req).user.roles.includes('patient'),
+  });
   const router = Router();
-  router.post(path, writeLimit, ...guarded(requireAuth, requirePatient), controller.book);
+  router.post(path, writeLimit, ...guarded(requireAuth, requirePatient), patientActionLimit, controller.book);
   router.get(`${path}/:id`, readLimit, noStore, requireAuth, controller.detail);
   router.post(`${path}/:id/confirm`, writeLimit, ...guarded(requireAuth, requireDoctor), controller.confirm);
-  router.post(`${path}/:id/cancel`, writeLimit, noStore, requireAuth, controller.cancel);
+  router.post(`${path}/:id/cancel`, writeLimit, noStore, requireAuth, patientActionLimit, controller.cancel);
   router.post(`${path}/:id/complete`, writeLimit, ...guarded(requireAuth, requireDoctor), controller.complete);
   router.post(`${path}/:id/no-show`, writeLimit, ...guarded(requireAuth, requireDoctor), controller.noShow);
-  router.post(`${path}/:id/reschedule`, writeLimit, ...guarded(requireAuth, requirePatient), controller.reschedule);
+  router.post(
+    `${path}/:id/reschedule`,
+    writeLimit,
+    ...guarded(requireAuth, requirePatient),
+    patientActionLimit,
+    controller.reschedule,
+  );
   return router;
 }
