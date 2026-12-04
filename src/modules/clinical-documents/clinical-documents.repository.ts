@@ -99,6 +99,9 @@ const signedColumns = { facts: digestSourceColumns, record: signatureColumns };
 
 export const plainQuery = (db: Pick<Database, 'select'>, where: SQL | undefined) => documentsQuery(db, {}, where);
 
+export const exportQuery = (db: Pick<Database, 'select'>, where: SQL | undefined) =>
+  documentsQuery(db, { record: signatureColumns }, where);
+
 const signedQuery = (db: Pick<Database, 'select'>, where: SQL | undefined) => documentsQuery(db, signedColumns, where);
 
 type DocumentRow = Awaited<ReturnType<typeof plainQuery>>[number];

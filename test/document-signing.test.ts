@@ -287,6 +287,33 @@ describe('prescription types', () => {
     expect((delivered.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
   });
 
+  it('keeps unreleased special control prescriptions out of the data export of the patient', async () => {
+    const address = 'Rua das Flores, 120, São Paulo/SP';
+    const items = [{ medication: 'Diazepam 10 mg', dosage: '1 comprimido à noite', days: 30 }];
+    const special = () => issued(prescription({ type: 'special_control', patientAddress: address, items }));
+    const pending = await special();
+    const revoked = await special();
+    const signed = await special();
+    const simple = await issued(prescription({ items }));
+    await request(context.app)
+      .post(`/api/doctor/documents/${revoked.id}/revoke`)
+      .set(as(party.doctor))
+      .send({ reason: 'Emitida por engano' })
+      .expect(200);
+    await submit(authority.sign(await requestFor(signed.id), START)).expect(201);
+
+    const exported = (await request(context.app).get('/api/me/data-export').set(as(party.patient)).expect(200)).body as {
+      clinicalDocuments: { id: string; payload: Record<string, unknown> }[];
+    };
+
+    const payloadOf = (id: string) => exported.clinicalDocuments.find((document) => document.id === id)?.payload;
+    expect(payloadOf(pending.id)).toEqual({ type: 'special_control', items: [] });
+    expect(payloadOf(revoked.id)).toEqual({ type: 'special_control', items: [] });
+    expect(payloadOf(signed.id)).toMatchObject({ type: 'special_control', patientAddress: address, items });
+    expect(payloadOf(simple.id)).toMatchObject({ type: 'simple', items });
+    expect(exported.clinicalDocuments.every((document) => !('record' in document))).toBe(true);
+  });
+
   it('adds a special control prescription to the medication list only once it is signed', async () => {
     const special = await issued(
       prescription({
