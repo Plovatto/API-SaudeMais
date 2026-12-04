@@ -1,4 +1,5 @@
 import { MAX_RATING_SCORE, visitRatingTags, type VisitRatingTag } from '../../database/schema/visit-ratings.js';
+import { sum } from '../../lib/collections.js';
 import type { Locale } from '../../lib/locale.js';
 import { averageOf, shareOf, rateOf, TOP_TAGS, type AdminOperations } from './admin-reports.model.js';
 import type { OfferedRow } from './admin-reports.repository.js';
@@ -87,8 +88,8 @@ const addTag = (tally: Tally, { tag, total }: TagRow) => {
 };
 
 export function satisfactionOf({ distribution, tags }: Pick<Tally, 'distribution' | 'tags'>) {
-  const ratings = distribution.reduce((sum, total) => sum + total, 0);
-  const points = distribution.reduce((sum, total, index) => sum + total * (index + 1), 0);
+  const ratings = sum(distribution);
+  const points = distribution.reduce((running, total, index) => running + total * (index + 1), 0);
   return {
     average: averageOf(points, ratings),
     ratings,
