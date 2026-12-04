@@ -16,7 +16,7 @@ import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js
 import { FreeTextBatch, sourceLocaleOf, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { translateIcdsOf } from '../icd-codes/icd-codes.names.js';
 import { hasCareLink, openChart, type ChartSection } from '../patient-chart/patient-chart.repository.js';
-import { forbidden } from '../patient-chart/patient-chart.service.js';
+import { noCareLinkError } from '../patient-chart/patient-chart.service.js';
 import { doctorMayRead, noteFreeTexts, notesFrom, requestNoteText } from '../visit-records/visit-records.repository.js';
 import { clinicalListConflicts, clinicalListRules, entryNotFound } from './clinical-lists.messages.js';
 import type {
@@ -203,7 +203,7 @@ export class ClinicalListsService {
       if (!(await openChart(tx, patientId, actor, now, section))) return undefined;
       return { value: await read(tx) };
     }, auditedSnapshot);
-    if (!found) throw forbidden();
+    if (!found) throw noCareLinkError();
     return found.value;
   }
 
@@ -211,7 +211,7 @@ export class ClinicalListsService {
     return this.db.transaction(async (tx) => {
       const now = this.clock.now();
       if (writer.source === 'doctor' && !(await hasCareLink(tx, writer.actor.actorId, writer.patientId, now))) {
-        throw forbidden();
+        throw noCareLinkError();
       }
       return work(tx, now);
     });
