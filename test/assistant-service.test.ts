@@ -53,6 +53,18 @@ describe('assistant service helpers', () => {
     expect((await service.state(userId, area)).usage.used).toBe(0);
   });
 
+  it('keeps the usage once the model has been called even if the work fails afterwards', async () => {
+    const failing = service.withUsage(userId, 'help', START, (_usage, spend) => {
+      spend();
+      return Promise.reject(new Error('conversation gone'));
+    });
+
+    await expect(failing).rejects.toThrow('conversation gone');
+    expect((await service.state(userId, area)).usage.used).toBe(1);
+    await service.refundUsage(userId, 'help', START);
+    expect((await service.state(userId, area)).usage.used).toBe(0);
+  });
+
   it('maps stored messages to views', async () => {
     const views = await service.toViews(
       [

@@ -224,9 +224,11 @@ export class ReportsSummaryService {
         const used = await this.repository.usedOn(userId, today, REPORTS_AREA.mode);
         return this.save(conversationId, cached, now, { used, limit: ASSISTANT_DAILY_LIMITS.reports });
       }
-      return this.assistant.withUsage(userId, REPORTS_AREA.mode, now, async (usage) =>
-        this.save(conversationId, await this.compose(provider, period, now, locale, key, today), now, usage),
-      );
+      return this.assistant.withUsage(userId, REPORTS_AREA.mode, now, async (usage, spend) => {
+        const card = await this.compose(provider, period, now, locale, key, today);
+        spend();
+        return this.save(conversationId, card, now, usage);
+      });
     });
   }
 
