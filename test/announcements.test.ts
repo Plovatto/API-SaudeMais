@@ -164,6 +164,7 @@ describe('announcement administration', () => {
     ['an unknown severity', { severity: 'fatal' }, 'severity'],
     ['an end before the start', { startsAt: '2026-12-02T10:00:00.000Z', endsAt: '2026-12-01T10:00:00.000Z' }, 'endsAt'],
     ['an end equal to the start', { startsAt: '2026-12-02T10:00:00.000Z', endsAt: '2026-12-02T10:00:00.000Z' }, 'endsAt'],
+    ['an end in the past', { startsAt: '2026-11-01T10:00:00.000Z', endsAt: '2026-11-01T11:00:00.000Z' }, 'endsAt'],
     ['an invalid date', { startsAt: 'amanhã' }, 'startsAt'],
     ['an unknown field', { pinned: true }, '_root'],
   ])('refuses %s', async (_name, overrides, field) => {
@@ -184,7 +185,8 @@ describe('announcement administration', () => {
     await clear();
     const scheduled = await create({ title: 'Futuro', startsAt: iso(DAY) });
     const active = await create({ title: 'Ativo' });
-    const ended = await create({ title: 'Encerrado', startsAt: iso(-2 * DAY), endsAt: iso(-DAY) });
+    const ended = await create({ title: 'Encerrado', startsAt: iso(-2 * DAY), endsAt: iso(HOUR) });
+    context.clock.advance(2 * HOUR);
 
     const all = await adminList();
     const titles = async (status: string) => (await adminList(`?status=${status}`)).items.map(({ title }) => title);
@@ -244,6 +246,18 @@ describe('announcement administration', () => {
     expect(later.body).toMatchObject({ code: 'VALIDATION_ERROR', fields: { startsAt: anyText } });
   });
 
+  it('refuses moving the end into the past and keeps an ended announcement editable otherwise', async () => {
+    const created = await create({ startsAt: iso(-2 * HOUR), endsAt: iso(HOUR) });
+
+    const past = await call('patch', `/api/admin/announcements/${created.id}`, { endsAt: iso(-1000) });
+    context.clock.advance(2 * HOUR);
+    const retitled = await call('patch', `/api/admin/announcements/${created.id}`, { title: 'Novo título' });
+
+    expect(past.status).toBe(400);
+    expect(past.body).toMatchObject({ code: 'VALIDATION_ERROR', fields: { endsAt: anyText } });
+    expect(retitled.status).toBe(200);
+  });
+
   it('refuses an empty change, an invalid value and an unknown announcement', async () => {
     const created = await create();
 
@@ -283,6 +297,10 @@ describe('announcement administration', () => {
 });
 
 describe('announcements shown to people', () => {
+  beforeAll(async () => {
+    context = await setup();
+  }, 60_000);
+
   it('needs a role the account has', async () => {
     await call('get', '/api/announcements').expect(400);
     expect((await call('get', '/api/announcements?role=doctor', undefined, context.patient)).status).toBe(403);
@@ -297,12 +315,13 @@ describe('announcements shown to people', () => {
     const mine = await create({ title: 'Para pacientes', audienceRoles: ['patient'] });
     await create({ title: 'Para médicos', audienceRoles: ['doctor'] });
     await create({ title: 'Futuro', startsAt: iso(HOUR) });
-    await create({ title: 'Encerrado', startsAt: iso(-2 * HOUR), endsAt: iso(-HOUR) });
+    await create({ title: 'Encerrado', startsAt: iso(-2 * HOUR), endsAt: iso(1000) });
+    context.clock.advance(1000);
 
     const { items } = await visible('patient', context.patient);
 
     expect(items).toEqual([
-      { id: mine.id, title: 'Para pacientes', body: mine.body, severity: 'info', startsAt: iso(0), endsAt: null },
+      { id: mine.id, title: 'Para pacientes', body: mine.body, severity: 'info', startsAt: mine.startsAt, endsAt: null },
     ]);
   });
 
