@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { forbiddenResponse } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { adminHomeSchema } from './admin-home.model.js';
 import type { AdminHomeService } from './admin-home.service.js';
@@ -31,6 +31,6 @@ export function createAdminHomeRouter({ service, requireAuth, requireAdmin }: Ad
     res.json(await service.summary());
   };
   const router = Router();
-  router.get('/api/admin/home', homeLimit, noStore, requireAuth, requireAdmin, summary);
+  router.get('/api/admin/home', homeLimit, ...guarded(requireAuth, requireAdmin), summary);
   return router;
 }

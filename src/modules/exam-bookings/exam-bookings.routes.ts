@@ -3,7 +3,7 @@ import { conflictResponse, errorResponse, forbiddenResponse, notFoundResponse } 
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import { idParams } from '../../lib/params.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { rescheduleSchema } from '../appointments/appointments.model.js';
 import { identityRequirementDoc, patientConflict, rescheduleConflicts, sameSlotResponse } from '../bookings/bookings.messages.js';
@@ -123,7 +123,7 @@ interface ExamBookingsRouterDeps {
 export function createExamBookingsRouter({ controller, requireAuth, requirePatient }: ExamBookingsRouterDeps): Router {
   const readLimit = limitRequests(120);
   const writeLimit = limitRequests(60);
-  const patientOnly = [noStore, requireAuth, requirePatient];
+  const patientOnly = guarded(requireAuth, requirePatient);
   const router = Router();
   router.get('/api/exam-availability', readLimit, ...patientOnly, controller.availability);
   router.post(path, writeLimit, ...patientOnly, controller.book);

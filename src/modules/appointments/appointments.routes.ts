@@ -9,7 +9,7 @@ import {
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import { idParams } from '../../lib/params.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded, noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import {
   identityRequirementDoc,
@@ -214,12 +214,12 @@ export function createAppointmentsRouter({
   const readLimit = limitRequests(120);
   const writeLimit = limitRequests(60);
   const router = Router();
-  router.post(path, writeLimit, noStore, requireAuth, requirePatient, controller.book);
+  router.post(path, writeLimit, ...guarded(requireAuth, requirePatient), controller.book);
   router.get(`${path}/:id`, readLimit, noStore, requireAuth, controller.detail);
-  router.post(`${path}/:id/confirm`, writeLimit, noStore, requireAuth, requireDoctor, controller.confirm);
+  router.post(`${path}/:id/confirm`, writeLimit, ...guarded(requireAuth, requireDoctor), controller.confirm);
   router.post(`${path}/:id/cancel`, writeLimit, noStore, requireAuth, controller.cancel);
-  router.post(`${path}/:id/complete`, writeLimit, noStore, requireAuth, requireDoctor, controller.complete);
-  router.post(`${path}/:id/no-show`, writeLimit, noStore, requireAuth, requireDoctor, controller.noShow);
-  router.post(`${path}/:id/reschedule`, writeLimit, noStore, requireAuth, requirePatient, controller.reschedule);
+  router.post(`${path}/:id/complete`, writeLimit, ...guarded(requireAuth, requireDoctor), controller.complete);
+  router.post(`${path}/:id/no-show`, writeLimit, ...guarded(requireAuth, requireDoctor), controller.noShow);
+  router.post(`${path}/:id/reschedule`, writeLimit, ...guarded(requireAuth, requirePatient), controller.reschedule);
   return router;
 }

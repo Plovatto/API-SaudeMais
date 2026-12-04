@@ -14,7 +14,7 @@ import { paginationQuery } from '../../lib/pagination.js';
 import { idParams } from '../../lib/params.js';
 import { MINUTE } from '../../lib/time.js';
 import { clientOf, INTEGRATION_LIMIT } from '../../middleware/api-key.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded, noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { LabIntegrationController } from './lab-integration.controller.js';
 import {
@@ -173,7 +173,7 @@ export function createLabIntegrationRouter({
   const labLimit = limitRequests(INTEGRATION_LIMIT, MINUTE, {
     keyGenerator: (req) => clientOf(req),
   });
-  const adminOnly = [adminLimit, noStore, requireAuth, requireAdmin];
+  const adminOnly = [adminLimit, ...guarded(requireAuth, requireAdmin)];
   const labOnly = [noStore, requireApiKey, labLimit];
 
   const router = Router();

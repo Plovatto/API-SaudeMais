@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { errorResponse } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { patientParams } from '../exam-results/exam-results.model.js';
 import type { PatientChartController } from './patient-chart.controller.js';
@@ -78,8 +78,8 @@ export function createPatientChartRouter({ controller, requireAuth, requireDocto
   const readLimit = limitRequests(120);
   const router = Router();
   const base = '/api/doctor/patients/:patientId';
-  router.get(`${base}/summary`, readLimit, noStore, requireAuth, requireDoctor, controller.summary);
-  router.get(`${base}/encounters`, readLimit, noStore, requireAuth, requireDoctor, controller.encounters);
-  router.get(`${base}/exams`, readLimit, noStore, requireAuth, requireDoctor, controller.exams);
+  router.get(`${base}/summary`, readLimit, ...guarded(requireAuth, requireDoctor), controller.summary);
+  router.get(`${base}/encounters`, readLimit, ...guarded(requireAuth, requireDoctor), controller.encounters);
+  router.get(`${base}/exams`, readLimit, ...guarded(requireAuth, requireDoctor), controller.exams);
   return router;
 }

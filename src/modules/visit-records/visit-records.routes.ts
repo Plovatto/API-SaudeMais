@@ -9,7 +9,7 @@ import {
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import { idParams } from '../../lib/params.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { appointmentNotFound } from '../appointments/appointments.messages.js';
 import type { VisitRecordsController } from './visit-records.controller.js';
@@ -123,10 +123,10 @@ export function createVisitRecordsRouter({
   const readLimit = limitRequests(120);
   const writeLimit = limitRequests(60);
   const router = Router();
-  router.get('/api/appointments/:id/record', readLimit, noStore, requireAuth, requireDoctor, controller.record);
-  router.patch('/api/appointments/:id/record/note', writeLimit, noStore, requireAuth, requireDoctor, controller.updateNote);
-  router.get('/api/appointments/:id/record/history', readLimit, noStore, requireAuth, requireDoctor, controller.history);
-  router.post('/api/appointments/:id/record/addenda', writeLimit, noStore, requireAuth, requireDoctor, controller.addAddendum);
-  router.get(carePlanPath, readLimit, noStore, requireAuth, requirePatient, controller.carePlan);
+  router.get('/api/appointments/:id/record', readLimit, ...guarded(requireAuth, requireDoctor), controller.record);
+  router.patch('/api/appointments/:id/record/note', writeLimit, ...guarded(requireAuth, requireDoctor), controller.updateNote);
+  router.get('/api/appointments/:id/record/history', readLimit, ...guarded(requireAuth, requireDoctor), controller.history);
+  router.post('/api/appointments/:id/record/addenda', writeLimit, ...guarded(requireAuth, requireDoctor), controller.addAddendum);
+  router.get(carePlanPath, readLimit, ...guarded(requireAuth, requirePatient), controller.carePlan);
   return router;
 }

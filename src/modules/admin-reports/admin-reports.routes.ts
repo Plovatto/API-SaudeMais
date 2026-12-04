@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { forbiddenResponse } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { localeOf } from '../../middleware/locale.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import {
@@ -99,9 +99,9 @@ export function createAdminReportsRouter({ service, requireAuth, requireAdmin }:
     res.attachment(fileName).send(content);
   };
   const router = Router();
-  router.get('/api/admin/reports', reportsLimit, noStore, requireAuth, requireAdmin, report);
-  router.get('/api/admin/reports/insights', reportsLimit, noStore, requireAuth, requireAdmin, insights);
-  router.get('/api/admin/reports/operations', reportsLimit, noStore, requireAuth, requireAdmin, operations);
-  router.get('/api/admin/reports/export', exportLimit, noStore, requireAuth, requireAdmin, exportReport);
+  router.get('/api/admin/reports', reportsLimit, ...guarded(requireAuth, requireAdmin), report);
+  router.get('/api/admin/reports/insights', reportsLimit, ...guarded(requireAuth, requireAdmin), insights);
+  router.get('/api/admin/reports/operations', reportsLimit, ...guarded(requireAuth, requireAdmin), operations);
+  router.get('/api/admin/reports/export', exportLimit, ...guarded(requireAuth, requireAdmin), exportReport);
   return router;
 }

@@ -12,7 +12,7 @@ import { documentOperation, type OperationDoc } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import type { FieldConflict } from '../../lib/app-error.js';
 import { idParams } from '../../lib/params.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { WELCOME_TOKEN_HOURS } from '../password-reset/password-reset.service.js';
 import { emailConflicts } from '../users/user.messages.js';
@@ -238,7 +238,7 @@ interface AdminUserRouterDeps {
 
 export function createAdminUserRouter({ controller, requireAuth, requireAdmin }: AdminUserRouterDeps): Router {
   const adminLimit = limitRequests(120);
-  const adminOnly = [noStore, requireAuth, requireAdmin];
+  const adminOnly = guarded(requireAuth, requireAdmin);
 
   const router = Router();
   router.get('/api/admin/users', adminLimit, ...adminOnly, controller.page);

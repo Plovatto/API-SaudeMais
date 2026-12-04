@@ -3,7 +3,7 @@ import { forbiddenResponse, notFoundResponse } from '../../docs/common-schemas.j
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import { idParams } from '../../lib/params.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded, noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { AnnouncementsController } from './announcements.controller.js';
 import { announcementNotFound } from './announcements.messages.js';
@@ -127,8 +127,8 @@ export function createAnnouncementsRouter({
 }: AnnouncementsRouterDeps): Router {
   const readLimit = limitRequests(120);
   const writeLimit = limitRequests(60);
-  const adminRead = [readLimit, noStore, requireAuth, requireAdmin];
-  const adminWrite = [writeLimit, noStore, requireAuth, requireAdmin];
+  const adminRead = [readLimit, ...guarded(requireAuth, requireAdmin)];
+  const adminWrite = [writeLimit, ...guarded(requireAuth, requireAdmin)];
   const router = Router();
   router.get(adminPath, ...adminRead, controller.page);
   router.post(`${adminPath}/reach`, ...adminRead, controller.reach);

@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { forbiddenResponse } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { DoctorInsightsController } from './doctor-insights.controller.js';
 import { doctorInsightsSchema, insightsQuery } from './doctor-insights.model.js';
@@ -30,6 +30,6 @@ interface DoctorInsightsRouterDeps {
 
 export function createDoctorInsightsRouter({ controller, requireAuth, requireDoctor }: DoctorInsightsRouterDeps): Router {
   const router = Router();
-  router.get(path, limitRequests(60), noStore, requireAuth, requireDoctor, controller.insights);
+  router.get(path, limitRequests(60), ...guarded(requireAuth, requireDoctor), controller.insights);
   return router;
 }
