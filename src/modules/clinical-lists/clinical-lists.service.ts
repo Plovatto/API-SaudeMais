@@ -12,7 +12,7 @@ import { currentLocale } from '../../lib/locale-context.js';
 import { DEFAULT_LOCALE } from '../../lib/locale.js';
 import type { Page } from '../../lib/pagination.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
-import { detectSourceLocale, FreeTextBatch, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
+import { FreeTextBatch, sourceLocaleOf, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { translateIcdsOf } from '../icd-codes/icd-codes.names.js';
 import { hasCareLink, openChart, type ChartSection } from '../patient-chart/patient-chart.repository.js';
 import { forbidden } from '../patient-chart/patient-chart.service.js';
@@ -384,7 +384,7 @@ export class ClinicalListsService {
 
   async addAllergy(writer: Writer, input: AllergyInput): Promise<Allergy> {
     const reaction = input.reaction || null;
-    const sourceLocale = (await detectSourceLocale(joined(input.substance, reaction))) ?? currentLocale();
+    const sourceLocale = await sourceLocaleOf(joined(input.substance, reaction));
     const id = await this.write(writer, async (tx, now) => {
       await lockPatientLists(tx, writer.patientId);
       const [row] = await withConstraintConflicts(
@@ -429,7 +429,7 @@ export class ClinicalListsService {
       const reaction = blank(input.reaction);
       const texts = { substance: input.substance ?? current.substance, reaction: reaction === undefined ? current.reaction : reaction };
       const changed = input.substance !== undefined || reaction !== undefined;
-      const sourceLocale = changed ? ((await detectSourceLocale(joined(texts.substance, texts.reaction))) ?? currentLocale()) : undefined;
+      const sourceLocale = changed ? (await sourceLocaleOf(joined(texts.substance, texts.reaction))) : undefined;
       const updated = await withConstraintConflicts(
         () =>
           updateReported(tx, allergies, scope, defined({ ...input, reaction, sourceLocale, updatedAt: now })),
@@ -570,7 +570,7 @@ export class ClinicalListsService {
   async addMedication(writer: Writer, input: MedicationInput): Promise<Medication> {
     this.ensurePast(input.startedOn);
     const instructions = input.instructions || null;
-    const sourceLocale = (await detectSourceLocale(instructions)) ?? currentLocale();
+    const sourceLocale = await sourceLocaleOf(instructions);
     const id = await this.write(writer, async (tx, now) => {
       const [row] = await tx
         .insert(medications)
@@ -598,7 +598,7 @@ export class ClinicalListsService {
     await lockPatientLists(tx, patientId);
     for (const { medication, dosage, days } of items) {
       const endsOn = lastDayOf(startedOn, days);
-      const sourceLocale = (await detectSourceLocale(dosage)) ?? currentLocale();
+      const sourceLocale = await sourceLocaleOf(dosage);
       const current = await medicationInUseNamed(tx, patientId, medication);
       if (current) {
         const confirming = current.confirmedBy === null;
@@ -654,7 +654,7 @@ export class ClinicalListsService {
       this.ensureOrder(startedOn, stoppedOn);
       const instructions = blank(input.instructions);
       const sourceLocale =
-        instructions === undefined ? undefined : ((await detectSourceLocale(instructions)) ?? currentLocale());
+        instructions === undefined ? undefined : (await sourceLocaleOf(instructions));
       const updated = await withConstraintConflicts(
         () =>
           updateReported(

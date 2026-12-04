@@ -9,7 +9,7 @@ import { retryOnDeadlock } from '../../lib/pg-errors.js';
 import { translate } from '../../lib/messages.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
 import type { BookingsService } from '../bookings/bookings.service.js';
-import { detectSourceLocale, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
+import { sourceLocaleOf, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { scheduleMessages } from '../doctor-schedule/doctor-schedule.messages.js';
 import { nationalHolidays } from './unit-closures.holidays.js';
 import { closureMessages, closureNotFound, holidayNames, MAX_CLOSURE_LEAD_DAYS } from './unit-closures.messages.js';
@@ -82,7 +82,7 @@ export class UnitClosuresService {
   async create(actor: Actor, { unitIds, startsOn, endsOn, kind, reason, cancelAffected }: CreateClosureInput) {
     refuseExampleEscalation(actor.actorId);
     ensureSchedulable(startsOn, todayAt(this.clock.now()));
-    const sourceLocale = (await detectSourceLocale(reason)) ?? currentLocale();
+    const sourceLocale = await sourceLocaleOf(reason);
     return this.close(actor, unitIds, [{ startsOn, endsOn, kind, reason, sourceLocale }], cancelAffected);
   }
 

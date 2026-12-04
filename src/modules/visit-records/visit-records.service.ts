@@ -6,7 +6,7 @@ import { MAX_ADDENDA, MAX_NOTE_VERSIONS } from '../../database/schema/visit-reco
 import type { Clock } from '../../lib/clock.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
-import { detectSourceLocale, type FreeText, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
+import { detectSourceLocale, sourceLocaleOf, type FreeText, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { appointmentNotFound } from '../appointments/appointments.messages.js';
 import { icdAvailable } from '../clinical-lists/clinical-lists.repository.js';
 import type { VisitProblems } from '../clinical-lists/clinical-lists.service.js';
@@ -273,7 +273,7 @@ export class VisitRecordsService {
   }
 
   async addAddendum(bookingId: string, actor: Actor, { text }: AddendumInput): Promise<VisitRecord> {
-    const sourceLocale = (await detectSourceLocale(text)) ?? currentLocale();
+    const sourceLocale = await sourceLocaleOf(text);
     await this.db.transaction(async (tx) => {
       const now = this.clock.now();
       const locked = await this.repository.lockForNote(tx, bookingId, actor.actorId);
@@ -313,7 +313,7 @@ export class VisitRecordsService {
       if (locked.note && sameTexts(current, texts) && sameDiagnoses(currentDiagnoses, diagnoses)) return;
       const version = (locked.note?.version ?? 0) + 1;
       if (version > MAX_NOTE_VERSIONS) throw conflictError(visitRecordConflicts.versionLimit);
-      const sourceLocale = (await detectSourceLocale(joined(texts))) ?? currentLocale();
+      const sourceLocale = await sourceLocaleOf(joined(texts));
       await this.repository.saveNoteVersion(tx, {
         bookingId,
         authorId: actor.actorId,

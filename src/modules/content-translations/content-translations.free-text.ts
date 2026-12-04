@@ -62,6 +62,10 @@ export async function detectSourceLocale(
   return detected && isLocale(detected.language) ? detected.language : authorLocale;
 }
 
+export async function sourceLocaleOf(text: string | null | undefined): Promise<Locale> {
+  return (await detectSourceLocale(text)) ?? currentLocale();
+}
+
 const caseMode = ({ titleCase }: Pending) => (titleCase ? 'title' : 'plain');
 
 function requestKey(item: Pending, locale: Locale, glossary: Glossary): string {
