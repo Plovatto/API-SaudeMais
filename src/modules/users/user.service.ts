@@ -46,6 +46,8 @@ export function birthDateProblem(birthDate: string, today: string) {
 
 export const TOUCH_INTERVAL = 5 * MINUTE;
 
+const invalidLogin = () => new AppError(401, invalidCredentials.code, invalidCredentials.message);
+
 export interface SessionPolicy {
   idleHours: number;
   maxDays: number;
@@ -98,30 +100,39 @@ export class UserService {
 
   async login({ email, password, remember }: LoginInput, client: ClientInfo): Promise<LoginResponse> {
     const candidate = await this.repository.findLoginCandidate(email);
-    const valid = await verifyPassword(password, candidate?.passwordHash ?? (await placeholderPasswordHash()));
-    if (!candidate || !valid || candidate.anonymizedAt) {
-      throw new AppError(401, invalidCredentials.code, invalidCredentials.message);
-    }
+    const lane = (await this.knownDevice(email, client.ip ?? undefined)) ? 'trusted' : 'public';
+    const stored = candidate?.passwordHash ?? (await placeholderPasswordHash());
+    const valid = await verifyPassword(password, stored, lane);
+    if (!candidate || !valid || candidate.anonymizedAt) throw invalidLogin();
     if (candidate.deactivatedAt) throw new AppError(403, userInactive.code, userInactive.message);
-    const { passwordHash: _hash, deactivatedAt: _deactivated, anonymizedAt: _anonymized, ...user } = candidate;
-    return this.startSession(user, remember, client);
+    const { passwordHash, deactivatedAt: _deactivated, anonymizedAt: _anonymized, ...user } = candidate;
+    return this.startSession(user, remember, client, passwordHash);
   }
 
-  async startSession(user: PublicUser, remember: boolean, client: ClientInfo): Promise<LoginResponse> {
+  async startSession(
+    user: PublicUser,
+    remember: boolean,
+    client: ClientInfo,
+    verifiedPasswordHash?: string,
+  ): Promise<LoginResponse> {
     const now = this.clock.now();
     const absoluteExpiresAt = new Date(now.getTime() + this.policy.maxDays * DAY);
     const expiresAt = remember ? absoluteExpiresAt : this.idleExpiry(now, absoluteExpiresAt);
     const { token, tokenHash } = createSessionToken();
-    const sessionId = await this.repository.createSession({
-      userId: user.id,
-      tokenHash,
-      remember,
-      userAgent: client.userAgent,
-      ip: client.ip,
-      createdAt: now,
-      expiresAt,
-      absoluteExpiresAt,
-    });
+    const sessionId = await this.repository.createSession(
+      {
+        userId: user.id,
+        tokenHash,
+        remember,
+        userAgent: client.userAgent,
+        ip: client.ip,
+        createdAt: now,
+        expiresAt,
+        absoluteExpiresAt,
+      },
+      verifiedPasswordHash,
+    );
+    if (!sessionId) throw invalidLogin();
     this.sessions.invalidateSessions(
       await this.repository.pruneSessions(user.id, sessionId, now, this.policy.maxSessionsPerUser),
     );
@@ -144,6 +155,14 @@ export class UserService {
       Object.assign(session, { lastUsedAt: now, expiresAt });
     }
     return { sessionId: session.id, user: session.user };
+  }
+
+  async bootstrapAdmin(account: SeedAccount): Promise<boolean> {
+    const now = this.clock.now();
+    if (await this.repository.settleAdminBootstrap(now)) return false;
+    await this.ensureAccount(account);
+    await this.repository.markAdminBootstrapped(now);
+    return true;
   }
 
   async ensureAccount({ fullName, email, password, roles, identity }: SeedAccount): Promise<boolean> {
@@ -214,13 +233,13 @@ export class UserService {
   async changePassword({ sessionId, user }: AuthContext, { currentPassword, password }: ChangePasswordInput) {
     refuseExampleOwnAction(user);
     await this.ensureCurrentPassword(user.id, currentPassword);
-    await this.repository.replacePassword(user.id, await hashPassword(password), sessionId, this.clock.now());
+    await this.repository.replacePassword(user.id, await hashPassword(password, 'trusted'), sessionId, this.clock.now());
     this.sessions.invalidateUser(user.id);
   }
 
   async ensureCurrentPassword(userId: string, currentPassword: string): Promise<void> {
     const stored = await this.repository.findPasswordHash(userId);
-    if (!stored || !(await verifyPassword(currentPassword, stored))) {
+    if (!stored || !(await verifyPassword(currentPassword, stored, 'trusted'))) {
       throw unprocessableField(invalidCurrentPassword);
     }
   }

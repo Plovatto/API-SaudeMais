@@ -82,6 +82,7 @@ export class PrivacyRepository {
         phone: null,
         birthDate: null,
         cpf: null,
+        heldCpf: null,
         sex: null,
         locale: null,
         localeChosen: false,

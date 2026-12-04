@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import type { PublicUser } from '@/modules/users/user.model.js';
 import { buildTestApp } from './support/build-test-app.js';
 import { createTestDb } from './support/create-test-db.js';
 import { anyText, buildUsersApp, HOUR, login, registerAndVerify, START } from './support/users.js';
@@ -162,5 +163,36 @@ describe('POST /api/users/login', () => {
     const expired = await context.auth.knownDevice('ana.silva@email.com', '198.51.100.1');
 
     expect([live, other, expired]).toEqual([true, false, false]);
+  });
+});
+
+describe('a sign-in racing a password change', () => {
+  async function checkedAccount() {
+    const context = await withAccount();
+    const { user } = (await login(context.app).expect(200)).body as { user: PublicUser };
+    const [account] = (await context.db.execute<{ password_hash: string }>(sql`select password_hash from users`)).rows;
+    if (!account) throw new Error('Account was not created');
+    return { context, user, checkedHash: account.password_hash };
+  }
+
+  const sessionCount = async (context: Awaited<ReturnType<typeof withAccount>>) =>
+    (await context.db.execute(sql`select 1 from sessions`)).rows.length;
+
+  it('opens no session for a password that changed after it was checked', async () => {
+    const { context, user, checkedHash } = await checkedAccount();
+    await context.db.execute(sql`update users set password_hash = 'scrypt$1$1$1$c2FsdA==$a2V5'`);
+
+    await expect(
+      context.auth.startSession(user, false, { ip: null, userAgent: null }, checkedHash),
+    ).rejects.toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS' });
+    expect(await sessionCount(context)).toBe(1);
+  });
+
+  it('opens the session while the password is still the one that was checked', async () => {
+    const { context, user, checkedHash } = await checkedAccount();
+
+    await context.auth.startSession(user, false, { ip: null, userAgent: null }, checkedHash);
+
+    expect(await sessionCount(context)).toBe(2);
   });
 });

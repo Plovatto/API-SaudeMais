@@ -13,7 +13,10 @@ import {
   login,
   registerAndLogin,
   registration,
+  requestSignUp,
   takeVerificationToken,
+  userIdOf,
+  verifyEmail,
 } from './support/users.js';
 
 type UsersApp = Awaited<ReturnType<typeof buildUsersApp>>;
@@ -24,8 +27,6 @@ const FIRST_SLOT = '2026-11-25T11:00:00.000Z';
 
 const register = (app: UsersApp['app'], overrides: Record<string, unknown> = {}) =>
   request(app).post('/api/users/register').send(registration(overrides));
-
-const verify = (app: UsersApp['app'], token: string) => request(app).post('/api/users/verify-email').send({ token });
 
 const patch = (app: UsersApp['app'], token: string, body: Record<string, unknown>) =>
   request(app).patch('/api/me').set(as(token)).send(body);
@@ -40,12 +41,12 @@ describe('sign-up identity', () => {
   it('keeps the CPF digits, the sex and the birth date in the request and gives them to the account', async () => {
     const context = await buildUsersApp();
 
-    await register(context.app, { cpf: '529.982.247-25', sex: 'intersex', birthDate: '1990-02-03' }).expect(202);
+    const key = await requestSignUp(context.app, { cpf: '529.982.247-25', sex: 'intersex', birthDate: '1990-02-03' });
     const token = await takeVerificationToken(context, ANA);
     const pending = await context.db.execute<Record<string, unknown>>(
       sql`select cpf, sex, birth_date from pending_sign_ups`,
     );
-    const verified = await verify(context.app, token).expect(200);
+    const verified = await verifyEmail(context.app, token, key).expect(200);
     const me = await request(context.app).get('/api/me').set(as((verified.body as { token: string }).token));
 
     expect(pending.rows).toEqual([{ cpf: OTHER_CPF, sex: 'intersex', birth_date: '1990-02-03' }]);
@@ -88,39 +89,72 @@ describe('sign-up identity', () => {
     expect(oldest.status).toBe(202);
   });
 
-  it('answers a CPF that already has an account like any other and only refuses the confirmation', async () => {
+  it('confirms whatever the CPF, holding a taken one unverified and telling the admins', async () => {
     const context = await buildUsersApp();
+    await createAdmin(context, 'admin@email.com');
     await registerAndLogin(context.app);
+    const holderId = await userIdOf(context.db, ANA);
 
-    const first = await register(context.app, { email: 'outra@email.com', cpf: formatCpf(cpfFor(ANA)) });
-    const second = await register(context.app, { email: 'terceira@email.com' });
-    const refused = await verify(context.app, await takeVerificationToken(context, 'outra@email.com'));
-    const accepted = await verify(context.app, await takeVerificationToken(context, 'terceira@email.com'));
+    const takenKey = await requestSignUp(context.app, { email: 'outra@email.com', cpf: formatCpf(cpfFor(ANA)) });
+    const freeKey = await requestSignUp(context.app, { email: 'terceira@email.com' });
+    const taken = await verifyEmail(context.app, await takeVerificationToken(context, 'outra@email.com'), takenKey);
+    const free = await verifyEmail(context.app, await takeVerificationToken(context, 'terceira@email.com'), freeKey);
 
-    expect(first.status).toBe(second.status);
-    expect(first.body).toEqual(second.body);
-    expect(refused.status).toBe(400);
-    expect(refused.body).toMatchObject({ code: 'INVALID_VERIFICATION_TOKEN' });
-    expect(accepted.status).toBe(200);
-    const left = await context.db.execute(sql`select 1 from pending_sign_ups where email = 'outra@email.com'`);
-    expect(left.rows).toHaveLength(0);
+    expect(taken.status).toBe(200);
+    expect(free.status).toBe(200);
+    expect(Object.keys(taken.body as object)).toEqual(Object.keys(free.body as object));
+    const me = await request(context.app)
+      .get('/api/me')
+      .set(as((taken.body as { token: string }).token));
+    expect(me.body).toMatchObject({ cpf: cpfFor(ANA), identityComplete: true });
+    const takenId = await userIdOf(context.db, 'outra@email.com');
+    const stored = await context.db.execute(sql`select cpf, held_cpf from users where id = ${takenId}`);
+    expect(stored.rows).toEqual([{ cpf: null, held_cpf: cpfFor(ANA) }]);
+    const audit = await context.db.execute(
+      sql`select actor_type, entity_id, metadata from audit_logs where action = 'user.cpf_held'`,
+    );
+    expect(audit.rows).toEqual([{ actor_type: 'system', entity_id: takenId, metadata: { cpfHolderId: holderId } }]);
+    const notices = await context.db.execute<{ params: Record<string, unknown> }>(
+      sql`select params from notifications where type = 'user_registered' order by created_at, id`,
+    );
+    expect(notices.rows.map(({ params }) => params)).toContainEqual({ userId: takenId, cpfHeld: true });
   });
 
-  it('creates only one account when two requests with the same CPF are confirmed at once', async () => {
+  it('treats a held CPF like a saved one in the profile, without revealing whose it is', async () => {
+    const context = await buildUsersApp();
+    await registerAndLogin(context.app);
+    const key = await requestSignUp(context.app, { email: 'outra@email.com', cpf: formatCpf(cpfFor(ANA)) });
+    const verified = await verifyEmail(context.app, await takeVerificationToken(context, 'outra@email.com'), key);
+    const token = (verified.body as { token: string }).token;
+
+    const same = await patch(context.app, token, { cpf: formatCpf(cpfFor(ANA)) });
+    const other = await patch(context.app, token, { cpf: OTHER_CPF });
+
+    expect(same.status).toBe(200);
+    expect(same.body).toMatchObject({ cpf: cpfFor(ANA), identityComplete: true });
+    expect(other.status).toBe(409);
+    expect(other.body).toMatchObject({ code: 'CPF_LOCKED' });
+  });
+
+  it('creates both accounts when two requests with the same CPF are confirmed at once, binding the CPF to one', async () => {
     const context = await buildUsersApp();
     const cpf = OTHER_CPF;
-    await register(context.app, { email: 'primeira@email.com', cpf }).expect(202);
-    await register(context.app, { email: 'segunda@email.com', cpf }).expect(202);
+    const keys = [
+      await requestSignUp(context.app, { email: 'primeira@email.com', cpf }),
+      await requestSignUp(context.app, { email: 'segunda@email.com', cpf }),
+    ];
     const tokens = [
       await takeVerificationToken(context, 'primeira@email.com'),
       await takeVerificationToken(context, 'segunda@email.com'),
     ];
 
-    const answers = await Promise.all(tokens.map((token) => verify(context.app, token)));
+    const answers = await Promise.all(tokens.map((token, index) => verifyEmail(context.app, token, keys[index])));
 
-    expect(answers.map(({ status }) => status).sort()).toEqual([200, 400]);
+    expect(answers.map(({ status }) => status)).toEqual([200, 200]);
     const owners = await context.db.execute(sql`select 1 from users where cpf = ${cpf}`);
+    const held = await context.db.execute(sql`select 1 from users where held_cpf = ${cpf}`);
     expect(owners.rows).toHaveLength(1);
+    expect(held.rows).toHaveLength(1);
   });
 });
 
@@ -317,12 +351,12 @@ describe('who sees the CPF', () => {
     const rows = await context.db.execute<Record<string, unknown>>(
       sql`select cpf, sex, birth_date from users where anonymized_at is not null`,
     );
-    const fresh = await register(context.app, { email: 'nova@email.com', cpf: formatCpf(cpfFor(ANA)) });
-    const created = await verify(context.app, await takeVerificationToken(context, 'nova@email.com'));
+    const key = await requestSignUp(context.app, { email: 'nova@email.com', cpf: formatCpf(cpfFor(ANA)) });
+    await verifyEmail(context.app, await takeVerificationToken(context, 'nova@email.com'), key).expect(200);
 
     expect(rows.rows).toEqual([{ cpf: null, sex: null, birth_date: null }]);
-    expect(fresh.status).toBe(202);
-    expect(created.status).toBe(200);
+    const created = await context.db.execute(sql`select cpf, held_cpf from users where email = 'nova@email.com'`);
+    expect(created.rows).toEqual([{ cpf: cpfFor(ANA), held_cpf: null }]);
   });
 });
 

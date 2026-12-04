@@ -17,9 +17,13 @@ export function clientIp(req: Request): string | null {
 
 const MAPPED_IPV4 = '::ffff:';
 
-export function clientNetwork(req: Request): string | null {
+export function clientNetwork(req: Request, ipv6Prefix = 64): string | null {
   const ip = clientIp(req);
   if (!ip) return null;
   const plain = ip.startsWith(MAPPED_IPV4) && isIPv4(ip.slice(MAPPED_IPV4.length)) ? ip.slice(MAPPED_IPV4.length) : ip;
-  return isIPv4(plain) ? `${plain.split('.').slice(0, 3).join('.')}.0/24` : ipKeyGenerator(plain, 64);
+  return isIPv4(plain) ? `${plain.split('.').slice(0, 3).join('.')}.0/24` : ipKeyGenerator(plain, ipv6Prefix);
 }
+
+export const WIDE_IPV6_PREFIX = 48;
+
+export const wideNetworkKey = (req: Request): string => clientNetwork(req, WIDE_IPV6_PREFIX) ?? 'unknown';

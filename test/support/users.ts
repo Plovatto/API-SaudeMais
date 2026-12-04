@@ -9,6 +9,7 @@ import type { ModulesDeps } from '@/modules/index.js';
 import { loginSchema, normalizeEmail } from '@/modules/users/user.model.js';
 import type { PatientIdentity } from '@/modules/users/user.repository.js';
 import type { UserService } from '@/modules/users/user.service.js';
+import { createSessionToken } from '@/modules/users/user.token.js';
 import { buildTestApp, mailboxOf, type Mailbox } from './build-test-app.js';
 import { createTestDb } from './create-test-db.js';
 import { fixedClock } from './fixed-clock.js';
@@ -80,11 +81,27 @@ export function takeVerificationToken({ mail, mailer }: Mailbox, email: string):
   });
 }
 
+export function newRequestKey(): { requestKey: string; requestKeyHash: string } {
+  const { token, tokenHash } = createSessionToken();
+  return { requestKey: token, requestKeyHash: tokenHash };
+}
+
+export async function requestSignUp(app: App, account: Record<string, unknown> = {}): Promise<string> {
+  const response = await request(app).post('/api/users/register').send(registration(account)).expect(202);
+  return (response.body as { requestKey: string }).requestKey;
+}
+
+export function verifyEmail(app: App, token: string, requestKey?: string) {
+  return request(app)
+    .post('/api/users/verify-email')
+    .send({ token, ...(requestKey !== undefined && { requestKey }) });
+}
+
 export async function registerAndVerify(app: App, account: Record<string, unknown> = {}) {
   const email = normalizeEmail(String(registration(account).email));
-  await request(app).post('/api/users/register').send(registration(account)).expect(202);
+  const requestKey = await requestSignUp(app, account);
   const token = await takeVerificationToken(mailboxOf(app), email);
-  const verified = (await request(app).post('/api/users/verify-email').send({ token }).expect(200)).body as {
+  const verified = (await verifyEmail(app, token, requestKey).expect(200)).body as {
     token: string;
     user: { id: string };
   };
