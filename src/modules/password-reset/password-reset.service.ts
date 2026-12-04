@@ -87,7 +87,7 @@ export class PasswordResetService {
   async confirm({ token, password }: ResetConfirmInput): Promise<void> {
     const tokenHash = hashToken(token);
     if (!(await this.resets.isUsable(tokenHash, this.clock.now()))) throw invalidResetToken();
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashPassword(password, 'trusted');
     const userId = await this.resets.consume(tokenHash, passwordHash, this.clock.now());
     if (!userId) throw invalidResetToken();
     this.sessions.invalidateUser(userId);

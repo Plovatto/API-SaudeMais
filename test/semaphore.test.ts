@@ -48,4 +48,25 @@ describe('Semaphore', () => {
     gate.resolve();
     await Promise.all([running, waiting]);
   });
+
+  it('serves the priority line first and keeps a room of its own when the other line is full', async () => {
+    const semaphore = new Semaphore(1, 1, 1);
+    const gate = deferred();
+    const order: string[] = [];
+    const running = semaphore.run(() => gate.promise);
+    const normal = semaphore.run(() => {
+      order.push('normal');
+      return Promise.resolve();
+    });
+    await expect(semaphore.run(() => Promise.resolve())).rejects.toBeInstanceOf(QueueFullError);
+    const priority = semaphore.run(() => {
+      order.push('priority');
+      return Promise.resolve();
+    }, true);
+
+    gate.resolve();
+    await Promise.all([running, normal, priority]);
+
+    expect(order).toEqual(['priority', 'normal']);
+  });
 });
