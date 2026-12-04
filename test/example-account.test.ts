@@ -4,7 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMaintenance } from '@/jobs/maintenance.js';
 import type { BookingsService } from '@/modules/bookings/bookings.service.js';
 import type { NotificationsService } from '@/modules/notifications/notifications.service.js';
-import { EXAMPLE_MULTI, EXAMPLE_MULTI_ID, EXAMPLE_MULTI_IDENTITY, EXAMPLE_MULTI_PROFILE } from '@/modules/seed/seed.data.js';
+import {
+  EXAMPLE_DOCTOR,
+  EXAMPLE_MULTI,
+  EXAMPLE_MULTI_ID,
+  EXAMPLE_MULTI_IDENTITY,
+  EXAMPLE_MULTI_PROFILE,
+  EXAMPLE_PATIENT,
+} from '@/modules/seed/seed.data.js';
 import { createTestDb } from './support/create-test-db.js';
 import { fixedClock } from './support/fixed-clock.js';
 import { as, buildUsersApp, createAdmin, createPatient, login, START } from './support/users.js';
@@ -396,5 +403,113 @@ describe('daily example account restore', () => {
     const { maintenance } = await maintenanceWith();
 
     expect((await maintenance.run()).exampleRestored).toBe(false);
+  });
+});
+
+describe('example accounts limits', () => {
+  const policyOf = async (context: Seeded, token: string) => {
+    const { updatedAt: _updatedAt, ...policy } = (
+      await request(context.app).get('/api/admin/policy').set(as(token)).expect(200)
+    ).body as Record<string, unknown>;
+    return policy;
+  };
+
+  it('cannot shorten the retention periods the cleanup job purges with', async () => {
+    const context = await seeded();
+    const token = await exampleToken(context.app);
+    const policy = await policyOf(context, token);
+    const put = (body: object) => request(context.app).put('/api/admin/policy').set(as(token)).send(body);
+
+    expectRestricted(await put({ ...policy, auditRetentionDays: 30 }));
+    expectRestricted(await put({ ...policy, notificationRetentionDays: 7 }));
+
+    expect(await policyOf(context, token)).toEqual(policy);
+  });
+
+  it('still edits the rest of the policy and saves the retention periods unchanged', async () => {
+    const context = await seeded();
+    const token = await exampleToken(context.app);
+    const policy = await policyOf(context, token);
+
+    const response = await request(context.app)
+      .put('/api/admin/policy')
+      .set(as(token))
+      .send({ ...policy, reminderLeadHours: 12 });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      reminderLeadHours: 12,
+      auditRetentionDays: policy.auditRetentionDays,
+      notificationRetentionDays: policy.notificationRetentionDays,
+    });
+  });
+
+  it.each([
+    ['admin', EXAMPLE_MULTI],
+    ['patient', EXAMPLE_PATIENT],
+    ['doctor', EXAMPLE_DOCTOR],
+  ])('keeps the %s example account from changing its own details or password', async (_role, account) => {
+    const context = await seeded();
+    const { token, user } = (await login(context.app, { email: account.email, password: account.password })).body as {
+      token: string;
+      user: { fullName: string };
+    };
+    const patch = (body: object) => request(context.app).patch('/api/me').set(as(token)).send(body);
+
+    expectRestricted(await patch({ fullName: 'Outro Nome' }));
+    expectRestricted(await patch({ phone: '(11) 98765-4321' }));
+    expectRestricted(await patch({ sex: 'female', birthDate: '1990-01-01' }));
+    expectRestricted(
+      await request(context.app)
+        .post('/api/me/password')
+        .set(as(token))
+        .send({ currentPassword: account.password, password: 'outra-senha-123', passwordConfirmation: 'outra-senha-123' }),
+    );
+
+    const second = ((await login(context.app, { email: account.email, password: account.password })).body as { token: string })
+      .token;
+    const sessions = (await request(context.app).get('/api/me/sessions').set(as(token)).expect(200)).body as { id: string }[];
+    const other = sessions[0]?.id;
+    const send = (method: 'delete' | 'post', path: string, body?: object) => request(context.app)[method](path).set(as(token)).send(body);
+    expectRestricted(await send('post', '/api/me/deletion', { currentPassword: account.password, confirmation: 'EXCLUIR' }));
+    expectRestricted(await send('delete', '/api/me/sessions'));
+    expectRestricted(await send('delete', '/api/me/sessions/others'));
+    expectRestricted(await send('delete', `/api/me/sessions/${other}`));
+    expect((await request(context.app).get('/api/me').set(as(second))).status).toBe(200);
+
+    expect((await patch({ fullName: user.fullName, locale: 'en' })).status).toBe(200);
+    expect((await login(context.app, { email: account.email, password: account.password })).status).toBe(200);
+  });
+
+  it('lets other accounts change their own details and password', async () => {
+    const context = await seeded();
+    const token = await createPatient(context, 'visitante@email.com');
+
+    const renamed = await request(context.app).patch('/api/me').set(as(token)).send({ fullName: 'Visitante Renomeado' });
+
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ fullName: 'Visitante Renomeado' });
+  });
+
+  it('can still manage other accounts, send password resets and publish announcements', async () => {
+    const context = await seeded();
+    const token = await exampleToken(context.app);
+    await createPatient(context, 'visitante@email.com');
+    const [patient] = (await context.db.execute(sql`select id from users where email = 'visitante@email.com'`))
+      .rows as { id: string }[];
+
+    const reset = await request(context.app).post(`/api/admin/users/${patient?.id}/password-reset`).set(as(token));
+    const announcement = await request(context.app)
+      .post('/api/admin/announcements')
+      .set(as(token))
+      .send({ title: 'Aviso', body: 'Texto do aviso.', audienceRoles: ['patient'] });
+    const renamed = await request(context.app)
+      .patch(`/api/admin/users/${patient?.id}`)
+      .set(as(token))
+      .send({ fullName: 'Outro Nome' });
+
+    expect(reset.status).toBe(202);
+    expect(announcement.status).toBe(201);
+    expect(renamed.status).toBe(200);
   });
 });

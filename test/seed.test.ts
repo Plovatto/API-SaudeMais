@@ -8,6 +8,7 @@ import { EXAMPLE_DOCTOR, EXAMPLE_DOCTOR_PROFILE, EXAMPLE_PATIENT, SAMPLE_BOOKING
 import { seedTarget } from '@/modules/seed/seed-guard.js';
 import { DemoCertificateAuthority, ed25519PrivateKey, newDemoCa } from '@/sign-simulator/provider.js';
 import { MINUTE } from '@/lib/time.js';
+import { hashPassword } from '@/modules/users/user.password.js';
 import { as, buildUsersApp, HOUR, login } from './support/users.js';
 
 const demoIcdCodes = [...new Set(DEMO_CHARTS.flatMap(({ problems }) => (problems ?? []).map(({ icd }) => icd)))];
@@ -264,16 +265,8 @@ describe('example accounts', () => {
 
   it('never restores an example account the admin or its owner changed', async () => {
     const context = await seeded();
-    const { token } = (await exampleLogin(context).expect(200)).body as { token: string };
-    await request(context.app)
-      .post('/api/me/password')
-      .set(as(token))
-      .send({
-        currentPassword: EXAMPLE_PATIENT.password,
-        password: 'nova-senha-456',
-        passwordConfirmation: 'nova-senha-456',
-      })
-      .expect(204);
+    const passwordHash = await hashPassword('nova-senha-456');
+    await context.db.execute(sql`update users set password_hash = ${passwordHash} where email = ${EXAMPLE_PATIENT.email}`);
     await context.db.execute(sql`update users set full_name = 'Outro Nome' where email = ${EXAMPLE_PATIENT.email}`);
     await context.db.execute(sql`update users set deactivated_at = now() where email = ${EXAMPLE_DOCTOR.email}`);
 

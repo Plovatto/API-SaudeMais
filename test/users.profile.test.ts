@@ -334,7 +334,7 @@ describe('example patient', () => {
     return { ...context, first, second };
   }
 
-  it('can change its data and password', async () => {
+  it('cannot change its data or password', async () => {
     const { app, first } = await exampleApp();
 
     const patch = await request(app)
@@ -343,26 +343,30 @@ describe('example patient', () => {
       .send({ fullName: 'Outro Nome', birthDate: '1990-01-01' });
     const password = await changePassword(app, first, { currentPassword: EXAMPLE_PATIENT.password });
 
-    expect(patch.status).toBe(200);
-    expect(patch.body).toMatchObject({ fullName: 'Outro Nome', birthDate: '1990-01-01' });
-    expect(password.status).toBe(204);
+    expect(patch.status).toBe(403);
+    expect(patch.body).toMatchObject({ code: 'EXAMPLE_ACCOUNT_RESTRICTED' });
+    expect(password.status).toBe(403);
+    expect(password.body).toMatchObject({ code: 'EXAMPLE_ACCOUNT_RESTRICTED' });
   });
 
-  it('signs out every session like any other account', async () => {
-    const { app, auth: service, first, second } = await exampleApp();
+  it('still changes the language', async () => {
+    const { app, first } = await exampleApp();
 
-    await request(app).delete('/api/me/sessions').set(as(first)).expect(204);
+    const response = await request(app).patch('/api/me').set(as(first)).send({ locale: 'en' });
 
-    expect(await service.authenticate(first)).toBeNull();
-    expect(await service.authenticate(second)).toBeNull();
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ locale: 'en' });
   });
 
-  it('ends the other sessions like any other account', async () => {
+  it('cannot end sessions', async () => {
     const { app, auth: service, first, second } = await exampleApp();
 
-    await request(app).delete('/api/me/sessions/others').set(as(first)).expect(204);
+    const everywhere = await request(app).delete('/api/me/sessions').set(as(first));
+    const others = await request(app).delete('/api/me/sessions/others').set(as(first));
 
+    expect(everywhere.status).toBe(403);
+    expect(others.status).toBe(403);
     expect(await service.authenticate(first)).not.toBeNull();
-    expect(await service.authenticate(second)).toBeNull();
+    expect(await service.authenticate(second)).not.toBeNull();
   });
 });
