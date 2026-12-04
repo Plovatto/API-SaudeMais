@@ -319,6 +319,15 @@ describe('POST /api/integrations/lab/results', () => {
     expect((await versionsOf(exam))[1]?.status).toBe('amended');
   });
 
+  it('refuses an amendment as the first publication of an exam', async () => {
+    const exam = await examAt(hemograma, '2026-11-19T14:10:00.000Z');
+
+    const response = await publish(labResult(exam, { status: 'amended' })).expect(409);
+
+    expect(response.body).toMatchObject({ code: 'RESULT_NOT_PUBLISHED', fields: { status: anyText } });
+    expect(await versionsOf(exam)).toHaveLength(0);
+  });
+
   it('refuses different content as final, another externalId and another client for the same exam', async () => {
     const exam = await examAt(hemograma, '2026-11-19T14:00:00.000Z');
     await publish(labResult(exam)).expect(201);

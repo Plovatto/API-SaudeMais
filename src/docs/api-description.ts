@@ -79,6 +79,7 @@ Codes shared by every route. Each route also lists its own specific codes.
 | \`INVALID_STATE\` | 409 | The booking changed, was already confirmed, already started or was already closed since it was displayed; refresh and try again |
 | \`NOT_STARTED\` | 409 | The confirmed appointment has not started yet; completion and no-show only apply from the start time |
 | \`RESULT_FINAL\` | 409 | The exam already has a result with different content; the correction must come with \`status\` \`amended\` |
+| \`RESULT_NOT_PUBLISHED\` | 409 | The exam has no result yet; the first publication must come with \`status\` \`final\` |
 | \`RESULT_EXISTS\` | 409 | The exam already has a result with a different \`externalId\` |
 | \`EXTERNAL_ID_TAKEN\` | 409 | The \`externalId\` was already used in another exam's result |
 | \`SPECIALTY_UNAVAILABLE\`, \`UNIT_UNAVAILABLE\` | 422 | The chosen specialty or unit is inactive or does not exist |
