@@ -15,7 +15,7 @@ export async function localizeAuditLogs(freeText: FreeTextTranslator, logs: read
       ...log,
       metadata: {
         ...log.metadata,
-        ...Object.fromEntries(texts.map(([key, text]) => [key, text()]).filter(([, value]) => value !== null)),
+        ...Object.fromEntries(texts.map(([key, text]) => [key, text()] as const).filter(([, value]) => value !== null)),
       },
     });
   });
