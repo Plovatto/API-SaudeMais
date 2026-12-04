@@ -2,6 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import { sessions } from '../../database/schema/sessions.js';
 import { termsAcceptances, userRoles, users } from '../../database/schema/users.js';
 import type { DataExportSection } from '../../lib/data-export.js';
+import { ownCpf } from './user.repository.js';
 
 export const accountDataExport: DataExportSection = {
   key: 'account',
@@ -13,7 +14,7 @@ export const accountDataExport: DataExportSection = {
         email: users.email,
         phone: users.phone,
         birthDate: users.birthDate,
-        cpf: users.cpf,
+        cpf: ownCpf,
         sex: users.sex,
         locale: users.locale,
         createdAt: users.createdAt,

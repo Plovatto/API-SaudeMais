@@ -134,7 +134,10 @@ export class AdminUserRepository {
   }
 
   async updateUser(tx: Transaction, id: string, changes: { fullName?: string; phone?: string | null; cpf?: string }) {
-    await tx.update(users).set(changes).where(eq(users.id, id));
+    await tx
+      .update(users)
+      .set({ ...changes, ...(changes.cpf !== undefined && { heldCpf: null }) })
+      .where(eq(users.id, id));
   }
 
   async setDeactivated(tx: Transaction, id: string, deactivatedAt: Date | null) {

@@ -10,6 +10,7 @@ export const auditActions = [
   'user.password_reset_sent',
   'user.role_granted',
   'user.role_revoked',
+  'user.cpf_held',
   'doctor_profile.created',
   'doctor_profile.updated',
   'doctor_profile.deleted',
