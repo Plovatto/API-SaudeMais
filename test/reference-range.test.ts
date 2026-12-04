@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { knownItem } from '@/modules/exam-results/exam-results.glossary.js';
 import { printable } from '@/lib/pdf.js';
-import { formatReferenceRange, parseReferenceRange } from '@/modules/exam-results/reference-range.js';
+import { flagAgainstRange, formatReferenceRange, parseReferenceRange } from '@/modules/exam-results/reference-range.js';
 
 describe('parseReferenceRange', () => {
   it.each([
@@ -94,5 +94,36 @@ describe('formatReferenceRange', () => {
   it('keeps anything else as it came', () => {
     expect(formatReferenceRange('Não reagente', 'en')).toBe('Não reagente');
     expect(formatReferenceRange(null, 'en')).toBeNull();
+  });
+});
+
+describe('flagAgainstRange', () => {
+  const item = (value: number | string, flag: 'normal' | 'low' | 'high' | 'critical', referenceRange: string | null = '12,0 a 16,0') => ({
+    name: 'Hemoglobina',
+    value,
+    unit: null,
+    referenceRange,
+    flag,
+  });
+
+  it.each([
+    [13.8, 'high', 'normal'],
+    [9.1, 'normal', 'low'],
+    [18, 'low', 'high'],
+    [12, 'low', 'normal'],
+    [16, 'high', 'normal'],
+    [5, 'critical', 'critical'],
+    [14, 'critical', 'normal'],
+  ] as const)('flags %s sent as %s as %s', (value, sent, expected) => {
+    expect(flagAgainstRange(item(value, sent)).flag).toBe(expected);
+  });
+
+  it.each([
+    ['text values', item('Ausentes', 'low')],
+    ['a missing range', item(9.1, 'high', null)],
+    ['a range that is not numeric', item(9.1, 'high', 'Negativo')],
+    ['a one sided range', item(9.1, 'high', 'até 5,0')],
+  ])('keeps the sender flag for %s', (_name, original) => {
+    expect(flagAgainstRange(original)).toBe(original);
   });
 });

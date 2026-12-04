@@ -10,6 +10,7 @@ import { refuseExampleEscalation } from '../../lib/example-account.js';
 import type { Pagination } from '../../lib/pagination.js';
 import { retryOnDeadlock } from '../../lib/pg-errors.js';
 import { CLINIC_TIME_ZONE, dayRangeIn, instantOfWallClock, MINUTE } from '../../lib/time.js';
+import { flagAgainstRange } from '../exam-results/reference-range.js';
 import { recordResult } from '../bookings/bookings.repository.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import { TOUCH_INTERVAL } from '../users/user.service.js';
@@ -66,7 +67,7 @@ function payloadOf(
 ) {
   if (kind === 'lab' && items) {
     if (images) throw unprocessableField(imagesNeedReport);
-    return { items };
+    return { items: items.map(flagAgainstRange) };
   }
   if (kind === 'imaging' && report !== undefined) return images ? { report, images } : { report };
   throw unprocessableField(wrongFormat[kind]);

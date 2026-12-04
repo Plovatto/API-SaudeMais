@@ -1,3 +1,4 @@
+import type { ResultPayloadItem } from '../../database/schema/exam-results.js';
 import { locales, perLocale, type Locale } from '../../lib/locale.js';
 
 interface NumericRange {
@@ -120,4 +121,15 @@ export function formatReferenceRange(text: string | null, locale: Locale): strin
     formatSingle(WORDED.exec(normalized), locale, worded) ??
     text
   );
+}
+
+export function flagAgainstRange<Item extends Pick<ResultPayloadItem, 'value' | 'referenceRange' | 'flag'>>(
+  item: Item,
+): Item {
+  const { value } = item;
+  const range = typeof value === 'number' ? parseReferenceRange(item.referenceRange) : null;
+  if (typeof value !== 'number' || !range) return item;
+  const outside = value < range.low ? 'low' : value > range.high ? 'high' : null;
+  if (!outside) return { ...item, flag: 'normal' };
+  return { ...item, flag: item.flag === 'critical' ? 'critical' : outside };
 }
