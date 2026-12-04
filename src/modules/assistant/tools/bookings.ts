@@ -5,6 +5,7 @@ import { bookingNotFound } from '../../attendance/attendance.messages.js';
 import type { PatientBookingPage } from '../../patient-bookings/patient-bookings.model.js';
 import type { BookingStatus } from '../../../database/schema/bookings.js';
 import type { badgeTones } from '../assistant.cards.js';
+import { untrusted } from '../assistant.untrusted.js';
 import { navigateButton, present, type ListItem } from './cards.js';
 import { displayOf, localOf } from './dates.js';
 import type { HelpServices } from './deps.js';
@@ -36,7 +37,7 @@ export function bookingSummary(booking: PatientBooking): Record<string, unknown>
     kind,
     status,
     startsAt: localOf(startsAt),
-    doctor: doctor?.fullName,
+    doctor: doctor && untrusted(doctor.fullName),
     specialty: specialty?.name,
     exam: examType?.name,
     unit: unit.name,

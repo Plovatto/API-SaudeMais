@@ -15,7 +15,7 @@ import { users } from '../../database/schema/users.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { Locale } from '../../lib/locale.js';
 import { pageOf, type Page, type Pagination } from '../../lib/pagination.js';
-import { newPublicCode } from '../../lib/public-code.js';
+import { LONG_CODE_LENGTH, newPublicCode } from '../../lib/public-code.js';
 import { placeColumns } from '../bookings/bookings.repository.js';
 import {
   cancelPendingSignature,
@@ -99,6 +99,9 @@ const signedColumns = { facts: digestSourceColumns, record: signatureColumns };
 
 export const plainQuery = (db: Pick<Database, 'select'>, where: SQL | undefined) => documentsQuery(db, {}, where);
 
+export const exportQuery = (db: Pick<Database, 'select'>, where: SQL | undefined) =>
+  documentsQuery(db, { record: signatureColumns }, where);
+
 const signedQuery = (db: Pick<Database, 'select'>, where: SQL | undefined) => documentsQuery(db, signedColumns, where);
 
 type DocumentRow = Awaited<ReturnType<typeof plainQuery>>[number];
@@ -155,7 +158,7 @@ export class ClinicalDocumentsRepository {
   async insert(tx: Transaction, document: NewDocument, actor: Actor, attempt = 1): Promise<DocumentFacts> {
     const [row] = await tx
       .insert(clinicalDocuments)
-      .values({ ...document, verificationCode: newPublicCode(DOCUMENT_CODE_PREFIX) })
+      .values({ ...document, verificationCode: newPublicCode(DOCUMENT_CODE_PREFIX, LONG_CODE_LENGTH) })
       .onConflictDoNothing({ target: clinicalDocuments.verificationCode })
       .returning(digestSourceColumns);
     if (!row && attempt >= CODE_ATTEMPTS) throw new Error(`No free verification code after ${CODE_ATTEMPTS} attempts`);

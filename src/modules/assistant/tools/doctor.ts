@@ -6,6 +6,7 @@ import { seenStartsAt } from '../../appointments/appointments.model.js';
 import { agendaTabs, type DoctorAppointmentPage } from '../../doctor-agenda/doctor-agenda.model.js';
 import { createTimeOffSchema } from '../../doctor-schedule/doctor-schedule.model.js';
 import type { AssistantTool, ToolRegistry } from '../assistant.tools.js';
+import { untrusted } from '../assistant.untrusted.js';
 import { buttonsCard, listCard, navigateButton } from './cards.js';
 import { clinicDay, displayOf, localDay, localOf } from './dates.js';
 import type { HelpServices } from './deps.js';
@@ -56,7 +57,7 @@ function agendaSummary({ id, startsAt, status, patient, visitType, specialty, ac
     id,
     startsAt: localOf(startsAt),
     status,
-    patient: { id: patient.id, name: patient.fullName },
+    patient: { id: patient.id, name: untrusted(patient.fullName) },
     visitType,
     specialty: specialty.name,
     canConfirm: actions.canConfirm,
@@ -193,7 +194,7 @@ export function registerDoctorTools(registry: ToolRegistry, { doctorAgenda, appo
       );
       if (patients.length === 0) return { response: { error: 'patient_not_in_agenda' } };
       return {
-        response: { patients: patients.map(([id, name]) => ({ id, name })) },
+        response: { patients: patients.map(([id, name]) => ({ id, name: untrusted(name) })) },
         cards: [
           buttonsCard(
             patients.map(([id, name]) => ({

@@ -1,0 +1,2 @@
+ALTER TABLE "clinical_documents" DROP CONSTRAINT "clinical_documents_verification_code_check";--> statement-breakpoint
+ALTER TABLE "clinical_documents" ADD CONSTRAINT "clinical_documents_verification_code_check" CHECK (verification_code ~ '^DOC-(?:[0-9A-HJKMNP-TV-Z]{6}|[0-9A-HJKMNP-TV-Z]{10})$');

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   CERTIFICATE_DAYS,
   clinicalDocumentKinds,
-  DOCUMENT_CODE_PREFIX,
+  DOCUMENT_CODE_PATTERN,
   MAX_DOCUMENT_REVOKE_REASON,
   PATIENT_ADDRESS,
   PATIENT_AGE,
@@ -19,7 +19,6 @@ import { registry } from '../../docs/registry.js';
 import { localized } from '../../lib/messages.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { uuidParam } from '../../lib/params.js';
-import { publicCodePattern } from '../../lib/public-code.js';
 import { boundedText } from '../../lib/text.js';
 import { translatedOnRead } from '../content-translations/content-translations.model.js';
 import { signatureCheckSchema, signatureSummarySchema } from '../document-signing/document-signing.model.js';
@@ -36,7 +35,7 @@ export const PRESCRIPTION_VALIDITY_DAYS: Record<PrescriptionType, number | null>
 export const PRESCRIPTION_COPIES: Record<PrescriptionType, number> = { simple: 1, antimicrobial: 2, special_control: 2 };
 
 const CID_PATTERN = /^[A-Z][0-9]{2}(\.[0-9A-Z]{1,2})?$/;
-const CODE_PATTERN = new RegExp(publicCodePattern(DOCUMENT_CODE_PREFIX));
+const CODE_PATTERN = new RegExp(DOCUMENT_CODE_PATTERN);
 
 const optionalText = (text: ReturnType<typeof boundedText>) =>
   text

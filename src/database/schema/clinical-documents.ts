@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, jsonb, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
-import { publicCodePattern } from '../../lib/public-code.js';
+import { LONG_CODE_LENGTH, publicCodePattern, SHORT_CODE_LENGTH } from '../../lib/public-code.js';
 import { bookingKinds, bookings } from './bookings.js';
 import { isOneOf, quotedList, timestamptz, uuidv7Id } from './columns.js';
 import { doctorProfiles } from './doctor-profiles.js';
@@ -11,6 +11,7 @@ export const clinicalDocumentKinds = ['prescription', 'certificate', 'attendance
 export type ClinicalDocumentKind = (typeof clinicalDocumentKinds)[number];
 
 export const DOCUMENT_CODE_PREFIX = 'DOC';
+export const DOCUMENT_CODE_PATTERN = publicCodePattern(DOCUMENT_CODE_PREFIX, [SHORT_CODE_LENGTH, LONG_CODE_LENGTH]);
 export const MAX_DOCUMENT_REVOKE_REASON = 300;
 export const MAX_DOCUMENT_PAYLOAD_BYTES = 16384;
 export const PRESCRIPTION_ITEMS = { min: 1, max: 20 } as const;
@@ -115,7 +116,7 @@ export const clinicalDocuments = pgTable(
     check('clinical_documents_locale_check', isOneOf('locale', locales)),
     check(
       'clinical_documents_verification_code_check',
-      sql.raw(`verification_code ~ '${publicCodePattern(DOCUMENT_CODE_PREFIX)}'`),
+      sql.raw(`verification_code ~ '${DOCUMENT_CODE_PATTERN}'`),
     ),
     check(
       'clinical_documents_payload_check',

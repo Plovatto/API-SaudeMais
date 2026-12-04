@@ -11,7 +11,7 @@ import { translate, type Message } from '../../lib/messages.js';
 import { CLINIC_TIME_ZONE, civilDateIn } from '../../lib/time.js';
 import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { mergeCards, type AssistantCard, type AssistantResultCard } from './assistant.cards.js';
-import { flattenLists, replayWindow, stripUrls, toAiMessages } from './assistant.history.js';
+import { flattenLists, plainModelText, replayWindow, toAiMessages } from './assistant.history.js';
 import { actionNotFound, actionTexts, assistantErrors, emptyReply } from './assistant.messages.js';
 import {
   ASSISTANT_CONSENT_VERSION,
@@ -249,7 +249,7 @@ export class AssistantService {
       turn = await this.generate(provider, conversation, instruction, declarations, spend);
     }
 
-    const stripped = flattenLists(stripUrls(turn.text)).slice(0, MAX_ASSISTANT_TEXT);
+    const stripped = flattenLists(plainModelText(turn.text)).slice(0, MAX_ASSISTANT_TEXT);
     const reply = stripped || (cards.length === 0 && actions.length === 0 ? translate(emptyReply) : '');
     const saved = await this.repository.saveTurn(
       conversationId,
@@ -262,7 +262,7 @@ export class AssistantService {
           parts: [{ text: reply }],
           text: reply,
           hidden: false,
-          suggestions: [...new Set(suggestions.map(stripUrls).filter(Boolean))],
+          suggestions: [...new Set(suggestions.map(plainModelText).filter(Boolean))],
           cards: [
             ...mergeCards(cards),
             ...actions.map(({ card }, index) => ({

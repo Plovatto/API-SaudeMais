@@ -1,10 +1,12 @@
 import { Router, type RequestHandler } from 'express';
+import { DOCUMENT_CODE_PREFIX } from '../../database/schema/clinical-documents.js';
 import { conflictResponse, errorResponse, forbiddenResponse, notFoundResponse } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { publicSecurity } from '../../docs/registry.js';
 import { tags } from '../../docs/tags.js';
 import { idParams } from '../../lib/params.js';
-import { DAY } from '../../lib/time.js';
+import { isShortPublicCode } from '../../lib/public-code.js';
+import { DAY, HOUR } from '../../lib/time.js';
 import { guarded, noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { appointmentNotFound } from '../appointments/appointments.messages.js';
@@ -27,6 +29,7 @@ const doctorAppointmentRoute = doctorAppointmentPath.replace('{id}', ':id');
 const doctorPath = '/api/doctor/documents';
 const patientPath = '/api/patient/documents';
 const verifyPath = '/api/documents/verify';
+const MAX_FAILED_SHORT_CODE_LOOKUPS = 60;
 
 const asWritten =
   'The document is stored, signed and verified with the doctor texts exactly as they were written. Responses and PDFs show the labels and the free text (medication, dosage, instructions, quantity, notes and revocation reason) in the request language, with a machine translation when the text was written in another language; names, addresses and codes are never translated.';
@@ -47,7 +50,7 @@ documentOperation({
   operationId: 'issueClinicalDocument',
   tag: tags.doctor.name,
   summary: 'Issue an appointment document',
-  description: `Issues a prescription (\`prescription\`), a certificate (\`certificate\`) or an attendance declaration (\`attendance_declaration\`) for appointment \`id\`. Only the doctor who sees the appointment can issue, and only with a confirmed appointment that has already started or a completed one (\`INVALID_STATE\`). Each appointment accepts up to ${MAX_DOCUMENTS_PER_APPOINTMENT} documents (\`DOCUMENT_LIMIT\`). The certificate starts on the appointment day or within 30 days and only stores the ICD code with \`includeCid\`, which records the patient authorization. For the declaration, without \`startsAt\` and \`endsAt\` the appointment time is used; with them, both must fall on the appointment day. Each document gets a unique verification code \`DOC-XXXXXX\`, is audited as \`clinical_document.issued\` (without the content) and, after the commit, the patient receives the \`document_issued\` notification. ${asWritten} Simultaneous issuances on the same appointment are processed one at a time. For other doctors, the appointment responds as nonexistent. Limit: 60 requests per minute per IP.`,
+  description: `Issues a prescription (\`prescription\`), a certificate (\`certificate\`) or an attendance declaration (\`attendance_declaration\`) for appointment \`id\`. Only the doctor who sees the appointment can issue, and only with a confirmed appointment that has already started or a completed one (\`INVALID_STATE\`). Each appointment accepts up to ${MAX_DOCUMENTS_PER_APPOINTMENT} documents (\`DOCUMENT_LIMIT\`). The certificate starts on the appointment day or within 30 days and only stores the ICD code with \`includeCid\`, which records the patient authorization. For the declaration, without \`startsAt\` and \`endsAt\` the appointment time is used; with them, both must fall on the appointment day. Each document gets a unique verification code \`DOC-\` followed by 10 characters (documents issued before had 6), is audited as \`clinical_document.issued\` (without the content) and, after the commit, the patient receives the \`document_issued\` notification. ${asWritten} Simultaneous issuances on the same appointment are processed one at a time. For other doctors, the appointment responds as nonexistent. Limit: 60 requests per minute per IP.`,
   params: idParams,
   body: issueDocumentSchema,
   success: { status: 201, description: 'Document issued.', schema: clinicalDocumentSchema },
@@ -149,7 +152,7 @@ documentOperation({
   tag: tags.documents.name,
   summary: 'Verify a document by its code',
   description:
-    'Checks the verification code printed on a prescription, certificate or declaration. Requires no login and only answers whether the document is valid or was revoked, the kind, the issue day, the doctor with council, registry number and state, the masked patient CPF and the digital signature: the API recalculates the SHA-256 digest of the document and checks the signature and the CA certificate on every lookup, so any change appears as `invalid` with `intact` false. It never returns the name, the full CPF or other patient data, nor the content. A nonexistent code responds 404. The code accepts lowercase letters. Limit: 10 lookups per minute and 100 per day per IP.',
+    'Checks the verification code printed on a prescription, certificate or declaration. Requires no login and only answers whether the document is valid or was revoked, the kind, the issue day, the doctor with council, registry number and state, the masked patient CPF and the digital signature: the API recalculates the SHA-256 digest of the document and checks the signature and the CA certificate on every lookup, so any change appears as `invalid` with `intact` false. It never returns the name, the full CPF or other patient data, nor the content. A nonexistent code responds 404. The code accepts lowercase letters. Limit: 10 lookups per minute and 100 per day per IP, and 60 failed lookups per hour across all clients for the 6-character codes of older documents.',
   auth: publicSecurity,
   params: codeParams,
   success: { status: 200, description: 'Document status.', schema: documentVerificationSchema },
@@ -175,6 +178,11 @@ export function createClinicalDocumentsRouter({
   const pdfLimit = limitRequests(20);
   const verifyLimit = limitRequests(10);
   const verifyDailyLimit = limitRequests(100, DAY);
+  const verifyGuessLimit = limitRequests(MAX_FAILED_SHORT_CODE_LOOKUPS, HOUR, {
+    keyGenerator: () => 'verify',
+    skipSuccessfulRequests: true,
+    skip: ({ params }) => !isShortPublicCode(DOCUMENT_CODE_PREFIX, String(params.code)),
+  });
   const doctor = guarded(requireAuth, requireDoctor);
   const patient = guarded(requireAuth, requirePatient);
   const router = Router();
@@ -184,6 +192,6 @@ export function createClinicalDocumentsRouter({
   router.get(`${doctorPath}/:id/pdf`, pdfLimit, ...doctor, controller.doctorPdf);
   router.get(patientPath, readLimit, ...patient, controller.patientDocuments);
   router.get(`${patientPath}/:id/pdf`, pdfLimit, ...patient, controller.patientPdf);
-  router.get(`${verifyPath}/:code`, noStore, verifyLimit, verifyDailyLimit, controller.verify);
+  router.get(`${verifyPath}/:code`, noStore, verifyLimit, verifyDailyLimit, verifyGuessLimit, controller.verify);
   return router;
 }

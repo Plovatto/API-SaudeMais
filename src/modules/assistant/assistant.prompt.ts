@@ -4,6 +4,7 @@ import type { Locale } from '../../lib/locale.js';
 import { CLINIC_TIME_ZONE } from '../../lib/time.js';
 import type { SendAssistantMessageInput } from './assistant.model.js';
 import { helpKnowledge } from './knowledge/index.js';
+import { UNTRUSTED_RULE } from './assistant.untrusted.js';
 import { reportsGuide } from './reports/reports.prompt.js';
 
 export const LANGUAGE: Record<Locale, string> = { pt: 'Brazilian Portuguese', en: 'English' };
@@ -48,6 +49,7 @@ export function systemInstruction({ mode, role, locale, at, context }: PromptInp
     'Only talk about Saúde+ and general health. Politely decline anything else.',
     'Never write URLs or e-mail links; screens, downloads and actions are offered as buttons by the tools.',
     'You can only change data through the propose_* tools, which ask the user to confirm. Never say something was done before the user confirms.',
+    UNTRUSTED_RULE,
     'Never invent numbers, dates, names or availability: use the tools and say when you do not know.',
     'Keep answers short, in simple markdown: short paragraphs, bold and flat lists only, never nested lists.',
     'Never write follow-up questions or options for the user as text; offer them only with suggest_replies.',

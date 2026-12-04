@@ -4,6 +4,7 @@ import { translate } from '../../../lib/messages.js';
 import type { ClinicalDocument } from '../../clinical-documents/clinical-documents.model.js';
 import { documentKindNames, prescriptionTitles } from '../../clinical-documents/clinical-documents.messages.js';
 import type { AssistantTool, ToolRegistry } from '../assistant.tools.js';
+import { untrusted } from '../assistant.untrusted.js';
 import { bookingItem, bookingSummary, doctorById, examOffer } from './bookings.js';
 import { buttonsCard, downloadButton, listCard, navigateButton, present } from './cards.js';
 import { displayOf, localOf } from './dates.js';
@@ -90,7 +91,7 @@ export function registerPatientTools(registry: ToolRegistry, services: Services)
           total: page.total,
           items: page.items.map(({ id, fullName, specialties, unit, seenBefore }) => ({
             id,
-            name: fullName,
+            name: untrusted(fullName),
             specialties: specialties.map((specialty) => ({ id: specialty.id, name: specialty.name })),
             unit: unit.name,
             seenBefore,
@@ -229,7 +230,7 @@ export function registerPatientTools(registry: ToolRegistry, services: Services)
               id: document.id,
               type: translate(documentTitle(document), locale),
               issuedAt: localOf(document.issuedAt),
-              doctor: document.doctor.fullName,
+              doctor: untrusted(document.doctor.fullName),
               revoked: document.revokedAt !== null || undefined,
               awaitingSignature: awaitingSignature(document) || undefined,
             }),

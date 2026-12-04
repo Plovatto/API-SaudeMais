@@ -45,7 +45,7 @@ const reachablePhone = (now: Date) =>
   >`case when ${effectiveStatus(now)} in ('pending', 'confirmed', 'completed', 'no_show') then ${users.phone} end`;
 
 const patientNamed = (tx: Transaction, search: string) =>
-  inArray(bookings.patientId, tx.select({ id: users.id }).from(users).where(unaccentMatch(users.fullName, search)));
+  inArray(bookings.patientId, tx.select({ id: users.id }).from(users).where(unaccentMatch(shownName(), search)));
 
 interface Listing extends DoctorAppointmentsQuery {
   doctorId: string;

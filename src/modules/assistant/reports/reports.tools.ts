@@ -5,6 +5,7 @@ import { MAX_REPORT_DAYS, shareOf } from '../../admin-reports/admin-reports.mode
 import type { AssistantCard } from '../assistant.cards.js';
 import { MAX_SUGGESTIONS } from '../assistant.model.js';
 import type { ToolContext, ToolOutcome, ToolRegistry } from '../assistant.tools.js';
+import { untrusted } from '../assistant.untrusted.js';
 import {
   applyPeriodCard,
   chartCard,
@@ -78,6 +79,8 @@ function rowsOf(metric: MetricKey, by: Dimension, data: ReportsData, locale: Loc
   if ('error' in series) return series;
   return { rows: series.points.map((point) => ({ ...point, label: formatCivilDay(point.key, locale) })) };
 }
+
+const modelLabel = (by: Dimension, label: string) => (by === 'doctor' ? untrusted(label) : label);
 
 const byValue = (a: BreakdownRow, b: BreakdownRow) => (b.value ?? -Infinity) - (a.value ?? -Infinity);
 
@@ -221,7 +224,15 @@ export function registerReportTools(tools: ToolRegistry, source: ReportsSource):
           locale,
         );
         return {
-          response: { metric, by, format, period, ...(compareTo && { compareTo }), top: current.top ?? null, rows: compared },
+          response: {
+            metric,
+            by,
+            format,
+            period,
+            ...(compareTo && { compareTo }),
+            top: current.top ?? null,
+            rows: compared.map((row) => ({ ...row, label: modelLabel(by, row.label) })),
+          },
           cards: [
             tableCard(
               title,
@@ -278,7 +289,7 @@ export function registerReportTools(tools: ToolRegistry, source: ReportsSource):
             period,
             order,
             top: result.top ?? null,
-            rows: rows.map(({ label, value }) => ({ label, value })),
+            rows: rows.map(({ label, value }) => ({ label: modelLabel(by, label), value })),
           },
           cards: [chartCard(title, 'bar', format, [{ label: textOf(period, locale), points: pointsOf(rows) }])],
         };

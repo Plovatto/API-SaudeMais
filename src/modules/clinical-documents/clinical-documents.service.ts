@@ -26,6 +26,7 @@ import {
   type IssueDocumentInput,
 } from './clinical-documents.model.js';
 import { documentFileName, renderDocumentPdf } from './clinical-documents.pdf.js';
+import { withheldContent, withheldUntilSigned } from './clinical-documents.release.js';
 import { localizeDocuments } from './clinical-documents.texts.js';
 import {
   ofBooking,
@@ -36,11 +37,9 @@ import {
   type IssuableAppointment,
 } from './clinical-documents.repository.js';
 
-const withheldUntilSigned = (document: ClinicalDocument): ClinicalDocument =>
-  document.kind === 'prescription' &&
-  deliveredOnSignature(document.kind, document.content) &&
-  document.signature.status !== 'signed'
-    ? { ...document, content: { type: document.content.type, items: [] } }
+const releasedToPatient = (document: ClinicalDocument): ClinicalDocument =>
+  document.kind === 'prescription' && withheldUntilSigned(document.kind, document.content, document.signature.status)
+    ? { ...document, content: withheldContent(document.content) }
     : document;
 
 const issuable = ({ status, startsAt }: IssuableAppointment, now: Date) =>
@@ -151,7 +150,7 @@ export class ClinicalDocumentsService {
       and(ofPatient(patientId), bookingId ? ofBooking(bookingId) : undefined),
       pagination,
     );
-    return this.localizedPage({ ...page, items: page.items.map(withheldUntilSigned) });
+    return this.localizedPage({ ...page, items: page.items.map(releasedToPatient) });
   }
 
   async revoke(id: string, actor: Actor, reason: string): Promise<ClinicalDocument> {
