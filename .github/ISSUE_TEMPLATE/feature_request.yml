@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest an improvement to the Saúde+ API.
+labels: ['enhancement']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Routes, rules, or configuration you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Privacy impact
+      description: Would the API store or expose any new personal or health data?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

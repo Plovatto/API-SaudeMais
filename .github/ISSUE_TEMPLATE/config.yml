@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Plovatto/API-SaudeMais/security/advisories/new
+    about: Report security issues privately, never in a public issue.
+  - name: Report a problem with the web app
+    url: https://github.com/Plovatto/SaudeMais/issues
+    about: Interface, theme, and in-browser problems belong in the web client repository.
+  - name: Read the API docs
+    url: https://saudemais-api.plovatto.dev/docs/
+    about: Every route with its rules, limits, and error codes.
