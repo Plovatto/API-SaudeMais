@@ -177,16 +177,19 @@ export class ClinicalListsService {
 
   private async translateMedications(rows: readonly MedicationRow[]): Promise<Medication[]> {
     const translated = await this.freeText.translate(
-      rows.map((row) => ({
-        entity: 'medication' as const,
-        id: row.id,
-        field: 'instructions',
-        text: row.instructions,
-        sourceLocale: row.sourceLocale,
-        protectedTerms: [row.name],
-      })),
+      rows.flatMap((row): FreeText[] => {
+        const shared = { entity: 'medication' as const, id: row.id, protectedTerms: [row.name] };
+        return [
+          { ...shared, field: 'instructions', text: row.instructions, sourceLocale: row.sourceLocale },
+          { ...shared, field: 'dose', text: row.dose, sourceLocale: null, authorLocale: row.sourceLocale },
+        ];
+      }),
     );
-    return rows.map((row, index) => ({ ...reportedOf(row), instructions: translated[index] ?? null }));
+    return rows.map((row, index) => ({
+      ...reportedOf(row),
+      instructions: translated[index * 2] ?? null,
+      dose: translated[index * 2 + 1] ?? null,
+    }));
   }
 
   private async readChart<T>(patientId: string, actor: Actor, section: ChartSection, read: (tx: Transaction) => Promise<T>) {
