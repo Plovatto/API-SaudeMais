@@ -1,6 +1,7 @@
 import { and, eq, gt, lt, sql, type SQL } from 'drizzle-orm';
 import { readSnapshot, type Database, type Transaction } from '../../database/pg-client.js';
-import { bookings } from '../../database/schema/bookings.js';
+import { bookings, EXAM_CODE_PREFIX } from '../../database/schema/bookings.js';
+import { newPublicCode } from '../../lib/public-code.js';
 import { examTypes, unitExamOffers, units } from '../../database/schema/catalog.js';
 import { users } from '../../database/schema/users.js';
 import type { Locale } from '../../lib/locale.js';
@@ -20,7 +21,6 @@ import { authorLocales } from '../content-translations/content-translations.auth
 import { hoursOf } from '../doctor-schedule/doctor-schedule.repository.js';
 import { bookingWindow, slotPolicy } from '../doctors/doctors.repository.js';
 import { closedDatesFrom } from '../unit-closures/unit-closures.availability.js';
-import { newPublicCode } from './exam-bookings.code.js';
 import type { ExamBooking } from './exam-bookings.model.js';
 import { visitRatings } from '../../database/schema/visit-ratings.js';
 import { ratedColumns, splitRating } from '../visit-ratings/visit-ratings.repository.js';
@@ -161,7 +161,7 @@ export class ExamBookingsRepository {
     const { patientId, now, ...fields } = exam;
     const [row] = await tx
       .insert(bookings)
-      .values({ ...fields, kind: 'exam', status: 'confirmed', patientId, publicCode: newPublicCode(), createdAt: now })
+      .values({ ...fields, kind: 'exam', status: 'confirmed', patientId, publicCode: newPublicCode(EXAM_CODE_PREFIX), createdAt: now })
       .onConflictDoNothing({ target: bookings.publicCode })
       .returning({ id: bookings.id });
     if (!row && attempt >= CODE_ATTEMPTS) throw new Error(`No free public code after ${CODE_ATTEMPTS} attempts`);

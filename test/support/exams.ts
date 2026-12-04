@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { bookings } from '@/database/schema/bookings.js';
+import { bookings, EXAM_CODE_PREFIX } from '@/database/schema/bookings.js';
 import { MINUTE } from '@/lib/time.js';
-import { newPublicCode } from '@/modules/exam-bookings/exam-bookings.code.js';
+import { newPublicCode } from '@/lib/public-code.js';
 import type { Clinic } from './doctors.js';
 
 export interface Offer {
@@ -27,7 +27,7 @@ export async function insertExam({ db }: Pick<Clinic, 'db'>, values: ExamValues)
     .insert(bookings)
     .values({
       kind: 'exam',
-      publicCode: newPublicCode(),
+      publicCode: newPublicCode(EXAM_CODE_PREFIX),
       lane: 1,
       endsAt: new Date(values.startsAt.getTime() + 10 * MINUTE),
       status: 'confirmed',

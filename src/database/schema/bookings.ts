@@ -6,6 +6,7 @@ import { doctorProfiles } from './doctor-profiles.js';
 import { detectedLocaleColumn, sourceLocaleCheck } from './locales.js';
 import { users } from './users.js';
 
+export const EXAM_CODE_PREFIX = 'EX';
 export const bookingKinds = ['appointment', 'exam'] as const;
 export const bookingStatuses = ['pending', 'confirmed', 'cancelled', 'completed', 'no_show', 'expired'] as const;
 const activeBookingStatuses = ['pending', 'confirmed'] as const;
