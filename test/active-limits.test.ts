@@ -98,7 +98,7 @@ describe('active booking limits from the policy', () => {
   });
 
   it('counts appointments and exams together against the total limit', async () => {
-    await usePolicy({ maxActiveBookings: 2 });
+    await usePolicy({ maxActiveBookings: 2, maxActiveAppointments: 2, maxActiveExams: 2 });
     const patient = await createPatient(context, 'limite.total@email.com');
     await bookAppointment(patient, at('2026-12-04', '11:00')).expect(201);
     await bookExam(patient, at('2026-12-04', '14:00')).expect(201);

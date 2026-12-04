@@ -11,6 +11,7 @@ import { saveTranslations } from '../content-translations/content-translations.r
 import { hasTexts, sourceTexts, splitTexts, textsByLocale } from '../content-translations/content-translations.texts.js';
 import {
   announcementNotFound,
+  endInThePast,
   endNotAfterStart,
   targetsNeedPeople,
   unknownSpecialties,
@@ -82,6 +83,7 @@ export class AnnouncementsService {
     const startsAt = input.startsAt ? new Date(input.startsAt) : now;
     const endsAt = dateOrNull(input.endsAt);
     if (endsAt && endsAt <= startsAt) throw invalidData({ endsAt: endNotAfterStart });
+    if (endsAt && endsAt <= now) throw invalidData({ endsAt: endInThePast });
     const targets = { unitIds: input.audienceUnitIds, specialtyIds: input.audienceSpecialtyIds };
     const saved = this.repository.transaction(async (tx) => {
       await this.ensureAudience(tx, input.audienceRoles, targets, targets);
@@ -146,6 +148,7 @@ export class AnnouncementsService {
       if (nextEnd && nextEnd <= nextStart) {
         throw invalidData({ [endsAt !== undefined ? 'endsAt' : 'startsAt']: endNotAfterStart });
       }
+      if (changes.endsAt && changes.endsAt <= now) throw invalidData({ endsAt: endInThePast });
       const storedTargets = await this.repository.targetsOf(tx, id);
       const added = (sent: readonly string[] | undefined, stored: readonly string[]) =>
         (sent ?? []).filter((targetId) => !stored.includes(targetId));

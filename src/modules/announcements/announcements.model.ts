@@ -98,7 +98,7 @@ const fields = {
     '0190a5d2-7c1e-7b3a-9f4d-2e8b6c1a5f32',
   ),
   startsAt: instant('When the announcement starts to appear. Without it, now.', '2026-11-28T12:00:00.000Z'),
-  endsAt: instant('When it stops appearing; must be after the start.', '2026-11-29T12:00:00.000Z'),
+  endsAt: instant('When it stops appearing; must be after the start and in the future.', '2026-11-29T12:00:00.000Z'),
 };
 
 const translationExample = { title: 'Scheduled maintenance', body: 'The system will be down on Saturday from 2 to 4 a.m.' };
@@ -148,7 +148,7 @@ export const updateAnnouncementSchema = registry.register(
       audienceSpecialtyIds: fields.audienceSpecialtyIds.optional(),
       startsAt: fields.startsAt.optional(),
       endsAt: fields.endsAt.nullable().optional().openapi({
-        description: 'When it stops appearing; `null` removes the end. Must be after the start.',
+        description: 'When it stops appearing; `null` removes the end. Must be after the start and in the future.',
       }),
       translations,
     })

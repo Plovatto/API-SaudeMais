@@ -268,7 +268,7 @@ document({
   path: '/api/admin/policy',
   operationId: 'adminUpdatePolicy',
   summary: 'Update the booking policy',
-  description: `Replaces all policy values and records \`policy.updated\` in the audit log. It applies to the next patient and doctor actions: lowering an active booking limit cancels nothing, it only blocks new bookings while the patient is at the limit. Each active booking limit is between 1 and ${MAX_ACTIVE_LIMIT}. The per-type limit and the total limit apply together, so the lower of the two blocks first. The jobs apply from their next run: reducing retention deletes, in the next cleanup, whatever becomes older than the new period, and audit records are only deleted after \`auditRetentionDays\` days.`,
+  description: `Replaces all policy values and records \`policy.updated\` in the audit log. It applies to the next patient and doctor actions: lowering an active booking limit cancels nothing, it only blocks new bookings while the patient is at the limit. Each active booking limit is between 1 and ${MAX_ACTIVE_LIMIT}. The appointment limit and the exam limit cannot exceed the total limit (\`maxActiveBookings\`); otherwise the request returns 400. The jobs apply from their next run: reducing retention deletes, in the next cleanup, whatever becomes older than the new period, and audit records are only deleted after \`auditRetentionDays\` days.`,
   body: policyInputSchema,
   success: { status: 200, description: 'Policy updated.', schema: policySchema },
 });

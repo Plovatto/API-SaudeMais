@@ -90,7 +90,7 @@ export const resultItemSchema = z.strictObject({
     .nullable()
     .default(null)
     .openapi({ example: '12.0 to 16.0' }),
-  flag: z.enum(resultFlags).openapi({ description: 'Flag of the value relative to the reference range.' }),
+  flag: z.enum(resultFlags).openapi({ description: 'Flag of the value relative to the reference range. When the value is a number and the range is numeric, the server recomputes it (`low`, `high` or `normal`) and keeps `critical` only for a value outside the range.' }),
 });
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;

@@ -277,6 +277,22 @@ describe('POST /api/integrations/lab/results', () => {
     expect(await eventsOf(exam)).toHaveLength(1);
   });
 
+  it('recomputes the flag of numeric values from the reference range instead of trusting the sender', async () => {
+    const exam = await examAt(hemograma, '2026-11-19T13:50:00.000Z');
+    const items = [
+      { ...ITEMS[0], value: 9.1, flag: 'normal' },
+      { name: 'Plaquetas', value: 200, referenceRange: '150 a 450', flag: 'high' },
+      { name: 'Glicose', value: 30, referenceRange: '70 a 99', flag: 'critical' },
+      ITEMS[1],
+    ];
+
+    await publish(labResult(exam, { items })).expect(201);
+
+    const [version] = await versionsOf(exam);
+    const flags = (version?.payload as { items: { flag: string }[] }).items.map(({ flag }) => flag);
+    expect(flags).toEqual(['low', 'normal', 'critical', 'low']);
+  });
+
   it('keeps each amendment as a new immutable version and notifies the patient again', async () => {
     const exam = await examAt(hemograma, '2026-11-19T13:40:00.000Z');
     await publish(labResult(exam)).expect(201);

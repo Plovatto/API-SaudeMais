@@ -7,6 +7,11 @@ export const endNotAfterStart: Message = {
   en: 'The end must be after the start.',
 };
 
+export const endInThePast: Message = {
+  pt: 'O fim precisa ser uma data futura.',
+  en: 'The end must be in the future.',
+};
+
 export const unknownUnits: Message = {
   pt: 'Escolha unidades ativas.',
   en: 'Choose active units.',

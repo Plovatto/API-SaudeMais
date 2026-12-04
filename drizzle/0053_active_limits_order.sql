@@ -1,0 +1,2 @@
+UPDATE "settings" SET "max_active_appointments" = LEAST("max_active_appointments", "max_active_bookings"), "max_active_exams" = LEAST("max_active_exams", "max_active_bookings");--> statement-breakpoint
+ALTER TABLE "settings" ADD CONSTRAINT "settings_active_limits_order_check" CHECK (max_active_appointments <= max_active_bookings and max_active_exams <= max_active_bookings);

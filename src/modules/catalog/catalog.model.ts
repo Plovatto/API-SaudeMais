@@ -12,6 +12,7 @@ import { registry } from '../../docs/registry.js';
 import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { searchText } from '../../lib/search.js';
 import { localized } from '../../lib/messages.js';
+import { activeLimitAboveBookings } from './catalog.messages.js';
 import { boundedText } from '../../lib/text.js';
 import { endMinute, endsAfterStart, startMinute, weekday, weekList } from '../../lib/week.js';
 import { translationDetails, translationsInput } from '../content-translations/content-translations.model.js';
@@ -300,14 +301,29 @@ const policyFields = {
   }),
 };
 
+const withinBookingLimit = (field: keyof typeof activeLimitAboveBookings) => ({
+  path: [field],
+  ...localized(activeLimitAboveBookings[field]),
+});
+
 export const policyInputSchema = registry.register(
   'UpdatePolicyRequest',
-  z.strictObject(policyFields).partial({
-    reminderLeadHours: true,
-    notificationRetentionDays: true,
-    auditRetentionDays: true,
-    maxDoctorSpecialties: true,
-  }),
+  z
+    .strictObject(policyFields)
+    .partial({
+      reminderLeadHours: true,
+      notificationRetentionDays: true,
+      auditRetentionDays: true,
+      maxDoctorSpecialties: true,
+    })
+    .refine(
+      ({ maxActiveAppointments, maxActiveBookings }) => maxActiveAppointments <= maxActiveBookings,
+      withinBookingLimit('maxActiveAppointments'),
+    )
+    .refine(
+      ({ maxActiveExams, maxActiveBookings }) => maxActiveExams <= maxActiveBookings,
+      withinBookingLimit('maxActiveExams'),
+    ),
 );
 export const policySchema = registry.register('Policy', z.object({ ...policyFields, updatedAt: z.iso.datetime() }));
 

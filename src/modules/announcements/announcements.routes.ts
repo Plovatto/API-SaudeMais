@@ -56,7 +56,7 @@ documentOperation({
   tag: tags.administration.name,
   summary: 'Create an announcement',
   description:
-    'Creates an announcement for the chosen roles and, if sent, only for the given units and specialties. A nonexistent unit or specialty, or an administrators-only audience with units or specialties, returns 400. Without `startsAt`, it goes live now; without `endsAt`, it stays until deleted. The text is plain and appears as written. Records `announcement.created` in the audit log. Limit: 60 requests per minute per IP.',
+    'Creates an announcement for the chosen roles and, if sent, only for the given units and specialties. A nonexistent unit or specialty, or an administrators-only audience with units or specialties, returns 400. Without `startsAt`, it goes live now; without `endsAt`, it stays until deleted; an `endsAt` that is not in the future returns 400. The text is plain and appears as written. Records `announcement.created` in the audit log. Limit: 60 requests per minute per IP.',
   body: createAnnouncementSchema,
   success: { status: 201, description: 'Announcement created.', schema: announcementSchema },
   errors: { 403: forbiddenResponse },
@@ -69,7 +69,7 @@ documentOperation({
   tag: tags.administration.name,
   summary: 'Update an announcement',
   description:
-    'Changes only the fields sent; `endsAt: null` removes the end and a list of units or specialties replaces the previous one (empty: all). The end must remain after the start. Records `announcement.updated` in the audit log, with the names of the changed fields. Limit: 60 requests per minute per IP.',
+    'Changes only the fields sent; `endsAt: null` removes the end and a list of units or specialties replaces the previous one (empty: all). The end must remain after the start, and a new `endsAt` must be in the future. Records `announcement.updated` in the audit log, with the names of the changed fields. Limit: 60 requests per minute per IP.',
   params: idParams,
   body: updateAnnouncementSchema,
   success: { status: 200, description: 'Announcement updated.', schema: announcementSchema },
