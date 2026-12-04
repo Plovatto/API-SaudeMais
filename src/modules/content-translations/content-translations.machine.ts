@@ -2,18 +2,28 @@ import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Database } from '../../database/pg-client.js';
 import { announcements } from '../../database/schema/announcements.js';
+import { assistantMessages, MAX_ASSISTANT_TRANSLATION } from '../../database/schema/assistant.js';
+import { auditLogs } from '../../database/schema/audit-logs.js';
 import { bookings } from '../../database/schema/bookings.js';
 import { examTypes, specialties, units } from '../../database/schema/catalog.js';
+import { clinicalDocuments } from '../../database/schema/clinical-documents.js';
 import { allergies, medications } from '../../database/schema/clinical-lists.js';
 import {
   contentTranslations,
+  hashedFieldPrefixes,
   MAX_MACHINE_TEXT,
   type ContentEntity,
+  type HashedPrefix,
   type TranslatableEntity,
   type TranslationOrigin,
 } from '../../database/schema/content-translations.js';
 import { doctorTimeOff } from '../../database/schema/doctor-schedule.js';
-import { examResults, examResultVersions } from '../../database/schema/exam-results.js';
+import {
+  examResultImages,
+  examResults,
+  examResultVersions,
+  MAX_REPORT_TRANSLATION,
+} from '../../database/schema/exam-results.js';
 import { icdCodes } from '../../database/schema/icd-codes.js';
 import { unitClosures } from '../../database/schema/unit-closures.js';
 import { visitRatings } from '../../database/schema/visit-ratings.js';
@@ -34,8 +44,10 @@ interface MachineSource {
   table: PgTable;
   id: AnyPgColumn;
   bound(field: string, text: string): SQL | undefined;
-  maxText?: number;
+  maxText(field: string): number;
 }
+
+type FieldBound = (text: string) => SQL;
 
 export interface StoredText {
   entityType: string;
@@ -60,24 +72,91 @@ export interface MachineTranslation {
 
 const ct = contentTranslations;
 
-export const itemField = (name: string) => `item:${contentHash(name)}`;
+export const hashedField = (prefix: HashedPrefix, text: string) => `${prefix}:${contentHash(text)}`;
+
+export const itemField = (name: string) => hashedField('item', name);
+
+const equalTo =
+  (column: AnyPgColumn | SQL): FieldBound =>
+  (text) =>
+    sql`(${column})::text = ${text}`;
+
+const columnBounds = (columns: Record<string, AnyPgColumn | SQL>): Record<string, FieldBound> =>
+  Object.fromEntries(Object.entries(columns).map(([field, column]) => [field, equalTo(column)]));
+
+function hashedBounds<P extends HashedPrefix>(prefixes: readonly P[], bounds: Record<P, FieldBound>) {
+  return (field: string, text: string): SQL | undefined => {
+    const prefix = prefixes.find((candidate) => field === hashedField(candidate, text));
+    return prefix ? bounds[prefix](text) : undefined;
+  };
+}
+
+function boundSource(
+  table: PgTable,
+  id: AnyPgColumn,
+  plain: Record<string, FieldBound>,
+  hashed: (field: string, text: string) => SQL | undefined = () => undefined,
+  maxText: (field: string) => number = () => MAX_MACHINE_TEXT,
+): MachineSource {
+  return { table, id, maxText, bound: (field, text) => plain[field]?.(text) ?? hashed(field, text) };
+}
 
 function columnSource(
   table: PgTable,
   id: AnyPgColumn,
-  columns: Record<string, AnyPgColumn>,
+  columns: Record<string, AnyPgColumn | SQL>,
   maxText = MAX_MACHINE_TEXT,
 ): MachineSource {
-  return {
-    table,
-    id,
-    maxText,
-    bound: (field, text) => {
-      const column = columns[field];
-      return column ? sql`${column}::text = ${text}` : undefined;
-    },
-  };
+  return boundSource(table, id, columnBounds(columns), undefined, () => maxText);
 }
+
+const jsonArray = (value: SQL) => sql`(case when jsonb_typeof(${value}) = 'array' then ${value} else '[]'::jsonb end)`;
+
+const resultItemHas = (key: string): FieldBound => (text) =>
+  sql`exists (select 1 from ${examResultVersions} cross join lateral jsonb_array_elements(${jsonArray(sql`${examResultVersions.payload} -> 'items'`)}) as item where ${examResultVersions.resultId} = ${examResults.id} and jsonb_typeof(item -> ${key}::text) = 'string' and item ->> ${key}::text = ${text})`;
+
+const examResultSource = boundSource(
+  examResults,
+  examResults.id,
+  {},
+  hashedBounds(hashedFieldPrefixes.exam_result, {
+    item: resultItemHas('name'),
+    value: resultItemHas('value'),
+    range: resultItemHas('referenceRange'),
+    report: (text) =>
+      sql`exists (select 1 from ${examResultVersions} where ${examResultVersions.resultId} = ${examResults.id} and ${examResultVersions.payload} ->> 'report' = ${text})`,
+    image: (text) =>
+      sql`(exists (select 1 from ${examResultVersions} cross join lateral jsonb_array_elements(${jsonArray(sql`${examResultVersions.payload} -> 'images'`)}) as image where ${examResultVersions.resultId} = ${examResults.id} and image ->> 'description' = ${text}) or exists (select 1 from ${examResultImages} where ${examResultImages.resultId} = ${examResults.id} and ${examResultImages.description} = ${text}))`,
+  }),
+  (field) => (field.startsWith('report:') ? MAX_REPORT_TRANSLATION : MAX_MACHINE_TEXT),
+);
+
+const prescribedHas = (key: HashedPrefix<'clinical_document'>): FieldBound => (text) =>
+  sql`exists (select 1 from jsonb_array_elements(${jsonArray(sql`${clinicalDocuments.payload} -> 'items'`)}) as item where item ->> ${key}::text = ${text})`;
+
+const clinicalDocumentSource = boundSource(
+  clinicalDocuments,
+  clinicalDocuments.id,
+  columnBounds({ note: sql`${clinicalDocuments.payload} ->> 'note'`, revoke_reason: clinicalDocuments.revokeReason }),
+  hashedBounds(hashedFieldPrefixes.clinical_document, {
+    medication: prescribedHas('medication'),
+    dosage: prescribedHas('dosage'),
+    instructions: prescribedHas('instructions'),
+    quantity: prescribedHas('quantity'),
+  }),
+);
+
+const assistantMessageSource = boundSource(
+  assistantMessages,
+  assistantMessages.id,
+  columnBounds({ text: assistantMessages.text }),
+  hashedBounds(hashedFieldPrefixes.assistant_message, {
+    card: (text) =>
+      sql`jsonb_path_exists(${assistantMessages.cards}, '$.** ? (@ == $value)', jsonb_build_object('value', ${text}::text))`,
+    suggestion: (text) => sql`${assistantMessages.suggestions} @> jsonb_build_array(${text}::text)`,
+  }),
+  (field) => (field === 'text' ? MAX_ASSISTANT_TRANSLATION : MAX_MACHINE_TEXT),
+);
 
 export interface TranslatableSource {
   table: PgTable;
@@ -143,18 +222,17 @@ const machineSources: Record<FreeTextEntity, MachineSource> = {
   follow_up: columnSource(followUpRecommendations, followUpRecommendations.bookingId, {
     note: followUpRecommendations.note,
   }),
-  exam_result: {
-    table: examResults,
-    id: examResults.id,
-    bound: (field, text) =>
-      field === itemField(text)
-        ? sql`exists (select 1 from ${examResultVersions} cross join lateral jsonb_array_elements(coalesce(${examResultVersions.payload} -> 'items', '[]'::jsonb)) as item where ${examResultVersions.resultId} = ${examResults.id} and item ->> 'name' = ${text})`
-        : undefined,
-  },
+  exam_result: examResultSource,
   visit_rating: columnSource(visitRatings, visitRatings.bookingId, { comment: visitRatings.comment }),
   allergy: columnSource(allergies, allergies.id, { substance: allergies.substance, reaction: allergies.reaction }),
-  medication: columnSource(medications, medications.id, { instructions: medications.instructions }),
+  medication: columnSource(medications, medications.id, { instructions: medications.instructions, dose: medications.dose }),
   icd_code: columnSource(icdCodes, icdCodes.id, { name: icdCodes.name }),
+  clinical_document: clinicalDocumentSource,
+  assistant_message: assistantMessageSource,
+  audit_log: columnSource(auditLogs, auditLogs.id, {
+    title: sql`${auditLogs.metadata} ->> 'title'`,
+    name: sql`${auditLogs.metadata} ->> 'name'`,
+  }),
 };
 
 export function sameSource(row: StoredText | undefined, text: string): row is StoredText {
@@ -195,6 +273,9 @@ export async function storedTexts(
     );
 }
 
+export const isCacheableLength = (entity: FreeTextEntity, field: string, text: string) =>
+  text.length <= machineSources[entity].maxText(field);
+
 export async function saveMachineTranslation(
   db: Pick<Database, 'execute'>,
   translation: MachineTranslation,
@@ -202,7 +283,7 @@ export async function saveMachineTranslation(
   const { entity, id, field, locale, source, sourceLocale, text, glossaryHash } = translation;
   const origin = machineSources[entity];
   const bound = origin.bound(field, source);
-  if (!bound || text.length > (origin.maxText ?? MAX_MACHINE_TEXT)) return false;
+  if (!bound || text.length > origin.maxText(field)) return false;
   const { rows } = (await db.execute<{ saved: number }>(sql`
     insert into ${ct} (entity_type, entity_id, field, locale, text, origin, source_locale, source_hash, glossary_hash)
     select ${entity}, ${origin.id}, ${field}, ${locale}, ${text}, 'machine', ${sourceLocale}, ${contentHash(source)}, ${glossaryHash}

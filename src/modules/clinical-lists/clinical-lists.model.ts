@@ -204,7 +204,7 @@ export const medicationSchema = registry.register(
   z.object({
     id: z.uuid(),
     name: z.string().openapi({ example: 'Losartan' }),
-    dose: z.string().nullable().openapi({ example: '50 mg' }),
+    dose: freeNote('Dose.').openapi({ example: '50 mg' }),
     instructions: freeNote('Frequency and way of use.'),
     startedOn: z.iso.date().nullable(),
     status: z.enum(medicationStatuses).openapi({ example: 'in_use' }),

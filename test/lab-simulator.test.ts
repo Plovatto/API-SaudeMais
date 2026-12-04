@@ -9,6 +9,7 @@ import { familyOf, imageOf, imagesOf } from '@/lab-simulator/images.js';
 import { flagOf, simulationOf } from '@/lab-simulator/models.js';
 import { seededRandom } from '@/lab-simulator/random.js';
 import { parseSimulatorConfig, simulate, type SimulatorConfig } from '@/lab-simulator/simulator.js';
+import { formatReferenceRange } from '@/modules/exam-results/reference-range.js';
 import { resultInputSchema, type ResultInput } from '@/modules/lab-integration/lab-integration.model.js';
 import { captureLogger } from './support/capture-logger.js';
 import { setupClinic, type Clinic } from './support/doctors.js';
@@ -53,6 +54,14 @@ describe('result models', () => {
       expect(typeof item.value).toBe('number');
       expect(item.unit).toBeTruthy();
       expect(item.referenceRange).toMatch(/\d/);
+    }
+  });
+
+  it.each(NUMERIC_LAB)('writes the %s references so they read in english too', (code) => {
+    for (const item of simulated(code)?.result.items ?? []) {
+      const english = formatReferenceRange(item.referenceRange, 'en');
+      expect(english, item.referenceRange ?? '').toMatch(/^(?:up to |above )?[\d.,]+(?: to [\d.,]+)?$/);
+      expect(formatReferenceRange(english, 'pt')).toBe(item.referenceRange);
     }
   });
 

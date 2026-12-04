@@ -844,10 +844,20 @@ describe('POST /api/admin/users', () => {
     expect((await setPassword(context, token)).status).toBe(400);
   });
 
-  it('writes the welcome e-mail in portuguese, not in the language of the admin who created the account', async () => {
+  it('writes the welcome e-mail of an account without a language in the language of the admin who created it', async () => {
     const context = await withAdmin();
 
     await create(context, { ...person, role: 'patient' }).set('Accept-Language', 'en').expect(201);
+
+    const { message } = await welcomeToken(context);
+    expect(message).toMatchObject({ to: person.email, subject: 'Your Saúde+ account was created' });
+    expect(message?.html).toContain('lang="en"');
+  });
+
+  it('writes the welcome e-mail in portuguese when the admin request names no other language', async () => {
+    const context = await withAdmin();
+
+    await create(context, { ...person, role: 'patient' }).expect(201);
 
     const { message } = await welcomeToken(context);
     expect(message).toMatchObject({ to: person.email, subject: 'Sua conta no Saúde+ foi criada' });

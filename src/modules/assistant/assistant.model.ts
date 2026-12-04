@@ -8,6 +8,7 @@ import { localized } from '../../lib/messages.js';
 import { boundedText } from '../../lib/text.js';
 import { MINUTE } from '../../lib/time.js';
 import { reportPeriod } from '../admin-reports/admin-reports.model.js';
+import { translatedOnRead } from '../content-translations/content-translations.model.js';
 import { assistantCardSchema, assistantScreens } from './assistant.cards.js';
 import { reportsAreaOnly } from './assistant.messages.js';
 
@@ -83,13 +84,16 @@ export const assistantMessageSchema = registry.register(
     id: z.uuid(),
     author: z.enum(assistantAuthors).openapi({ description: 'Who wrote it: the user (`user`) or the assistant (`model`).' }),
     text: z.string().openapi({
-      description: 'Text in simple markdown, without links; may be empty when the message only carries cards.',
+      description: `Text in simple markdown, without links; may be empty when the message only carries cards. The user's own messages and the assistant's replies are stored as written; when the conversation is opened in another language, they follow the free-text rule.${translatedOnRead}`,
       example: 'You have an appointment tomorrow at 2:00 PM.',
     }),
-    cards: z.array(assistantCardSchema),
-    suggestions: z
-      .array(z.string())
-      .openapi({ description: `Up to ${MAX_SUGGESTIONS} suggested replies for the user to tap.`, example: ['Reschedule'] }),
+    cards: z.array(assistantCardSchema).openapi({
+      description: `Cards of the reply. Their visible texts (titles, labels, values, table cells, prompts) follow the free-text rule; keys, identifiers, screens and numbers never change.${translatedOnRead}`,
+    }),
+    suggestions: z.array(z.string()).openapi({
+      description: `Up to ${MAX_SUGGESTIONS} suggested replies for the user to tap.${translatedOnRead}`,
+      example: ['Reschedule'],
+    }),
     createdAt: z.iso.datetime(),
   }),
 );

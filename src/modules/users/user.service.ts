@@ -186,7 +186,7 @@ export class UserService {
 
   async updateProfile(
     userId: string,
-    { fullName, phone, birthDate, cpf, sex, locale }: UpdateProfileInput,
+    { fullName, phone, birthDate, cpf, sex, locale, localeChosen }: UpdateProfileInput,
   ): Promise<Profile> {
     const today = civilDateIn(CLINIC_TIME_ZONE, this.clock.now());
     const problem = birthDate === undefined ? undefined : birthDateProblem(birthDate, today);
@@ -195,7 +195,14 @@ export class UserService {
       const stored = await this.repository.findProfile(userId);
       if (stored?.birthDate !== birthDate) throw invalidData(problem);
     }
-    const changes = definedFields({ fullName, phone, birthDate, sex, locale });
+    const changes = definedFields({
+      fullName,
+      phone,
+      birthDate,
+      sex,
+      locale,
+      localeChosen: locale === undefined ? undefined : (localeChosen ?? false),
+    });
     const saved = await withConstraintConflicts(() => this.repository.updateProfile(userId, changes, cpf), cpfConflicts);
     if (!saved && cpf !== undefined) throw conflictError(cpfLocked);
     this.sessions.invalidateUser(userId);

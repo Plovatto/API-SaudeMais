@@ -198,6 +198,7 @@ export function createModules(deps: ModulesDeps) {
     notifications: notifications.service,
     verifier: signatureVerifier,
     medications: clinicalLists.service,
+    freeText,
   });
   const documentSigning = createDocumentSigningModule({
     db: deps.db,
@@ -222,7 +223,7 @@ export function createModules(deps: ModulesDeps) {
     bookings: bookings.service,
     freeText,
   });
-  const adminAudit = createAdminAuditModule({ db: deps.db, requireAuth: users.requireAuth });
+  const adminAudit = createAdminAuditModule({ db: deps.db, requireAuth: users.requireAuth, freeText });
   const adminReports = createAdminReportsModule({
     db: deps.db,
     clock: deps.clock,
@@ -273,6 +274,7 @@ export function createModules(deps: ModulesDeps) {
     clock: deps.clock,
     requireAuth: users.requireAuth,
     reports: adminReports.service,
+    freeText,
     ...(deps.assistant && { config: deps.assistant }),
     help: {
       notifications: notifications.service,

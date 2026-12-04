@@ -3,7 +3,9 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { maskCpf } from '@/lib/cpf.js';
+import type { FreeText, FreeTextTranslator } from '@/modules/content-translations/content-translations.free-text.js';
 import { documentLayout } from '@/modules/clinical-documents/clinical-documents.pdf.js';
+import { localizeDocuments } from '@/modules/clinical-documents/clinical-documents.texts.js';
 import { validUntilOf } from '@/modules/clinical-documents/clinical-documents.validity.js';
 import type { ClinicalDocument } from '@/modules/clinical-documents/clinical-documents.model.js';
 import type { SignatureCheckView } from '@/modules/document-signing/document-signing.model.js';
@@ -554,6 +556,44 @@ describe('documentLayout', () => {
 
     expect(withCpf.header).toContainEqual(['CPF', '529.982.247-25']);
     expect(without.header.map(([label]) => label)).not.toContain('CPF');
+  });
+
+  it('prints the doctor text translated for the reader and leaves names, codes and addresses alone', async () => {
+    const recording: FreeText[] = [];
+    const freeText = {
+      translate: (texts: readonly FreeText[]) => {
+        recording.push(...texts);
+        return Promise.resolve(texts.map((item) => item.text && `[en] ${item.text}`));
+      },
+    } as unknown as FreeTextTranslator;
+    const prescription: ClinicalDocument = {
+      ...base,
+      kind: 'prescription',
+      revokedAt: START.toISOString(),
+      revokeReason: 'Erro de digitação.',
+      validUntil: null,
+      content: {
+        type: 'special_control',
+        patientAddress: 'Rua das Flores, 100',
+        items: [{ medication: 'Clonazepam 2 mg', dosage: 'Um comprimido à noite', instructions: null, quantity: '30 comprimidos' }],
+      },
+    };
+
+    const [localized] = await localizeDocuments(freeText, [prescription, certificateOf(true)], { names: ['Paula'], locale: 'en' });
+    const layout = documentLayout(printable(localized ?? prescription), unsigned, 'en', 'https://app.test');
+
+    expect(layout.blocks[0]?.heading).toBe('1. [en] Clonazepam 2 mg');
+    expect(layout.blocks[0]?.pairs).toContainEqual(['Dosage', '[en] Um comprimido à noite']);
+    expect(layout.revoked?.[1]).toContain('[en] Erro de digitação.');
+    expect(layout.details).toContainEqual(['Address', 'Rua das Flores, 100']);
+    expect(recording.map((item) => item.text)).toEqual([
+      'Erro de digitação.',
+      'Clonazepam 2 mg',
+      'Um comprimido à noite',
+      '30 comprimidos',
+      'Repouso absoluto.',
+    ]);
+    expect(recording.every((item) => item.protectedTerms?.includes('Paula') && item.protectedTerms.includes('Dra. Helena'))).toBe(true);
   });
 
   it('marks revoked documents with the reason', () => {

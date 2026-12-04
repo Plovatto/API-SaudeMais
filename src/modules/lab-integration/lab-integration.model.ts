@@ -1,6 +1,6 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
-import { resultFlags, resultImageTypes, resultStatuses } from '../../database/schema/exam-results.js';
+import { MAX_REPORT_LENGTH, resultFlags, resultImageTypes, resultStatuses } from '../../database/schema/exam-results.js';
 import { integrationScopes } from '../../database/schema/integration-clients.js';
 import { registry } from '../../docs/registry.js';
 import { localized } from '../../lib/messages.js';
@@ -160,7 +160,7 @@ export const resultInputSchema = registry.register(
         .max(50, localized({ pt: 'Envie no máximo 50 itens.', en: 'Send at most 50 items.' }))
         .optional()
         .openapi({ description: 'Items of the lab exam.' }),
-      report: boundedText({ pt: 'O laudo', en: 'The report' }, 1, 10000, { multiline: true })
+      report: boundedText({ pt: 'O laudo', en: 'The report' }, 1, MAX_REPORT_LENGTH, { multiline: true })
         .optional()
         .openapi({ description: 'Text result report of the imaging exam.', example: 'Liver of normal size.' }),
       images: z

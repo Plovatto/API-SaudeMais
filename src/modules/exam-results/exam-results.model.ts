@@ -18,9 +18,12 @@ const itemViewSchema = resultItemSchema.extend({
     description: `Item name. Items from the analyte dictionary come with the name in the request language; the others follow the free-text rule.${translatedOnRead}`,
     example: 'Hemoglobin',
   }),
+  value: z.union([z.number(), z.string()]).openapi({
+    description: `Number, or text such as \`Negative\`; text values follow the free-text rule.${translatedOnRead}`,
+    example: 13.8,
+  }),
   referenceRange: z.string().nullable().openapi({
-    description:
-      'Reference range with the numbers written in the format of the request language (`12,0 a 16,0` in pt, `12.0 to 16.0` in en); texts that are not a numeric range come as the lab sent them.',
+    description: `Reference range with the numbers and the words of a numeric range written in the request language (\`12,0 a 16,0\` and \`até 200\` in pt, \`12.0 to 16.0\` and \`up to 200\` in en); texts that are not a numeric range, such as \`Negative\`, follow the free-text rule.${translatedOnRead}`,
     example: '12.0 to 16.0',
   }),
   range: z
@@ -42,7 +45,7 @@ const resultImageViewSchema = z.object({
   contentType: z.enum(resultImageTypes).openapi({ example: 'image/png' }),
   sizeBytes: z.int().positive().openapi({ example: 48213 }),
   description: z.string().openapi({
-    description: 'Alternative text of the image.',
+    description: `Alternative text and caption of the image.${translatedOnRead}`,
     example: 'Demonstration illustration of a chest X-ray.',
   }),
 });
@@ -61,7 +64,7 @@ const versionSchema = z.object({
   report: z
     .string()
     .nullable()
-    .openapi({ description: 'Result report of the imaging exam; null for a lab exam.', example: null }),
+    .openapi({ description: `Result report of the imaging exam; null for a lab exam.${translatedOnRead}`, example: null }),
   images: z.array(resultImageViewSchema).openapi({
     description: 'Images of the imaging exam; empty when there is no image or storage is not configured.',
   }),

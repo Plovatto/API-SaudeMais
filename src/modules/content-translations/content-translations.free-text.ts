@@ -31,6 +31,7 @@ export interface FreeText {
   sourceLocale: Locale | null;
   authorLocale?: Locale | null | undefined;
   protectedTerms?: readonly (string | null | undefined)[] | undefined;
+  titleCase?: boolean | undefined;
 }
 
 export interface FreeTextOptions {
@@ -49,6 +50,8 @@ const MAX_PER_REQUEST = 25;
 const SAME_LANGUAGE_TTL = 60 * 60_000;
 const UNAVAILABLE_TTL = 30_000;
 const NEGATIVE_ENTRIES = 5000;
+const DETECTION_TTL = 60 * 60_000;
+const DETECTION_ENTRIES = 5000;
 
 export async function detectSourceLocale(
   text: string | null | undefined,
@@ -59,30 +62,46 @@ export async function detectSourceLocale(
   return detected && isLocale(detected.language) ? detected.language : authorLocale;
 }
 
-function requestKey({ text, sourceLocale, terms }: Pending, locale: Locale, glossary: Glossary): string {
-  return [contentHash(text), sourceLocale ?? '', locale, glossary.version, ...[...terms].sort()].join('\u0000');
+const caseMode = ({ titleCase }: Pending) => (titleCase ? 'title' : 'plain');
+
+function requestKey(item: Pending, locale: Locale, glossary: Glossary): string {
+  const { text, sourceLocale, terms } = item;
+  return [contentHash(text), sourceLocale ?? '', locale, glossary.version, caseMode(item), ...[...terms].sort()].join(
+    '\u0000',
+  );
 }
 
 function pendingOf(item: FreeText, locale: Locale): Pending | null {
   const { text, sourceLocale } = item;
   if (text === null || sourceLocale === locale) return null;
   const terms = [...new Set((item.protectedTerms ?? []).filter((term): term is string => Boolean(term?.trim())))];
-  return isTranslatable(text, terms) ? { ...item, text, terms } : null;
+  return isTranslatable(text, terms, item.titleCase) ? { ...item, text, terms } : null;
 }
 
-async function withSource(item: Pending | null, locale: Locale): Promise<Pending | null> {
-  if (!item || item.sourceLocale) return item;
-  const author = item.authorLocale ?? DEFAULT_LOCALE;
-  const detected = await detectLanguage(item.text, { protectedTerms: item.terms, tieBreaker: author });
-  const language = detected ? detected.language : author;
-  if (language === locale) return null;
-  return isLocale(language) ? { ...item, sourceLocale: language } : item;
+function detectionKey(item: Pending, author: Locale): string {
+  return [contentHash(item.text), author, caseMode(item), ...[...item.terms].sort()].join('\u0000');
+}
+
+export class FreeTextBatch {
+  private readonly items: FreeText[] = [];
+  private results: readonly (string | null)[] = [];
+
+  add(item: FreeText): () => string | null {
+    if (item.text === null) return () => null;
+    const index = this.items.push(item) - 1;
+    return () => this.results[index] ?? item.text;
+  }
+
+  async translate(freeText: Pick<FreeTextTranslator, 'translate'>, locale?: Locale): Promise<void> {
+    this.results = await freeText.translate(this.items, locale);
+  }
 }
 
 export class FreeTextTranslator {
   private readonly inFlight = new Map<string, Promise<TranslationOutcome>>();
   private readonly sameLanguage: TtlCache<true>;
   private readonly unavailable: TtlCache<true>;
+  private readonly detected: TtlCache<string>;
   private readonly writes = new Set<Promise<void>>();
   private readonly deadlineMs: number;
   private readonly maxPerRequest: number;
@@ -96,13 +115,14 @@ export class FreeTextTranslator {
   ) {
     this.sameLanguage = new TtlCache(clock, SAME_LANGUAGE_TTL, NEGATIVE_ENTRIES);
     this.unavailable = new TtlCache(clock, UNAVAILABLE_TTL, NEGATIVE_ENTRIES);
+    this.detected = new TtlCache(clock, DETECTION_TTL, DETECTION_ENTRIES);
     this.deadlineMs = options.deadlineMs ?? DEADLINE_MS;
     this.maxPerRequest = options.maxPerRequest ?? MAX_PER_REQUEST;
     this.glossary = options.glossary ?? builtInGlossarySource;
   }
 
   async translate(texts: readonly FreeText[], locale: Locale = currentLocale()): Promise<(string | null)[]> {
-    const pending = await Promise.all(texts.map((item) => withSource(pendingOf(item, locale), locale)));
+    const pending = await Promise.all(texts.map((item) => this.withSource(pendingOf(item, locale), locale)));
     const wanted = pending.filter((item): item is Pending => item !== null);
     if (wanted.length === 0) return texts.map((item) => item.text);
     try {
@@ -116,6 +136,21 @@ export class FreeTextTranslator {
 
   async settled(): Promise<void> {
     while (this.writes.size > 0) await Promise.allSettled([...this.writes]);
+  }
+
+  private async withSource(item: Pending | null, locale: Locale): Promise<Pending | null> {
+    if (!item || item.sourceLocale) return item;
+    const author = item.authorLocale ?? DEFAULT_LOCALE;
+    const language = await this.detected.resolve(detectionKey(item, author), async () => {
+      const found = await detectLanguage(item.text, {
+        protectedTerms: item.terms,
+        tieBreaker: author,
+        titleCase: item.titleCase,
+      });
+      return found ? found.language : author;
+    });
+    if (language === locale) return null;
+    return isLocale(language) ? { ...item, sourceLocale: language } : item;
   }
 
   private async lookup(items: Pending[], locale: Locale, glossary: Glossary): Promise<Map<Pending, string>> {
@@ -182,6 +217,7 @@ export class FreeTextTranslator {
         authorLocale: item.sourceLocale ?? undefined,
         protectedTerms: item.terms,
         glossary,
+        titleCase: item.titleCase,
       })
       .finally(() => this.inFlight.delete(key));
     this.inFlight.set(key, work);

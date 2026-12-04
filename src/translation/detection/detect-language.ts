@@ -60,8 +60,8 @@ function translatableContent(original: string, protectedTerms: readonly string[]
   return { stripped, letters };
 }
 
-export function isTranslatable(text: string, protectedTerms: readonly string[] = []): boolean {
-  return translatableContent(text, protectedTerms) !== null;
+export function isTranslatable(text: string, protectedTerms: readonly string[] = [], titleCase = false): boolean {
+  return translatableContent(text, protectedTerms, titleCase) !== null;
 }
 
 interface Vote {

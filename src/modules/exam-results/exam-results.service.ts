@@ -40,7 +40,7 @@ export class ExamResultsService {
   async patientResult(bookingId: string, actor: Actor, locale = currentLocale()): Promise<ExamResult> {
     const result = await this.repository.patientResult(bookingId, actor, locale);
     if (!result) throw notFound(resultNotFound);
-    const [localized] = await localizeResults(this.freeText, [result], this.signImages);
+    const [localized] = await localizeResults(this.freeText, [result], this.signImages, locale);
     if (!localized) throw notFound(resultNotFound);
     return localized;
   }
@@ -51,6 +51,7 @@ export class ExamResultsService {
       this.freeText,
       page.items.map(({ resultId, current }) => ({ resultId, version: current })),
       this.signImages,
+      { namesOnly: true },
     );
     return {
       ...page,

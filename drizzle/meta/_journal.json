@@ -358,6 +358,20 @@
       "when": 1796312138211,
       "tag": "0050_push_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796342003602,
+      "tag": "0051_free_text_translation_coverage",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796342037471,
+      "tag": "0052_user_locale_chosen",
+      "breakpoints": true
     }
   ]
 }

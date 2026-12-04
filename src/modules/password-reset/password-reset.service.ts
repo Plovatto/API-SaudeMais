@@ -65,10 +65,11 @@ export class PasswordResetService {
     tx: Pick<Database, 'insert'>,
     user: MailedUser,
     requestedBy: string,
+    requesterLocale?: Locale,
   ): Promise<AfterCommit> {
     const { link, ...token } = this.newToken(WELCOME_TOKEN_HOURS * HOUR);
     await this.resets.store(tx, { userId: user.id, requestedBy, purpose: 'welcome', ...token });
-    const mail = welcomeEmail(user.email, link, WELCOME_TOKEN_HOURS, recipientLocale(user.locale));
+    const mail = welcomeEmail(user.email, link, WELCOME_TOKEN_HOURS, recipientLocale(user.locale, requesterLocale));
     return () => this.mail.enqueue(mail);
   }
 

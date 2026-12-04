@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, date, foreignKey, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, foreignKey, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { citext, isCpf, isE164, isOneOf, timestamptz, uuidv7Id } from './columns.js';
 import { locales } from './locales.js';
 
@@ -24,6 +24,7 @@ export const users = pgTable(
     cpf: text('cpf'),
     sex: text('sex', { enum: sexes }),
     locale: text('locale', { enum: locales }),
+    localeChosen: boolean('locale_chosen').notNull().default(false),
     passwordHash: text('password_hash').notNull(),
     passwordChangedAt: timestamptz('password_changed_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
@@ -42,6 +43,7 @@ export const users = pgTable(
     check('users_sex_check', isOneOf('sex', sexes)),
     check('users_password_hash_check', sql`char_length(password_hash) between 1 and 512`),
     check('users_locale_check', isOneOf('locale', locales)),
+    check('users_locale_chosen_check', sql`not locale_chosen or locale is not null`),
     check(
       'users_anonymized_check',
       sql`anonymized_at is null or (deactivated_at is not null and password_changed_at is not null and phone is null and birth_date is null and cpf is null and sex is null and locale is null and email = 'deleted-' || id::text || '@anonymized.invalid')`,
