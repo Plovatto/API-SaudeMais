@@ -228,6 +228,10 @@ const adminUserSchema = registry.register(
   'AdminUser',
   publicUserSchema.extend({
     cpf: maskedCpf,
+    heldCpf: maskedCpf.openapi({
+      description:
+        'Masked CPF given at sign-up that already belonged to another account; it is unverified and not used to identify the person. Null when there is none. Correcting the CPF clears it.',
+    }),
     deactivatedAt: z.iso.datetime().nullable(),
     anonymizedAt: z.iso
       .datetime()

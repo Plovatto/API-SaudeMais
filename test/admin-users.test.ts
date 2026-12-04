@@ -170,6 +170,24 @@ describe('edit, deactivate and reactivate', () => {
     expect(JSON.stringify(audit.rows)).not.toContain(old);
   });
 
+  it('shows the masked held CPF to admins and clears it when the CPF is corrected', async () => {
+    const context = await buildAdminApp();
+    const id = await register(context);
+    await context.db.execute(sql`update users set cpf = null, held_cpf = '52998224725' where id = ${id}`);
+
+    const detail = await call(context, context.admin.token, 'get', `/api/admin/users/${id}`);
+    expect(detail.body).toMatchObject({ cpf: null, heldCpf: '***.982.247-**' });
+    const list = await call(context, context.admin.token, 'get', '/api/admin/users');
+    const items = (list.body as { items: { id: string; heldCpf: string | null }[] }).items;
+    expect(items.find((item) => item.id === id)?.heldCpf).toBe('***.982.247-**');
+    expect(JSON.stringify(detail.body)).not.toContain('52998224725');
+
+    const corrected = await call(context, context.admin.token, 'patch', `/api/admin/users/${id}`, {
+      cpf: '111.444.777-35',
+    });
+    expect(corrected.body).toMatchObject({ cpf: '***.444.777-**', heldCpf: null });
+  });
+
   it('sets the first CPF of an account created by an admin', async () => {
     const context = await buildAdminApp();
     const created = await call(context, context.admin.token, 'post', '/api/admin/users', {
