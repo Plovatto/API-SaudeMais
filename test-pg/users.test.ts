@@ -6,7 +6,7 @@ import { createDb } from '@/database/pg-client.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
 import { registerSchema } from '@/modules/users/user.model.js';
 import { createSessionToken } from '@/modules/users/user.token.js';
-import { cpfFor, registerAndVerify, registration } from '../test/support/users.js';
+import { cpfFor, newRequestKey, registerAndVerify, registration } from '../test/support/users.js';
 import { createCleanPool } from './support/pg-test-pool.js';
 
 describe('users on PostgreSQL', () => {
@@ -23,8 +23,14 @@ describe('users on PostgreSQL', () => {
     await pool.end();
   });
 
-  it('keeps one request and sends one e-mail when the same address signs up twice at once', async () => {
-    const signUp = (email: string) => context.modules.signUp.service.register(registerSchema.parse(registration({ email })), null, 'pt');
+  it('sends one e-mail and keeps both requests when the same address signs up twice at once', async () => {
+    const signUp = (email: string) =>
+      context.modules.signUp.service.register(
+        registerSchema.parse(registration({ email })),
+        null,
+        'pt',
+        newRequestKey().requestKeyHash,
+      );
 
     await Promise.all([signUp('carla@email.com'), signUp('CARLA@email.com')]);
     await context.mail.drain();
@@ -32,7 +38,7 @@ describe('users on PostgreSQL', () => {
     const { rows } = await pool.query<{ total: number }>(
       "select count(*)::int as total from pending_sign_ups where email = 'carla@email.com'",
     );
-    expect(rows[0]?.total).toBe(1);
+    expect(rows[0]?.total).toBe(2);
     expect(context.mailer.sent.filter(({ to }) => to === 'carla@email.com')).toHaveLength(1);
   });
 

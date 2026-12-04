@@ -1,5 +1,5 @@
 {
-  "id": "1e53fc7b-0d27-40b2-a376-30fd4ab35aab",
+  "id": "48375ad2-1043-4af8-b6ef-e7ffafd25645",
   "prevId": "a3549b1e-bdde-48e3-aedc-eae2e62fae86",
   "version": "7",
   "dialect": "postgresql",
@@ -1625,6 +1625,12 @@
           "notNull": true,
           "default": 2
         },
+        "admin_bootstrapped_at": {
+          "name": "admin_bootstrapped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_by": {
           "name": "updated_by",
           "type": "uuid",
@@ -2289,7 +2295,7 @@
         },
         "clinical_documents_verification_code_check": {
           "name": "clinical_documents_verification_code_check",
-          "value": "verification_code ~ '^DOC-(?:[0-9A-HJKMNP-TV-Z]{6}|[0-9A-HJKMNP-TV-Z]{10})$'"
+          "value": "verification_code ~ '^DOC-[0-9A-HJKMNP-TV-Z]{6}$'"
         },
         "clinical_documents_payload_check": {
           "name": "clinical_documents_payload_check",
@@ -4292,6 +4298,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "request_key_hash": {
+          "name": "request_key_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4387,6 +4399,10 @@
           "name": "pending_sign_ups_token_hash_check",
           "value": "token_hash ~ '^[0-9a-f]{64}$'"
         },
+        "pending_sign_ups_request_key_hash_check": {
+          "name": "pending_sign_ups_request_key_hash_check",
+          "value": "request_key_hash ~ '^[0-9a-f]{64}$'"
+        },
         "pending_sign_ups_period_check": {
           "name": "pending_sign_ups_period_check",
           "value": "expires_at > created_at"
@@ -4427,6 +4443,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "suppressed": {
+          "name": "suppressed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "sent_at": {
           "name": "sent_at",
           "type": "timestamp with time zone",
@@ -4466,6 +4489,27 @@
         "sign_up_mails_sent_at_idx": {
           "name": "sign_up_mails_sent_at_idx",
           "columns": [
+            {
+              "expression": "sent_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sign_up_mails_network_sent_at_idx": {
+          "name": "sign_up_mails_network_sent_at_idx",
+          "columns": [
+            {
+              "expression": "network",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "sent_at",
               "isExpression": false,
@@ -4796,6 +4840,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "held_cpf": {
+          "name": "held_cpf",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "sex": {
           "name": "sex",
           "type": "text",
@@ -4895,6 +4945,14 @@
           "name": "users_cpf_check",
           "value": "cpf ~ '^[0-9]{11}$' and ltrim(cpf, left(cpf, 1)) <> ''"
         },
+        "users_held_cpf_check": {
+          "name": "users_held_cpf_check",
+          "value": "held_cpf ~ '^[0-9]{11}$' and ltrim(held_cpf, left(held_cpf, 1)) <> ''"
+        },
+        "users_held_cpf_unverified_check": {
+          "name": "users_held_cpf_unverified_check",
+          "value": "cpf is null or held_cpf is null"
+        },
         "users_sex_check": {
           "name": "users_sex_check",
           "value": "sex in ('female', 'male', 'intersex')"
@@ -4913,7 +4971,7 @@
         },
         "users_anonymized_check": {
           "name": "users_anonymized_check",
-          "value": "anonymized_at is null or (deactivated_at is not null and password_changed_at is not null and phone is null and birth_date is null and cpf is null and sex is null and locale is null and email = 'deleted-' || id::text || '@anonymized.invalid')"
+          "value": "anonymized_at is null or (deactivated_at is not null and password_changed_at is not null and phone is null and birth_date is null and cpf is null and held_cpf is null and sex is null and locale is null and email = 'deleted-' || id::text || '@anonymized.invalid')"
         }
       },
       "isRLSEnabled": false

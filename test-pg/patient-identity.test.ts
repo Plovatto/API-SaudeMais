@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/database/migrate.js';
 import { createDb } from '@/database/pg-client.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
-import { as, cpfFor, createPatient, registration, takeVerificationToken } from '../test/support/users.js';
+import { as, cpfFor, createPatient, requestSignUp, takeVerificationToken, verifyEmail } from '../test/support/users.js';
 import { createCleanPool } from './support/pg-test-pool.js';
 
 describe('patient identity on PostgreSQL', () => {
@@ -100,22 +100,25 @@ describe('patient identity on PostgreSQL', () => {
     });
   });
 
-  it('confirms only one of two sign-ups with the same CPF confirmed at once', async () => {
+  it('binds the CPF to only one of two sign-ups confirmed at once and holds it for the other', async () => {
     const cpf = '52998224725';
-    await request(context.app).post('/api/users/register').send(registration({ email: 'a.corrida@email.com', cpf }));
-    await request(context.app).post('/api/users/register').send(registration({ email: 'b.corrida@email.com', cpf }));
+    const keys = [
+      await requestSignUp(context.app, { email: 'a.corrida@email.com', cpf }),
+      await requestSignUp(context.app, { email: 'b.corrida@email.com', cpf }),
+    ];
     const tokens = [
       await takeVerificationToken(context, 'a.corrida@email.com'),
       await takeVerificationToken(context, 'b.corrida@email.com'),
     ];
 
-    const answers = await Promise.all(
-      tokens.map((token) => request(context.app).post('/api/users/verify-email').send({ token })),
-    );
+    const answers = await Promise.all(tokens.map((token, index) => verifyEmail(context.app, token, keys[index])));
 
-    expect(answers.map(({ status }) => status).sort()).toEqual([200, 400]);
-    const { rows } = await pool.query<{ total: number }>('select count(*)::int as total from users where cpf = $1', [cpf]);
-    expect(rows[0]?.total).toBe(1);
+    expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+    const { rows } = await pool.query<{ bound: number; held: number }>(
+      'select count(*) filter (where cpf = $1)::int as bound, count(*) filter (where held_cpf = $1)::int as held from users',
+      [cpf],
+    );
+    expect(rows[0]).toEqual({ bound: 1, held: 1 });
   });
 
   it('saves a free CPF for only one of two accounts racing for it', async () => {

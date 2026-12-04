@@ -11,8 +11,9 @@ import {
   login,
   nextResetToken,
   registerAndVerify,
-  registration,
+  requestSignUp,
   takeVerificationToken,
+  verifyEmail,
 } from './support/users.js';
 
 type Context = Awaited<ReturnType<typeof buildUsersApp>>;
@@ -27,9 +28,9 @@ const verify = (app: Context['app'], token: string) => request(app).post('/api/u
 
 async function pendingSignUp(context?: Context, overrides: Record<string, unknown> = {}) {
   const current = context ?? (await buildUsersApp());
-  await request(current.app).post('/api/users/register').send(registration(overrides)).expect(202);
+  const requestKey = await requestSignUp(current.app, overrides);
   const token = await takeVerificationToken(current, 'ana.silva@email.com');
-  return { ...current, token };
+  return { ...current, token, requestKey };
 }
 
 async function state(context: Context) {
@@ -44,7 +45,7 @@ describe('POST /api/users/verify-email', () => {
   it('creates the account from the request and opens a session shaped like the login', async () => {
     const context = await pendingSignUp();
 
-    const response = await verify(context.app, context.token);
+    const response = await verifyEmail(context.app, context.token, context.requestKey);
 
     expect(response.status).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');

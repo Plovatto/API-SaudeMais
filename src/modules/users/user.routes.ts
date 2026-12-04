@@ -10,6 +10,7 @@ import {
 import { documentOperation } from '../../docs/operation.js';
 import { publicSecurity } from '../../docs/registry.js';
 import { tags } from '../../docs/tags.js';
+import { wideNetworkKey } from '../../lib/client-ip.js';
 import { idParams } from '../../lib/params.js';
 import { MINUTE } from '../../lib/time.js';
 import { authOf, noStore } from '../../middleware/auth.js';
@@ -42,6 +43,8 @@ function emailOf(req: Request): string {
 
 const ipOf = (req: Request) => ipKeyGenerator(req.ip ?? '');
 
+const LOGIN_LIMIT_PER_NETWORK = 150;
+
 documentOperation({
   method: 'post',
   path: '/api/users/login',
@@ -49,7 +52,7 @@ documentOperation({
   tag: tags.accounts.name,
   summary: 'Sign in',
   description:
-    'Checks the e-mail and password and returns a session token. A sign-up whose e-mail has not been confirmed yet has no account and gets the same response as a nonexistent e-mail. Without "Remember me", the session expires after 12 hours without use; with it, it lasts 7 days. No session lasts more than 7 days. A wrong password and a nonexistent e-mail get the same response. Limits: 30 attempts per IP and 5 wrong passwords per e-mail and IP every 15 minutes, and 50 wrong passwords per e-mail per hour. This last limit does not apply to an IP that already has a session for the account, so that getting someone else password wrong does not lock that person out on the device they use.',
+    `Checks the e-mail and password and returns a session token. A sign-up whose e-mail has not been confirmed yet has no account and gets the same response as a nonexistent e-mail. Without "Remember me", the session expires after 12 hours without use; with it, it lasts 7 days. No session lasts more than 7 days. A wrong password and a nonexistent e-mail get the same response. Limits: 30 attempts per IP, ${LOGIN_LIMIT_PER_NETWORK} attempts per network (/24 on IPv4, /48 on IPv6) and 5 wrong passwords per e-mail and IP every 15 minutes, and 50 wrong passwords per e-mail per hour. This last limit does not apply to an IP that already has a session for the account, so that getting someone else password wrong does not lock that person out on the device they use. When the server is busy, sign-ins from a device that already has a session for the account go first.`,
   auth: publicSecurity,
   body: loginSchema,
   success: { status: 200, description: 'Signed in.', schema: loginResponseSchema },
@@ -174,6 +177,7 @@ interface UserRouterDeps {
 
 export function createUserRouter({ controller, requireAuth, knownDevice }: UserRouterDeps): Router {
   const loginLimitByIp = limitRequests(30, 15 * MINUTE);
+  const loginLimitByNetwork = limitRequests(LOGIN_LIMIT_PER_NETWORK, 15 * MINUTE, { keyGenerator: wideNetworkKey });
   const loginLimitByEmailAndIp = limitRequests(5, 15 * MINUTE, {
     skipSuccessfulRequests: true,
     keyGenerator: (req) => `${emailOf(req)}|${ipOf(req)}`,
@@ -196,7 +200,7 @@ export function createUserRouter({ controller, requireAuth, knownDevice }: UserR
   });
 
   const router = Router();
-  router.post('/api/users/login', noStore, loginLimitByIp, loginLimitByEmailAndIp, loginLimitByEmail, controller.login);
+  router.post('/api/users/login', noStore, loginLimitByNetwork, loginLimitByIp, loginLimitByEmailAndIp, loginLimitByEmail, controller.login);
   router.post('/api/users/logout', sessionLimit, requireAuth, controller.logout);
   router.get('/api/me', noStore, profileLimit, requireAuth, controller.profile);
   router.patch('/api/me', noStore, profileLimit, requireAuth, profileRefusalsByAccount, controller.updateProfile);
