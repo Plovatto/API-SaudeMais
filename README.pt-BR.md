@@ -47,6 +47,7 @@
 - [Deploy](#deploy)
 - [Como contribuir](#como-contribuir)
 - [Como relatar vulnerabilidades](#como-relatar-vulnerabilidades)
+- [Changelog](#changelog)
 - [Autora](#autora)
 - [Licença](#licença)
 
@@ -441,11 +442,15 @@ O job `machine-translations` sobe um segundo processo com os modelos de traduç�
 
 ## Como contribuir
 
-Issues e pull requests são bem-vindos. Leia o [guia de contribuição](CONTRIBUTING.md) para conhecer as convenções de branch, commit, testes e pull request.
+Issues e pull requests são bem-vindos. Leia o [guia de contribuição](CONTRIBUTING.md) para conhecer as convenções de branch, commit, testes e pull request, e siga o [código de conduta](CODE_OF_CONDUCT.md).
 
 ## Como relatar vulnerabilidades
 
 Não abra issues públicas para vulnerabilidades. Relate de forma privada, como descrito na [política de segurança](SECURITY.md).
+
+## Changelog
+
+As mudanças relevantes ficam no [changelog](CHANGELOG.md), e cada versão é publicada na [página de releases](https://github.com/Plovatto/API-SaudeMais/releases).
 
 ## Autora
 
