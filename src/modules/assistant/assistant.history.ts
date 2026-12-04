@@ -1,5 +1,6 @@
 import type { AssistantAuthor } from '../../database/schema/assistant.js';
 import type { AiMessage, AiPart } from '../../lib/ai/provider.js';
+import { withoutUntrustedMarks } from './assistant.untrusted.js';
 
 export interface ReplayedMessage {
   author: AssistantAuthor;
@@ -26,6 +27,8 @@ export function stripUrls(text: string): string {
     .replace(/[ \t]+$/gm, '')
     .trim();
 }
+
+export const plainModelText = (text: string): string => stripUrls(withoutUntrustedMarks(text));
 
 const NESTED_LIST_ITEM = /^[ \t]+(?:[-*+]|\d+[.)])[ \t]+/gm;
 

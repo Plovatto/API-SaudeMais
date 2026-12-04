@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { roles, type Role } from '../../../database/schema/users.js';
 import { translate } from '../../../lib/messages.js';
 import type { AssistantTool, ToolRegistry } from '../assistant.tools.js';
+import { untrusted } from '../assistant.untrusted.js';
 import { buttonsCard, listCard, navigateButton } from './cards.js';
 import type { HelpServices } from './deps.js';
 import { accountStatusLabels, emptyTexts, listTitles, roleLabels } from './texts.js';
@@ -45,7 +46,7 @@ export function registerAdminTools(registry: ToolRegistry, { adminUsers }: Pick<
         status: statusOf(user),
       }));
       return {
-        response: { total: page.total, items: users },
+        response: { total: page.total, items: users.map((user) => ({ ...user, name: untrusted(user.name) })) },
         cards: [
           listCard(
             listTitles.users,

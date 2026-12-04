@@ -7,10 +7,12 @@ import type { AssistantTool, ToolRegistry } from '../assistant.tools.js';
 import { buttonsCard, listCard, navigableScreensOf, navigateButton } from './cards.js';
 import { displayOf, localOf } from './dates.js';
 import type { HelpServices } from './deps.js';
-import { emptyTexts, itemTexts, listTitles } from './texts.js';
+import { proposal, successCard } from './results.js';
+import { emptyTexts, fieldLabels, itemTexts, listTitles, proposalTitles, resultTitles } from './texts.js';
 
 const NOTIFICATIONS_SHOWN = 10;
 
+const markReadArgs = z.object({ ids: z.array(z.uuid()).min(1).max(NOTIFICATIONS_SHOWN).optional() });
 
 export function registerCommonTools(registry: ToolRegistry, { notifications }: Pick<HelpServices, 'notifications'>): void {
   const navigate: AssistantTool<{ screens: AssistantScreen[] }> = {
@@ -69,22 +71,41 @@ export function registerCommonTools(registry: ToolRegistry, { notifications }: P
     },
   };
 
-  const markNotificationsRead: AssistantTool<{ ids?: string[] | undefined }> = {
-    name: 'mark_notifications_read',
+  const proposeMarkNotificationsRead: AssistantTool<{ ids?: string[] | undefined }> = {
+    name: 'propose_mark_notifications_read',
     description:
-      'Mark notifications as read: the given ids, or every notification of the current area when no id is given. Only when the user asks.',
-    args: z.object({ ids: z.array(z.uuid()).min(1).max(NOTIFICATIONS_SHOWN).optional() }),
+      'Propose marking notifications as read: the given ids, or every unread notification of the current area when no id is given. Only when the user asks. The user confirms on a card.',
+    args: markReadArgs,
     roles,
     modes: ['help'],
-    run: async ({ ids }, { userId, role }) => {
-      if (!ids) {
-        await notifications.markAllRead({ userId, role });
-        return { response: { ok: true, marked: 'all' } };
-      }
-      for (const id of new Set(ids)) await notifications.markRead(userId, id);
-      return { response: { ok: true, marked: ids.length } };
+    run: async ({ ids }, { userId, role, locale }) => {
+      const count = ids ? new Set(ids).size : await notifications.unreadCount({ userId, role });
+      if (count === 0) return { response: { error: 'no_unread_notifications' } };
+      return {
+        response: { proposed: true, awaitingUserConfirmation: true },
+        pendingAction: proposal(
+          'mark_notifications_read',
+          ids ? { ids: [...new Set(ids)] } : {},
+          proposalTitles.markNotificationsRead,
+          [[fieldLabels.notifications, translate(itemTexts.notificationsToMark(count), locale)]],
+          locale,
+        ),
+      };
     },
   };
 
-  registry.register(navigate).register(listNotifications).register(markNotificationsRead);
+  registry
+    .register(navigate)
+    .register(listNotifications)
+    .register(proposeMarkNotificationsRead)
+    .registerExecutor({
+      tool: 'mark_notifications_read',
+      args: markReadArgs,
+      roles,
+      execute: async ({ ids }, { userId, role, locale }) => {
+        if (ids) for (const id of new Set(ids)) await notifications.markRead(userId, id);
+        else await notifications.markAllRead({ userId, role });
+        return successCard(resultTitles.notificationsRead, locale, [], [navigateButton('notifications', locale)]);
+      },
+    });
 }

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { assistantCardSchema } from '@/modules/assistant/assistant.cards.js';
+import { untrusted } from '@/modules/assistant/assistant.untrusted.js';
 import { ToolRegistry, type ToolContext, type ToolOutcome } from '@/modules/assistant/assistant.tools.js';
 import { registerReportTools } from '@/modules/assistant/reports/reports.tools.js';
 import { FixtureSource } from './support/reports-data.js';
@@ -168,8 +169,8 @@ describe('breakdown', () => {
     expect(outcome.response).toMatchObject({
       top: 10,
       rows: [
-        { label: 'Dra. Ana', value: 18, previous: 15, change: { absolute: 3, percent: 20 } },
-        { label: 'Dr. Bruno', value: 12, previous: null, change: null },
+        { label: untrusted('Dra. Ana'), value: 18, previous: 15, change: { absolute: 3, percent: 20 } },
+        { label: untrusted('Dr. Bruno'), value: 12, previous: null, change: null },
       ],
     });
     const [table, chart, buttons] = outcome.cards ?? [];
@@ -257,7 +258,7 @@ describe('rank', () => {
   it('ranks rows by a metric in either order as a bar chart', async () => {
     const lowest = await call('rank', { metric: 'grid_occupancy', by: 'doctor', ...thisWeek, order: 'asc', limit: 1 });
 
-    expect(lowest.response).toMatchObject({ order: 'asc', rows: [{ label: 'Dr. Bruno', value: 50 }] });
+    expect(lowest.response).toMatchObject({ order: 'asc', rows: [{ label: untrusted('Dr. Bruno'), value: 50 }] });
     expect(lowest.cards).toEqual([
       {
         type: 'chart',
@@ -268,9 +269,9 @@ describe('rank', () => {
       },
     ]);
     const highest = await call('rank', { metric: 'no_show_rate', by: 'doctor', ...thisWeek });
-    expect(highest.response).toMatchObject({ order: 'desc', rows: [{ label: 'Dr. Bruno', value: 20 }, { label: 'Dra. Ana', value: 10 }] });
+    expect(highest.response).toMatchObject({ order: 'desc', rows: [{ label: untrusted('Dr. Bruno'), value: 20 }, { label: untrusted('Dra. Ana'), value: 10 }] });
     const lowestRate = await call('rank', { metric: 'cancellation_rate', by: 'doctor', ...thisWeek, order: 'asc' });
-    expect(lowestRate.response).toMatchObject({ top: 10, rows: [{ label: 'Dra. Ana', value: 11.1 }, { label: 'Dr. Bruno', value: 33.3 }] });
+    expect(lowestRate.response).toMatchObject({ top: 10, rows: [{ label: untrusted('Dra. Ana'), value: 11.1 }, { label: untrusted('Dr. Bruno'), value: 33.3 }] });
     expect(lowestRate.cards?.[0]).toMatchObject({
       title: 'Taxa de cancelamento por médico · Menores · só os 10 com mais agendamentos',
     });

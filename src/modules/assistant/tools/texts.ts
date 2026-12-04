@@ -73,6 +73,7 @@ export const fieldLabels = {
   patient: { pt: 'Paciente', en: 'Patient' },
   date: { pt: 'Data', en: 'Date' },
   notice: { pt: 'Atenção', en: 'Note' },
+  notifications: { pt: 'Notificações', en: 'Notifications' },
 } satisfies Record<string, Message>;
 
 export const listTitles = {
@@ -104,6 +105,10 @@ export const emptyTexts = {
 export const itemTexts = {
   historyOf: (name: string): Message => ({ pt: `Histórico de ${name}`, en: `History of ${name}` }),
   unread: { pt: 'Nova', en: 'New' },
+  notificationsToMark: (count: number): Message => ({
+    pt: `${count} notificação(ões) não lida(s)`,
+    en: `${count} unread notification(s)`,
+  }),
   amended: { pt: 'Retificado', en: 'Amended' },
   revoked: { pt: 'Revogado', en: 'Revoked' },
   awaitingSignature: { pt: 'Aguardando assinatura', en: 'Awaiting signature' },
@@ -130,6 +135,7 @@ export const proposalTitles = {
   complete: { pt: 'Concluir consulta', en: 'Complete appointment' },
   no_show: { pt: 'Registrar falta', en: 'Record no-show' },
   timeOff: { pt: 'Bloquear data', en: 'Block date' },
+  markNotificationsRead: { pt: 'Marcar notificações como lidas', en: 'Mark notifications as read' },
 } satisfies Record<string, Message>;
 
 export const resultTitles = {
@@ -142,6 +148,7 @@ export const resultTitles = {
   complete: { pt: 'Consulta concluída', en: 'Appointment completed' },
   no_show: { pt: 'Falta registrada', en: 'No-show recorded' },
   timeOff: { pt: 'Data bloqueada', en: 'Date blocked' },
+  notificationsRead: { pt: 'Notificações marcadas como lidas', en: 'Notifications marked as read' },
 } satisfies Record<string, Message>;
 
 export const resultTexts = {
