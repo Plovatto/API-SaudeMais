@@ -238,7 +238,7 @@ export const revokeDocumentSchema = registry.register(
   'RevokeClinicalDocumentRequest',
   z.strictObject({
     reason: boundedText({ pt: 'O motivo', en: 'The reason' }, 1, MAX_DOCUMENT_REVOKE_REASON, { multiline: true }).openapi({
-      description: 'Reason for the revocation, stored as written and shown to the patient.',
+      description: 'Reason for the revocation, stored as written and shown to the patient in the patient language.',
       example: 'Dose prescribed with a typing error.',
     }),
   }),

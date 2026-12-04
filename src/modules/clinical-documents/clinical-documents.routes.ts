@@ -29,7 +29,7 @@ const patientPath = '/api/patient/documents';
 const verifyPath = '/api/documents/verify';
 
 const asWritten =
-  'The doctor texts stay exactly as they were written, with no automatic translation; only the PDF labels follow the request language.';
+  'The document is stored, signed and verified with the doctor texts exactly as they were written. Responses and PDFs show the labels and the free text (medication, dosage, instructions, quantity, notes and revocation reason) in the request language, with a machine translation when the text was written in another language; names, addresses and codes are never translated.';
 
 const pdfFile = {
   mediaTypes: ['application/pdf'] as ['application/pdf'],

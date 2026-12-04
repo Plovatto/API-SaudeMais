@@ -38,7 +38,7 @@ documentOperation({
   operationId: 'downloadPatientExamResultPdf',
   tag: tags.patient.name,
   summary: 'Download the result report as PDF',
-  description: `Generates the PDF result report of the current version of the exam \`bookingId\` of the logged-in patient: unit, patient name, exam code, dates and the items with value, reference and flag, or the result report of the imaging exam. Labels, dates and numbers follow the request language (\`Accept-Language\`). Responds as an attachment (\`Content-Disposition: attachment; filename=report-<code>.pdf\`, or \`laudo-<code>.pdf\` in Portuguese). Another person's exam, an appointment or an exam without a result respond 404. Each report generated is recorded in the audit log as \`exam_result.read\`, as on read. Limit: 20 reports per minute per IP.`,
+  description: `Generates the PDF result report of the current version of the exam \`bookingId\` of the logged-in patient: unit, patient name, exam code, dates and the items with value, reference and flag, or the result report of the imaging exam. Labels, dates and numbers follow the request language (\`Accept-Language\`), and so do the item names, text values, references, the result report and the image captions, with a machine translation when they were written in another language. Responds as an attachment (\`Content-Disposition: attachment; filename=report-<code>.pdf\`, or \`laudo-<code>.pdf\` in Portuguese). Another person's exam, an appointment or an exam without a result respond 404. Each report generated is recorded in the audit log as \`exam_result.read\`, as on read. Limit: 20 reports per minute per IP.`,
   params: bookingParams,
   success: {
     status: 200,
