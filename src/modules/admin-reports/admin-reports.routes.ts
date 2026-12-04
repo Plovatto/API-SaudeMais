@@ -3,7 +3,6 @@ import { forbiddenResponse } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import { guarded } from '../../middleware/auth.js';
-import { localeOf } from '../../middleware/locale.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import {
   adminInsightsSchema,
@@ -17,6 +16,7 @@ import {
   reportExportQuery,
   reportsQuery,
 } from './admin-reports.model.js';
+import { createAdminReportsController } from './admin-reports.controller.js';
 import type { AdminReportsService } from './admin-reports.service.js';
 
 documentOperation({
@@ -84,24 +84,12 @@ interface AdminReportsRouterDeps {
 
 export function createAdminReportsRouter({ service, requireAuth, requireAdmin }: AdminReportsRouterDeps): Router {
   const reportsLimit = limitRequests(30);
-  const report: RequestHandler = async (req, res) => {
-    res.json(await service.report(reportsQuery.parse(req.query)));
-  };
-  const insights: RequestHandler = async (req, res) => {
-    res.json(await service.insights(reportsQuery.parse(req.query)));
-  };
-  const operations: RequestHandler = async (req, res) => {
-    res.json(await service.operations(reportsQuery.parse(req.query)));
-  };
+  const controller = createAdminReportsController(service);
   const exportLimit = limitRequests(20);
-  const exportReport: RequestHandler = async (req, res) => {
-    const { fileName, content } = await service.export(reportExportQuery.parse(req.query), localeOf(req));
-    res.attachment(fileName).send(content);
-  };
   const router = Router();
-  router.get('/api/admin/reports', reportsLimit, ...guarded(requireAuth, requireAdmin), report);
-  router.get('/api/admin/reports/insights', reportsLimit, ...guarded(requireAuth, requireAdmin), insights);
-  router.get('/api/admin/reports/operations', reportsLimit, ...guarded(requireAuth, requireAdmin), operations);
-  router.get('/api/admin/reports/export', exportLimit, ...guarded(requireAuth, requireAdmin), exportReport);
+  router.get('/api/admin/reports', reportsLimit, ...guarded(requireAuth, requireAdmin), controller.report);
+  router.get('/api/admin/reports/insights', reportsLimit, ...guarded(requireAuth, requireAdmin), controller.insights);
+  router.get('/api/admin/reports/operations', reportsLimit, ...guarded(requireAuth, requireAdmin), controller.operations);
+  router.get('/api/admin/reports/export', exportLimit, ...guarded(requireAuth, requireAdmin), controller.exportReport);
   return router;
 }
