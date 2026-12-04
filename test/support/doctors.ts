@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import request from 'supertest';
+import type { Database } from '@/database/pg-client.js';
 import type { createModules, ModulesDeps } from '@/modules/index.js';
 import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
 import { as, buildUsersApp, login, registerAndLogin, signUp } from './users.js';
@@ -77,4 +78,9 @@ export async function createDoctor(context: Clinic, email: string, fullName: str
   await context.db.execute(sql`insert into user_roles (user_id, role) values (${id}, 'doctor')`);
   await context.modules.doctorSchedule.service.ensureDefault(id);
   return { token, doctor: await doctorNamed(context, fullName) };
+}
+
+export async function catalogIdOf(db: Database, table: 'units' | 'specialties', name: string) {
+  const result = await db.execute<{ id: string }>(sql`select id from ${sql.identifier(table)} where name = ${name}`);
+  return result.rows[0]?.id ?? '';
 }

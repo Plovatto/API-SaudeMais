@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
+import { catalogIdOf, createDoctor, setupClinic, type Clinic } from './support/doctors.js';
 import { insertAppointment } from './support/report-bookings.js';
 import { anyText, as, createAdmin, createPatient, HOUR, login, registration } from './support/users.js';
 
@@ -56,10 +56,6 @@ const listed = async (id: string) => {
   return page.items.find((item) => item.id === id);
 };
 
-const idOf = async (table: 'units' | 'specialties', name: string) =>
-  (await context.db.execute<{ id: string }>(sql`select id from ${sql.identifier(table)} where name = ${name}`)).rows[0]
-    ?.id ?? '';
-
 const clear = () => context.db.execute(sql`delete from announcements`);
 
 let patients = 0;
@@ -81,10 +77,10 @@ async function patientWith(startsAt: string | null, status = 'completed', doctor
 beforeAll(async () => {
   context = await setupClinic();
   admin = await createAdmin(context, 'admin.publico@saudemais.test');
-  central = await idOf('units', 'Unidade Central');
-  south = await idOf('units', 'Unidade Sul');
-  cardiology = await idOf('specialties', 'Cardiologia');
-  dermatology = await idOf('specialties', 'Dermatologia');
+  central = await catalogIdOf(context.db, 'units', 'Unidade Central');
+  south = await catalogIdOf(context.db, 'units', 'Unidade Sul');
+  cardiology = await catalogIdOf(context.db, 'specialties', 'Cardiologia');
+  dermatology = await catalogIdOf(context.db, 'specialties', 'Dermatologia');
 }, 60_000);
 
 describe('announcement audience', () => {
@@ -210,7 +206,7 @@ describe('announcement audience', () => {
   });
 
   it('estimates the reach of a draft audience without counting a person twice', async () => {
-    const psychology = await idOf('specialties', 'Psicologia');
+    const psychology = await catalogIdOf(context.db, 'specialties', 'Psicologia');
     const inPsychology = () => reach({ audienceRoles: ['patient'], audienceSpecialtyIds: [psychology] });
     expect(await inPsychology()).toBe(0);
     await patientWith(iso(-DAY), 'completed', 'Dr. Rafael Costa');
