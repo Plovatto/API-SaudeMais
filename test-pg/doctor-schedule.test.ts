@@ -61,7 +61,7 @@ describe('doctor schedule on PostgreSQL', () => {
       week(3, [{ startMin: 780, endMin: 900 }]),
     ];
 
-    await Promise.all(schedules.map((days) => repository.replace({ doctorId, days, actor, check: () => undefined })));
+    await Promise.all(schedules.map((days) => repository.replace({ doctorId, days, actor, now: new Date('2026-11-20T12:00:00.000Z'), check: () => undefined })));
 
     const days = await pool.query<{ total: number }>(
       'select count(*)::int as total from doctor_schedule_days where doctor_id = $1',

@@ -6,6 +6,7 @@ import { slotDays } from '../../lib/time-slots.js';
 import { countWhere, startsWithin } from '../bookings/bookings.repository.js';
 import { blockedDatesFrom } from '../doctor-schedule/doctor-schedule.repository.js';
 import { slotContext } from '../doctors/doctors.repository.js';
+import { closedDatesFrom } from '../unit-closures/unit-closures.availability.js';
 
 export interface InsightRange extends DayRange {
   from: string;
@@ -79,7 +80,10 @@ async function offeredSlots(tx: Transaction, doctorId: string, range: InsightRan
     ...context,
     minLeadMinutes: 0,
     bookingHorizonDays: Math.ceil((range.end.getTime() - range.start.getTime()) / DAY) + 1,
-    blockedDates: await blockedDatesFrom(tx, doctorId, range),
+    blockedDates: [
+      ...(await blockedDatesFrom(tx, doctorId, range)),
+      ...(await closedDatesFrom(tx, context.unitId, range)),
+    ],
     now: range.start,
     from: range.from,
     to: range.to,

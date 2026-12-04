@@ -155,6 +155,22 @@ describe('GET /api/doctor/insights', () => {
     });
   });
 
+  it('offers no slots on days the unit is closed', async () => {
+    await context.db.execute(sql`
+      insert into unit_closures (unit_id, starts_on, ends_on, kind, reason)
+      values (null, '2026-11-18', '2026-11-18', 'holiday', 'Holiday')
+    `);
+    try {
+      const response = await insights(doctor.token, { days: 7 }).expect(200);
+      const { series } = response.body as { series: { date: string; offered: number }[] };
+
+      expect(series.find(({ date }) => date === '2026-11-18')).toMatchObject({ offered: 0 });
+      expect(response.body).toMatchObject({ current: { offered: 6 } });
+    } finally {
+      await context.db.execute(sql`delete from unit_closures where starts_on = '2026-11-18'`);
+    }
+  });
+
   it('refuses accounts without the doctor role', async () => {
     expect((await insights(context.patient).expect(403)).body).toMatchObject({ code: 'FORBIDDEN' });
   });

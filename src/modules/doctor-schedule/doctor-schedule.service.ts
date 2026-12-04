@@ -94,6 +94,7 @@ export class DoctorScheduleService {
     const overlapping = overlaps(input.days);
     if (hasErrors(overlapping)) throw rejection(scheduleMessages.overlap, overlapping);
     const days = sortDays(input.days);
+    const now = this.clock.now();
     let replaced: Awaited<ReturnType<DoctorScheduleRepository['replace']>>;
     try {
       replaced = await this.repository.replace({
@@ -101,6 +102,7 @@ export class DoctorScheduleService {
         days,
         appointmentDurationMin: input.appointmentDurationMin,
         actor,
+        now,
         check: (hours) => {
           const outside = outsideUnitHours(input.days, hours);
           if (hasErrors(outside)) throw rejection(scheduleMessages.outsideUnitHours, outside);
@@ -113,7 +115,7 @@ export class DoctorScheduleService {
       throw error;
     }
     if (!replaced) throw profileMissing();
-    return { days, ...replaced, warnings: [] };
+    return { days, ...replaced };
   }
 
   async timeOff(doctorId: string): Promise<TimeOff[]> {

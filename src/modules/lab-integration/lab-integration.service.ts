@@ -181,6 +181,7 @@ export class LabIntegrationService {
     const latest = existing && (await this.repository.latestVersion(tx, existing.id, payload));
     if (latest?.same) return { receipt: { examCode, externalId, version: latest.version, outcome: 'unchanged' } };
     if (latest && status === 'final') throw conflictError(resultConflicts.final);
+    if (!latest && status === 'amended') throw conflictError(resultConflicts.notPublished);
     const version = (latest?.version ?? 0) + 1;
     const resultId =
       existing?.id ??

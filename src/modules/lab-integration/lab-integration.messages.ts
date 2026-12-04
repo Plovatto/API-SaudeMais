@@ -31,6 +31,14 @@ export const resultConflicts = {
       en: 'This result was already published with different content. To correct it, send status amended.',
     },
   },
+  notPublished: {
+    code: 'RESULT_NOT_PUBLISHED',
+    field: 'status',
+    message: {
+      pt: 'Este exame ainda não tem resultado. Envie a primeira publicação com status final.',
+      en: 'This exam has no result yet. Send the first publication with status final.',
+    },
+  },
   exam_results_client_external_id_key: {
     code: 'EXTERNAL_ID_TAKEN',
     field: 'externalId',
