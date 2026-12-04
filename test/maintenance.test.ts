@@ -15,6 +15,7 @@ import {
   signUpMails,
   type BookingStatus,
 } from '@/database/schema/index.js';
+import { statusOf } from './support/bookings.js';
 import { doctorNamed, setupClinic, type Clinic } from './support/doctors.js';
 import { insertExam, offerOf } from './support/exams.js';
 import { as, HOUR, identityFor, registration, START, userIdOf } from './support/users.js';
@@ -67,11 +68,6 @@ async function exam(patientId: string, startsAt: Date): Promise<string> {
   return (await insertExam(context, { patientId, ...offer, startsAt })).id;
 }
 
-async function statusOf(id: string) {
-  const [row] = await context.db.select({ status: bookings.status }).from(bookings).where(eq(bookings.id, id));
-  return row?.status;
-}
-
 const lastEvent = async (id: string) =>
   (
     await context.db
@@ -108,7 +104,7 @@ describe('maintenance', () => {
     expect(await run()).toMatchObject({ expired: 1 });
     expect(await run()).toMatchObject({ expired: 0 });
 
-    expect([await statusOf(due), await statusOf(upcoming)]).toEqual(['expired', 'pending']);
+    expect([await statusOf(context.db, due), await statusOf(context.db, upcoming)]).toEqual(['expired', 'pending']);
     expect(await lastEvent(due)).toEqual({
       eventType: 'expired',
       actorType: 'system',
@@ -146,7 +142,7 @@ describe('maintenance', () => {
     expect(await run()).toMatchObject({ examsCompleted: 1 });
     expect(await run()).toMatchObject({ examsCompleted: 0 });
 
-    expect(await statusOf(id)).toBe('completed');
+    expect(await statusOf(context.db, id)).toBe('completed');
     expect(await lastEvent(id)).toMatchObject({ eventType: 'completed', actorType: 'system', actorUserId: null });
   });
 
@@ -157,7 +153,7 @@ describe('maintenance', () => {
     const report = await run();
 
     expect(report).not.toHaveProperty('appointmentsCompleted');
-    expect(await statusOf(id)).toBe('confirmed');
+    expect(await statusOf(context.db, id)).toBe('confirmed');
   });
 
   it('keeps notifications and audit logs for the retention configured in the policy', async () => {

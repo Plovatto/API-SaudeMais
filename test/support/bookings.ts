@@ -1,5 +1,8 @@
+import { eq } from 'drizzle-orm';
 import type { Express } from 'express';
 import request from 'supertest';
+import type { Database } from '@/database/pg-client.js';
+import { bookings } from '@/database/schema/bookings.js';
 import type { UserService } from '@/modules/users/user.service.js';
 import { as, createPatient } from './users.js';
 
@@ -26,4 +29,9 @@ export function rescheduleOn(
   body: Record<string, unknown>,
 ) {
   return request(app).post(`${path}/${id}/reschedule`).set(as(token)).send(body);
+}
+
+export async function statusOf(db: Database, id: string) {
+  const [row] = await db.select({ status: bookings.status }).from(bookings).where(eq(bookings.id, id));
+  return row?.status;
 }
