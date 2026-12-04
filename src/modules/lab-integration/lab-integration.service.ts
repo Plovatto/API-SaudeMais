@@ -5,6 +5,8 @@ import { AppError, conflictError, notFound, unprocessableField } from '../../lib
 import { recordAudit, type Actor, type AuditActor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
 import type { ObjectStorage } from '../../lib/object-storage.js';
+import { sha256Hex } from '../../lib/hash.js';
+import { inspectImage } from '../../lib/image-validation.js';
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
 import { refuseExampleEscalation } from '../../lib/example-account.js';
 import type { Pagination } from '../../lib/pagination.js';
@@ -19,6 +21,8 @@ import {
   clientConflicts,
   clientNotFound,
   examNotFound,
+  imageChecksumMismatch,
+  imageInvalid,
   imageNotUploaded,
   imagesNeedReport,
   imagesUnavailable,
@@ -37,6 +41,7 @@ import type {
   ResultReceipt,
   Worklist,
 } from './lab-integration.model.js';
+import { MAX_IMAGE_BYTES } from './lab-integration.model.js';
 import type { LabIntegrationRepository } from './lab-integration.repository.js';
 
 const ISSUED_AT_SKEW = 5 * MINUTE;
@@ -121,7 +126,7 @@ export class LabIntegrationService {
     return this.repository.worklist(day, this.clock.now());
   }
 
-  async requestImageUpload({ examCode, contentType }: ImageUploadRequest): Promise<ImageUpload> {
+  async requestImageUpload({ examCode, contentType, sizeBytes }: ImageUploadRequest): Promise<ImageUpload> {
     const storage = this.requireStorage();
     const now = this.clock.now();
     const exam = await this.repository.examOf(examCode, now);
@@ -131,7 +136,7 @@ export class LabIntegrationService {
     const objectKey = `${imagePrefix(examCode)}${randomUUID()}.${IMAGE_EXTENSIONS[contentType]}`;
     return {
       objectKey,
-      uploadUrl: await storage.presignUpload(objectKey, contentType, UPLOAD_TTL_SECONDS),
+      uploadUrl: await storage.presignUpload(objectKey, contentType, sizeBytes, UPLOAD_TTL_SECONDS),
       headers: { 'Content-Type': contentType },
       expiresAt: new Date(now.getTime() + UPLOAD_TTL_SECONDS * 1000).toISOString(),
     };
@@ -160,6 +165,10 @@ export class LabIntegrationService {
       if (stored?.sizeBytes !== image.sizeBytes || stored.contentType !== image.contentType) {
         throw unprocessableField(imageNotUploaded);
       }
+      const data = await storage.read(image.objectKey, MAX_IMAGE_BYTES).catch(() => null);
+      if (data?.length !== image.sizeBytes) throw unprocessableField(imageNotUploaded);
+      if (sha256Hex(data) !== image.sha256) throw unprocessableField(imageChecksumMismatch);
+      if (!(await inspectImage(data, image.contentType))) throw unprocessableField(imageInvalid);
     }
   }
 

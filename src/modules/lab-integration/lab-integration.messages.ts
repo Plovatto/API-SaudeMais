@@ -91,6 +91,24 @@ export const imageNotUploaded: FieldConflict = {
   },
 };
 
+export const imageInvalid: FieldConflict = {
+  code: 'IMAGE_INVALID',
+  field: 'images',
+  message: {
+    pt: 'Cada imagem deve ser um PNG ou JPEG válido, com no máximo 8192 pixels de largura e altura e 16 milhões de pixels.',
+    en: 'Each image must be a valid PNG or JPEG of at most 8192 pixels in width and height and 16 million pixels.',
+  },
+};
+
+export const imageChecksumMismatch: FieldConflict = {
+  code: 'IMAGE_CHECKSUM_MISMATCH',
+  field: 'images',
+  message: {
+    pt: 'O SHA-256 informado não corresponde ao arquivo enviado.',
+    en: 'The SHA-256 sent does not match the uploaded file.',
+  },
+};
+
 export const imagesNeedReport: FieldConflict = {
   code: 'WRONG_RESULT_FORMAT',
   field: 'images',

@@ -5,10 +5,13 @@ import { createResultImagesBackfill } from '@/jobs/result-images.js';
 import { setupClinic, type Clinic } from './support/doctors.js';
 import { insertExam, offerOf } from './support/exams.js';
 import { createFakeObjectStorage, type FakeObjectStorage } from './support/fake-object-storage.js';
+import { samplePng } from './support/sample-image.js';
 import { createLabKey, ISSUED_AT, publishResult, rowsOf, valueOf, type Exam } from './support/lab.js';
 import { as, createAdmin, createPatient } from './support/users.js';
 
 let context: Clinic;
+const PNG = samplePng();
+
 let storage: FakeObjectStorage;
 let patient: string;
 let lab: string;
@@ -62,17 +65,17 @@ beforeAll(async () => {
   const upload = (await request(context.app)
     .post('/api/integrations/lab/result-images')
     .set('X-Api-Key', lab)
-    .send({ examCode: publishedWithImages.code, contentType: 'image/png', sizeBytes: 1000 })
+    .send({ examCode: publishedWithImages.code, contentType: 'image/png', sizeBytes: PNG.sizeBytes })
     .expect(200)) as { body: { objectKey: string } };
-  storage.objects.set(upload.body.objectKey, { sizeBytes: 1000, contentType: 'image/png' });
+  storage.put(upload.body.objectKey, PNG.contentType, PNG.data);
   await publish(publishedWithImages, {
     report: 'Laudo com imagem.',
     images: [
       {
         objectKey: upload.body.objectKey,
         contentType: 'image/png',
-        sizeBytes: 1000,
-        sha256: 'a'.repeat(64),
+        sizeBytes: PNG.sizeBytes,
+        sha256: PNG.sha256,
         description: 'Ilustração de demonstração.',
       },
     ],
