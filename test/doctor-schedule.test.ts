@@ -8,7 +8,8 @@ import { DoctorScheduleRepository } from '@/modules/doctor-schedule/doctor-sched
 import { DEFAULT_SCHEDULE, DoctorScheduleService } from '@/modules/doctor-schedule/doctor-schedule.service.js';
 import { EXAMPLE_DOCTOR } from '@/modules/seed/seed.data.js';
 import { withPrimarySpecialty } from './support/doctors.js';
-import { as, buildUsersApp, login, registerAndLogin, registerAndVerify } from './support/users.js';
+import { insertAppointment } from './support/report-bookings.js';
+import { as, buildUsersApp, createPatient, login, registerAndLogin, registerAndVerify, START } from './support/users.js';
 
 type Context = Awaited<ReturnType<typeof buildUsersApp>>;
 type Range = { startMin: number; endMin: number };
@@ -203,6 +204,39 @@ describe('PUT /api/doctor/schedule', () => {
     expect((await read(context)).body).toMatchObject({ days: expected });
   });
 
+  it('warns about active future appointments left outside the new ranges without cancelling them', async () => {
+    const context = await withDoctor();
+    const patient = 'paciente.agenda@email.com';
+    await createPatient(context, patient);
+    await save(context, week({ 1: [MORNING], 2: [MORNING], 3: [MORNING] })).expect(200);
+    const book = async (startsAt: string, status: string) => {
+      const result = await insertAppointment(context.db, startsAt, status, {
+        doctor: 'Ana Maria Silva',
+        email: patient,
+        ...(status === 'cancelled' && { role: 'patient' as const }),
+      });
+      return (result as { rows: { id: string }[] }).rows[0]?.id;
+    };
+    await book('2026-11-23T13:00:00Z', 'confirmed');
+    const overflowing = await book('2026-11-23T14:45:00Z', 'pending');
+    const otherDay = await book('2026-11-24T13:00:00Z', 'confirmed');
+    const evening = await book('2026-11-24T21:00:00Z', 'pending');
+    await book('2026-11-25T13:00:00Z', 'cancelled');
+    await book('2026-11-19T13:00:00Z', 'confirmed');
+
+    const response = await save(context, week({ 1: [MORNING] })).expect(200);
+
+    expect((response.body as { warnings: unknown[] }).warnings).toEqual([
+      { appointmentId: overflowing, startsAt: '2026-11-23T14:45:00.000Z' },
+      { appointmentId: otherDay, startsAt: '2026-11-24T13:00:00.000Z' },
+      { appointmentId: evening, startsAt: '2026-11-24T21:00:00.000Z' },
+    ]);
+    const statuses = await context.db.execute<{ status: string }>(
+      sql`select status from bookings where id in (${overflowing}, ${otherDay}, ${evening}) order by starts_at`,
+    );
+    expect(statuses.rows.map((row) => row.status)).toEqual(['pending', 'confirmed', 'pending']);
+  });
+
   it('accepts ranges that touch and records who changed the schedule', async () => {
     const context = await withDoctor();
 
@@ -307,6 +341,7 @@ describe('atomic replace', () => {
         doctorId: context.doctorId,
         days: week({ 2: [MORNING, { startMin: 600, endMin: 900 }] }).days,
         actor: { actorId: context.doctorId, ip: null },
+        now: START,
         check: () => undefined,
       }),
     ).rejects.toThrow();

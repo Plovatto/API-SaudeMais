@@ -6,7 +6,7 @@ import { appointmentDuration, doctorProfiles, type AppointmentDuration } from '.
 import { doctorScheduleDays, doctorScheduleRanges, doctorTimeOff } from '../../database/schema/doctor-schedule.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { Locale } from '../../lib/locale.js';
-import { civilPeriodIn, CLINIC_TIME_ZONE } from '../../lib/time.js';
+import { civilPeriodIn, CLINIC_TIME_ZONE, DAY, MINUTE, wallClockIn } from '../../lib/time.js';
 import { WEEKDAYS } from '../../lib/week.js';
 import { authorLocales } from '../content-translations/content-translations.authors.js';
 import type {
@@ -24,6 +24,7 @@ interface ReplaceRequest {
   days: ScheduleDay[];
   appointmentDurationMin?: AppointmentDuration | null | undefined;
   actor: Actor;
+  now: Date;
   check: (hours: UnitHour[]) => void;
 }
 
@@ -42,7 +43,7 @@ interface UnblockRequest {
   actor: Actor;
 }
 
-type Replaced = Duration & { unitHours: UnitHour[] };
+type Replaced = Duration & { unitHours: UnitHour[]; warnings: ScheduleWarning[] };
 
 const timeOffColumns = {
   id: doctorTimeOff.id,
@@ -92,7 +93,7 @@ export class DoctorScheduleRepository {
     }, readSnapshot);
   }
 
-  replace({ doctorId, days, appointmentDurationMin, actor, check }: ReplaceRequest): Promise<Replaced | undefined> {
+  replace({ doctorId, days, appointmentDurationMin, actor, now, check }: ReplaceRequest): Promise<Replaced | undefined> {
     return this.db.transaction(async (tx) => {
       const unitId = await lockProfile(tx, doctorId);
       if (!unitId) return undefined;
@@ -116,7 +117,7 @@ export class DoctorScheduleRepository {
           appointmentDurationMin: duration.isSpecialtyDefault ? null : duration.appointmentDurationMin,
         },
       });
-      return { unitHours: hours, ...duration };
+      return { unitHours: hours, ...duration, warnings: await appointmentsOutside(tx, doctorId, days, now) };
     });
   }
 
@@ -238,6 +239,33 @@ async function appointmentsOn(tx: Transaction, doctorId: string, date: string, n
     )
     .orderBy(asc(bookings.startsAt));
   return rows.map(({ appointmentId, startsAt }) => ({ appointmentId, startsAt: startsAt.toISOString() }));
+}
+
+async function appointmentsOutside(
+  tx: Transaction,
+  doctorId: string,
+  days: ScheduleDay[],
+  now: Date,
+): Promise<ScheduleWarning[]> {
+  const rows = await tx
+    .select({ appointmentId: bookings.id, startsAt: bookings.startsAt, endsAt: bookings.endsAt })
+    .from(bookings)
+    .where(and(eq(bookings.doctorId, doctorId), eq(bookings.kind, 'appointment'), isActiveFuture(now)))
+    .orderBy(asc(bookings.startsAt));
+  return rows
+    .filter(({ startsAt, endsAt }) => {
+      const start = wallClockIn(CLINIC_TIME_ZONE, startsAt);
+      const startMin = (start % DAY) / MINUTE;
+      const endMin = startMin + (endsAt.getTime() - startsAt.getTime()) / MINUTE;
+      const weekday = new Date(start).getUTCDay();
+      return !days.some(
+        (day) =>
+          day.isActive &&
+          day.weekday === weekday &&
+          day.ranges.some((range) => range.startMin <= startMin && endMin <= range.endMin),
+      );
+    })
+    .map(({ appointmentId, startsAt }) => ({ appointmentId, startsAt: startsAt.toISOString() }));
 }
 
 export async function blockedDatesFrom(
