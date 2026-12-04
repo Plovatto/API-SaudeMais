@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { maskCpf } from '@/lib/cpf.js';
+import { MINUTE } from '@/lib/time.js';
 import type { FreeText, FreeTextTranslator } from '@/modules/content-translations/content-translations.free-text.js';
 import { documentLayout } from '@/modules/clinical-documents/clinical-documents.pdf.js';
 import { localizeDocuments } from '@/modules/clinical-documents/clinical-documents.texts.js';
@@ -22,7 +23,7 @@ let otherDoctor: string;
 let otherPatient: string;
 
 const PATIENT_EMAIL = 'documentos@email.com';
-const CODE = /^DOC-[0-9A-HJKMNP-TV-Z]{6}$/;
+const LONG_CODE = /^DOC-[0-9A-HJKMNP-TV-Z]{10}$/;
 
 beforeAll(async () => {
   context = await setupClinic();
@@ -99,7 +100,7 @@ describe('POST /api/doctor/appointments/:id/documents', () => {
         ],
       },
     });
-    expect(document.verificationCode).toMatch(CODE);
+    expect(document.verificationCode).toMatch(LONG_CODE);
     const notices = await context.db.execute<{ type: string; params: Record<string, unknown> }>(
       sql`select type, params from notifications where booking_id = ${appointment.id} and audience_role = 'patient' and type = 'document_issued'`,
     );
@@ -489,6 +490,46 @@ describe('GET /api/documents/verify/:code', () => {
   it('answers 404 for an unknown code and 400 for a malformed one', async () => {
     expect((await verify('DOC-000000')).status).toBe(404);
     expect((await verify('EX-7F3K2Q')).status).toBe(400);
+    expect((await verify('DOC-7F3K2Q7')).status).toBe(400);
+  });
+
+  async function asOlderDocument(document: ClinicalDocument, code: string) {
+    await context.db.execute(sql`alter table clinical_documents disable trigger clinical_documents_revoke_only`);
+    await context.db.execute(sql`update clinical_documents set verification_code = ${code} where id = ${document.id}`);
+    await context.db.execute(sql`alter table clinical_documents enable trigger clinical_documents_revoke_only`);
+  }
+
+  it('issues long codes and still accepts the short codes of older documents', async () => {
+    const fresh = await issued();
+    const older = await issued();
+    await asOlderDocument(older, 'DOC-7K2M4Q');
+
+    expect(fresh.verificationCode).toMatch(LONG_CODE);
+    expect((await verify(fresh.verificationCode)).body).toMatchObject({ status: 'valid' });
+    expect((await verify('DOC-7K2M4Q')).body).toMatchObject({ status: 'valid' });
+  });
+
+  it('limits the failed lookups of short codes across all clients without blocking long codes', async () => {
+    const fresh = await issued();
+    const older = await issued();
+    await asOlderDocument(older, 'DOC-3M9P2R');
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    try {
+      const failed: number[] = [];
+      for (let guess = 0; guess < 80 && failed.at(-1) !== 429; guess += 1) {
+        if (guess % 10 === 0) vi.setSystemTime(Date.now() + MINUTE + 1000);
+        failed.push((await verify(`DOC-${String(guess).padStart(6, '0')}`)).status);
+      }
+      vi.setSystemTime(Date.now() + MINUTE + 1000);
+
+      expect(failed.at(-1)).toBe(429);
+      expect(failed.filter((status) => status === 404).length).toBeLessThanOrEqual(60);
+      expect((await verify('DOC-3M9P2R')).status).toBe(429);
+      expect((await verify(fresh.verificationCode)).status).toBe(200);
+      expect((await verify('DOC-0000000000')).status).toBe(404);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
