@@ -18,7 +18,7 @@ import type { Locale } from '../../lib/locale.js';
 import type { FreeText } from '../content-translations/content-translations.free-text.js';
 import { pageOf, type Pagination } from '../../lib/pagination.js';
 import { DAY, HOUR } from '../../lib/time.js';
-import { attendedWithin } from '../bookings/bookings.repository.js';
+import { appointmentWith, attendedWithin } from '../bookings/bookings.repository.js';
 import { catalogName } from '../catalog/catalog.names.js';
 import { icdCodeColumns } from '../icd-codes/icd-codes.repository.js';
 import { EDIT_WINDOW_HOURS, type ClinicalNoteInput, type RequestStatus, type VisitRecordInput } from './visit-records.model.js';
@@ -201,8 +201,6 @@ export async function diagnosesOf(tx: Pick<Database, 'select'>, bookingId: strin
 }
 
 export type StoredDiagnosis = Awaited<ReturnType<typeof diagnosesOf>>[number];
-
-const appointmentWith = (id: string) => and(eq(bookings.id, id), eq(bookings.kind, 'appointment'));
 
 export async function doctorMayRead(
   db: Pick<Database, '$count'>,
