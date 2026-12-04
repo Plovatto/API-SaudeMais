@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { sha256Hex } from '../../lib/hash.js';
 import {
   translatableFields,
   type TranslatableEntity,
@@ -41,7 +41,7 @@ interface SourceRow {
 const nullableFields: Partial<Record<TranslatableEntity, readonly string[]>> = { exam_type: ['preparationNotes'] };
 
 export function contentHash(text: string): string {
-  return createHash('sha256').update(text, 'utf8').digest('hex');
+  return sha256Hex(text);
 }
 
 export function fieldsOf<E extends TranslatableEntity>(entity: E): TranslatableField<E>[] {

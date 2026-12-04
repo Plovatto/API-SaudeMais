@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { sha256Hex } from '../lib/hash.js';
 import type { ResultPayloadImage } from '../database/schema/exam-results.js';
 
 export interface GeneratedImage {
@@ -18,7 +18,7 @@ export function generatedImage(
     data,
     contentType,
     extension: contentType === 'image/png' ? 'png' : 'jpg',
-    sha256: createHash('sha256').update(data).digest('hex'),
+    sha256: sha256Hex(data),
     description,
   };
 }

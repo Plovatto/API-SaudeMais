@@ -1,7 +1,7 @@
 import { LruCache } from '../lib/lru-cache.js';
 import { detectLanguage } from './detection/detect-language.js';
 import { builtInGlossary, type Glossary } from './glossary/index.js';
-import { sha256 } from './hash.js';
+import { sha256Hex } from '../lib/hash.js';
 import type { TranslationLanguage } from './languages.js';
 import { mask, unmask, type MaskOptions } from './masking.js';
 import { normalizeForTranslation } from './normalization.js';
@@ -228,8 +228,8 @@ export class TranslationService {
   }
 
   private cacheKey(text: string, from: TranslationLanguage, { target, protectedTerms, glossary }: ChunkOptions): string {
-    const terms = sha256([...protectedTerms].sort().join('\n'));
-    return [sha256(text), from, target, this.translator.version, terms, glossary.version].join(':');
+    const terms = sha256Hex([...protectedTerms].sort().join('\n'));
+    return [sha256Hex(text), from, target, this.translator.version, terms, glossary.version].join(':');
   }
 
   private async translateChunk(

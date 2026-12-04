@@ -1,5 +1,5 @@
 import { LruCache } from '../../lib/lru-cache.js';
-import { sha256 } from '../hash.js';
+import { sha256Hex } from '../../lib/hash.js';
 import { translationLanguages, type TranslationLanguage } from '../languages.js';
 import { normalizeForTranslation } from '../normalization.js';
 import { splitSentences } from '../segments.js';
@@ -73,7 +73,7 @@ export class Glossary {
   private readonly digests = new LruCache<string>(DIGEST_ENTRIES);
 
   constructor(readonly entries: readonly GlossaryEntry[]) {
-    this.version = sha256(JSON.stringify(entries));
+    this.version = sha256Hex(JSON.stringify(entries));
   }
 
   warm(): this {
@@ -86,7 +86,7 @@ export class Glossary {
   }
 
   digestFor(text: string): string {
-    const key = sha256(text);
+    const key = sha256Hex(text);
     const cached = this.digests.get(key);
     if (cached !== undefined) return cached;
     const sentences = splitSentences(text).map((sentence) => sentence.text);
@@ -98,7 +98,7 @@ export class Glossary {
         for (const { entry } of this.matchesView(view, language)) used.add(JSON.stringify(entry));
       }
     }
-    const digest = sha256(JSON.stringify([...used].sort()));
+    const digest = sha256Hex(JSON.stringify([...used].sort()));
     this.digests.set(key, digest);
     return digest;
   }
