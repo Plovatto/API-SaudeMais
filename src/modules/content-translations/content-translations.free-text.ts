@@ -49,6 +49,8 @@ const MAX_PER_REQUEST = 25;
 const SAME_LANGUAGE_TTL = 60 * 60_000;
 const UNAVAILABLE_TTL = 30_000;
 const NEGATIVE_ENTRIES = 5000;
+const DETECTION_TTL = 60 * 60_000;
+const DETECTION_ENTRIES = 5000;
 
 export async function detectSourceLocale(
   text: string | null | undefined,
@@ -70,13 +72,8 @@ function pendingOf(item: FreeText, locale: Locale): Pending | null {
   return isTranslatable(text, terms) ? { ...item, text, terms } : null;
 }
 
-async function withSource(item: Pending | null, locale: Locale): Promise<Pending | null> {
-  if (!item || item.sourceLocale) return item;
-  const author = item.authorLocale ?? DEFAULT_LOCALE;
-  const detected = await detectLanguage(item.text, { protectedTerms: item.terms, tieBreaker: author });
-  const language = detected ? detected.language : author;
-  if (language === locale) return null;
-  return isLocale(language) ? { ...item, sourceLocale: language } : item;
+function detectionKey({ text, terms }: Pending, author: Locale): string {
+  return [contentHash(text), author, ...[...terms].sort()].join('\u0000');
 }
 
 export class FreeTextBatch {
@@ -98,6 +95,7 @@ export class FreeTextTranslator {
   private readonly inFlight = new Map<string, Promise<TranslationOutcome>>();
   private readonly sameLanguage: TtlCache<true>;
   private readonly unavailable: TtlCache<true>;
+  private readonly detected: TtlCache<string>;
   private readonly writes = new Set<Promise<void>>();
   private readonly deadlineMs: number;
   private readonly maxPerRequest: number;
@@ -111,13 +109,14 @@ export class FreeTextTranslator {
   ) {
     this.sameLanguage = new TtlCache(clock, SAME_LANGUAGE_TTL, NEGATIVE_ENTRIES);
     this.unavailable = new TtlCache(clock, UNAVAILABLE_TTL, NEGATIVE_ENTRIES);
+    this.detected = new TtlCache(clock, DETECTION_TTL, DETECTION_ENTRIES);
     this.deadlineMs = options.deadlineMs ?? DEADLINE_MS;
     this.maxPerRequest = options.maxPerRequest ?? MAX_PER_REQUEST;
     this.glossary = options.glossary ?? builtInGlossarySource;
   }
 
   async translate(texts: readonly FreeText[], locale: Locale = currentLocale()): Promise<(string | null)[]> {
-    const pending = await Promise.all(texts.map((item) => withSource(pendingOf(item, locale), locale)));
+    const pending = await Promise.all(texts.map((item) => this.withSource(pendingOf(item, locale), locale)));
     const wanted = pending.filter((item): item is Pending => item !== null);
     if (wanted.length === 0) return texts.map((item) => item.text);
     try {
@@ -131,6 +130,17 @@ export class FreeTextTranslator {
 
   async settled(): Promise<void> {
     while (this.writes.size > 0) await Promise.allSettled([...this.writes]);
+  }
+
+  private async withSource(item: Pending | null, locale: Locale): Promise<Pending | null> {
+    if (!item || item.sourceLocale) return item;
+    const author = item.authorLocale ?? DEFAULT_LOCALE;
+    const language = await this.detected.resolve(detectionKey(item, author), async () => {
+      const found = await detectLanguage(item.text, { protectedTerms: item.terms, tieBreaker: author });
+      return found ? found.language : author;
+    });
+    if (language === locale) return null;
+    return isLocale(language) ? { ...item, sourceLocale: language } : item;
   }
 
   private async lookup(items: Pending[], locale: Locale, glossary: Glossary): Promise<Map<Pending, string>> {

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSourceLocaleBackfill } from '@/jobs/source-locales.js';
 import { runWithLocale } from '@/lib/locale-context.js';
 import { FreeTextTranslator, type FreeText } from '@/modules/content-translations/content-translations.free-text.js';
@@ -410,6 +410,68 @@ describe('lab result items', () => {
       hashedField('report', report),
       hashedField('image', 'Corte longitudinal do fígado'),
     ]);
+  });
+
+  describe('scope and locale', () => {
+    const calls: { fields: string[]; locale: string | undefined }[] = [];
+    const recording = {
+      translate: (texts: readonly FreeText[], locale?: string) => {
+        calls.push({ fields: texts.map((item) => item.field), locale });
+        return Promise.resolve(texts.map((item) => item.text && `[${locale}] ${item.text}`));
+      },
+    } as unknown as FreeTextTranslator;
+    const report = 'Fígado de tamanho normal.';
+    const caption = 'Corte longitudinal do fígado';
+    const name = 'Pesquisa de sangue oculto';
+    const owned = [
+      {
+        resultId: '0190a5d2-6b7e-7c3a-9f1e-2d4c6b8a0e13',
+        version: {
+          version: 1,
+          status: 'final' as const,
+          issuedAt: '2026-11-20T11:30:00.000Z',
+          receivedAt: '2026-11-20T11:31:00.000Z',
+          report,
+          images: [{ objectKey: 'results/figado.png', contentType: 'image/png' as const, sizeBytes: 1200, sha256: 'a'.repeat(64), description: caption }],
+          items: [{ name, value: 'Negativo', unit: null, referenceRange: 'Negativo', flag: 'normal' as const, range: null }],
+        },
+      },
+    ];
+
+    beforeEach(() => {
+      calls.length = 0;
+    });
+
+    it('asks only the item names and skips the image signing when listing summaries', async () => {
+      const sign = vi.fn(createImageSigner(createFakeObjectStorage()));
+
+      const [version] = await runWithLocale('en', () => localizeVersions(recording, owned, sign, { namesOnly: true }));
+
+      expect(calls).toEqual([{ fields: [hashedField('item', name)], locale: 'en' }]);
+      expect(sign).not.toHaveBeenCalled();
+      expect(version?.items).toEqual([expect.objectContaining({ name: `[en] ${name}`, value: 'Negativo' })]);
+      expect(version?.report).toBe(report);
+    });
+
+    it('does not ask for image captions when no image can be signed', async () => {
+      await runWithLocale('en', () => localizeVersions(recording, owned, createImageSigner(undefined)));
+
+      expect(calls[0]?.fields).toEqual([
+        hashedField('report', report),
+        hashedField('item', name),
+        hashedField('value', 'Negativo'),
+        hashedField('range', 'Negativo'),
+      ]);
+    });
+
+    it('localizes into the requested locale instead of the ambient one', async () => {
+      const [version] = await runWithLocale('pt', () =>
+        localizeVersions(recording, owned, createImageSigner(undefined), { locale: 'en' }),
+      );
+
+      expect(calls[0]?.locale).toBe('en');
+      expect(version?.report).toBe(`[en] ${report}`);
+    });
   });
 });
 

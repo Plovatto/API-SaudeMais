@@ -5,7 +5,7 @@ import { FreeTextBatch, type FreeTextTranslator } from '../content-translations/
 import { hashedField } from '../content-translations/content-translations.machine.js';
 import { knownItem } from './exam-results.glossary.js';
 import type { ImageSigner } from './exam-results.images.js';
-import type { ExamResult, ExamResultVersion, ResultImageView, ResultItemView } from './exam-results.model.js';
+import type { ExamResult, ExamResultVersion, ResultItemView } from './exam-results.model.js';
 import type { StoredItem, StoredResult, StoredVersion } from './exam-results.repository.js';
 import { formatReferenceRange } from './reference-range.js';
 
@@ -31,39 +31,43 @@ function localizeItem(item: StoredItem, locale: Locale, ask: AskText): () => Res
   });
 }
 
+export interface LocalizeOptions {
+  locale?: Locale;
+  namesOnly?: boolean;
+}
+
 export async function localizeVersions(
   freeText: FreeTextTranslator,
   versions: readonly OwnedVersion[],
   signImages: ImageSigner,
+  { locale = currentLocale(), namesOnly = false }: LocalizeOptions = {},
 ): Promise<ExamResultVersion[]> {
-  const locale = currentLocale();
+  const signed = namesOnly ? versions.map(() => []) : await Promise.all(versions.map(({ version }) => signImages(version.images)));
   const batch = new FreeTextBatch();
-  const localized = versions.map(({ resultId, version }) => {
+  const localized = versions.map(({ resultId, version }, index) => {
     const ask: AskText = (prefix, text) =>
-      text === null
-        ? () => null
+      text === null || (namesOnly && prefix !== 'item')
+        ? () => text
         : batch.add({ entity: 'exam_result', id: resultId, field: hashedField(prefix, text), text, sourceLocale: null });
     const report = ask('report', version.report);
-    const descriptions = version.images.map((image) => ask('image', image.description));
+    const images = (signed[index] ?? []).map((image) => ({ image, description: ask('image', image.description) }));
     const items = version.items?.map((item) => localizeItem(item, locale, ask)) ?? null;
-    return (images: readonly ResultImageView[]): ExamResultVersion => ({
+    return (): ExamResultVersion => ({
       ...version,
       report: report(),
-      images: images.map((image, index) => ({ ...image, description: descriptions[index]?.() ?? image.description })),
+      images: images.map(({ image, description }) => ({ ...image, description: description() ?? image.description })),
       items: items?.map((item) => item()) ?? null,
     });
   });
-  const [signed] = await Promise.all([
-    Promise.all(versions.map(({ version }) => signImages(version.images))),
-    batch.translate(freeText, locale),
-  ]);
-  return localized.map((finish, index) => finish(signed[index] ?? []));
+  await batch.translate(freeText, locale);
+  return localized.map((finish) => finish());
 }
 
 export async function localizeResults(
   freeText: FreeTextTranslator,
   results: readonly StoredResult[],
   signImages: ImageSigner,
+  locale: Locale = currentLocale(),
 ): Promise<ExamResult[]> {
   const versions = await localizeVersions(
     freeText,
@@ -71,6 +75,7 @@ export async function localizeResults(
       [current, ...previous].map((version) => ({ resultId, version })),
     ),
     signImages,
+    { locale },
   );
   let index = 0;
   return results.map(({ resultId: _resultId, booking, previous }) => {

@@ -1,7 +1,7 @@
 import type { Locale } from '../../lib/locale.js';
 import { titleCaseNames } from '../../translation/protection.js';
 import { FreeTextBatch, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
-import { hashedField } from '../content-translations/content-translations.machine.js';
+import { hashedField, isCacheableLength } from '../content-translations/content-translations.machine.js';
 import type { AssistantMessageView } from './assistant.model.js';
 
 type Ask = (text: string) => () => string;
@@ -37,6 +37,7 @@ export async function localizeMessages(
   const batch = new FreeTextBatch();
   const localized = messages.map((message) => {
     const ask = (field: string, text: string) => {
+      if (!isCacheableLength('assistant_message', field, text)) return () => text;
       const translated = batch.add({
         entity: 'assistant_message',
         id: message.id,

@@ -12,7 +12,7 @@ import { currentLocale } from '../../lib/locale-context.js';
 import { DEFAULT_LOCALE } from '../../lib/locale.js';
 import type { Page } from '../../lib/pagination.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
-import { detectSourceLocale, type FreeText, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
+import { detectSourceLocale, FreeTextBatch, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { translateIcdsOf } from '../icd-codes/icd-codes.names.js';
 import { hasCareLink, openChart, type ChartSection } from '../patient-chart/patient-chart.repository.js';
 import { forbidden } from '../patient-chart/patient-chart.service.js';
@@ -162,33 +162,36 @@ export class ClinicalListsService {
   }
 
   private async translateAllergies(rows: readonly AllergyRow[]): Promise<Allergy[]> {
-    const translated = await this.freeText.translate(
-      rows.flatMap((row): FreeText[] => [
-        { entity: 'allergy', id: row.id, field: 'substance', text: row.substance, sourceLocale: row.sourceLocale },
-        { entity: 'allergy', id: row.id, field: 'reaction', text: row.reaction, sourceLocale: row.sourceLocale },
-      ]),
-    );
+    const batch = new FreeTextBatch();
+    const fields = rows.map((row) => {
+      const shared = { entity: 'allergy' as const, id: row.id, sourceLocale: row.sourceLocale };
+      return {
+        substance: batch.add({ ...shared, field: 'substance', text: row.substance }),
+        reaction: batch.add({ ...shared, field: 'reaction', text: row.reaction }),
+      };
+    });
+    await batch.translate(this.freeText);
     return rows.map((row, index) => ({
       ...reportedOf(row),
-      substance: translated[index * 2] ?? row.substance,
-      reaction: translated[index * 2 + 1] ?? null,
+      substance: fields[index]?.substance() ?? row.substance,
+      reaction: fields[index]?.reaction() ?? null,
     }));
   }
 
   private async translateMedications(rows: readonly MedicationRow[]): Promise<Medication[]> {
-    const translated = await this.freeText.translate(
-      rows.flatMap((row): FreeText[] => {
-        const shared = { entity: 'medication' as const, id: row.id, protectedTerms: [row.name] };
-        return [
-          { ...shared, field: 'instructions', text: row.instructions, sourceLocale: row.sourceLocale },
-          { ...shared, field: 'dose', text: row.dose, sourceLocale: null, authorLocale: row.sourceLocale },
-        ];
-      }),
-    );
+    const batch = new FreeTextBatch();
+    const fields = rows.map((row) => {
+      const shared = { entity: 'medication' as const, id: row.id, protectedTerms: [row.name] };
+      return {
+        instructions: batch.add({ ...shared, field: 'instructions', text: row.instructions, sourceLocale: row.sourceLocale }),
+        dose: batch.add({ ...shared, field: 'dose', text: row.dose, sourceLocale: null, authorLocale: row.sourceLocale }),
+      };
+    });
+    await batch.translate(this.freeText);
     return rows.map((row, index) => ({
       ...reportedOf(row),
-      instructions: translated[index * 2] ?? null,
-      dose: translated[index * 2 + 1] ?? null,
+      instructions: fields[index]?.instructions() ?? null,
+      dose: fields[index]?.dose() ?? null,
     }));
   }
 

@@ -273,6 +273,9 @@ export async function storedTexts(
     );
 }
 
+export const isCacheableLength = (entity: FreeTextEntity, field: string, text: string) =>
+  text.length <= machineSources[entity].maxText(field);
+
 export async function saveMachineTranslation(
   db: Pick<Database, 'execute'>,
   translation: MachineTranslation,
