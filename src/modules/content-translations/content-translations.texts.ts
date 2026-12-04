@@ -1,4 +1,5 @@
 import { sha256Hex } from '../../lib/hash.js';
+import { definedFields } from '../../lib/defined.js';
 import {
   translatableFields,
   type TranslatableEntity,
@@ -60,7 +61,7 @@ export function textsByLocale<F extends string>(
   fields: Partial<Record<F, string | null | undefined>>,
   translations: LocaleTexts<F> | undefined,
 ): LocaleTexts<F> {
-  const own = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as FieldTexts<F>;
+  const own = definedFields(fields) as FieldTexts<F>;
   return { ...translations, [locale]: own };
 }
 
