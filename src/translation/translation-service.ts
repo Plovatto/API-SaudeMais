@@ -304,12 +304,12 @@ export class TranslationService {
     if (signal.aborted) return null;
     const masked = mask(text, options);
     if (masked) {
-      const output = await this.translator.translate(masked.text, from, to);
+      const output = await this.translator.translate(masked.text, from, to, signal);
       if (signal.aborted) return null;
       if (output === null) return null;
       const restored = unmask(agreeWithForced(output, masked, to), masked);
       if (restored !== null) return restored;
     }
-    return strict || signal.aborted ? null : this.translator.translate(text, from, to);
+    return strict || signal.aborted ? null : this.translator.translate(text, from, to, signal);
   }
 }

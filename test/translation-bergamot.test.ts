@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BergamotTranslator, type ModelBuffers } from '@/translation/bergamot/bergamot-translator.js';
 import type { WorkerPort } from '@/translation/bergamot/worker-client.js';
 import { createTranslator } from '@/translation/translator.js';
+import { runWithOwner } from '@/lib/request-owner.js';
 import { captureLogger } from './support/capture-logger.js';
 import { fixedClock } from './support/fixed-clock.js';
 
@@ -73,6 +74,7 @@ interface SetupOptions {
   callTimeoutMs?: number;
   firstWorkerDiesOn?: string;
   maxWaiting?: number;
+  maxPerOwner?: number;
   pairs?: string[];
 }
 
@@ -87,6 +89,7 @@ function setup(overrides: SetupOptions = {}) {
     idleUnloadMs: 15 * 60_000,
     callTimeoutMs: overrides.callTimeoutMs ?? 10_000,
     ...(overrides.maxWaiting === undefined ? {} : { maxWaiting: overrides.maxWaiting }),
+    ...(overrides.maxPerOwner === undefined ? {} : { maxPerOwner: overrides.maxPerOwner }),
     logger,
     clock,
     readModel,
@@ -276,6 +279,42 @@ describe('BergamotTranslator', () => {
     expect(skipped.length).toBeGreaterThan(0);
     expect(skipped.every((entry) => entry.level === 30)).toBe(true);
     expect(vi.getTimerCount()).toBeGreaterThan(0);
+  });
+
+  it('refuses a user who fills their share of the queue but keeps serving the others', async () => {
+    const { translator, workers, lines } = setup({ maxPerOwner: 2, callTimeoutMs: 1000 });
+    await translator.translate('warm', 'pt', 'en');
+    const worker = workers[0];
+    if (!worker) throw new Error('Expected a worker');
+    worker.hang = true;
+    const flood = ['m0', 'm1', 'm2', 'm3'].map((text) => runWithOwner('mallory', () => translator.translate(text, 'pt', 'en')));
+    const other = runWithOwner('ana', () => translator.translate('a', 'pt', 'en'));
+    const settled = Symbol('settled');
+
+    expect(await Promise.race([flood[2], flood[3], other.then(() => settled)])).toBeNull();
+    expect(await Promise.race([other.then(() => settled), Promise.resolve('waiting')])).toBe('waiting');
+    expect(lines.join('')).toContain('Translation skipped');
+
+    await vi.advanceTimersByTimeAsync(5000);
+    await Promise.allSettled([...flood, other]);
+  });
+
+  it('removes a translation from the queue when its signal aborts', async () => {
+    const { translator, workers } = setup({ callTimeoutMs: 1000 });
+    await translator.translate('warm', 'pt', 'en');
+    const worker = workers[0];
+    if (!worker) throw new Error('Expected a worker');
+    worker.hang = true;
+    const running = translator.translate('busy', 'pt', 'en');
+    const controller = new AbortController();
+    const waiting = translator.translate('queued', 'pt', 'en', controller.signal);
+
+    controller.abort();
+
+    expect(await waiting).toBeNull();
+    expect(worker.calls.filter((call) => call.name === 'translate')).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(5000);
+    await Promise.allSettled([running]);
   });
 
   it('stops the worker on close', async () => {

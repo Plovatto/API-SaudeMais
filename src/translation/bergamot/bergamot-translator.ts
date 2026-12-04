@@ -1,6 +1,7 @@
 import type { Logger } from 'pino';
 import type { Clock } from '../../lib/clock.js';
-import { QueueFullError, Semaphore } from '../../lib/semaphore.js';
+import { currentOwner } from '../../lib/request-owner.js';
+import { QueueAbortedError, QueueFullError, Semaphore } from '../../lib/semaphore.js';
 import type { TranslationLanguage } from '../languages.js';
 import type { Translator } from '../translator.js';
 import type { ModelBuffers } from './model-files.js';
@@ -20,6 +21,7 @@ export interface BergamotOptions {
   loadTimeoutMs?: number;
   closeTimeoutMs?: number;
   maxWaiting?: number;
+  maxPerOwner?: number;
 }
 
 interface TranslationResult {
@@ -29,6 +31,7 @@ interface TranslationResult {
 const DEFAULT_CALL_TIMEOUT_MS = 10_000;
 const DEFAULT_LOAD_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_WAITING = 200;
+const DEFAULT_MAX_PER_OWNER = 60;
 const DEFAULT_CLOSE_TIMEOUT_MS = 5_000;
 
 class TranslatorClosedError extends Error {
@@ -57,14 +60,23 @@ export class BergamotTranslator implements Translator {
     this.version = options.version;
     this.callTimeoutMs = options.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
     this.loadTimeoutMs = options.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS;
-    this.semaphore = new Semaphore(1, options.maxWaiting ?? DEFAULT_MAX_WAITING);
+    this.semaphore = new Semaphore(
+      1,
+      options.maxWaiting ?? DEFAULT_MAX_WAITING,
+      options.maxPerOwner ?? DEFAULT_MAX_PER_OWNER,
+    );
   }
 
-  async translate(text: string, from: TranslationLanguage, to: TranslationLanguage): Promise<string | null> {
+  async translate(
+    text: string,
+    from: TranslationLanguage,
+    to: TranslationLanguage,
+    signal?: AbortSignal,
+  ): Promise<string | null> {
     const pair = this.route(from, to);
     if (!pair || this.closed) return null;
     try {
-      return await this.semaphore.run(() => this.runOrStop(text, pair));
+      return await this.semaphore.run(() => this.runOrStop(text, pair), { owner: currentOwner(), signal });
     } catch (error) {
       this.fail(error, from, to);
       return null;
@@ -231,7 +243,11 @@ export class BergamotTranslator implements Translator {
   private fail(error: unknown, from: string | null, to: string | null): void {
     const message = error instanceof Error ? error.message : String(error);
     const details = { translation: { from, to, error: message } };
-    if (error instanceof QueueFullError || error instanceof TranslatorClosedError) {
+    if (
+      error instanceof QueueFullError ||
+      error instanceof QueueAbortedError ||
+      error instanceof TranslatorClosedError
+    ) {
       this.options.logger.info(details, 'Translation skipped');
       return;
     }
