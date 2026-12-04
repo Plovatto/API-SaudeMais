@@ -10,7 +10,7 @@ export function generateOpenApiDocument(): OpenApiDocument {
     openapi: '3.1.0',
     info: {
       title: 'Saúde+ API',
-      version: '0.1.0',
+      version: '2.0.0',
       description: apiDescription,
       contact: { name: 'Plovatto', url: 'https://github.com/Plovatto' },
       license: { name: 'MIT', identifier: 'MIT' },
