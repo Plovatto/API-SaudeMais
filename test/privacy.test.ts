@@ -39,8 +39,8 @@ const book = (token: string, startsAt: string) =>
 const exportData = (token: string, language = 'pt-BR') =>
   request(context.app).get('/api/me/data-export').set(as(token)).set('Accept-Language', language);
 
-const deleteAccount = (token: string, body: Record<string, unknown> = {}) =>
-  request(context.app)
+const deleteAccount = (token: string, body: Record<string, unknown> = {}, app = context.app) =>
+  request(app)
     .post('/api/me/deletion')
     .set(as(token))
     .send({ currentPassword: 'senha-segura-123', confirmation: 'EXCLUIR', ...body });
@@ -370,4 +370,29 @@ describe('POST /api/me/deletion', () => {
       expect.objectContaining({ action: 'user.anonymized', actor: null }),
     );
   });
+});
+
+describe('doctor agenda search after an account deletion', () => {
+  it('does not match the kept name of a deleted doctor who booked as a patient', async () => {
+    const clinic = await setupClinic();
+    const { token: agendaOwner } = await createDoctor(clinic, 'medico.busca@email.com', 'Dr. Busca Agenda', '556677');
+    const { token: both } = await createDoctor(clinic, 'medica.dupla@email.com', 'Dra. Marta Dupla', '556678');
+    await insertAppointment(clinic.db, '2026-11-16T13:00:00Z', 'completed', {
+      doctor: 'Dr. Busca Agenda',
+      email: 'medica.dupla@email.com',
+    });
+    const search = (term: string) =>
+      request(clinic.app)
+        .get('/api/doctor/appointments')
+        .query({ tab: 'all', search: term })
+        .set(as(agendaOwner))
+        .set('Accept-Language', 'pt-BR');
+    expect((await search('Marta Dupla').expect(200)).body).toMatchObject({ total: 1 });
+
+    await deleteAccount(both, {}, clinic.app).expect(204);
+
+    expect((await search('Marta Dupla').expect(200)).body).toMatchObject({ total: 0 });
+    const masked = await search('Conta excluída').expect(200);
+    expect(masked.body).toMatchObject({ total: 1, items: [{ patient: { fullName: 'Conta excluída' } }] });
+  }, 60_000);
 });
