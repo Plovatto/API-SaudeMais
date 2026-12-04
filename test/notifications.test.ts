@@ -11,6 +11,7 @@ import { registerSchema } from '@/modules/users/user.model.js';
 import {
   anyText,
   as,
+  buildAdminApp,
   buildUsersApp,
   login,
   registerAndVerify,
@@ -18,10 +19,9 @@ import {
   takeVerificationToken,
 } from './support/users.js';
 
-const ADMIN = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
 const PATH = '/api/notifications';
 
-type Context = Awaited<ReturnType<typeof withAdmin>>;
+type Context = Awaited<ReturnType<typeof buildAdminApp>>;
 
 interface Item {
   id: string;
@@ -38,12 +38,6 @@ async function session(
 ) {
   const body = (await login(context.app, credentials).expect(200)).body as { token: string; user: { id: string } };
   return { token: body.token, id: body.user.id };
-}
-
-async function withAdmin() {
-  const context = await buildUsersApp();
-  await context.modules.users.bootstrap(ADMIN);
-  return { ...context, admin: await session(context, ADMIN) };
 }
 
 function register(context: Context, fullName: string, email: string) {
@@ -122,7 +116,7 @@ afterEach(() => {
 
 describe('access', () => {
   it('requires a session on every route', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = randomUUID();
 
     expect((await request(context.app).get(`${PATH}?role=admin`)).status).toBe(401);
@@ -132,7 +126,7 @@ describe('access', () => {
   });
 
   it('requires the role of the open area and refuses roles the account does not have', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
     const patient = await session(context);
 
@@ -154,7 +148,7 @@ describe('access', () => {
   });
 
   it('does not notify anyone for a sign-up with a taken e-mail or a seed account', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await context.modules.users.service.ensureAccount(EXAMPLE_PATIENT);
     await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
     context.clock.advance(MINUTE);
@@ -165,7 +159,7 @@ describe('access', () => {
   });
 
   it('rolls the confirmation back and keeps the cached count when the notification insert fails', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await context.modules.signUp.service.register(registerSchema.parse(registration()), null, 'pt');
     const token = await takeVerificationToken(context, 'ana.silva@email.com');
     expect(await unread(context, context.admin.token, 'admin')).toBe(0);
@@ -186,7 +180,7 @@ describe('access', () => {
 
 describe('GET /api/notifications', () => {
   it('lists the notifications of the open area, newest first and paginated', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const carla = await register(context, 'Carla Dias', 'carla@email.com');
     await deliver(context, context.admin.id, 'patient');
     const ana = await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
@@ -216,7 +210,7 @@ describe('GET /api/notifications', () => {
   });
 
   it('shows the current name of the registered account', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const ana = await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
 
     await context.db.execute(sql`update users set full_name = 'Ana Souza' where id = ${ana}`);
@@ -227,7 +221,7 @@ describe('GET /api/notifications', () => {
   });
 
   it('never shows the notifications of another account', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
     await deliver(context, context.admin.id, 'patient');
     const patient = await session(context);
@@ -241,7 +235,7 @@ describe('GET /api/notifications', () => {
 
 describe('POST /api/notifications/:id/read', () => {
   it('marks a notification read once, keeping the first read time', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
     const [item] = itemsOf(await list(context, context.admin.token, 'role=admin'));
     const readAt = new Date(context.clock.now()).toISOString();
@@ -258,7 +252,7 @@ describe('POST /api/notifications/:id/read', () => {
   });
 
   it('answers 404 for a notification of another account or one that does not exist', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
     const [item] = itemsOf(await list(context, context.admin.token, 'role=admin'));
     const patient = await session(context);
@@ -277,7 +271,7 @@ describe('POST /api/notifications/:id/read', () => {
 
 describe('POST /api/notifications/read-all', () => {
   it('marks every notification of the open area read and leaves the other areas alone', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
     await register(context, 'Carla Dias', 'carla@email.com');
     await deliver(context, context.admin.id, 'patient');
@@ -292,7 +286,7 @@ describe('POST /api/notifications/read-all', () => {
 
 describe('GET /api/notifications/unread-count', () => {
   it('serves the count from memory without querying the database again', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
     const counted = vi.spyOn(NotificationsRepository.prototype, 'unreadCount');
 
@@ -307,7 +301,7 @@ describe('GET /api/notifications/unread-count', () => {
   });
 
   it('refreshes the count after new notifications, reads and when the cache expires', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
     const counted = vi.spyOn(NotificationsRepository.prototype, 'unreadCount');
     expect(await unread(context, context.admin.token, 'admin')).toBe(1);
@@ -330,7 +324,7 @@ describe('GET /api/notifications/unread-count', () => {
   });
 
   it('keeps one count per role', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context, 'Ana Maria Silva', 'ana.silva@email.com');
     await deliver(context, context.admin.id, 'patient');
     await deliver(context, context.admin.id, 'patient');
@@ -364,7 +358,7 @@ describe('notifications table', () => {
   }
 
   it('limits params to an object of up to 1 kB', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const base = { type: 'user_registered' as const, bookingId: null };
 
     expect(await rejected(context, { ...base, params: { fullName: 'a'.repeat(1000) } })).toBeUndefined();
@@ -375,7 +369,7 @@ describe('notifications table', () => {
   });
 
   it('requires a booking for every type except user_registered and a known role', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
 
     expect(await rejected(context, { type: 'user_registered', bookingId: randomUUID(), params: {} })).toBe(
       'notifications_booking_check',
@@ -389,7 +383,7 @@ describe('notifications table', () => {
   });
 
   it('removes the notifications of a deleted account', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await deliver(context, context.admin.id, 'patient');
 
     await context.db.execute(sql`delete from users where id = ${context.admin.id}`);

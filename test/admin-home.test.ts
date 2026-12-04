@@ -2,20 +2,11 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
-import { as, buildUsersApp, login, registerAndVerify } from './support/users.js';
-
-const ADMIN = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
-
-async function withAdmin() {
-  const context = await buildUsersApp();
-  await context.modules.users.bootstrap(ADMIN);
-  const token = ((await login(context.app, ADMIN).expect(200)).body as { token: string }).token;
-  return { ...context, token };
-}
+import { as, buildAdminApp, registerAndVerify } from './support/users.js';
 
 describe('GET /api/admin/home', () => {
   it('counts only active accounts per role', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     for (const email of ['ana@email.com', 'bruno@email.com', 'carla@email.com']) {
       await registerAndVerify(context.app, { email });
     }
@@ -25,7 +16,7 @@ describe('GET /api/admin/home', () => {
     ).rows;
     await context.db.execute(sql`insert into user_roles (user_id, role) values (${bruno?.id}, 'doctor')`);
 
-    const response = await request(context.app).get('/api/admin/home').set(as(context.token));
+    const response = await request(context.app).get('/api/admin/home').set(as(context.admin.token));
 
     expect(response.status).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
@@ -33,22 +24,22 @@ describe('GET /api/admin/home', () => {
   });
 
   it('counts the example accounts like any other account', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await context.modules.users.service.ensureAccount(EXAMPLE_PATIENT);
     await context.db.execute(
       sql`insert into user_roles (user_id, role) select id, 'doctor' from users where email = 'paciente@saudemais.test'`,
     );
 
-    const response = await request(context.app).get('/api/admin/home').set(as(context.token));
+    const response = await request(context.app).get('/api/admin/home').set(as(context.admin.token));
 
     expect(response.body).toEqual({ patients: 2, doctors: 1, appointmentsToday: 0 });
   });
 
   it('counts the appointments of the São Paulo day, without the cancelled and the expired ones', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await context.modules.seed.service.seed();
     await registerAndVerify(context.app, { email: 'ana@email.com' });
-    const before = await request(context.app).get('/api/admin/home').set(as(context.token));
+    const before = await request(context.app).get('/api/admin/home').set(as(context.admin.token));
     const seeded = (before.body as { appointmentsToday: number }).appointmentsToday;
     const insert = (email: string, startsAt: string, status = 'confirmed') =>
       context.db.execute(sql`
@@ -69,13 +60,13 @@ describe('GET /api/admin/home', () => {
     await insert('ana@email.com', '2026-11-21T03:00:00Z');
     await insert('paciente@saudemais.test', '2026-11-20T15:00:00Z');
 
-    const response = await request(context.app).get('/api/admin/home').set(as(context.token));
+    const response = await request(context.app).get('/api/admin/home').set(as(context.admin.token));
 
     expect(response.body).toMatchObject({ appointmentsToday: seeded + 5 });
   });
 
   it('is only for admins', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await registerAndVerify(context.app);
     const patient = ((await login(context.app).expect(200)).body as { token: string }).token;
 

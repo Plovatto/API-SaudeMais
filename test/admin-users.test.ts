@@ -7,7 +7,7 @@ import { registerSchema } from '@/modules/users/user.model.js';
 import {
   anyText,
   as,
-  buildUsersApp,
+  buildAdminApp,
   HOUR,
   login,
   registerAndVerify,
@@ -15,20 +15,7 @@ import {
   takeVerificationToken,
 } from './support/users.js';
 
-const ADMIN = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
-
-async function adminSession(context: Awaited<ReturnType<typeof buildUsersApp>>, credentials = ADMIN) {
-  const body = (await login(context.app, credentials).expect(200)).body as { token: string; user: { id: string } };
-  return { token: body.token, id: body.user.id };
-}
-
-async function withAdmin() {
-  const context = await buildUsersApp();
-  await context.modules.users.bootstrap(ADMIN);
-  return { ...context, admin: await adminSession(context) };
-}
-
-type Context = Awaited<ReturnType<typeof withAdmin>>;
+type Context = Awaited<ReturnType<typeof buildAdminApp>>;
 
 const register = (context: { app: Context['app'] }, overrides: Record<string, unknown> = {}) =>
   registerAndVerify(context.app, overrides);
@@ -61,7 +48,7 @@ async function catalog(context: { app: Context['app'] }, token: string) {
 
 describe('access', () => {
   it('lets only admins list users', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context);
     const patient = ((await login(context.app).expect(200)).body as { token: string }).token;
 
@@ -71,7 +58,7 @@ describe('access', () => {
   });
 
   it('answers 404 for an unknown user', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
 
     const response = await call(
       context,
@@ -87,7 +74,7 @@ describe('access', () => {
 
 describe('GET /api/admin/users', () => {
   it('finds people by name without accents and escapes wildcards', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context, { fullName: 'José da Conceição', email: 'jose@email.com' });
     await register(context, { fullName: 'Maria 100% Silva', email: 'maria_s@email.com' });
     await register(context, { fullName: 'Mario Souza', email: 'mario@email.com' });
@@ -103,7 +90,7 @@ describe('GET /api/admin/users', () => {
   });
 
   it('filters by role and status and paginates in alphabetical order', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     for (const [name, email] of [
       ['Bruno Lima', 'bruno@email.com'],
       ['Carla Dias', 'carla@email.com'],
@@ -124,7 +111,7 @@ describe('GET /api/admin/users', () => {
   });
 
   it('never exposes password hashes', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context);
 
     const response = await call(context, context.admin.token, 'get', '/api/admin/users');
@@ -136,7 +123,7 @@ describe('GET /api/admin/users', () => {
 
 describe('edit, deactivate and reactivate', () => {
   it('edits name and phone and records it in the audit log', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
 
     const response = await call(context, context.admin.token, 'patch', `/api/admin/users/${id}`, {
@@ -153,7 +140,7 @@ describe('edit, deactivate and reactivate', () => {
   });
 
   it('corrects a CPF and audits only its masked old and new values', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
     const before = await context.db.execute<{ cpf: string }>(sql`select cpf from users where id = ${id}`);
     const old = before.rows[0]?.cpf ?? '';
@@ -183,7 +170,7 @@ describe('edit, deactivate and reactivate', () => {
   });
 
   it('sets the first CPF of an account created by an admin', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const created = await call(context, context.admin.token, 'post', '/api/admin/users', {
       fullName: 'Carla Mendes',
       email: 'carla.mendes@email.com',
@@ -205,7 +192,7 @@ describe('edit, deactivate and reactivate', () => {
   });
 
   it('refuses an invalid CPF and one that belongs to another account', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
     await register(context, { email: 'bruno@email.com', cpf: '529.982.247-25' });
 
@@ -225,7 +212,7 @@ describe('edit, deactivate and reactivate', () => {
   });
 
   it('records nothing when the CPF sent is the one already saved', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context, { cpf: '529.982.247-25' });
 
     const response = await call(context, context.admin.token, 'patch', `/api/admin/users/${id}`, {
@@ -239,7 +226,7 @@ describe('edit, deactivate and reactivate', () => {
   });
 
   it('deactivation ends the sessions and blocks login until reactivated', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
     const session = ((await login(context.app).expect(200)).body as { token: string }).token;
 
@@ -255,7 +242,7 @@ describe('edit, deactivate and reactivate', () => {
   });
 
   it('shows the impact before deactivating', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
 
     const response = await call(context, context.admin.token, 'get', `/api/admin/users/${id}/deactivation-impact`);
@@ -266,7 +253,7 @@ describe('edit, deactivate and reactivate', () => {
 
 describe('admins (RN-06)', () => {
   it('cannot deactivate or demote themselves', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const self = `/api/admin/users/${context.admin.id}`;
 
     const deactivate = await call(context, context.admin.token, 'post', `${self}/deactivate`);
@@ -278,7 +265,7 @@ describe('admins (RN-06)', () => {
   });
 
   it('lets an admin deactivate another admin while one stays active', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
     await call(context, context.admin.token, 'post', `/api/admin/users/${id}/roles/admin`).expect(200);
 
@@ -289,7 +276,7 @@ describe('admins (RN-06)', () => {
   });
 
   it('only grants the admin role through the roles route', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
 
     const response = await call(context, context.admin.token, 'post', `/api/admin/users/${id}/roles/doctor`);
@@ -300,7 +287,7 @@ describe('admins (RN-06)', () => {
 
 describe('acting admin', () => {
   it('refuses a change from someone who is no longer an active admin', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const targetId = await register(context);
     const formerAdminId = await register(context, { email: 'ex.admin@email.com' });
 
@@ -317,7 +304,7 @@ describe('acting admin', () => {
 
 describe('example patient', () => {
   it('can be edited, promoted and deactivated like any account', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await context.modules.users.service.ensureAccount(EXAMPLE_PATIENT);
     const example = await login(context.app, { email: EXAMPLE_PATIENT.email, password: EXAMPLE_PATIENT.password });
     const id = (example.body as { user: { id: string } }).user.id;
@@ -339,7 +326,7 @@ describe('example patient', () => {
 
 describe('doctor profile', () => {
   it('makes someone a doctor, copying the council from the specialty', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
     const { specialties, unitId } = await catalog(context, context.admin.token);
 
@@ -363,7 +350,7 @@ describe('doctor profile', () => {
   });
 
   it('refuses a registry that already belongs to another doctor', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const first = await register(context);
     const second = await register(context, { email: 'bruno@email.com' });
     const { specialties, unitId } = await catalog(context, context.admin.token);
@@ -386,7 +373,7 @@ describe('doctor profile', () => {
   });
 
   it('refuses an inactive specialty or unit', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
     const { specialties, unitId } = await catalog(context, context.admin.token);
     await call(context, context.admin.token, 'patch', `/api/admin/units/${unitId}`, { isActive: false }).expect(200);
@@ -403,7 +390,7 @@ describe('doctor profile', () => {
   });
 
   it('updates and removes the profile, keeping the doctor role in sync', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
     const session = ((await login(context.app).expect(200)).body as { token: string }).token;
     await context.auth.authenticate(session);
@@ -428,7 +415,7 @@ describe('doctor profile', () => {
   });
 
   it('keeps the profile of a removed doctor for history and brings it back with the role', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
     const otherId = await register(context, { email: 'bruno@email.com' });
     const { specialties, unitId } = await catalog(context, context.admin.token);
@@ -455,7 +442,7 @@ describe('doctor profile', () => {
   });
 
   it('refuses changing the council of a specialty that has doctors', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
     const { specialties, unitId } = await catalog(context, context.admin.token);
     const specialtyId = specialties[0]?.specialtyId ?? '';
@@ -482,7 +469,7 @@ describe('doctor specialties', () => {
   }
 
   async function withDoctor() {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
     const { specialties, unitId } = await catalog(context, context.admin.token);
     const cardiology = specialties[0]?.specialtyId ?? '';
@@ -613,7 +600,7 @@ describe('doctor specialties', () => {
 
 describe('POST /api/admin/users/:id/password-reset', () => {
   it('sends the link and records who asked for it', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
 
     const response = await call(context, context.admin.token, 'post', `/api/admin/users/${id}/password-reset`);
@@ -628,7 +615,7 @@ describe('POST /api/admin/users/:id/password-reset', () => {
   });
 
   it('tells the admin when a link was sent too recently', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const id = await register(context);
     await call(context, context.admin.token, 'post', `/api/admin/users/${id}/password-reset`).expect(202);
 
@@ -664,7 +651,7 @@ describe('POST /api/admin/users', () => {
       .send({ token, password: 'minha-senha-123', passwordConfirmation: 'minha-senha-123' });
 
   it('registers a patient with the same shape as the detail route, audited and without notices', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
 
     const response = await create(context, { ...person, role: 'patient' });
 
@@ -689,7 +676,7 @@ describe('POST /api/admin/users', () => {
   });
 
   it('registers an admin on top of the patient role, recording who granted it', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
 
     const response = await create(context, { ...person, phone: '', role: 'admin' });
 
@@ -706,7 +693,7 @@ describe('POST /api/admin/users', () => {
   });
 
   it('registers a doctor with the profile in one step', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const profile = await doctorProfile(context);
 
     const response = await create(context, {
@@ -740,7 +727,7 @@ describe('POST /api/admin/users', () => {
   });
 
   it('requires the doctor profile only for doctors and validates it like the profile route', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const profile = await doctorProfile(context);
 
     const missing = await create(context, { ...person, role: 'doctor' });
@@ -764,7 +751,7 @@ describe('POST /api/admin/users', () => {
   });
 
   it('rolls everything back when the specialty or unit is unavailable', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const profile = await doctorProfile(context);
     const unknownSpecialty = await create(context, {
       ...person,
@@ -788,7 +775,7 @@ describe('POST /api/admin/users', () => {
   });
 
   it('refuses a registry that already belongs to another doctor', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const profile = await doctorProfile(context);
     await create(context, { ...person, role: 'doctor', doctorProfile: profile }).expect(201);
 
@@ -808,7 +795,7 @@ describe('POST /api/admin/users', () => {
   });
 
   it('answers EMAIL_TAKEN for an e-mail already in use, whatever the case', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context);
 
     const duplicate = await create(context, { ...person, email: ' ANA.Silva@Email.COM ', role: 'patient' });
@@ -822,7 +809,7 @@ describe('POST /api/admin/users', () => {
   });
 
   it('e-mails a link that creates the password, and login fails until then', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     const { id } = (await create(context, { ...person, role: 'patient' }).expect(201)).body as { id: string };
 
     const { message, token } = await welcomeToken(context);
@@ -845,7 +832,7 @@ describe('POST /api/admin/users', () => {
   });
 
   it('writes the welcome e-mail of an account without a language in the language of the admin who created it', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
 
     await create(context, { ...person, role: 'patient' }).set('Accept-Language', 'en').expect(201);
 
@@ -855,7 +842,7 @@ describe('POST /api/admin/users', () => {
   });
 
   it('writes the welcome e-mail in portuguese when the admin request names no other language', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
 
     await create(context, { ...person, role: 'patient' }).expect(201);
 
@@ -867,7 +854,7 @@ describe('POST /api/admin/users', () => {
 
   it('lets the welcome link expire after 72 hours', async () => {
 
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await create(context, { ...person, role: 'patient' }).expect(201);
     const { token } = await welcomeToken(context);
 
@@ -877,7 +864,7 @@ describe('POST /api/admin/users', () => {
   });
 
   it('is only for active admins', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await register(context);
     const patient = ((await login(context.app).expect(200)).body as { token: string }).token;
     const formerAdminId = await register(context, { email: 'ex.admin@email.com' });
@@ -900,7 +887,7 @@ describe('POST /api/admin/users', () => {
 
 describe('pending sign-up requests', () => {
   it('stop being valid once an admin creates an account with the same e-mail', async () => {
-    const context = await withAdmin();
+    const context = await buildAdminApp();
     await context.modules.signUp.service.register(
       registerSchema.parse(registration({ email: 'carla.mendes@email.com' })),
       null,
