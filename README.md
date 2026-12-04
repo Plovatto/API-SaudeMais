@@ -47,6 +47,7 @@
 - [Deployment](#deployment)
 - [Contributing](#contributing)
 - [Reporting vulnerabilities](#reporting-vulnerabilities)
+- [Changelog](#changelog)
 - [Author](#author)
 - [License](#license)
 
@@ -441,11 +442,15 @@ The `machine-translations` job starts a second process with the translation mode
 
 ## Contributing
 
-Issues and pull requests are welcome. Read the [contributing guide](CONTRIBUTING.md) for the branch, commit, test, and pull request conventions.
+Issues and pull requests are welcome. Read the [contributing guide](CONTRIBUTING.md) for the branch, commit, test, and pull request conventions, and follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Reporting vulnerabilities
 
 Please do not open public issues for vulnerabilities. Report them privately as described in the [security policy](SECURITY.md).
+
+## Changelog
+
+Notable changes are recorded in the [changelog](CHANGELOG.md), and each version is published on the [releases page](https://github.com/Plovatto/API-SaudeMais/releases).
 
 ## Author
 

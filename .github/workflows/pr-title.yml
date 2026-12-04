@@ -1,0 +1,30 @@
+name: PR title
+
+on:
+  pull_request:
+    types:
+      - opened
+      - edited
+      - synchronize
+      - reopened
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check pull request title
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate gitmoji and Conventional Commits format
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if printf '%s' "$TITLE" | grep -qP '^(?::[a-z0-9_+-]+:|[^\x00-\x7F]+) (feat|fix|perf|refactor|style|test|docs|chore|ci|build|revert)(\([a-z0-9-]+\))?!?: .+$'; then
+            echo "Title follows the convention: $TITLE"
+          else
+            echo "::error::The title must follow 'gitmoji type(scope): description', for example '✨ feat(booking): offer follow-ups' or ':sparkles: feat(booking): offer follow-ups'. See CONTRIBUTING.md."
+            exit 1
+          fi

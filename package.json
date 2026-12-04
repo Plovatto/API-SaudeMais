@@ -1,6 +1,6 @@
 {
   "name": "api-saudemais",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "description": "API do Saúde+, sistema de agendamento de consultas e exames (Express + PostgreSQL)",
   "license": "MIT",
   "private": true,
