@@ -75,7 +75,7 @@ documentOperation({
   operationId: 'sendAssistantMessage',
   tag: tags.assistant.name,
   summary: 'Send a message to the assistant',
-  description: `Sends the message and returns the user's message and the assistant's reply, without streaming. The assistant reads the last ${ASSISTANT_CONTEXT_MESSAGES} messages of the conversation and can use up to ${MAX_TOOL_ROUNDS} rounds of up to ${MAX_TOOL_CALLS_PER_ROUND} tools; reads become cards and changes become a confirmation card, which is only executed at \`/api/assistant/actions/{id}/confirm\` and expires in ${ACTION_TTL_MINUTES} minutes. Links are removed from the text: screens, downloads and actions come as buttons. Requires the notice to be accepted (\`ASSISTANT_CONSENT_REQUIRED\`) and one message at a time per conversation (\`ASSISTANT_BUSY\`). Each message counts toward the daily limit, and the count is given back when the model fails or the conversation disappears. ${limitsNote} Limit: ${MESSAGES_PER_MINUTE} messages per minute per account.`,
+  description: `Sends the message and returns the user's message and the assistant's reply, without streaming. The assistant reads the last ${ASSISTANT_CONTEXT_MESSAGES} messages of the conversation and can use up to ${MAX_TOOL_ROUNDS} rounds of up to ${MAX_TOOL_CALLS_PER_ROUND} tools; reads become cards and changes become a confirmation card, which is only executed at \`/api/assistant/actions/{id}/confirm\` and expires in ${ACTION_TTL_MINUTES} minutes. Links are removed from the text: screens, downloads and actions come as buttons. Requires the notice to be accepted (\`ASSISTANT_CONSENT_REQUIRED\`) and one message at a time per conversation (\`ASSISTANT_BUSY\`). Each message counts toward the daily limit, and the count is given back only when the model fails before answering, never once the model has been called. Resetting the conversation while a message is being answered is refused (\`ASSISTANT_BUSY\`). ${limitsNote} Limit: ${MESSAGES_PER_MINUTE} messages per minute per account.`,
   body: sendAssistantMessageSchema,
   success: { status: 200, description: 'New messages and usage for the day.', schema: assistantReplySchema },
   errors: {
@@ -126,10 +126,13 @@ documentOperation({
   operationId: 'resetAssistantConversation',
   tag: tags.assistant.name,
   summary: 'Start a new conversation',
-  description: `Deletes the conversation of the open area, with its messages and pending actions; the usage for the day is not restored. With no conversation, it has no effect. Conversations idle for ${CONVERSATION_RETENTION_DAYS} days are deleted automatically. Works even with the assistant turned off. Limit: 60 requests per minute per IP.`,
+  description: `Deletes the conversation of the open area, with its messages and pending actions; the usage for the day is not restored. With no conversation, it has no effect. While a message of the conversation is being answered, it is refused (\`ASSISTANT_BUSY\`). Conversations idle for ${CONVERSATION_RETENTION_DAYS} days are deleted automatically. Works even with the assistant turned off. Limit: 60 requests per minute per IP.`,
   query: assistantAreaQuery,
   success: { status: 204, description: 'Conversation deleted.' },
-  errors: roleDoc,
+  errors: {
+    ...roleDoc,
+    409: assistantErrorDoc('A message of this conversation is still being answered (`ASSISTANT_BUSY`).', 'busy'),
+  },
 });
 
 interface AssistantRouterDeps {

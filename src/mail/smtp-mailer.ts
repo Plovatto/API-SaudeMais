@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter } from 'nodemailer';
+import { MAIL_CONCURRENCY } from './mail-queue.js';
 import type { MailMessage, Mailer } from './mailer.js';
 
 interface SmtpConfig {
@@ -18,7 +19,7 @@ export function createSmtpTransport({ host, port, user, pass }: SmtpConfig): Tra
     tls: { minVersion: 'TLSv1.2' },
     auth: { user, pass },
     pool: true,
-    maxConnections: 2,
+    maxConnections: MAIL_CONCURRENCY,
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
     dnsTimeout: 10_000,

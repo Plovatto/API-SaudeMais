@@ -48,8 +48,7 @@ export function forcedTranslation(entry: GlossaryEntry, original: string, target
   return isAcronym(original) ? term : capitalizeLike(original, term);
 }
 
-export function containsVariant(text: string, variants: readonly string[]): boolean {
-  const folded = fold(text);
+export function containsVariant(text: string, variants: readonly string[], folded = fold(text)): boolean {
   return variants.some((variant) =>
     isAcronym(variant)
       ? new RegExp(`${WORD_START}${escapeRegExp(variant)}${WORD_END}`, 'u').test(text)

@@ -60,6 +60,30 @@ describe('mail queue limits', () => {
     expect(lines.join('')).toContain('E-mail queue full');
     release();
   });
+
+  it('keeps notification mail from using the room reserved for transactional mail', () => {
+    const { logger } = captureLogger();
+    const stuck = { send: () => new Promise<void>(() => undefined) };
+    const queue = new MailQueue(stuck, logger);
+
+    const notices = Array.from({ length: 150 }, () => queue.enqueue(message, 'notification'));
+
+    expect(notices.filter(Boolean)).toHaveLength(100);
+    expect(queue.enqueue(message)).toBe(true);
+    expect(queue.enqueue(message, 'notification')).toBe(false);
+  });
+
+  it('sends transactional mail ahead of the notifications that are still waiting', async () => {
+    const { logger } = captureLogger();
+    const mailer = new MemoryMailer();
+    const queue = new MailQueue(mailer, logger);
+
+    ['n1', 'n2', 'n3', 'n4'].forEach((subject) => queue.enqueue({ ...message, subject }, 'notification'));
+    queue.enqueue({ ...message, subject: 'reset' });
+    await queue.drain();
+
+    expect(mailer.sent.map(({ subject }) => subject)).toEqual(['n1', 'n2', 'reset', 'n3', 'n4']);
+  });
 });
 
 describe('createMailer', () => {

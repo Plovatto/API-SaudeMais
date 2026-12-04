@@ -5,6 +5,7 @@ import { createSimulatedImageResultsReset } from '@/jobs/simulated-image-results
 import { setupClinic, type Clinic } from './support/doctors.js';
 import { insertExam, offerOf } from './support/exams.js';
 import { createFakeObjectStorage, type FakeObjectStorage } from './support/fake-object-storage.js';
+import { samplePng } from './support/sample-image.js';
 import { createLabKey, ISSUED_AT, publishResult, rowsOf, valueOf, type Exam } from './support/lab.js';
 import { createAdmin, createPatient } from './support/users.js';
 
@@ -12,6 +13,10 @@ const DRAWN = 'Ilustração de demonstração de radiografia, gerada por código
 const AI = 'Ilustração de demonstração de radiografia, gerada por inteligência artificial; não é um exame real.';
 
 let context: Clinic;
+const PNG = samplePng();
+const SECOND_PNG = samplePng('second');
+const THIRD_PNG = samplePng('third');
+
 let storage: FakeObjectStorage;
 let lab: string;
 let drawn: Exam;
@@ -22,14 +27,14 @@ let plain: Exam;
 let attached: Exam;
 let labExam: Exam;
 
-const upload = async (exam: Exam) => {
+const upload = async (exam: Exam, image = PNG) => {
   const response = await request(context.app)
     .post('/api/integrations/lab/result-images')
     .set('X-Api-Key', lab)
-    .send({ examCode: exam.code, contentType: 'image/png', sizeBytes: 1000 })
+    .send({ examCode: exam.code, contentType: 'image/png', sizeBytes: image.sizeBytes })
     .expect(200);
   const { objectKey } = response.body as { objectKey: string };
-  storage.objects.set(objectKey, { sizeBytes: 1000, contentType: 'image/png' });
+  storage.put(objectKey, image.contentType, image.data);
   return objectKey;
 };
 
@@ -46,7 +51,7 @@ async function publishWithImage(exam: Exam, externalId: string, description: str
   const objectKey = await upload(exam);
   await publish(exam, externalId, {
     report: 'Laudo.',
-    images: [{ objectKey, contentType: 'image/png', sizeBytes: 1000, sha256: 'a'.repeat(64), description }],
+    images: [{ objectKey, contentType: 'image/png', sizeBytes: PNG.sizeBytes, sha256: PNG.sha256, description }],
   });
 }
 
@@ -95,13 +100,13 @@ beforeAll(async () => {
   labExam = await exam('hemograma', 5);
   attached = await exam('raio_x', 6);
   await publishWithImage(drawn, `SIM-${drawn.code}`, DRAWN);
-  const second = await upload(drawnAmongOthers);
-  const third = await upload(drawnAmongOthers);
+  const second = await upload(drawnAmongOthers, SECOND_PNG);
+  const third = await upload(drawnAmongOthers, THIRD_PNG);
   await publish(drawnAmongOthers, `SIM-${drawnAmongOthers.code}`, {
     report: 'Laudo.',
     images: [
-      { objectKey: second, contentType: 'image/png', sizeBytes: 1000, sha256: 'b'.repeat(64), description: AI },
-      { objectKey: third, contentType: 'image/png', sizeBytes: 1000, sha256: 'c'.repeat(64), description: DRAWN },
+      { objectKey: second, contentType: 'image/png', sizeBytes: SECOND_PNG.sizeBytes, sha256: SECOND_PNG.sha256, description: AI },
+      { objectKey: third, contentType: 'image/png', sizeBytes: THIRD_PNG.sizeBytes, sha256: THIRD_PNG.sha256, description: DRAWN },
     ],
   });
   await publishWithImage(artificial, `SIM-${artificial.code}`, AI);

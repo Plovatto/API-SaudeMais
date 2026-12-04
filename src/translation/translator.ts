@@ -10,7 +10,12 @@ import type { TranslationLanguage } from './languages.js';
 
 export interface Translator {
   readonly version: string;
-  translate(text: string, from: TranslationLanguage, to: TranslationLanguage): Promise<string | null>;
+  translate(
+    text: string,
+    from: TranslationLanguage,
+    to: TranslationLanguage,
+    signal?: AbortSignal,
+  ): Promise<string | null>;
   close(): Promise<void>;
 }
 

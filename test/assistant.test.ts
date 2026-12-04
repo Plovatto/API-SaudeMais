@@ -384,20 +384,20 @@ describe('assistant conversation', () => {
     expect((await state().expect(200)).body).toMatchObject({ usage: { used: 1 } });
   });
 
-  it('drops the answer and the count when the conversation is reset while it is generated', async () => {
+  it('refuses to reset the conversation while a reply is being generated and still counts the message', async () => {
     await consent();
     const pending = deferred<AiTurn>();
     provider.answer(pending.promise);
 
     const first = send({ text: 'Primeira' }).then((response) => response);
     await expect.poll(() => provider.requests.length).toBe(1);
-    await reset().expect(204);
-    pending.resolve(text('Tarde demais'));
+    const refused = await reset().expect(409);
+    pending.resolve(text('Resposta'));
 
-    const response = await first;
-    expect(response.status).toBe(409);
-    expect(codeOf(response.body)).toBe('ASSISTANT_CONVERSATION_RESET');
-    expect((await state().expect(200)).body).toMatchObject({ usage: { used: 0 }, messages: [] });
+    expect(codeOf(refused.body)).toBe('ASSISTANT_BUSY');
+    expect((await first).status).toBe(200);
+    expect((await state().expect(200)).body).toMatchObject({ usage: { used: 1 } });
+    await reset().expect(204);
   });
 
   it('starts a new conversation on reset', async () => {
@@ -492,10 +492,10 @@ describe('assistant actions', () => {
     expect(actions.executed).toEqual([]);
   });
 
-  it('still returns the result when the conversation is reset while the action runs', async () => {
+  it('refuses to reset the conversation while the action runs and still returns the result', async () => {
     const actionId = await proposeTest();
     actions.outcome = async () => {
-      await reset().expect(204);
+      expect(codeOf((await reset().expect(409)).body)).toBe('ASSISTANT_BUSY');
       return { type: 'result', tone: 'success', title: 'Teste feito' };
     };
 
@@ -505,8 +505,8 @@ describe('assistant actions', () => {
       { type: 'result', tone: 'success', title: 'Teste feito' },
     ]);
     expect(actions.executed).toHaveLength(1);
+    await reset().expect(204);
     expect(await storedAction()).toBeUndefined();
-    expect((await state().expect(200)).body).toMatchObject({ messages: [] });
   });
 
   it('records the failure reason when the action is refused', async () => {

@@ -34,7 +34,7 @@ async function derive(
             else resolve(key);
           });
         }),
-      lane === 'trusted',
+      { priority: lane === 'trusted' },
     );
   } catch (error) {
     if (error instanceof QueueFullError) {

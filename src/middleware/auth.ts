@@ -3,6 +3,7 @@ import { AppError } from '../lib/app-error.js';
 import type { Message } from '../lib/messages.js';
 import type { Actor } from '../lib/audit.js';
 import { clientIp } from '../lib/client-ip.js';
+import { enterOwner } from '../lib/request-owner.js';
 import type { Role } from '../database/schema/users.js';
 import type { AuthContext, UserService } from '../modules/users/user.service.js';
 
@@ -39,6 +40,7 @@ export function createRequireAuth(service: Pick<UserService, 'authenticate'>): R
     const context = await service.authenticate(token ?? '');
     if (!context) throw unauthenticated();
     contexts.set(req, context);
+    enterOwner(context.user.id);
     next();
   };
 }

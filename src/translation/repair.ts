@@ -44,12 +44,30 @@ function commonPrefix(a: string, b: string): number {
   return length;
 }
 
+const MAX_GLOSSARY_HITS = 100;
+
+class FoldedText {
+  readonly folded: string;
+  private foldedWords: string[] | null = null;
+
+  constructor(readonly text: string) {
+    this.folded = fold(text);
+  }
+
+  get words(): string[] {
+    this.foldedWords ??= words(this.text).map(fold);
+    return this.foldedWords;
+  }
+}
+
 export function acceptsTarget(output: string, variants: readonly string[], sourceVariants: readonly string[] = []): boolean {
-  if (containsVariant(output, variants)) return true;
+  return acceptsFolded(new FoldedText(output), variants, sourceVariants);
+}
+
+function acceptsFolded(output: FoldedText, variants: readonly string[], sourceVariants: readonly string[]): boolean {
+  if (containsVariant(output.text, variants, output.folded)) return true;
   const untranslated = new Set(sourceVariants.map(fold));
-  const outputWords = words(output)
-    .map(fold)
-    .filter((word) => !untranslated.has(word));
+  const outputWords = output.words.filter((word) => !untranslated.has(word));
   return variants.some((variant) => {
     if (/\s/u.test(variant)) return false;
     const folded = fold(variant);
@@ -65,7 +83,10 @@ export function missingTerms(
   to: TranslationLanguage,
   glossary: Glossary = builtInGlossary,
 ): GlossaryMatch[] {
-  return glossaryHits(source, from, glossary).filter((hit) => !acceptsTarget(output, hit.entry[to], hit.entry[from]));
+  const folded = new FoldedText(output);
+  return glossaryHits(source, from, glossary)
+    .slice(0, MAX_GLOSSARY_HITS)
+    .filter((hit) => !acceptsFolded(folded, hit.entry[to], hit.entry[from]));
 }
 
 export interface SubstitutionResult {
@@ -80,17 +101,20 @@ export function substituteUntranslated(
   to: TranslationLanguage,
 ): SubstitutionResult {
   let text = output;
+  let folded = fold(output);
   const remaining: GlossaryMatch[] = [];
   for (const hit of missing) {
     const original = source.slice(hit.start, hit.end);
     const pattern = new RegExp(`${WORD_START}${escapeRegExp(fold(original))}${WORD_END}`, 'u');
-    const found = pattern.exec(fold(text));
+    const found = pattern.exec(folded);
     if (!found) {
       remaining.push(hit);
       continue;
     }
-    const inOutput = text.slice(found.index, found.index + found[0].length);
-    text = text.slice(0, found.index) + forcedTranslation(hit.entry, inOutput, to) + text.slice(found.index + found[0].length);
+    const end = found.index + found[0].length;
+    const replacement = forcedTranslation(hit.entry, text.slice(found.index, end), to);
+    text = text.slice(0, found.index) + replacement + text.slice(end);
+    folded = folded.slice(0, found.index) + fold(replacement) + folded.slice(end);
   }
   return { text, remaining };
 }

@@ -112,7 +112,9 @@ export class AssistantService {
   }
 
   async reset(userId: string, area: AssistantArea): Promise<void> {
-    await this.repository.deleteConversation(userId, area);
+    const conversationId = await this.repository.findConversation(userId, area);
+    if (!conversationId) return;
+    await this.withConversationLock(conversationId, () => this.repository.deleteConversation(userId, area));
   }
 
   async send(
@@ -126,8 +128,8 @@ export class AssistantService {
     }
     const now = this.clock.now();
     return this.withConversation(userId, { mode, role }, now, (conversationId) =>
-      this.withUsage(userId, mode, now, async (usage) => {
-        const saved = await this.converse(provider, userId, conversationId, input, now);
+      this.withUsage(userId, mode, now, async (usage, spend) => {
+        const saved = await this.converse(provider, userId, conversationId, input, now, spend);
         return { messages: await this.toViews(saved, now), usage };
       }),
     );
@@ -157,16 +159,19 @@ export class AssistantService {
     userId: string,
     mode: AssistantMode,
     now: Date,
-    work: (usage: AssistantUsageView) => Promise<T>,
+    work: (usage: AssistantUsageView, spend: () => void) => Promise<T>,
   ): Promise<T> {
     const day = usageDay(now);
     const limit = ASSISTANT_DAILY_LIMITS[mode];
     const used = await this.repository.consumeUsage(userId, day, mode, limit);
     if (used === null) throw assistantError('dailyLimit');
+    let spent = false;
     try {
-      return await work({ used, limit });
+      return await work({ used, limit }, () => {
+        spent = true;
+      });
     } catch (error) {
-      await this.refundUsage(userId, mode, now);
+      if (!spent) await this.refundUsage(userId, mode, now);
       throw error;
     }
   }
@@ -200,6 +205,7 @@ export class AssistantService {
     conversationId: string,
     { mode, role, text, context }: SendAssistantMessageInput,
     now: Date,
+    spend: () => void,
   ): Promise<StoredMessage[]> {
     const locale = currentLocale();
     const toolContext: ToolContext = { userId, role, mode, locale, now };
@@ -213,10 +219,10 @@ export class AssistantService {
     const actions: (NewAction & { card: { title: string; fields: { label: string; value: string }[] } })[] = [];
     let suggestions: string[] = [];
 
-    let turn = await this.generate(provider, conversation, instruction, declarations);
+    let turn = await this.generate(provider, conversation, instruction, declarations, spend);
     for (let round = 0; turn.calls.length > 0; round += 1) {
       if (round === MAX_TOOL_ROUNDS) {
-        turn = await this.generate(provider, conversation, instruction, []);
+        turn = await this.generate(provider, conversation, instruction, [], spend);
         break;
       }
       const outcomes = await this.tools.runRound(turn.calls, toolContext);
@@ -240,7 +246,7 @@ export class AssistantService {
       ];
       conversation.push(...exchange);
       hidden.push(...exchange.map(hiddenMessage));
-      turn = await this.generate(provider, conversation, instruction, declarations);
+      turn = await this.generate(provider, conversation, instruction, declarations, spend);
     }
 
     const stripped = flattenLists(stripUrls(turn.text)).slice(0, MAX_ASSISTANT_TEXT);
@@ -279,9 +285,12 @@ export class AssistantService {
     messages: AiMessage[],
     instruction: string,
     tools: AiToolDeclaration[],
+    spend: () => void,
   ): Promise<AiTurn> {
     try {
-      return await provider.generate(messages, { systemInstruction: instruction, tools });
+      const turn = await provider.generate(messages, { systemInstruction: instruction, tools });
+      spend();
+      return turn;
     } catch (error) {
       logger.error({ err: error }, 'Assistant models failed');
       throw assistantError('unavailable');

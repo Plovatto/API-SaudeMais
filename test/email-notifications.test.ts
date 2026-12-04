@@ -221,6 +221,22 @@ describe('language of the e-mails to other people', () => {
 
 describe('notifier', () => {
 
+  it('caps the notice e-mails one person gets in an hour so a loop cannot flood an inbox', async () => {
+    const userId = await userIdOf(context.db, PATIENT_EMAIL);
+    const notice = { userId, audienceRole: 'patient', type: 'appointment_expired' } as const;
+
+    context.modules.email.notifier.deliver(Array.from({ length: 25 }, () => notice));
+    await context.modules.email.notifier.settled();
+    await context.mail.drain();
+    expect(sentTo(PATIENT_EMAIL)).toHaveLength(20);
+
+    context.clock.advance(HOUR + MINUTE);
+    context.modules.email.notifier.deliver([notice]);
+    await context.modules.email.notifier.settled();
+    await context.mail.drain();
+    expect(sentTo(PATIENT_EMAIL)).toHaveLength(21);
+  });
+
   it('lets callers wait for background deliveries before draining the queue', async () => {
     context.modules.email.notifier.deliver([
       { userId: await userIdOf(context.db, PATIENT_EMAIL), audienceRole: 'patient', type: 'appointment_expired' },

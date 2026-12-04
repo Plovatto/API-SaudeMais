@@ -2,6 +2,7 @@ import type { EmailTopic } from '../../database/schema/email-preferences.js';
 import { BackgroundTasks } from '../../lib/background-tasks.js';
 import type { Clock } from '../../lib/clock.js';
 import { HOUR, MINUTE } from '../../lib/time.js';
+import { WindowCounter } from '../../lib/window-counter.js';
 import type { MailQueue } from '../../mail/index.js';
 import type { Delivery } from '../notifications/notifications.service.js';
 import { createSessionToken } from '../users/user.token.js';
@@ -10,16 +11,20 @@ import type { EmailNotificationsRepository } from './email-notifications.reposit
 import { noticeEmail, reminderEmail } from './email-notifications.templates.js';
 
 const REMINDER_SLACK = 10 * MINUTE;
+const NOTICES_PER_RECIPIENT = 20;
 
 export class EmailNotifier {
   private readonly tasks = new BackgroundTasks();
+  private readonly notices: WindowCounter;
 
   constructor(
     private readonly repository: EmailNotificationsRepository,
     private readonly mail: MailQueue,
     private readonly clock: Clock,
     private readonly appUrl: string,
-  ) {}
+  ) {
+    this.notices = new WindowCounter(clock, NOTICES_PER_RECIPIENT, HOUR);
+  }
 
   deliver(deliveries: Delivery[]): void {
     this.tasks.run(() => this.send(deliveries), 'Notification e-mails failed');
@@ -37,7 +42,7 @@ export class EmailNotifier {
       new Date(now.getTime() + leadHours * HOUR + REMINDER_SLACK),
       createSessionToken,
     );
-    const dropped = reminders.filter((reminder) => !this.mail.enqueue(reminderEmail(reminder, this.appUrl)));
+    const dropped = reminders.filter((reminder) => !this.mail.enqueue(reminderEmail(reminder, this.appUrl), 'notification'));
     if (dropped.length > 0) await this.repository.releaseReminders(dropped.map(({ bookingId }) => bookingId), now);
     return reminders.length - dropped.length;
   }
@@ -56,8 +61,11 @@ export class EmailNotifier {
       const byUser = new Map(recipients.map((recipient) => [recipient.userId, recipient]));
       for (const { type, params, bookingId, audienceRole, userId } of group) {
         const recipient = byUser.get(userId);
-        if (recipient) {
-          this.mail.enqueue(noticeEmail(type, params ?? {}, bookingId ?? null, audienceRole, recipient, this.appUrl));
+        if (recipient && this.notices.take(recipient.userId)) {
+          this.mail.enqueue(
+            noticeEmail(type, params ?? {}, bookingId ?? null, audienceRole, recipient, this.appUrl),
+            'notification',
+          );
         }
       }
     }
