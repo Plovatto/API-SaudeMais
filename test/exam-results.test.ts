@@ -8,8 +8,17 @@ import { UNKNOWN_ID } from './support/agenda.js';
 import { binary } from './support/binary.js';
 import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
 import { insertExam, offerOf, type Offer } from './support/exams.js';
-import { createLabKey, ISSUED_AT, publishResult, rowsOf, valueOf, type Exam } from './support/lab.js';
-import { as, buildUsersApp, createAdmin, createPatient, HOUR, login, START } from './support/users.js';
+import { createLabKey, ISSUED_AT, publishResult, rowsOf, type Exam } from './support/lab.js';
+import {
+  as,
+  buildUsersApp,
+  createAdmin,
+  createPatient,
+  HOUR,
+  login,
+  START,
+  userIdOf,
+} from './support/users.js';
 
 interface Version {
   version: number;
@@ -65,9 +74,6 @@ let labExam: Exam;
 let imagingExam: Exam;
 let waitingExam: Exam;
 
-const userId = (email: string) =>
-  valueOf<string>(context.db, sql`select id as value from users where email = ${email}`);
-
 async function doctorAccount(email: string, fullName: string, registry: string) {
   const { token, doctor: profile } = await createDoctor(context, email, fullName, registry);
   return { token, id: profile.id };
@@ -78,7 +84,7 @@ beforeAll(async () => {
   admin = await createAdmin(context, 'admin.resultados@email.com');
   const lab = await createLabKey(context.app, admin);
   patient = await createPatient(context, 'paciente.resultados@email.com');
-  patientId = await userId('paciente.resultados@email.com');
+  patientId = await userIdOf(context.db, 'paciente.resultados@email.com');
   stranger = await createPatient(context, 'outro.resultados@email.com');
   doctor = await doctorAccount('helena.prado@email.com', 'Dra. Helena Prado', '55501');
   otherDoctor = await doctorAccount('otavio.reis@email.com', 'Dr. Otávio Reis', '55502');
@@ -264,7 +270,7 @@ describe('patient exam results', () => {
     await patientRead(patient, UNKNOWN_ID).expect(404);
     await patientRead(patient, 'abc').expect(400);
 
-    expect(await readAudits(await userId('outro.resultados@email.com'))).toEqual([]);
+    expect(await readAudits(await userIdOf(context.db, 'outro.resultados@email.com'))).toEqual([]);
     expect(await readAudits(patientId)).toHaveLength(before);
   });
 

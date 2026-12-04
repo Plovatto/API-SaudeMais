@@ -15,6 +15,7 @@ import {
   login,
   registration,
   signUp,
+  userIdOf,
 } from './support/users.js';
 
 const BASE = '/api/notifications/push';
@@ -49,12 +50,6 @@ const unsubscribe = (token: string, body: unknown) =>
   request(context.app).delete(`${BASE}/subscription`).set(as(token)).send(body as object);
 const stored = () => context.db.select().from(pushSubscriptions);
 
-async function userId(email: string): Promise<string> {
-  const [row] = await context.db.select({ id: users.id }).from(users).where(eq(users.email, email));
-  if (!row) throw new Error(`${email} does not exist`);
-  return row.id;
-}
-
 async function multiRoleToken(email: string, roles: Role[]) {
   await context.auth.ensureAccount({
     fullName: 'Pessoa Multipla',
@@ -67,7 +62,7 @@ async function multiRoleToken(email: string, roles: Role[]) {
 }
 
 const deliver = async (email: string, audienceRole: Role, notice: Pick<Delivery, 'type' | 'params' | 'bookingId'> = EXPIRED) => {
-  context.modules.push.notifier.deliver([{ userId: await userId(email), audienceRole, ...notice }]);
+  context.modules.push.notifier.deliver([{ userId: await userIdOf(context.db, email), audienceRole, ...notice }]);
   await context.modules.push.notifier.settled();
 };
 
@@ -114,7 +109,7 @@ describe('PUT /api/notifications/push/subscription', () => {
     expect(response.status).toBe(204);
     expect(response.headers['cache-control']).toBe('no-store');
     const [row] = await stored();
-    expect(row).toMatchObject({ endpoint: subscription(1).endpoint, userId: await userId(PATIENT_EMAIL) });
+    expect(row).toMatchObject({ endpoint: subscription(1).endpoint, userId: await userIdOf(context.db, PATIENT_EMAIL) });
     const [session] = await context.db.select({ id: sessions.id }).from(sessions);
     expect(row?.sessionId).toBe(session?.id);
   });
@@ -159,7 +154,7 @@ describe('PUT /api/notifications/push/subscription', () => {
 
     await subscribe(second, subscription()).expect(204);
 
-    expect((await stored()).map(({ userId: owner }) => owner)).toEqual([await userId('second.push@email.com')]);
+    expect((await stored()).map(({ userId: owner }) => owner)).toEqual([await userIdOf(context.db, 'second.push@email.com')]);
   });
 
   it('keeps at most 10 subscriptions per account, dropping the oldest', async () => {

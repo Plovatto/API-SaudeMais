@@ -13,12 +13,11 @@ import {
   pendingSignUps,
   settings,
   signUpMails,
-  users,
   type BookingStatus,
 } from '@/database/schema/index.js';
 import { doctorNamed, setupClinic, type Clinic } from './support/doctors.js';
 import { insertExam, offerOf } from './support/exams.js';
-import { as, HOUR, identityFor, registration, START } from './support/users.js';
+import { as, HOUR, identityFor, registration, START, userIdOf } from './support/users.js';
 
 const MINUTE = 60_000;
 const DAY = 24 * HOUR;
@@ -43,12 +42,6 @@ beforeEach(async () => {
 
 const run = () => context.modules.maintenance.run();
 const later = (ms: number) => new Date(context.clock.now().getTime() + ms);
-
-async function userId(email: string): Promise<string> {
-  const [row] = await context.db.select({ id: users.id }).from(users).where(eq(users.email, email));
-  if (!row) throw new Error(`${email} does not exist`);
-  return row.id;
-}
 
 async function appointment(patientId: string, status: BookingStatus, startsAt: Date): Promise<string> {
   const carlos = await doctorNamed(context, 'Dr. Carlos Mendes');
@@ -96,7 +89,7 @@ const lastEvent = async (id: string) =>
 
 describe('maintenance', () => {
   it('expires pending requests once their time comes and notifies the patient once', async () => {
-    const patientId = await userId(registration().email);
+    const patientId = await userIdOf(context.db, registration().email);
     const due = await appointment(patientId, 'pending', later(HOUR));
     const upcoming = await appointment(patientId, 'pending', later(2 * HOUR));
     const unread = async () =>
@@ -145,7 +138,7 @@ describe('maintenance', () => {
   });
 
   it('completes confirmed exams once they end', async () => {
-    const id = await exam(await userId(registration().email), later(HOUR));
+    const id = await exam(await userIdOf(context.db, registration().email), later(HOUR));
 
     context.clock.advance(HOUR + 10 * MINUTE - 1);
     expect(await run()).toMatchObject({ examsCompleted: 0 });
@@ -158,7 +151,7 @@ describe('maintenance', () => {
   });
 
   it('never completes confirmed appointments without a record, leaving them pending for the doctor', async () => {
-    const id = await appointment(await userId(registration().email), 'confirmed', later(HOUR));
+    const id = await appointment(await userIdOf(context.db, registration().email), 'confirmed', later(HOUR));
 
     context.clock.advance(HOUR + 30 * DAY);
     const report = await run();
@@ -169,7 +162,7 @@ describe('maintenance', () => {
 
   it('keeps notifications and audit logs for the retention configured in the policy', async () => {
     await context.db.update(settings).set({ notificationRetentionDays: 7, auditRetentionDays: 30 });
-    const patientId = await userId(registration().email);
+    const patientId = await userIdOf(context.db, registration().email);
     await context.db.insert(notifications).values(
       [7 * DAY + 1, 7 * DAY].map((age) => ({
         userId: patientId,
@@ -201,7 +194,7 @@ describe('maintenance', () => {
   }, 60_000);
 
   it('purges expired sessions, reset tokens 48 hours after they expire, and old notifications and audit logs', async () => {
-    const patientId = await userId(registration().email);
+    const patientId = await userIdOf(context.db, registration().email);
     context.clock.advance(12 * HOUR - 1);
     const token = (suffix: string, sinceExpiry: number, lifetime = HOUR) => {
       const expiresAt = later(-sinceExpiry);
@@ -260,7 +253,7 @@ describe('maintenance', () => {
   });
 
   it('deletes idle assistant conversations after 30 days, expires overdue actions and drops usage after 90 days', async () => {
-    const patientId = await userId(registration().email);
+    const patientId = await userIdOf(context.db, registration().email);
     const [, recent] = await context.db
       .insert(assistantConversations)
       .values([
