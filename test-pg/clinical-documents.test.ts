@@ -45,6 +45,7 @@ describe('clinical_documents on PostgreSQL', () => {
       'https://app.saudemais.test',
       new SignatureVerifier([]),
       context.modules.clinicalLists.service,
+      context.modules.freeText,
     );
     const completed = await pool.query<Appointment>(
       "select id, doctor_id, patient_id from bookings where kind = 'appointment' and status = 'completed' order by starts_at limit 1",

@@ -15,7 +15,7 @@ import {
   type RepeatedWord,
 } from './repair.js';
 import { shoutLike, titleCaseNames } from './protection.js';
-import { joinSentences, splitSentences, type Sentence } from './segments.js';
+import { joinSentences, splitDocument, splitSentences, type Sentence } from './segments.js';
 import { isShouting, sentenceCase } from './text.js';
 import { noneTranslator, type Translator } from './translator.js';
 
@@ -46,6 +46,7 @@ interface Run {
 
 const CACHE_ENTRIES = 2000;
 export const MAX_TEXT_LENGTH = 5000;
+export const MAX_DOCUMENT_LENGTH = 20_000;
 export const MAX_CHUNK_LENGTH = 400;
 export const MAX_SENTENCES = 100;
 const DEADLINE_MS = 15_000;
@@ -113,6 +114,28 @@ export class TranslationService {
   }
 
   async translate(text: string, options: TranslateOptions): Promise<TranslationOutcome> {
+    if (text.length > MAX_DOCUMENT_LENGTH) return { text, source: null, translated: false };
+    if (text.length > MAX_TEXT_LENGTH) return this.translateDocument(text, options);
+    return this.translatePiece(text, options);
+  }
+
+  private async translateDocument(text: string, options: TranslateOptions): Promise<TranslationOutcome> {
+    const outcomes: TranslationOutcome[] = [];
+    for (const piece of splitDocument(text, { maxLength: MAX_TEXT_LENGTH, maxSentences: MAX_SENTENCES })) {
+      const { leading, core, trailing } = splitWhitespace(piece);
+      const outcome = core ? await this.translatePiece(core, options) : { text: core, source: null, translated: false };
+      if (!outcome.translated && outcome.source !== null && outcome.source !== options.target) {
+        return { text, source: outcome.source, translated: false };
+      }
+      outcomes.push({ ...outcome, text: leading + outcome.text + trailing });
+    }
+    const source = (outcomes.find((outcome) => outcome.translated) ?? outcomes.find((outcome) => outcome.source))?.source;
+    return outcomes.some((outcome) => outcome.translated)
+      ? { text: outcomes.map((outcome) => outcome.text).join(''), source: source ?? null, translated: true }
+      : { text, source: source ?? null, translated: false };
+  }
+
+  private async translatePiece(text: string, options: TranslateOptions): Promise<TranslationOutcome> {
     const names = options.titleCase ? titleCaseNames(text) : [];
     const plain = await this.translateOnce(text, options);
     if (names.length === 0 || !plain.translated || names.every((name) => plain.text.includes(name))) return plain;

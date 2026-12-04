@@ -21,6 +21,7 @@ import { paginatedSchema, paginationQuery } from '../../lib/pagination.js';
 import { uuidParam } from '../../lib/params.js';
 import { publicCodePattern } from '../../lib/public-code.js';
 import { boundedText } from '../../lib/text.js';
+import { translatedOnRead } from '../content-translations/content-translations.model.js';
 import { signatureCheckSchema, signatureSummarySchema } from '../document-signing/document-signing.model.js';
 import { maskedCpf } from '../users/user.model.js';
 import { documentRules } from './clinical-documents.messages.js';
@@ -237,7 +238,7 @@ export const revokeDocumentSchema = registry.register(
   'RevokeClinicalDocumentRequest',
   z.strictObject({
     reason: boundedText({ pt: 'O motivo', en: 'The reason' }, 1, MAX_DOCUMENT_REVOKE_REASON, { multiline: true }).openapi({
-      description: 'Reason for the revocation, stored as written and shown to the patient.',
+      description: 'Reason for the revocation, stored as written and shown to the patient in the patient language.',
       example: 'Dose prescribed with a typing error.',
     }),
   }),
@@ -269,20 +270,25 @@ const documentBase = {
   id: z.uuid(),
   bookingId: z.uuid(),
   verificationCode: z.string().openapi({ example: 'DOC-7F3K2Q' }),
-  locale: z.enum(locales).openapi({ description: 'Interface language of the issuer; the text stays as it was written.' }),
+  locale: z.enum(locales).openapi({
+    description:
+      'Interface language of the issuer. The stored text, the signature and the verification keep what the doctor wrote; responses and PDFs show the free text in the reader language.',
+  }),
   issuedAt: z.iso.datetime(),
   revokedAt: z.iso.datetime().nullable(),
-  revokeReason: z.string().nullable().openapi({ description: 'Reason for the revocation, as the doctor wrote it.' }),
+  revokeReason: z.string().nullable().openapi({ description: `Reason for the revocation written by the doctor.${translatedOnRead}` }),
   appointmentStartsAt: z.iso.datetime().openapi({ description: 'Appointment start.' }),
   doctor: doctorSchema,
   signature: signatureSummarySchema,
 };
 
+const writtenText = (description: string) => z.string().openapi({ description: `${description}${translatedOnRead}` });
+
 const storedItem = z.object({
-  medication: z.string(),
-  dosage: z.string(),
-  instructions: z.string().nullable(),
-  quantity: z.string().nullable(),
+  medication: writtenText('Medication as prescribed.'),
+  dosage: writtenText('Dosage.'),
+  instructions: writtenText('Instructions.').nullable(),
+  quantity: writtenText('Quantity.').nullable(),
   days: z.int().optional(),
 });
 
@@ -312,13 +318,13 @@ export const clinicalDocumentSchema = registry.register(
         days: z.int(),
         includeCid: z.boolean(),
         cid: z.string().nullable().openapi({ description: 'Only present when the patient authorized it.' }),
-        note: z.string().nullable(),
+        note: writtenText('Doctor note.').nullable(),
       }),
     }),
     z.object({
       ...documentBase,
       kind: z.literal('attendance_declaration'),
-      content: z.object({ startsAt: z.iso.datetime(), endsAt: z.iso.datetime(), note: z.string().nullable() }),
+      content: z.object({ startsAt: z.iso.datetime(), endsAt: z.iso.datetime(), note: writtenText('Doctor note.').nullable() }),
     }),
   ]),
 );

@@ -1,5 +1,5 @@
 {
-  "id": "5ed40a21-453f-4b14-b16b-93249bfa22c9",
+  "id": "25926898-3114-4fe0-a940-953551a83296",
   "prevId": "5d048379-8221-4fd9-80d7-a0d275855ac7",
   "version": "7",
   "dialect": "postgresql",
@@ -1695,10 +1695,6 @@
           "name": "settings_max_active_exams_check",
           "value": "max_active_exams between 1 and 50"
         },
-        "settings_active_limits_order_check": {
-          "name": "settings_active_limits_order_check",
-          "value": "max_active_appointments <= max_active_bookings and max_active_exams <= max_active_bookings"
-        },
         "settings_reminder_lead_hours_check": {
           "name": "settings_reminder_lead_hours_check",
           "value": "reminder_lead_hours between 1 and 168"
@@ -2401,11 +2397,11 @@
       "checkConstraints": {
         "content_translations_entity_type_check": {
           "name": "content_translations_entity_type_check",
-          "value": "entity_type in ('specialty', 'unit', 'exam_type', 'announcement', 'booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note_version', 'exam_request', 'follow_up', 'clinical_note_addendum', 'allergy', 'medication', 'icd_code')"
+          "value": "entity_type in ('specialty', 'unit', 'exam_type', 'announcement', 'booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note_version', 'exam_request', 'follow_up', 'clinical_note_addendum', 'allergy', 'medication', 'icd_code', 'clinical_document', 'assistant_message', 'audit_log')"
         },
         "content_translations_field_check": {
           "name": "content_translations_field_check",
-          "value": "(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'exam_type' and field = 'preparation_notes' and (char_length(text) <= 1000 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'title' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'body' and (char_length(text) <= 500 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'booking' and field in ('notes', 'cancel_reason') and char_length(text) <= 2000) or (entity_type = 'doctor_time_off' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and char_length(text) <= 2000) or (entity_type = 'unit_closure' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'visit_rating' and field = 'comment' and char_length(text) <= 2000) or (entity_type = 'clinical_note_version' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions', 'assessment') and char_length(text) <= 8000) or (entity_type in ('exam_request', 'follow_up') and field = 'note' and char_length(text) <= 2000) or (entity_type = 'clinical_note_addendum' and field = 'text' and char_length(text) <= 8000) or (entity_type = 'allergy' and field in ('substance', 'reaction') and char_length(text) <= 2000) or (entity_type = 'medication' and field = 'instructions' and char_length(text) <= 2000) or (entity_type = 'icd_code' and field = 'name' and char_length(text) <= 2000)"
+          "value": "(entity_type in ('specialty', 'unit', 'exam_type') and field = 'name' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'exam_type' and field = 'preparation_notes' and (char_length(text) <= 1000 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'title' and (char_length(text) <= 80 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'announcement' and field = 'body' and (char_length(text) <= 500 or (origin = 'machine' and char_length(text) <= 2000))) or (entity_type = 'booking' and field in ('notes', 'cancel_reason') and char_length(text) <= 2000) or (entity_type = 'doctor_time_off' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^(item|value|image|range):[0-9a-f]{64}$' and char_length(text) <= 2000) or (entity_type = 'exam_result' and field ~ '^(report):[0-9a-f]{64}$' and char_length(text) <= 20000) or (entity_type = 'unit_closure' and field = 'reason' and char_length(text) <= 2000) or (entity_type = 'visit_rating' and field = 'comment' and char_length(text) <= 2000) or (entity_type = 'clinical_note_version' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions', 'assessment') and char_length(text) <= 8000) or (entity_type in ('exam_request', 'follow_up') and field = 'note' and char_length(text) <= 2000) or (entity_type = 'clinical_note_addendum' and field = 'text' and char_length(text) <= 8000) or (entity_type = 'allergy' and field in ('substance', 'reaction') and char_length(text) <= 2000) or (entity_type = 'medication' and field in ('instructions', 'dose') and char_length(text) <= 2000) or (entity_type = 'icd_code' and field = 'name' and char_length(text) <= 2000) or (entity_type = 'clinical_document' and (field ~ '^(medication|dosage|instructions|quantity):[0-9a-f]{64}$' or field in ('note', 'revoke_reason')) and char_length(text) <= 2000) or (entity_type = 'assistant_message' and field = 'text' and char_length(text) <= 16000) or (entity_type = 'assistant_message' and field ~ '^(card|suggestion):[0-9a-f]{64}$' and char_length(text) <= 2000) or (entity_type = 'audit_log' and field in ('title', 'name') and char_length(text) <= 2000)"
         },
         "content_translations_locale_check": {
           "name": "content_translations_locale_check",
@@ -2425,7 +2421,7 @@
         },
         "content_translations_machine_only_check": {
           "name": "content_translations_machine_only_check",
-          "value": "not (entity_type in ('booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note_version', 'exam_request', 'follow_up', 'clinical_note_addendum', 'allergy', 'medication', 'icd_code')) or origin = 'machine'"
+          "value": "not (entity_type in ('booking', 'doctor_time_off', 'exam_result', 'unit_closure', 'visit_rating', 'clinical_note_version', 'exam_request', 'follow_up', 'clinical_note_addendum', 'allergy', 'medication', 'icd_code', 'clinical_document', 'assistant_message', 'audit_log')) or origin = 'machine'"
         },
         "content_translations_text_check": {
           "name": "content_translations_text_check",

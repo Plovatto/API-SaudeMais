@@ -4,6 +4,7 @@ import type { Clock } from '../../lib/clock.js';
 import { createRequireRole } from '../../middleware/auth.js';
 import type { SignatureVerifier } from '../document-signing/document-signing.verifier.js';
 import type { MedicationRecorder } from '../clinical-lists/clinical-lists.service.js';
+import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import { createClinicalDocumentsController } from './clinical-documents.controller.js';
 import { ClinicalDocumentsRepository } from './clinical-documents.repository.js';
@@ -18,6 +19,7 @@ interface ClinicalDocumentsModuleDeps {
   notifications: NotificationsService;
   verifier: SignatureVerifier;
   medications: MedicationRecorder;
+  freeText: FreeTextTranslator;
 }
 
 export function createClinicalDocumentsModule({
@@ -28,6 +30,7 @@ export function createClinicalDocumentsModule({
   notifications,
   verifier,
   medications,
+  freeText,
 }: ClinicalDocumentsModuleDeps) {
   const service = new ClinicalDocumentsService(
     new ClinicalDocumentsRepository(db),
@@ -36,6 +39,7 @@ export function createClinicalDocumentsModule({
     appUrl,
     verifier,
     medications,
+    freeText,
   );
   const router = createClinicalDocumentsRouter({
     controller: createClinicalDocumentsController(service),

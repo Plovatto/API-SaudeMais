@@ -156,8 +156,21 @@ export const updateProfileSchema = registry.register(
       }),
       sex: sex.optional(),
       locale: z.enum(locales).optional().openapi({
-        description: 'Language chosen for the interface, e-mails and exports: `pt` (Portuguese) or `en` (English).',
+        description:
+          'Language for the interface, e-mails, push notifications and exports: `pt` (Portuguese) or `en` (English). Send it with `localeChosen`.',
         example: 'en',
+      }),
+      localeChosen: z.boolean().optional().openapi({
+        description:
+          'Whether the person picked `locale` by hand (`true`) or the client saved the system language automatically (`false`, the default when omitted). Only accepted together with `locale`.',
+        example: true,
+      }),
+    })
+    .refine((data) => data.localeChosen === undefined || data.locale !== undefined, {
+      path: ['locale'],
+      ...localized({
+        pt: 'Envie o idioma junto com a indicação de escolha manual.',
+        en: 'Send the language together with the manual choice flag.',
       }),
     })
     .refine(
@@ -231,8 +244,13 @@ export const publicUserSchema = registry.register(
     phone: z.string().nullable().openapi({ example: '+5511987654321' }),
     locale: z.enum(locales).nullable().openapi({
       description:
-        'Language chosen by the person: `pt` (Portuguese) or `en` (English). Null until they choose one; in that case e-mails and exports are in Portuguese.',
+        'Language of the person: `pt` (Portuguese) or `en` (English). The client saves the system language on each sign-in until the person picks one by hand. Null while nothing was saved; e-mails then follow the language of the request that caused them, or Portuguese.',
       example: 'pt',
+    }),
+    localeChosen: z.boolean().openapi({
+      description:
+        'Whether the person picked `locale` by hand. While false, the client replaces `locale` with the system language on each sign-in; once true, the choice sticks.',
+      example: false,
     }),
     roles: z.array(z.enum(roles)).openapi({
       description: 'Roles the account has.',

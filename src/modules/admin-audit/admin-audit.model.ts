@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { actorTypes, auditActions } from '../../database/schema/audit-logs.js';
 import { nullableRef } from '../../docs/common-schemas.js';
 import { registry } from '../../docs/registry.js';
+import { translatedOnRead } from '../content-translations/content-translations.model.js';
 import { localized } from '../../lib/messages.js';
 import { uuidParam } from '../../lib/params.js';
 import { civilDay, endNotBeforeStart } from '../doctors/doctors.model.js';
@@ -78,7 +79,9 @@ const auditLogSchema = registry.register(
     entityId: z.string().nullable().openapi({ example: '0190a5d2-7c1e-7b3a-9f4d-2e8b6c1a5f30' }),
     metadata: z
       .record(z.string(), z.unknown())
-      .openapi({ description: 'Details of the action, such as the changed fields. Never stores passwords or keys.' }),
+      .openapi({
+        description: `Details of the action, such as the changed fields. Never stores passwords or keys. The \`title\` of a notice and the \`name\` of a catalog item are free text written by people.${translatedOnRead}`,
+      }),
     ip: z.string().nullable().openapi({ example: '203.0.113.7' }),
   }),
 );

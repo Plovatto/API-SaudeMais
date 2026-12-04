@@ -3,6 +3,7 @@ import { Glossary } from '@/translation/glossary/index.js';
 import type { TranslationLanguage } from '@/translation/languages.js';
 import {
   MAX_CHUNK_LENGTH,
+  MAX_DOCUMENT_LENGTH,
   MAX_SENTENCES,
   MAX_TEXT_LENGTH,
   TranslationService,
@@ -167,7 +168,7 @@ describe('TranslationService', () => {
     expect(result.text).toBe('<Bom dia a todos.>\n<Vamos atender normalmente amanhã.>');
   });
 
-  it('sends long texts in sentence batches and leaves oversized texts untouched', async () => {
+  it('sends long texts in sentence batches', async () => {
     const { translator, calls } = fakeTranslator((text) => text.toUpperCase());
     const service = new TranslationService(translator);
     const sentence = 'Hoje voltei para conversar com a equipe sobre a semana. ';
@@ -176,10 +177,31 @@ describe('TranslationService', () => {
     expect(calls.length).toBeGreaterThan(1);
     for (const call of calls) expect(call.text.length).toBeLessThanOrEqual(MAX_CHUNK_LENGTH);
     expect(result.text).toBe(long.toUpperCase());
-    calls.length = 0;
-    const oversized = sentence.repeat(Math.ceil(MAX_TEXT_LENGTH / sentence.length) + 1);
-    expect((await service.translate(oversized, { target: 'en', authorLocale: 'pt' })).translated).toBe(false);
-    expect(calls).toHaveLength(0);
+  });
+
+  it('translates documents longer than one piece in parts cut at paragraphs and joins them back', async () => {
+    const { translator, calls } = fakeTranslator((text) => text.toUpperCase());
+    const service = new TranslationService(translator);
+    const paragraph = 'Hoje voltei para conversar com a equipe sobre a semana. '.repeat(40).trim();
+    const report = `${paragraph}\n\n${paragraph}\n\n${paragraph}`;
+    expect(report.length).toBeGreaterThan(MAX_TEXT_LENGTH);
+    const result = await service.translate(report, { target: 'en', authorLocale: 'pt' });
+    expect(result).toEqual({ text: report.toUpperCase(), source: 'pt', translated: true });
+    for (const call of calls) expect(call.text.length).toBeLessThanOrEqual(MAX_CHUNK_LENGTH);
+  });
+
+  it('keeps the whole document in the original when one of its parts fails', async () => {
+    const { translator } = fakeTranslator((text) => (text.includes('revisamos') ? null : text.toUpperCase()));
+    const service = new TranslationService(translator);
+    const first = 'Hoje voltei para conversar com a equipe sobre a semana. '.repeat(60).trim();
+    const second = 'Depois revisamos os resultados com calma na clínica. '.repeat(60).trim();
+    const report = `${first}\n\n${second}`;
+    expect(report.length).toBeGreaterThan(MAX_TEXT_LENGTH);
+    expect(await service.translate(report, { target: 'en', authorLocale: 'pt' })).toEqual({
+      text: report,
+      source: 'pt',
+      translated: false,
+    });
   });
 
   it('returns the original text when any part fails, never a half-translated text', async () => {
@@ -217,8 +239,8 @@ describe('TranslationService', () => {
   it('checks the size before doing any work', async () => {
     const { translator, calls } = fakeTranslator((text) => text);
     const service = new TranslationService(translator);
-    const result = await service.translate('1'.repeat(MAX_TEXT_LENGTH + 1), { target: 'en', authorLocale: 'pt' });
-    expect(result).toEqual({ text: '1'.repeat(MAX_TEXT_LENGTH + 1), source: null, translated: false });
+    const result = await service.translate('1'.repeat(MAX_DOCUMENT_LENGTH + 1), { target: 'en', authorLocale: 'pt' });
+    expect(result).toEqual({ text: '1'.repeat(MAX_DOCUMENT_LENGTH + 1), source: null, translated: false });
     expect(calls).toHaveLength(0);
   });
 

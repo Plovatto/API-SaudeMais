@@ -11,6 +11,7 @@ import type { Page, Pagination } from '../../lib/pagination.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
 import { appointmentNotFound } from '../appointments/appointments.messages.js';
 import type { MedicationRecorder } from '../clinical-lists/clinical-lists.service.js';
+import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { documentDigest } from '../document-signing/document-signing.crypto.js';
 import { requestSignature } from '../document-signing/document-signing.repository.js';
 import { deliveredOnSignature, prescribedItems } from '../document-signing/document-signing.service.js';
@@ -25,6 +26,7 @@ import {
   type IssueDocumentInput,
 } from './clinical-documents.model.js';
 import { documentFileName, renderDocumentPdf } from './clinical-documents.pdf.js';
+import { localizeDocuments } from './clinical-documents.texts.js';
 import {
   ofBooking,
   ofDoctor,
@@ -75,6 +77,7 @@ export class ClinicalDocumentsService {
     private readonly appUrl: string,
     private readonly verifier: SignatureVerifier,
     private readonly medications: MedicationRecorder,
+    private readonly freeText: FreeTextTranslator,
   ) {}
 
   async issue(bookingId: string, actor: Actor, input: IssueDocumentInput, locale: Locale): Promise<ClinicalDocument> {
@@ -137,7 +140,7 @@ export class ClinicalDocumentsService {
 
   async appointmentDocuments(bookingId: string, doctorId: string, pagination: Pagination): Promise<Page<ClinicalDocument>> {
     if (!(await this.repository.appointment(bookingId, doctorId))) throw notFound(appointmentNotFound);
-    return this.repository.page(and(ofBooking(bookingId), ofDoctor(doctorId)), pagination);
+    return this.localizedPage(await this.repository.page(and(ofBooking(bookingId), ofDoctor(doctorId)), pagination));
   }
 
   async patientDocuments(
@@ -148,7 +151,7 @@ export class ClinicalDocumentsService {
       and(ofPatient(patientId), bookingId ? ofBooking(bookingId) : undefined),
       pagination,
     );
-    return { ...page, items: page.items.map(withheldUntilSigned) };
+    return this.localizedPage({ ...page, items: page.items.map(withheldUntilSigned) });
   }
 
   async revoke(id: string, actor: Actor, reason: string): Promise<ClinicalDocument> {
@@ -191,19 +194,28 @@ export class ClinicalDocumentsService {
   private async doctorDocument(id: string, doctorId: string): Promise<ClinicalDocument> {
     const found = await this.repository.find(and(withId(id), ofDoctor(doctorId)));
     if (!found) throw notFound(documentNotFound);
-    return found.document;
+    const [document = found.document] = await localizeDocuments(this.freeText, [found.document]);
+    return document;
+  }
+
+  private async localizedPage(page: Page<ClinicalDocument>): Promise<Page<ClinicalDocument>> {
+    return { ...page, items: await localizeDocuments(this.freeText, page.items) };
   }
 
   private async pdf(where: SQL | undefined, actor: Actor, locale: Locale, delivery: boolean) {
     const printable = await this.repository.printable(where, actor, locale);
     if (!printable) throw notFound(documentNotFound);
     const signature = this.verifier.check(printable.record, printable.facts);
+    const [document = printable.document] = await localizeDocuments(this.freeText, [printable.document], {
+      names: [printable.patientName],
+      locale,
+    });
     if (delivery && deliveredOnSignature(printable.facts.kind, printable.facts.payload) && signature.intact !== true) {
       throw conflictError(documentConflicts.signaturePending);
     }
     return {
-      fileName: documentFileName(printable.document, locale),
-      pdf: await renderDocumentPdf(printable, signature, locale, this.appUrl),
+      fileName: documentFileName(document, locale),
+      pdf: await renderDocumentPdf({ ...printable, document }, signature, locale, this.appUrl),
     };
   }
 }

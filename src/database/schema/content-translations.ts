@@ -2,6 +2,8 @@ import { sql } from 'drizzle-orm';
 import { check, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
 import { isOneOf, timestamps } from './columns.js';
 import { MAX_ANNOUNCEMENT_BODY, MAX_ANNOUNCEMENT_TITLE } from './announcements.js';
+import { MAX_ASSISTANT_TRANSLATION } from './assistant.js';
+import { MAX_REPORT_TRANSLATION } from './exam-results.js';
 import { locales } from './locales.js';
 import { MAX_CLINICAL_TRANSLATION } from './visit-records.js';
 
@@ -21,8 +23,20 @@ export const machineEntities = [
   'allergy',
   'medication',
   'icd_code',
+  'clinical_document',
+  'assistant_message',
+  'audit_log',
 ] as const;
 export type MachineEntity = (typeof machineEntities)[number];
+
+export const hashedFieldPrefixes = {
+  exam_result: ['item', 'value', 'image', 'range', 'report'],
+  clinical_document: ['medication', 'dosage', 'instructions', 'quantity'],
+  assistant_message: ['card', 'suggestion'],
+} as const satisfies Partial<Record<MachineEntity, readonly string[]>>;
+
+export type HashedEntity = keyof typeof hashedFieldPrefixes;
+export type HashedPrefix<E extends HashedEntity = HashedEntity> = (typeof hashedFieldPrefixes)[E][number];
 
 const contentEntities = [...translatableEntities, ...machineEntities] as const;
 export type ContentEntity = (typeof contentEntities)[number];
@@ -46,6 +60,7 @@ const MAX_CATALOG_NAME = 80;
 const reviewedUpTo = (limit: number) =>
   `(char_length(text) <= ${limit} or (origin = 'machine' and char_length(text) <= ${MAX_MACHINE_TEXT}))`;
 const machineText = `char_length(text) <= ${MAX_MACHINE_TEXT}`;
+const hashed = (...prefixes: readonly string[]) => `field ~ '^(${prefixes.join('|')}):[0-9a-f]{64}$'`;
 
 export const contentTranslations = pgTable(
   'content_translations',
@@ -77,15 +92,20 @@ export const contentTranslations = pgTable(
           `(entity_type = 'announcement' and field = 'body' and ${reviewedUpTo(MAX_ANNOUNCEMENT_BODY)})`,
           `(entity_type = 'booking' and field in ('notes', 'cancel_reason') and ${machineText})`,
           `(entity_type = 'doctor_time_off' and field = 'reason' and ${machineText})`,
-          `(entity_type = 'exam_result' and field ~ '^item:[0-9a-f]{64}$' and ${machineText})`,
+          `(entity_type = 'exam_result' and ${hashed('item', 'value', 'image', 'range')} and ${machineText})`,
+          `(entity_type = 'exam_result' and ${hashed('report')} and char_length(text) <= ${MAX_REPORT_TRANSLATION})`,
           `(entity_type = 'unit_closure' and field = 'reason' and ${machineText})`,
           `(entity_type = 'visit_rating' and field = 'comment' and ${machineText})`,
           `(entity_type = 'clinical_note_version' and field in ('chief_complaint', 'findings', 'plan', 'patient_instructions', 'assessment') and char_length(text) <= ${MAX_CLINICAL_TRANSLATION})`,
           `(entity_type in ('exam_request', 'follow_up') and field = 'note' and ${machineText})`,
           `(entity_type = 'clinical_note_addendum' and field = 'text' and char_length(text) <= ${MAX_CLINICAL_TRANSLATION})`,
           `(entity_type = 'allergy' and field in ('substance', 'reaction') and ${machineText})`,
-          `(entity_type = 'medication' and field = 'instructions' and ${machineText})`,
+          `(entity_type = 'medication' and field in ('instructions', 'dose') and ${machineText})`,
           `(entity_type = 'icd_code' and field = 'name' and ${machineText})`,
+          `(entity_type = 'clinical_document' and (${hashed(...hashedFieldPrefixes.clinical_document)} or field in ('note', 'revoke_reason')) and ${machineText})`,
+          `(entity_type = 'assistant_message' and field = 'text' and char_length(text) <= ${MAX_ASSISTANT_TRANSLATION})`,
+          `(entity_type = 'assistant_message' and ${hashed(...hashedFieldPrefixes.assistant_message)} and ${machineText})`,
+          `(entity_type = 'audit_log' and field in ('title', 'name') and ${machineText})`,
         ].join(' or '),
       ),
     ),

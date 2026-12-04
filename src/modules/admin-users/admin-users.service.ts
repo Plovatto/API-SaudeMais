@@ -85,7 +85,7 @@ export class AdminUserService {
               { ...actor, action: 'user.created', entityType: 'user', entityId: created.id, metadata },
               tx,
             );
-            return this.passwordReset.issueWelcome(tx, created, actor.actorId);
+            return this.passwordReset.issueWelcome(tx, created, actor.actorId, currentLocale());
           },
         ),
       { doctor_profiles_registry_key: inDoctorProfile(adminConflicts.registryTaken) },
@@ -150,7 +150,7 @@ export class AdminUserService {
     if (user.deactivatedAt) throw conflictError(adminConflicts.inactive);
     if (!(await this.repository.isActiveAdmin(this.repository.reader, actor.actorId))) throw forbidden();
     const audit: AuditEntry = { ...actor, action: 'user.password_reset_sent', entityType: 'user', entityId: id };
-    if (!(await this.passwordReset.sendLink(user, actor.actorId, audit)))
+    if (!(await this.passwordReset.sendLink(user, actor.actorId, audit, currentLocale())))
       throw conflictError(adminConflicts.resetNotSent);
   }
 

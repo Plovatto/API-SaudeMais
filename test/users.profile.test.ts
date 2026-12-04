@@ -45,6 +45,34 @@ describe('GET and PATCH /api/me', () => {
     expect(me.body).toMatchObject({ locale: 'en' });
   });
 
+  it('tells whether the language was picked by hand and treats a language sent alone as automatic', async () => {
+    const { app } = await buildUsersApp();
+    const token = await registerAndLogin(app);
+
+    const initial = await request(app).get('/api/me').set(as(token));
+    const automatic = await request(app).patch('/api/me').set(as(token)).send({ locale: 'en', localeChosen: false });
+    const manual = await request(app).patch('/api/me').set(as(token)).send({ locale: 'pt', localeChosen: true });
+    const kept = await login(app).expect(200);
+    const legacy = await request(app).patch('/api/me').set(as(token)).send({ locale: 'en' });
+
+    expect(initial.body).toMatchObject({ localeChosen: false });
+    expect(automatic.body).toMatchObject({ locale: 'en', localeChosen: false });
+    expect(manual.body).toMatchObject({ locale: 'pt', localeChosen: true });
+    expect(kept.body).toMatchObject({ user: { locale: 'pt', localeChosen: true } });
+    expect(legacy.body).toMatchObject({ locale: 'en', localeChosen: false });
+  });
+
+  it('refuses the manual choice flag without a language', async () => {
+    const { app } = await buildUsersApp();
+    const token = await registerAndLogin(app);
+
+    const refused = await request(app).patch('/api/me').set(as(token)).send({ localeChosen: true });
+    const me = await request(app).get('/api/me').set(as(token));
+
+    expect(refused.status).toBe(400);
+    expect(me.body).toMatchObject({ localeChosen: false });
+  });
+
   it('changes only the fields sent and can remove the phone', async () => {
     const { app } = await buildUsersApp();
     const token = await registerAndLogin(app);

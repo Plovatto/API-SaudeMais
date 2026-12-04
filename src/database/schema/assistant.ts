@@ -27,6 +27,7 @@ export const assistantActionStatuses = ['pending', 'confirmed', 'cancelled', 'ex
 export type AssistantActionStatus = (typeof assistantActionStatuses)[number];
 
 export const MAX_ASSISTANT_TEXT = 8000;
+export const MAX_ASSISTANT_TRANSLATION = 2 * MAX_ASSISTANT_TEXT;
 export const MAX_ASSISTANT_TOOL_NAME = 64;
 export const MAX_ASSISTANT_JSON_BYTES = 65536;
 

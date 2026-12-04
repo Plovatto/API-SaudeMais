@@ -199,6 +199,7 @@ export class SeedRepository {
         phone: null,
         ...spec.identity,
         locale: null,
+        localeChosen: false,
         passwordHash: spec.passwordHash,
         passwordChangedAt: null,
         deactivatedAt: null,
