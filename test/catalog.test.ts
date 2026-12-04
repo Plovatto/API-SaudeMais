@@ -356,22 +356,37 @@ describe('booking policy', () => {
 
   it.each(LIMIT_FIELDS)('accepts %s at the bounds 1 and 50', async (field) => {
     for (const value of [1, 50]) {
-      const response = await adminCall('put', '/api/admin/policy', { ...fullPolicy, [field]: value });
+      const limits = { maxActiveBookings: value, maxActiveAppointments: value, maxActiveExams: value };
+      const response = await adminCall('put', '/api/admin/policy', { ...fullPolicy, ...limits });
       expect(response.status).toBe(200);
       expect(response.body).toMatchObject({ [field]: value });
     }
   });
 
   it.each([
-    ['max_active_bookings', 0],
-    ['max_active_appointments', 51],
-    ['max_active_exams', -1],
-  ])('keeps %s = %s out of the database too', async (column, value) => {
+    ['max_active_appointments', 51, 51, 51, 1],
+    ['max_active_exams', -1, 5, 1, -1],
+  ])('keeps %s = %s out of the database too', async (column, _value, bookings, appointments, exams) => {
     await expect(
-      context.db.execute(sql`update settings set ${sql.identifier(column)} = ${value}`),
+      context.db.execute(
+        sql`update settings set max_active_bookings = ${bookings}, max_active_appointments = ${appointments}, max_active_exams = ${exams}`,
+      ),
     ).rejects.toMatchObject({
       cause: { constraint: `settings_${column}_check` },
     });
+  });
+
+  it.each(['maxActiveAppointments', 'maxActiveExams'])('refuses %s above the booking limit', async (field) => {
+    const response = await adminCall('put', '/api/admin/policy', { ...fullPolicy, maxActiveBookings: 3, [field]: 4 });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR', fields: { [field]: anyText } });
+  });
+
+  it('keeps the active limits ordered in the database too', async () => {
+    await expect(
+      context.db.execute(sql`update settings set max_active_bookings = 2, max_active_appointments = 3, max_active_exams = 1`),
+    ).rejects.toMatchObject({ cause: { constraint: 'settings_active_limits_order_check' } });
   });
 });
 

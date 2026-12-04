@@ -171,6 +171,7 @@ export const settings = pgTable(
       sql.raw(`max_active_appointments between 1 and ${MAX_ACTIVE_LIMIT}`),
     ),
     check('settings_max_active_exams_check', sql.raw(`max_active_exams between 1 and ${MAX_ACTIVE_LIMIT}`)),
+    check('settings_active_limits_order_check', sql`max_active_appointments <= max_active_bookings and max_active_exams <= max_active_bookings`),
     check('settings_reminder_lead_hours_check', sql`reminder_lead_hours between 1 and 168`),
     check('settings_notification_retention_days_check', sql`notification_retention_days between 7 and 730`),
     check('settings_audit_retention_days_check', sql`audit_retention_days between 30 and 1825`),

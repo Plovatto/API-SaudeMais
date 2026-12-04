@@ -88,3 +88,14 @@ export const capacityInUse: Conflict = {
     en: 'There are scheduled or ongoing exams above this capacity; it cannot be reduced.',
   },
 };
+
+export const activeLimitAboveBookings = {
+  maxActiveAppointments: {
+    pt: 'O limite de consultas não pode passar do limite de agendamentos.',
+    en: 'The appointment limit cannot exceed the booking limit.',
+  },
+  maxActiveExams: {
+    pt: 'O limite de exames não pode passar do limite de agendamentos.',
+    en: 'The exam limit cannot exceed the booking limit.',
+  },
+} satisfies Record<'maxActiveAppointments' | 'maxActiveExams', Message>;
