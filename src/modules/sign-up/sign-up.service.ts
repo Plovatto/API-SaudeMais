@@ -1,12 +1,14 @@
+import type { Transaction } from '../../database/pg-client.js';
 import { AppError, invalidData } from '../../lib/app-error.js';
+import { recordAudit, systemActor } from '../../lib/audit.js';
 import { recipientLocale, type Locale } from '../../lib/locale.js';
 import type { ClientInfo } from '../../lib/client-ip.js';
 import type { Clock } from '../../lib/clock.js';
 import { civilDateIn, CLINIC_TIME_ZONE, HOUR } from '../../lib/time.js';
 import type { MailQueue } from '../../mail/index.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
-import type { LoginResponse, RegisterInput } from '../users/user.model.js';
-import { hashPassword } from '../users/user.password.js';
+import type { LoginResponse, PublicUser, RegisterInput } from '../users/user.model.js';
+import { hashPassword, unusablePasswordHash } from '../users/user.password.js';
 import { birthDateProblem, TERMS_VERSION, type UserService } from '../users/user.service.js';
 import { createSessionToken, hashToken } from '../users/user.token.js';
 import { accountExistsEmail, confirmationEmail } from './sign-up.mail.js';
@@ -31,10 +33,16 @@ export class SignUpService {
     if (problem) throw invalidData(problem);
   }
 
+  requestKey(): { requestKey: string; requestKeyHash: string } {
+    const { token, tokenHash } = createSessionToken();
+    return { requestKey: token, requestKeyHash: tokenHash };
+  }
+
   async register(
     { fullName, email, phone, cpf, sex, birthDate, password }: RegisterInput,
     network: string | null,
     locale: Locale,
+    requestKeyHash: string,
   ): Promise<void> {
     const passwordHash = await hashPassword(password);
     const { token, tokenHash } = createSessionToken();
@@ -50,6 +58,7 @@ export class SignUpService {
       termsVersion: TERMS_VERSION,
       locale,
       tokenHash,
+      requestKeyHash,
       network,
       now,
       expiresAt: new Date(now.getTime() + CONFIRMATION_HOURS * HOUR),
@@ -65,14 +74,34 @@ export class SignUpService {
     }
   }
 
-  async verify({ token }: VerifyEmailInput, client: ClientInfo): Promise<LoginResponse> {
-    const user = await this.repository.confirm(hashToken(token), this.clock.now(), (tx, created) =>
-      this.notifications.notifyAdmins(tx, { type: 'user_registered', params: { userId: created.id } }),
-    );
+  async verify({ token, requestKey }: VerifyEmailInput, client: ClientInfo): Promise<LoginResponse> {
+    const user = await this.repository.confirm({
+      tokenHash: hashToken(token),
+      requestKeyHash: requestKey === undefined ? undefined : hashToken(requestKey),
+      now: this.clock.now(),
+      unusablePassword: () => unusablePasswordHash('public'),
+      onCreated: (tx, created, cpfHolderId) => this.announce(tx, created, cpfHolderId),
+    });
     if (!user) {
       const { code, message } = invalidVerificationToken;
       throw new AppError(400, code, message, { token: message });
     }
     return this.accounts.startSession(user, false, client);
+  }
+
+  private async announce(tx: Transaction, created: PublicUser, cpfHolderId: string | null) {
+    if (cpfHolderId) {
+      await recordAudit(tx, {
+        ...systemActor,
+        action: 'user.cpf_held',
+        entityType: 'user',
+        entityId: created.id,
+        metadata: { cpfHolderId },
+      });
+    }
+    return this.notifications.notifyAdmins(tx, {
+      type: 'user_registered',
+      params: { userId: created.id, ...(cpfHolderId && { cpfHeld: true }) },
+    });
   }
 }

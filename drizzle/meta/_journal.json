@@ -379,6 +379,13 @@
       "when": 1796352055769,
       "tag": "0053_active_limits_order",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796372837249,
+      "tag": "0054_account_security",
+      "breakpoints": true
     }
   ]
 }

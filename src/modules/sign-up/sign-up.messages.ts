@@ -9,6 +9,11 @@ export const invalidVerificationToken: { code: string; message: Message } = {
   },
 };
 
+export const invalidRequestKey: Message = {
+  pt: 'Pedido de cadastro inválido.',
+  en: 'Invalid sign-up request.',
+};
+
 export const confirmationMailCopy = (hours: number): Localized<MailCopy> => ({
   pt: {
     subject: 'Confirme seu e-mail no Saúde+',

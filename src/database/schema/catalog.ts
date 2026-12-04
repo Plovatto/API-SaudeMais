@@ -152,6 +152,7 @@ export const settings = pgTable(
     notificationRetentionDays: smallint('notification_retention_days').notNull().default(90),
     auditRetentionDays: smallint('audit_retention_days').notNull().default(180),
     maxDoctorSpecialties: smallint('max_doctor_specialties').notNull().default(DEFAULT_DOCTOR_SPECIALTIES),
+    adminBootstrappedAt: timestamptz('admin_bootstrapped_at'),
     updatedBy: uuid('updated_by'),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },

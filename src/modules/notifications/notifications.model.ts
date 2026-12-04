@@ -25,7 +25,7 @@ export const notificationSchema = registry.register(
     type: z.enum(notificationTypes).openapi({ description: 'Notification type; the client builds the text from it.' }),
     params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).openapi({
       description:
-        'Data to build the text. In `user_registered`, `fullName` is the current name of the account, read at that moment. Never carries notes, reasons or exam results.',
+        'Data to build the text. In `user_registered`, `fullName` is the current name of the account, read at that moment, and `cpfHeld` is `true` when the CPF of the sign-up already belonged to another account and waits for a review by the clinic team. Never carries notes, reasons or exam results.',
       example: { userId: '019a8f2e-7c41-7d2a-9b1e-3f5a6c7d8e9f', fullName: 'Ana Maria Silva' },
     }),
     bookingId: z.uuid().nullable().openapi({ description: 'Booking of the notification; null only in `user_registered`.' }),

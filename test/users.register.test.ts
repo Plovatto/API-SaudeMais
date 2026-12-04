@@ -3,16 +3,22 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '@/config/logger.js';
 import type { Locale } from '@/lib/locale.js';
+import { SIGN_UP_MAIL_LIMITS, SignUpRepository, type SignUpRequest } from '@/modules/sign-up/sign-up.repository.js';
 import { registerSchema } from '@/modules/users/user.model.js';
 import { TERMS_VERSION } from '@/modules/users/user.service.js';
+import { hashToken } from '@/modules/users/user.token.js';
 import {
+  as,
   buildUsersApp,
+  cpfFor,
   HOUR,
   login,
+  newRequestKey,
   nextResetToken,
   registerAndVerify,
   registration,
   takeVerificationToken,
+  verifyEmail,
 } from './support/users.js';
 
 type Context = Awaited<ReturnType<typeof buildUsersApp>>;
@@ -23,15 +29,23 @@ const INTRUDER = { fullName: 'Pessoa Intrusa', password: 'senha-do-intruso', pas
 const register = (app: Context['app'], overrides: Record<string, unknown> = {}) =>
   request(app).post('/api/users/register').send(registration(overrides));
 
-const verify = (app: Context['app'], token: string) => request(app).post('/api/users/verify-email').send({ token });
+const verify = verifyEmail;
+
+const keyOf = (response: request.Response) => (response.body as { requestKey: string }).requestKey;
 
 async function registerDirectly(
   context: Context,
   overrides: Record<string, unknown> = {},
   network = HOME,
   locale: Locale = 'pt',
+  requestKeyHash = newRequestKey().requestKeyHash,
 ) {
-  await context.modules.signUp.service.register(registerSchema.parse(registration(overrides)), network, locale);
+  await context.modules.signUp.service.register(
+    registerSchema.parse(registration(overrides)),
+    network,
+    locale,
+    requestKeyHash,
+  );
   await context.mail.drain();
   return context.mailer.sent.length;
 }
@@ -45,7 +59,7 @@ async function counts(context: Context) {
 
 const answer = ({ status, body, headers }: request.Response) => ({
   status,
-  body: body as unknown,
+  body: Object.keys(body as object),
   type: headers['content-type'] as unknown,
   length: headers['content-length'] as unknown,
 });
@@ -62,11 +76,11 @@ describe('POST /api/users/register', () => {
     const token = await takeVerificationToken(context, 'ana.silva@email.com');
 
     expect(response.status).toBe(202);
-    expect(response.body).toEqual({});
+    expect(response.body).toEqual({ requestKey: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) as unknown });
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(await counts(context)).toEqual({ users: 0, pending: 1 });
     const { rows } = await context.db.execute<Record<string, unknown>>(sql`
-      select email, full_name, phone, terms_version, password_hash, locale from pending_sign_ups
+      select email, full_name, phone, terms_version, password_hash, locale, request_key_hash from pending_sign_ups
     `);
     expect(rows[0]).toMatchObject({
       email: 'ana.silva@email.com',
@@ -75,6 +89,7 @@ describe('POST /api/users/register', () => {
       terms_version: TERMS_VERSION,
       locale: 'pt',
       password_hash: expect.stringMatching(/^scrypt\$32768\$8\$1\$/) as unknown,
+      request_key_hash: hashToken(keyOf(response)),
     });
   });
 
@@ -136,7 +151,7 @@ describe('POST /api/users/register', () => {
 
     expect(answers[1]).toEqual(answers[0]);
     expect(answers[2]).toEqual(answers[0]);
-    expect(answers[0]).toMatchObject({ status: 202, body: {} });
+    expect(answers[0]).toMatchObject({ status: 202, body: ['requestKey'] });
   });
 
   it('leaves an existing account untouched and sends its owner a notice without any token', async () => {
@@ -207,13 +222,13 @@ describe('POST /api/users/register', () => {
 
   it('never lets a later request for the same e-mail change the first one', async () => {
     const context = await buildUsersApp();
-    await register(context.app).expect(202);
+    const victimKey = keyOf(await register(context.app).expect(202));
     const victim = await takeVerificationToken(context, 'ana.silva@email.com');
     context.clock.advance(61 * SECOND);
     await register(context.app, INTRUDER).expect(202);
     const intruder = await takeVerificationToken(context, 'ana.silva@email.com');
 
-    const confirmed = await verify(context.app, victim).expect(200);
+    const confirmed = await verify(context.app, victim, victimKey).expect(200);
 
     expect(confirmed.body).toMatchObject({ user: { fullName: 'Ana Maria Silva' } });
     await login(context.app).expect(200);
@@ -226,10 +241,10 @@ describe('POST /api/users/register', () => {
     await register(context.app, INTRUDER).expect(202);
     await takeVerificationToken(context, 'ana.silva@email.com');
     context.clock.advance(61 * SECOND);
-    await register(context.app).expect(202);
+    const victimKey = keyOf(await register(context.app).expect(202));
     const victim = await takeVerificationToken(context, 'ana.silva@email.com');
 
-    await verify(context.app, victim).expect(200);
+    await verify(context.app, victim, victimKey).expect(200);
 
     await login(context.app).expect(200);
     await login(context.app, { password: INTRUDER.password }).expect(401);
@@ -241,10 +256,10 @@ describe('POST /api/users/register', () => {
     await register(context.app).expect(202);
     await takeVerificationToken(context, 'ana.silva@email.com');
     context.clock.advance(61 * SECOND);
-    await register(context.app, { ...INTRUDER, phone: '' }).expect(202);
+    const secondKey = keyOf(await register(context.app, { ...INTRUDER, phone: '' }).expect(202));
     const second = await takeVerificationToken(context, 'ana.silva@email.com');
 
-    const confirmed = await verify(context.app, second).expect(200);
+    const confirmed = await verify(context.app, second, secondKey).expect(200);
 
     expect(confirmed.body).toMatchObject({ user: { fullName: 'Pessoa Intrusa', phone: null } });
     await login(context.app, { password: INTRUDER.password }).expect(200);
@@ -290,12 +305,12 @@ describe('POST /api/users/register', () => {
     expect(sent).toEqual([1, 1, 2, 2, 3]);
   });
 
-  it('keeps one request and sends one e-mail when the same address signs up twice at once', async () => {
+  it('sends one e-mail and keeps both requests when the same address signs up twice at once', async () => {
     const context = await buildUsersApp();
 
     await Promise.all([registerDirectly(context), registerDirectly(context, { email: 'ANA.SILVA@email.com' })]);
 
-    expect(await counts(context)).toEqual({ users: 0, pending: 1 });
+    expect(await counts(context)).toEqual({ users: 0, pending: 2 });
     expect(context.mailer.sent).toHaveLength(1);
   });
 
@@ -364,5 +379,127 @@ describe('POST /api/users/register', () => {
 
     expect(response.status).toBe(429);
     expect(response.body).toMatchObject({ code: 'TOO_MANY_REQUESTS' });
+  });
+});
+
+describe('who controls the account a link creates', () => {
+  it('uses nothing typed in the request when the link is opened without its key', async () => {
+    const context = await buildUsersApp();
+    await register(context.app, INTRUDER).expect(202);
+    const link = await takeVerificationToken(context, 'ana.silva@email.com');
+
+    const confirmed = await verify(context.app, link).expect(200);
+    const me = await request(context.app)
+      .get('/api/me')
+      .set(as((confirmed.body as { token: string }).token));
+
+    expect(confirmed.body).toMatchObject({ user: { email: 'ana.silva@email.com', phone: null, roles: ['patient'] } });
+    expect(me.body).toMatchObject({ cpf: null, sex: null, birthDate: null, identityComplete: false });
+    await login(context.app, { password: INTRUDER.password }).expect(401);
+    const terms = await context.db.execute(sql`select 1 from terms_acceptances`);
+    expect(terms.rows).toHaveLength(0);
+  });
+
+  it('ignores the key of a request for another e-mail', async () => {
+    const context = await buildUsersApp();
+    const otherKey = keyOf(await register(context.app, { email: 'outra@email.com' }).expect(202));
+    await register(context.app, INTRUDER).expect(202);
+    const link = await takeVerificationToken(context, 'ana.silva@email.com');
+
+    await verify(context.app, link, otherKey).expect(200);
+
+    await login(context.app, { password: INTRUDER.password }).expect(401);
+  });
+
+  it('creates the account from the request of the key even when the opened link came from another request', async () => {
+    const context = await buildUsersApp();
+    await register(context.app, INTRUDER).expect(202);
+    const intruderLink = await takeVerificationToken(context, 'ana.silva@email.com');
+    context.clock.advance(61 * SECOND);
+    const ownKey = keyOf(await register(context.app).expect(202));
+    await takeVerificationToken(context, 'ana.silva@email.com');
+
+    const confirmed = await verify(context.app, intruderLink, ownKey).expect(200);
+
+    expect(confirmed.body).toMatchObject({ user: { fullName: 'Ana Maria Silva', phone: '+5511987654321' } });
+    await login(context.app).expect(200);
+    await login(context.app, { password: INTRUDER.password }).expect(401);
+  });
+
+  it('keeps the request of the owner after strangers used up the e-mails of the address, so a link already sent works', async () => {
+    const context = await buildUsersApp();
+    for (let network = 0; network < SIGN_UP_MAIL_LIMITS.perAddressPerDay; network += 1) {
+      context.clock.advance(61 * SECOND);
+      await registerDirectly(context, INTRUDER, `10.0.${network}.0/24`);
+    }
+    const strangerLink = await takeVerificationToken(context, 'ana.silva@email.com');
+    const own = newRequestKey();
+    context.clock.advance(61 * SECOND);
+
+    const sent = await registerDirectly(context, {}, HOME, 'pt', own.requestKeyHash);
+
+    expect(sent).toBe(SIGN_UP_MAIL_LIMITS.perAddressPerDay - 1);
+    await verify(context.app, strangerLink, own.requestKey).expect(200);
+    await login(context.app).expect(200);
+    await login(context.app, { password: INTRUDER.password }).expect(401);
+  });
+});
+
+describe('sign-up limits of whoever asks', () => {
+  const limited = (context: Context, limits: Partial<typeof SIGN_UP_MAIL_LIMITS>) =>
+    new SignUpRepository(context.db, { ...SIGN_UP_MAIL_LIMITS, ...limits });
+
+  const signUpRequest = (email: string, network: string, now: Date): SignUpRequest => ({
+    email,
+    fullName: 'Pessoa de Teste',
+    phone: undefined,
+    cpf: cpfFor(email),
+    sex: 'female',
+    birthDate: '1990-01-01',
+    passwordHash: 'x',
+    termsVersion: TERMS_VERSION,
+    locale: 'pt',
+    tokenHash: newRequestKey().requestKeyHash,
+    requestKeyHash: newRequestKey().requestKeyHash,
+    network,
+    now,
+    expiresAt: new Date(now.getTime() + 24 * HOUR),
+  });
+
+  it('stops a network once it reaches its daily requests, whatever the addresses, storing nothing more', async () => {
+    const context = await buildUsersApp();
+    const repository = limited(context, { perNetworkPerDay: 3 });
+    const ask = async (email: string, network = HOME) =>
+      (await repository.request(signUpRequest(email, network, context.clock.now()))).kind;
+
+    const outcomes = [
+      await ask('a@email.com'),
+      await ask('b@email.com'),
+      await ask('c@email.com'),
+      await ask('d@email.com'),
+      await ask('e@email.com', '203.0.113.0/24'),
+    ];
+
+    expect(outcomes).toEqual(['confirmation', 'confirmation', 'confirmation', 'none', 'confirmation']);
+    expect((await counts(context))?.pending).toBe(4);
+  });
+
+  it('caps the confirmation e-mails of the whole system per hour and per day', async () => {
+    const context = await buildUsersApp();
+    const repository = limited(context, { totalPerHour: 2, totalPerDay: 3 });
+    let asked = 0;
+    const ask = async () => {
+      asked += 1;
+      const pending = signUpRequest(`pessoa${asked}@email.com`, `10.1.${asked}.0/24`, context.clock.now());
+      return (await repository.request(pending)).kind;
+    };
+
+    const outcomes = [await ask(), await ask(), await ask()];
+    context.clock.advance(HOUR + SECOND);
+    outcomes.push(await ask(), await ask());
+    context.clock.advance(24 * HOUR);
+    outcomes.push(await ask());
+
+    expect(outcomes).toEqual(['confirmation', 'confirmation', 'none', 'confirmation', 'none', 'confirmation']);
   });
 });
