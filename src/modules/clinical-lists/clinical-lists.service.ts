@@ -8,6 +8,7 @@ import type { AuditAction } from '../../database/schema/audit-logs.js';
 import type { DiagnosisVerification } from '../../database/schema/icd-codes.js';
 import type { Clock } from '../../lib/clock.js';
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
+import { definedFields } from '../../lib/defined.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import { DEFAULT_LOCALE } from '../../lib/locale.js';
 import type { Page } from '../../lib/pagination.js';
@@ -47,6 +48,8 @@ import {
   currentProblem,
   entryExists,
   icdAvailable,
+  insertAllergy,
+  insertMedication,
   insertProblem,
   lastCompletedVisit,
   lockPatientLists,
@@ -63,6 +66,8 @@ import {
   selectProblems,
   setNoKnownAllergies,
   stopPrescribed,
+  updateMedicationFields,
+  updateProblem,
   updateReported,
   type AllergyRow,
   type EntryScope,
@@ -114,9 +119,6 @@ const tables = { allergy: allergies, medication: medications, problem: problems 
 const iso = (date: Date) => date.toISOString();
 
 const blank = (value: string | undefined): string | null | undefined => (value === undefined ? undefined : value || null);
-
-const defined = (changes: Record<string, unknown>) =>
-  Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
 
 const joined = (...texts: (string | null | undefined)[]) => texts.filter(Boolean).join('\n');
 
@@ -388,16 +390,7 @@ export class ClinicalListsService {
     const id = await this.write(writer, async (tx, now) => {
       await lockPatientLists(tx, writer.patientId);
       const [row] = await withConstraintConflicts(
-        () =>
-          tx
-            .insert(allergies)
-            .values({
-              ...input,
-              reaction,
-              ...this.recorded(writer, now),
-              sourceLocale,
-            })
-            .returning({ id: allergies.id }),
+        () => insertAllergy(tx, { ...input, reaction, ...this.recorded(writer, now), sourceLocale }),
         allergyConflicts,
       );
       if (!row) throw notFound(entryNotFound);
@@ -432,7 +425,7 @@ export class ClinicalListsService {
       const sourceLocale = changed ? (await sourceLocaleOf(joined(texts.substance, texts.reaction))) : undefined;
       const updated = await withConstraintConflicts(
         () =>
-          updateReported(tx, allergies, scope, defined({ ...input, reaction, sourceLocale, updatedAt: now })),
+          updateReported(tx, allergies, scope, definedFields({ ...input, reaction, sourceLocale, updatedAt: now })),
         allergyConflicts,
       );
       if (!updated) return this.missing(tx, 'allergy', scope);
@@ -556,10 +549,12 @@ export class ClinicalListsService {
       this.ensureOrder(onsetOn, resolvedOn);
       await withConstraintConflicts(
         () =>
-          tx
-            .update(problems)
-            .set(defined({ verification: input.verification, onsetOn, clinicalStatus: status, resolvedOn, updatedAt: now }))
-            .where(and(eq(problems.id, id), activeOf(problems, writer.patientId))),
+          updateProblem(
+            tx,
+            id,
+            writer.patientId,
+            definedFields({ verification: input.verification, onsetOn, clinicalStatus: status, resolvedOn, updatedAt: now }),
+          ),
         problemConflicts,
       );
       await this.audit(tx, writer, 'problem.updated', 'problem', id);
@@ -572,18 +567,14 @@ export class ClinicalListsService {
     const instructions = input.instructions || null;
     const sourceLocale = await sourceLocaleOf(instructions);
     const id = await this.write(writer, async (tx, now) => {
-      const [row] = await tx
-        .insert(medications)
-        .values({
-          name: input.name,
-          dose: input.dose || null,
-          instructions,
-          startedOn: input.startedOn ?? null,
-          status: 'in_use',
-          ...this.recorded(writer, now),
-          sourceLocale,
-        })
-        .returning({ id: medications.id });
+      const [row] = await insertMedication(tx, {
+        name: input.name,
+        dose: input.dose || null,
+        instructions,
+        startedOn: input.startedOn ?? null,
+        ...this.recorded(writer, now),
+        sourceLocale,
+      });
       if (!row) throw notFound(entryNotFound);
       await this.audit(tx, writer, 'medication.created', 'medication', row.id);
       return row.id;
@@ -602,35 +593,28 @@ export class ClinicalListsService {
       const current = await medicationInUseNamed(tx, patientId, medication);
       if (current) {
         const confirming = current.confirmedBy === null;
-        await tx
-          .update(medications)
-          .set({
-            instructions: dosage,
-            endsOn,
-            sourceLocale,
-            ...(confirming && { confirmedBy: actor.actorId, confirmedAt: now }),
-            ...(current.originDocumentId && { originDocumentId: documentId }),
-            updatedAt: now,
-          })
-          .where(eq(medications.id, current.id));
+        await updateMedicationFields(tx, current.id, {
+          instructions: dosage,
+          endsOn,
+          sourceLocale,
+          ...(confirming && { confirmedBy: actor.actorId, confirmedAt: now }),
+          ...(current.originDocumentId && { originDocumentId: documentId }),
+          updatedAt: now,
+        });
         await this.audit(tx, writer, 'medication.updated', 'medication', current.id);
         if (confirming) await this.audit(tx, writer, 'medication.confirmed', 'medication', current.id);
         continue;
       }
-      const [row] = await tx
-        .insert(medications)
-        .values({
-          name: medication,
-          dose: null,
-          instructions: dosage,
-          startedOn,
-          status: 'in_use',
-          endsOn,
-          originDocumentId: documentId,
-          ...this.recorded(writer, now),
-          sourceLocale,
-        })
-        .returning({ id: medications.id });
+      const [row] = await insertMedication(tx, {
+        name: medication,
+        dose: null,
+        instructions: dosage,
+        startedOn,
+        endsOn,
+        originDocumentId: documentId,
+        ...this.recorded(writer, now),
+        sourceLocale,
+      });
       if (row) await this.audit(tx, writer, 'medication.created', 'medication', row.id);
     }
   }
@@ -661,7 +645,7 @@ export class ClinicalListsService {
             tx,
             medications,
             scope,
-            defined({
+            definedFields({
               name: input.name,
               dose: blank(input.dose),
               instructions,
