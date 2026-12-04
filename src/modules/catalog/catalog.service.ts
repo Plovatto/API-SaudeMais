@@ -1,6 +1,6 @@
 import { conflictError, notFound, unprocessable, type AppError } from '../../lib/app-error.js';
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
-import { refuseExampleEscalation } from '../../lib/example-account.js';
+import { refuseExampleChanges, refuseExampleEscalation } from '../../lib/example-account.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import type { Prefill } from '../content-translations/content-translations.prefill.js';
 import { EXAMPLE_MULTI_PROFILE } from '../seed/seed.data.js';
@@ -36,6 +36,8 @@ import {
 function missing(entity: CatalogEntity): AppError {
   return notFound(notFoundMessages[entity]);
 }
+
+const purgeFields = ['auditRetentionDays', 'notificationRetentionDays'] as const;
 
 const constraintConflicts: Record<string, Conflict> = {
   ...uniqueConflicts,
@@ -159,7 +161,8 @@ export class CatalogService {
     return this.repository.policy();
   }
 
-  savePolicy(input: PolicyInput, actor: Actor) {
+  async savePolicy(input: PolicyInput, actor: Actor) {
+    refuseExampleChanges(actor.actorId, input, await this.repository.policy(), purgeFields);
     return this.repository.savePolicy(input, actor);
   }
 }

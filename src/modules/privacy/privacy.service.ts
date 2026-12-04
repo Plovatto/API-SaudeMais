@@ -3,7 +3,7 @@ import { conflictError } from '../../lib/app-error.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { Clock } from '../../lib/clock.js';
 import type { DataExportRegistry } from '../../lib/data-export.js';
-import { refuseExampleEscalation } from '../../lib/example-account.js';
+import { refuseExampleOwnAction } from '../../lib/example-account.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import { recipientLocale } from '../../lib/locale.js';
 import { translate, type Message } from '../../lib/messages.js';
@@ -70,7 +70,7 @@ export class PrivacyService {
 
   async deleteAccount(actor: Actor, { currentPassword }: DeletionRequest): Promise<void> {
     const userId = actor.actorId;
-    refuseExampleEscalation(userId);
+    refuseExampleOwnAction(await this.users.profile(userId));
     await this.users.ensureCurrentPassword(userId, currentPassword);
     const passwordHash = await unusablePasswordHash();
     const locale = currentLocale();

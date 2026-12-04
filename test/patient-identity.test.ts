@@ -389,7 +389,8 @@ describe('seed identities', () => {
     const replaced = await patch(context.app, token, { cpf: OTHER_CPF });
 
     expect(me.body).toMatchObject({ cpf: EXAMPLE_MULTI_IDENTITY.cpf, identityComplete: true });
-    expect(replaced.status).toBe(409);
+    expect(replaced.status).toBe(403);
+    expect(replaced.body).toMatchObject({ code: 'EXAMPLE_ACCOUNT_RESTRICTED' });
   }, 60_000);
 
   it('leaves the CPF correction to the admin route', async () => {

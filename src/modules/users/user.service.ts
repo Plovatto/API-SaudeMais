@@ -7,7 +7,7 @@ import type { ClientInfo } from '../../lib/client-ip.js';
 import type { Clock } from '../../lib/clock.js';
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
 import { definedFields } from '../../lib/defined.js';
-import { refuseExampleEscalation } from '../../lib/example-account.js';
+import { refuseExampleOwnAction, refuseExampleOwnProfile } from '../../lib/example-account.js';
 import { isUniqueViolation } from '../../lib/pg-errors.js';
 import { CLINIC_TIME_ZONE, DAY, HOUR, MINUTE, civilDateIn, civilYearsBefore } from '../../lib/time.js';
 import type {
@@ -53,6 +53,8 @@ export interface SessionPolicy {
   maxDays: number;
   maxSessionsPerUser: number;
 }
+
+const ownDetails = ['fullName', 'phone', 'birthDate', 'cpf', 'sex'] as const;
 
 export interface AuthContext {
   sessionId: string;
@@ -207,13 +209,13 @@ export class UserService {
     userId: string,
     { fullName, phone, birthDate, cpf, sex, locale, localeChosen }: UpdateProfileInput,
   ): Promise<Profile> {
+    const stored = await this.repository.findProfile(userId);
+    if (!stored) throw unauthenticated();
+    refuseExampleOwnProfile(stored, definedFields({ fullName, phone, birthDate, cpf, sex }), stored, ownDetails);
     const today = civilDateIn(CLINIC_TIME_ZONE, this.clock.now());
     const problem = birthDate === undefined ? undefined : birthDateProblem(birthDate, today);
     if (problem === birthDateInFuture) throw invalidData(problem);
-    if (problem) {
-      const stored = await this.repository.findProfile(userId);
-      if (stored?.birthDate !== birthDate) throw invalidData(problem);
-    }
+    if (problem && stored.birthDate !== birthDate) throw invalidData(problem);
     const changes = definedFields({
       fullName,
       phone,
@@ -229,7 +231,7 @@ export class UserService {
   }
 
   async changePassword({ sessionId, user }: AuthContext, { currentPassword, password }: ChangePasswordInput) {
-    refuseExampleEscalation(user.id);
+    refuseExampleOwnAction(user);
     await this.ensureCurrentPassword(user.id, currentPassword);
     await this.repository.replacePassword(user.id, await hashPassword(password, 'trusted'), sessionId, this.clock.now());
     this.sessions.invalidateUser(user.id);
@@ -255,11 +257,13 @@ export class UserService {
   }
 
   async logoutEverywhere({ user }: AuthContext): Promise<void> {
+    refuseExampleOwnAction(user);
     await this.repository.deleteSessionsOf(user.id, null);
     this.sessions.invalidateUser(user.id);
   }
 
   async endSession({ sessionId, user }: AuthContext, id: string): Promise<void> {
+    refuseExampleOwnAction(user);
     if (id === sessionId) throw unprocessable(currentSession.code, currentSession.message);
     if (!(await this.repository.deleteOwnSession(user.id, id))) {
       throw notFound(sessionNotFound);
@@ -268,6 +272,7 @@ export class UserService {
   }
 
   async endOtherSessions({ sessionId, user }: AuthContext): Promise<void> {
+    refuseExampleOwnAction(user);
     await this.repository.deleteSessionsOf(user.id, sessionId);
     this.sessions.invalidateUser(user.id);
   }

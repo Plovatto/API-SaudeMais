@@ -1,7 +1,7 @@
 import type { BookingStatus, VisitType } from '../../database/schema/bookings.js';
 import type { ExamKind } from '../../database/schema/catalog.js';
 import type { Role } from '../../database/schema/users.js';
-import { EXAMPLE_ACCOUNT_ID } from '../../lib/example-account.js';
+import { EXAMPLE_ACCOUNT_ID, EXAMPLE_DOCTOR_EMAIL, EXAMPLE_PATIENT_EMAIL } from '../../lib/example-account.js';
 import { WORKDAYS } from '../../lib/week.js';
 import type { HealthMetricsInput } from '../appointments/appointments.model.js';
 import type { ResultInput } from '../lab-integration/lab-integration.model.js';
@@ -127,7 +127,7 @@ export const OFFERS: readonly { unit: string; examType: string; capacityPerSlot:
 
 export const EXAMPLE_PATIENT: SeedAccount = {
   fullName: 'Ana Maria Silva',
-  email: 'paciente@saudemais.test',
+  email: EXAMPLE_PATIENT_EMAIL,
   password: 'paciente-demo-123',
   roles: ['patient'],
   identity: { cpf: '39053344705', sex: 'female', birthDate: '1986-03-12' },
@@ -135,7 +135,7 @@ export const EXAMPLE_PATIENT: SeedAccount = {
 
 export const EXAMPLE_DOCTOR: SeedAccount = {
   fullName: 'Dr. João Silveira',
-  email: 'medico@saudemais.test',
+  email: EXAMPLE_DOCTOR_EMAIL,
   password: 'medico-demo-123',
   roles: ['patient'],
 };
