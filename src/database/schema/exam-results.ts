@@ -15,6 +15,9 @@ export interface ResultPayloadItem {
   flag: (typeof resultFlags)[number];
 }
 
+export const MAX_REPORT_LENGTH = 10000;
+export const MAX_REPORT_TRANSLATION = 2 * MAX_REPORT_LENGTH;
+
 export const resultImageTypes = ['image/png', 'image/jpeg'] as const;
 
 export interface ResultPayloadImage {

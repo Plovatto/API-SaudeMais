@@ -79,6 +79,21 @@ async function withSource(item: Pending | null, locale: Locale): Promise<Pending
   return isLocale(language) ? { ...item, sourceLocale: language } : item;
 }
 
+export class FreeTextBatch {
+  private readonly items: FreeText[] = [];
+  private results: readonly (string | null)[] = [];
+
+  add(item: FreeText): () => string | null {
+    if (item.text === null) return () => null;
+    const index = this.items.push(item) - 1;
+    return () => this.results[index] ?? item.text;
+  }
+
+  async translate(freeText: Pick<FreeTextTranslator, 'translate'>, locale?: Locale): Promise<void> {
+    this.results = await freeText.translate(this.items, locale);
+  }
+}
+
 export class FreeTextTranslator {
   private readonly inFlight = new Map<string, Promise<TranslationOutcome>>();
   private readonly sameLanguage: TtlCache<true>;
