@@ -1,0 +1,63 @@
+name: Bug report
+description: A route, booking rule, or behavior of the Saúde+ API is broken.
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report a problem. Security issues must be reported through the [security policy](https://github.com/Plovatto/API-SaudeMais/security/policy) instead. Never paste real patient data, tokens, or API keys.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the route, the payload shape, and the status and error code you received.
+      placeholder: |
+        1. POST /api/appointments with a free slot from /api/doctors/{id}/availability
+        2. The response is 409 SLOT_TAKEN even though no one booked it
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Accounts and sessions
+        - Scheduling and bookings
+        - Doctor agenda and patient chart
+        - Exam results and lab integration
+        - Clinical documents and signatures
+        - Notifications, email, and push
+        - Administration and reports
+        - Translation
+        - Assistant
+        - Docs or deployment
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where did it happen?
+      options:
+        - Published API (saudemais-api.plovatto.dev)
+        - Local development
+        - Self-hosted with Docker
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+      placeholder: v2.0.0 or a commit SHA
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Optional. Remove any personal data, tokens, or keys first.
+      render: text
