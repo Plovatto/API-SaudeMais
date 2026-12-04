@@ -10,7 +10,7 @@ import { decodeCursor, type ChartRow } from './patient-chart.keyset.js';
 import type { ChartExamPage, EncounterPage, EncountersQuery, ExamsQuery, PatientSummary } from './patient-chart.model.js';
 import type { ChartRead, PatientChartRepository } from './patient-chart.repository.js';
 
-export const forbidden = () => new AppError(403, noCareLink.code, noCareLink.message);
+export const noCareLinkError = () => new AppError(403, noCareLink.code, noCareLink.message);
 
 export function ageOn(birthDate: string | null, today: string): number | null {
   if (!birthDate) return null;
@@ -28,7 +28,7 @@ export class PatientChartService {
   async summary(patientId: string, actor: Actor): Promise<PatientSummary> {
     const now = this.clock.now();
     const found = await this.repository.summary(patientId, actor, now);
-    if (!found) throw forbidden();
+    if (!found) throw noCareLinkError();
     const { birthDate, cpf, ...patient } = found.patient;
     const age = ageOn(birthDate, civilDateIn(CLINIC_TIME_ZONE, now));
     return { ...found, patient: { ...patient, age, cpf: maskedCpfOrNull(cpf) } };
@@ -36,13 +36,13 @@ export class PatientChartService {
 
   async encounters(patientId: string, { cursor, limit, filter }: EncountersQuery, actor: Actor): Promise<EncounterPage> {
     const page = await this.repository.encounters(patientId, actor, this.readOf(cursor, limit), filter);
-    if (!page) throw forbidden();
+    if (!page) throw noCareLinkError();
     return { items: await this.translate(page.rows), nextCursor: page.nextCursor };
   }
 
   async exams(patientId: string, { cursor, limit, status }: ExamsQuery, actor: Actor): Promise<ChartExamPage> {
     const page = await this.repository.exams(patientId, actor, this.readOf(cursor, limit), status);
-    if (!page) throw forbidden();
+    if (!page) throw noCareLinkError();
     return { items: await this.translate(page.rows), nextCursor: page.nextCursor };
   }
 

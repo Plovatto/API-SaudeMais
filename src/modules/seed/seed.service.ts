@@ -7,7 +7,8 @@ import { isUniqueViolation } from '../../lib/pg-errors.js';
 import type { IntegrationScope } from '../../database/schema/integration-clients.js';
 import { civilDate, HOUR, MINUTE } from '../../lib/time.js';
 import type { DoctorScheduleService } from '../doctor-schedule/doctor-schedule.service.js';
-import { newPublicCode } from '../exam-bookings/exam-bookings.code.js';
+import { EXAM_CODE_PREFIX } from '../../database/schema/bookings.js';
+import { newPublicCode } from '../../lib/public-code.js';
 import type { DemoCertificateAuthority } from '../../sign-simulator/provider.js';
 import type { LabIntegrationService } from '../lab-integration/lab-integration.service.js';
 import { hashPassword, verifyPassword } from '../users/user.password.js';
@@ -270,7 +271,7 @@ export class SeedService {
     } else if (offer) {
       const { examTypeId, capacity } = offer;
       placement = {
-        booking: { ...columns, kind: 'exam', publicCode: newPublicCode() },
+        booking: { ...columns, kind: 'exam', publicCode: newPublicCode(EXAM_CODE_PREFIX) },
         exam: { examTypeId, capacity },
         results: seed.results ?? [],
       };

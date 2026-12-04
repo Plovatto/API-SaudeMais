@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import { paginationQuery } from '../../lib/pagination.js';
+import { sendFile } from '../../lib/send-file.js';
 import { actorOf, authOf } from '../../middleware/auth.js';
 import { localeOf } from '../../middleware/locale.js';
 import { bookingParams, patientParams } from './exam-results.model.js';
@@ -16,7 +17,7 @@ export function createExamResultsController(service: ExamResultsService) {
     patientPdf: (async (req, res) => {
       const { bookingId } = bookingParams.parse(req.params);
       const { fileName, pdf } = await service.patientPdf(bookingId, actorOf(req), authOf(req).user.fullName, localeOf(req));
-      res.type('application/pdf').attachment(fileName).send(pdf);
+      sendFile(res, 'application/pdf', fileName, pdf);
     }) satisfies RequestHandler,
     doctorResults: (async (req, res) => {
       const { patientId } = patientParams.parse(req.params);

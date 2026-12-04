@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { integrationClients } from '@/database/schema/integration-clients.js';
 import { hashToken } from '@/modules/users/user.token.js';
 import { UNKNOWN_ID } from './support/agenda.js';
+import { statusOf } from './support/bookings.js';
 import { setupClinic, type Clinic } from './support/doctors.js';
 import { insertExam, offerOf, type Offer } from './support/exams.js';
 import {
@@ -89,8 +90,6 @@ const versionsOf = (exam: Exam) =>
     select v.version, v.status, v.payload from exam_result_versions v
     join exam_results r on r.id = v.result_id where r.booking_id = ${exam.id} order by v.version
   `);
-
-const statusOf = (exam: Exam) => one<string>(sql`select status as value from bookings where id = ${exam.id}`);
 
 describe('integration clients', () => {
   it('shows the key once, stores only its hash and audits the creation', async () => {
@@ -242,7 +241,7 @@ describe('POST /api/integrations/lab/results', () => {
       outcome: 'created',
     });
     expect(await versionsOf(exam)).toEqual([{ version: 1, status: 'final', payload: { items: STORED_ITEMS } }]);
-    expect(await statusOf(exam)).toBe('completed');
+    expect(await statusOf(context.db, exam.id)).toBe('completed');
     expect(await eventsOf(exam)).toEqual([
       { event_type: 'result_received', actor_type: 'integration', from_status: 'confirmed', to_status: 'completed' },
     ]);
@@ -342,7 +341,7 @@ describe('POST /api/integrations/lab/results', () => {
     const reused = await publish(labResult(second, { externalId: `LAB-${first.code}` })).expect(409);
 
     expect(reused.body).toMatchObject({ code: 'EXTERNAL_ID_TAKEN' });
-    expect(await statusOf(second)).toBe('confirmed');
+    expect(await statusOf(context.db, second.id)).toBe('confirmed');
   });
 
   it('takes a report for imaging and items for lab exams', async () => {
@@ -392,7 +391,7 @@ describe('POST /api/integrations/lab/results', () => {
 
     expect(unknown.body).toMatchObject({ code: 'NOT_FOUND' });
     expect(early.body).toMatchObject({ code: 'NOT_ELIGIBLE', fields: { examCode: anyText } });
-    expect(await statusOf(future)).toBe('confirmed');
+    expect(await statusOf(context.db, future.id)).toBe('confirmed');
     expect(await notificationsOf(future)).toEqual([]);
   });
 

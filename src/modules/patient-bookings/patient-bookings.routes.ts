@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { forbiddenResponse } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { PatientBookingsController } from './patient-bookings.controller.js';
 import { patientBookingPageSchema, patientBookingsQuery, patientHomeSchema } from './patient-bookings.model.js';
@@ -48,7 +48,7 @@ export function createPatientBookingsRouter({
 }: PatientBookingsRouterDeps): Router {
   const readLimit = limitRequests(120);
   const router = Router();
-  router.get(`${path}/home`, readLimit, noStore, requireAuth, requirePatient, controller.home);
-  router.get(`${path}/bookings`, readLimit, noStore, requireAuth, requirePatient, controller.page);
+  router.get(`${path}/home`, readLimit, ...guarded(requireAuth, requirePatient), controller.home);
+  router.get(`${path}/bookings`, readLimit, ...guarded(requireAuth, requirePatient), controller.page);
   return router;
 }

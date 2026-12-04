@@ -3,7 +3,7 @@ import { conflictResponse, forbiddenResponse, notFoundResponse } from '../../doc
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import { idParams } from '../../lib/params.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { VisitRatingsController } from './visit-ratings.controller.js';
 import { ratedBookingNotFound, ratingConflicts } from './visit-ratings.messages.js';
@@ -40,6 +40,6 @@ interface VisitRatingsRouterDeps {
 export function createVisitRatingsRouter({ controller, requireAuth, requirePatient }: VisitRatingsRouterDeps): Router {
   const writeLimit = limitRequests(60);
   const router = Router();
-  router.post(path, writeLimit, noStore, requireAuth, requirePatient, controller.rate);
+  router.post(path, writeLimit, ...guarded(requireAuth, requirePatient), controller.rate);
   return router;
 }

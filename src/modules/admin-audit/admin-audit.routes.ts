@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { forbiddenResponse } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { auditLogPageSchema, auditLogsQuery, DEFAULT_AUDIT_PAGE, MAX_AUDIT_PAGE } from './admin-audit.model.js';
 import type { AdminAuditService } from './admin-audit.service.js';
@@ -27,7 +27,7 @@ interface AdminAuditRouterDeps {
 
 export function createAdminAuditRouter({ service, requireAuth, requireAdmin }: AdminAuditRouterDeps): Router {
   const auditLimit = limitRequests(60);
-  const adminOnly = [noStore, requireAuth, requireAdmin];
+  const adminOnly = guarded(requireAuth, requireAdmin);
   const router = Router();
   router.get('/api/admin/audit-logs', auditLimit, ...adminOnly, (async (req, res) => {
     res.json(await service.page(auditLogsQuery.parse(req.query)));

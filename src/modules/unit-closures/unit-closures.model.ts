@@ -1,5 +1,6 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
+import { distinct } from '../../lib/collections.js';
 import { bookingKinds } from '../../database/schema/bookings.js';
 import { closureKinds, MAX_CLOSURE_DAYS, MAX_CLOSURE_REASON } from '../../database/schema/unit-closures.js';
 import { registry } from '../../docs/registry.js';
@@ -20,8 +21,6 @@ export const IMPACT_PAGE_SIZE = 10;
 export const closureWhens = ['upcoming', 'past'] as const;
 
 const day = (description: string, example: string) => civilDay.openapi({ description, example });
-
-const distinct = (values: readonly string[]) => new Set(values).size === values.length;
 
 const draftFields = {
   unitIds: z

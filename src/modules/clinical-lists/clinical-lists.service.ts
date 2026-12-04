@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
+import { joinTexts } from '../../lib/text.js';
 import type { PrescriptionItem } from '../../database/schema/clinical-documents.js';
 import { allergies, medications, problems, type EntrySource } from '../../database/schema/clinical-lists.js';
 import { conflictError, notFound, unprocessableField } from '../../lib/app-error.js';
@@ -8,14 +9,15 @@ import type { AuditAction } from '../../database/schema/audit-logs.js';
 import type { DiagnosisVerification } from '../../database/schema/icd-codes.js';
 import type { Clock } from '../../lib/clock.js';
 import { withConstraintConflicts } from '../../lib/constraint-conflicts.js';
+import { definedFields } from '../../lib/defined.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import { DEFAULT_LOCALE } from '../../lib/locale.js';
 import type { Page } from '../../lib/pagination.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
-import { detectSourceLocale, FreeTextBatch, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
+import { FreeTextBatch, sourceLocaleOf, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { translateIcdsOf } from '../icd-codes/icd-codes.names.js';
 import { hasCareLink, openChart, type ChartSection } from '../patient-chart/patient-chart.repository.js';
-import { forbidden } from '../patient-chart/patient-chart.service.js';
+import { noCareLinkError } from '../patient-chart/patient-chart.service.js';
 import { doctorMayRead, noteFreeTexts, notesFrom, requestNoteText } from '../visit-records/visit-records.repository.js';
 import { clinicalListConflicts, clinicalListRules, entryNotFound } from './clinical-lists.messages.js';
 import type {
@@ -47,6 +49,8 @@ import {
   currentProblem,
   entryExists,
   icdAvailable,
+  insertAllergy,
+  insertMedication,
   insertProblem,
   lastCompletedVisit,
   lockPatientLists,
@@ -63,6 +67,8 @@ import {
   selectProblems,
   setNoKnownAllergies,
   stopPrescribed,
+  updateMedicationFields,
+  updateProblem,
   updateReported,
   type AllergyRow,
   type EntryScope,
@@ -114,11 +120,6 @@ const tables = { allergy: allergies, medication: medications, problem: problems 
 const iso = (date: Date) => date.toISOString();
 
 const blank = (value: string | undefined): string | null | undefined => (value === undefined ? undefined : value || null);
-
-const defined = (changes: Record<string, unknown>) =>
-  Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
-
-const joined = (...texts: (string | null | undefined)[]) => texts.filter(Boolean).join('\n');
 
 function reportedOf<R extends AllergyRow | MedicationRow>(row: R) {
   const { confirmedById, confirmerName, confirmedAt, createdAt, updatedAt, sourceLocale: _locale, ...rest } = row;
@@ -201,7 +202,7 @@ export class ClinicalListsService {
       if (!(await openChart(tx, patientId, actor, now, section))) return undefined;
       return { value: await read(tx) };
     }, auditedSnapshot);
-    if (!found) throw forbidden();
+    if (!found) throw noCareLinkError();
     return found.value;
   }
 
@@ -209,7 +210,7 @@ export class ClinicalListsService {
     return this.db.transaction(async (tx) => {
       const now = this.clock.now();
       if (writer.source === 'doctor' && !(await hasCareLink(tx, writer.actor.actorId, writer.patientId, now))) {
-        throw forbidden();
+        throw noCareLinkError();
       }
       return work(tx, now);
     });
@@ -384,20 +385,11 @@ export class ClinicalListsService {
 
   async addAllergy(writer: Writer, input: AllergyInput): Promise<Allergy> {
     const reaction = input.reaction || null;
-    const sourceLocale = (await detectSourceLocale(joined(input.substance, reaction))) ?? currentLocale();
+    const sourceLocale = await sourceLocaleOf(joinTexts(input.substance, reaction));
     const id = await this.write(writer, async (tx, now) => {
       await lockPatientLists(tx, writer.patientId);
       const [row] = await withConstraintConflicts(
-        () =>
-          tx
-            .insert(allergies)
-            .values({
-              ...input,
-              reaction,
-              ...this.recorded(writer, now),
-              sourceLocale,
-            })
-            .returning({ id: allergies.id }),
+        () => insertAllergy(tx, { ...input, reaction, ...this.recorded(writer, now), sourceLocale }),
         allergyConflicts,
       );
       if (!row) throw notFound(entryNotFound);
@@ -429,10 +421,10 @@ export class ClinicalListsService {
       const reaction = blank(input.reaction);
       const texts = { substance: input.substance ?? current.substance, reaction: reaction === undefined ? current.reaction : reaction };
       const changed = input.substance !== undefined || reaction !== undefined;
-      const sourceLocale = changed ? ((await detectSourceLocale(joined(texts.substance, texts.reaction))) ?? currentLocale()) : undefined;
+      const sourceLocale = changed ? (await sourceLocaleOf(joinTexts(texts.substance, texts.reaction))) : undefined;
       const updated = await withConstraintConflicts(
         () =>
-          updateReported(tx, allergies, scope, defined({ ...input, reaction, sourceLocale, updatedAt: now })),
+          updateReported(tx, allergies, scope, definedFields({ ...input, reaction, sourceLocale, updatedAt: now })),
         allergyConflicts,
       );
       if (!updated) return this.missing(tx, 'allergy', scope);
@@ -556,10 +548,12 @@ export class ClinicalListsService {
       this.ensureOrder(onsetOn, resolvedOn);
       await withConstraintConflicts(
         () =>
-          tx
-            .update(problems)
-            .set(defined({ verification: input.verification, onsetOn, clinicalStatus: status, resolvedOn, updatedAt: now }))
-            .where(and(eq(problems.id, id), activeOf(problems, writer.patientId))),
+          updateProblem(
+            tx,
+            id,
+            writer.patientId,
+            definedFields({ verification: input.verification, onsetOn, clinicalStatus: status, resolvedOn, updatedAt: now }),
+          ),
         problemConflicts,
       );
       await this.audit(tx, writer, 'problem.updated', 'problem', id);
@@ -570,20 +564,16 @@ export class ClinicalListsService {
   async addMedication(writer: Writer, input: MedicationInput): Promise<Medication> {
     this.ensurePast(input.startedOn);
     const instructions = input.instructions || null;
-    const sourceLocale = (await detectSourceLocale(instructions)) ?? currentLocale();
+    const sourceLocale = await sourceLocaleOf(instructions);
     const id = await this.write(writer, async (tx, now) => {
-      const [row] = await tx
-        .insert(medications)
-        .values({
-          name: input.name,
-          dose: input.dose || null,
-          instructions,
-          startedOn: input.startedOn ?? null,
-          status: 'in_use',
-          ...this.recorded(writer, now),
-          sourceLocale,
-        })
-        .returning({ id: medications.id });
+      const [row] = await insertMedication(tx, {
+        name: input.name,
+        dose: input.dose || null,
+        instructions,
+        startedOn: input.startedOn ?? null,
+        ...this.recorded(writer, now),
+        sourceLocale,
+      });
       if (!row) throw notFound(entryNotFound);
       await this.audit(tx, writer, 'medication.created', 'medication', row.id);
       return row.id;
@@ -598,39 +588,32 @@ export class ClinicalListsService {
     await lockPatientLists(tx, patientId);
     for (const { medication, dosage, days } of items) {
       const endsOn = lastDayOf(startedOn, days);
-      const sourceLocale = (await detectSourceLocale(dosage)) ?? currentLocale();
+      const sourceLocale = await sourceLocaleOf(dosage);
       const current = await medicationInUseNamed(tx, patientId, medication);
       if (current) {
         const confirming = current.confirmedBy === null;
-        await tx
-          .update(medications)
-          .set({
-            instructions: dosage,
-            endsOn,
-            sourceLocale,
-            ...(confirming && { confirmedBy: actor.actorId, confirmedAt: now }),
-            ...(current.originDocumentId && { originDocumentId: documentId }),
-            updatedAt: now,
-          })
-          .where(eq(medications.id, current.id));
+        await updateMedicationFields(tx, current.id, {
+          instructions: dosage,
+          endsOn,
+          sourceLocale,
+          ...(confirming && { confirmedBy: actor.actorId, confirmedAt: now }),
+          ...(current.originDocumentId && { originDocumentId: documentId }),
+          updatedAt: now,
+        });
         await this.audit(tx, writer, 'medication.updated', 'medication', current.id);
         if (confirming) await this.audit(tx, writer, 'medication.confirmed', 'medication', current.id);
         continue;
       }
-      const [row] = await tx
-        .insert(medications)
-        .values({
-          name: medication,
-          dose: null,
-          instructions: dosage,
-          startedOn,
-          status: 'in_use',
-          endsOn,
-          originDocumentId: documentId,
-          ...this.recorded(writer, now),
-          sourceLocale,
-        })
-        .returning({ id: medications.id });
+      const [row] = await insertMedication(tx, {
+        name: medication,
+        dose: null,
+        instructions: dosage,
+        startedOn,
+        endsOn,
+        originDocumentId: documentId,
+        ...this.recorded(writer, now),
+        sourceLocale,
+      });
       if (row) await this.audit(tx, writer, 'medication.created', 'medication', row.id);
     }
   }
@@ -654,14 +637,14 @@ export class ClinicalListsService {
       this.ensureOrder(startedOn, stoppedOn);
       const instructions = blank(input.instructions);
       const sourceLocale =
-        instructions === undefined ? undefined : ((await detectSourceLocale(instructions)) ?? currentLocale());
+        instructions === undefined ? undefined : (await sourceLocaleOf(instructions));
       const updated = await withConstraintConflicts(
         () =>
           updateReported(
             tx,
             medications,
             scope,
-            defined({
+            definedFields({
               name: input.name,
               dose: blank(input.dose),
               instructions,

@@ -78,3 +78,8 @@ export async function createDoctor(context: Clinic, email: string, fullName: str
   await context.modules.doctorSchedule.service.ensureDefault(id);
   return { token, doctor: await doctorNamed(context, fullName) };
 }
+
+export async function catalogIdOf(db: Clinic['db'], table: 'units' | 'specialties', name: string) {
+  const result = await db.execute<{ id: string }>(sql`select id from ${sql.identifier(table)} where name = ${name}`);
+  return result.rows[0]?.id ?? '';
+}

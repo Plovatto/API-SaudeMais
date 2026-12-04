@@ -1,17 +1,18 @@
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type * as publicCode from '@/modules/exam-bookings/exam-bookings.code.js';
-import { newPublicCode } from '@/modules/exam-bookings/exam-bookings.code.js';
+import { EXAM_CODE_PREFIX } from '@/database/schema/bookings.js';
+import type * as publicCode from '@/lib/public-code.js';
+import { newPublicCode } from '@/lib/public-code.js';
 import { UNKNOWN_ID } from './support/agenda.js';
 import { slot } from './support/bookings.js';
 import { doctorNamed, setupClinic, type Clinic } from './support/doctors.js';
 import { offerOf, type Offer } from './support/exams.js';
 import { anyText, as, createAdmin, createPatient, HOUR, START } from './support/users.js';
 
-vi.mock('@/modules/exam-bookings/exam-bookings.code.js', async (importOriginal) => {
+vi.mock('@/lib/public-code.js', async (importOriginal) => {
   const original = await importOriginal<typeof publicCode>();
-  return { newPublicCode: vi.fn(original.newPublicCode) };
+  return { ...original, newPublicCode: vi.fn(original.newPublicCode) };
 });
 
 interface ExamBooking {
@@ -410,7 +411,7 @@ describe('POST /api/exam-bookings', () => {
     const before = draws.mock.calls.length;
 
     const response = await book(patient, hemograma, slot('2026-12-01', '13:20'));
-    const leftover = draws();
+    const leftover = draws(EXAM_CODE_PREFIX);
 
     expect(response.status).toBe(500);
     expect(response.body).toMatchObject({ code: 'INTERNAL_ERROR' });
@@ -422,11 +423,9 @@ describe('POST /api/exam-bookings', () => {
   });
 
   it('draws codes only from the allowed alphabet', async () => {
-    const { newPublicCode: draw } = await vi.importActual<typeof publicCode>(
-      '@/modules/exam-bookings/exam-bookings.code.js',
-    );
+    const { newPublicCode: draw } = await vi.importActual<typeof publicCode>('@/lib/public-code.js');
 
-    const codes = Array.from({ length: 500 }, () => draw());
+    const codes = Array.from({ length: 500 }, () => draw(EXAM_CODE_PREFIX));
 
     expect(codes.every((code) => PUBLIC_CODE.test(code))).toBe(true);
     expect(new Set(codes.flatMap((code) => [...code.slice(3)])).size).toBeGreaterThan(20);

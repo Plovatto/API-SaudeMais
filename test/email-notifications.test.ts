@@ -5,7 +5,7 @@ import { bookings, contentTranslations, settings, users, type BookingStatus } fr
 import { lockSeen, moveBooking } from '@/modules/bookings/bookings.repository.js';
 import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
 import { createDoctor, doctorNamed, setupClinic, type Clinic } from './support/doctors.js';
-import { as, createAdmin, createPatient, HOUR, registration, signUp } from './support/users.js';
+import { as, createAdmin, createPatient, HOUR, registration, signUp, userIdOf } from './support/users.js';
 
 const MINUTE = 60_000;
 const PATIENT_EMAIL = registration().email;
@@ -23,12 +23,6 @@ const choose = (token: string, body: object) =>
 const later = (ms: number) => new Date(context.clock.now().getTime() + ms);
 const sentTo = (email: string) => context.mailer.sent.filter((message) => message.to === email);
 
-async function userId(email: string): Promise<string> {
-  const [row] = await context.db.select({ id: users.id }).from(users).where(eq(users.email, email));
-  if (!row) throw new Error(`${email} does not exist`);
-  return row.id;
-}
-
 async function appointment(
   email: string,
   status: BookingStatus,
@@ -40,7 +34,7 @@ async function appointment(
     .insert(bookings)
     .values({
       kind: 'appointment',
-      patientId: await userId(email),
+      patientId: await userIdOf(context.db, email),
       unitId: carlos.unit.id,
       doctorId: carlos.id,
       specialtyId: carlos.specialty.id,
@@ -229,7 +223,7 @@ describe('notifier', () => {
 
   it('lets callers wait for background deliveries before draining the queue', async () => {
     context.modules.email.notifier.deliver([
-      { userId: await userId(PATIENT_EMAIL), audienceRole: 'patient', type: 'appointment_expired' },
+      { userId: await userIdOf(context.db, PATIENT_EMAIL), audienceRole: 'patient', type: 'appointment_expired' },
     ]);
 
     await context.modules.email.notifier.settled();
@@ -349,7 +343,7 @@ describe('reminders', () => {
     const startsAt = later(3 * HOUR);
     const id = await appointment(PATIENT_EMAIL, 'confirmed', startsAt);
     await runMaintenance();
-    const patientId = await userId(PATIENT_EMAIL);
+    const patientId = await userIdOf(context.db, PATIENT_EMAIL);
 
     await context.db.transaction(async (tx) => {
       const locked = await lockSeen(tx, patientId, { id, startsAt });

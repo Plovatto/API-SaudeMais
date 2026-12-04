@@ -10,7 +10,7 @@ import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import type { FieldConflict } from '../../lib/app-error.js';
 import { idParams } from '../../lib/params.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import { MAX_CLOSURE_DAYS, MAX_CLOSURE_REASON } from '../../database/schema/unit-closures.js';
 import { scheduleMessages } from '../doctor-schedule/doctor-schedule.messages.js';
@@ -153,7 +153,7 @@ export function createUnitClosuresRouter({
   requireAdmin,
   requireDoctor,
 }: UnitClosuresRouterDeps): Router {
-  const admin = (limit: number) => [limitRequests(limit), noStore, requireAuth, requireAdmin];
+  const admin = (limit: number) => [limitRequests(limit), ...guarded(requireAuth, requireAdmin)];
   const router = Router();
   router.get(adminPath, ...admin(120), controller.page);
   router.post(`${adminPath}/impact`, ...admin(60), controller.impact);
@@ -161,6 +161,6 @@ export function createUnitClosuresRouter({
   router.post(holidaysPath, ...admin(30), controller.importHolidays);
   router.post(adminPath, ...admin(30), controller.create);
   router.delete(`${adminPath}/:id`, ...admin(30), controller.remove);
-  router.get(doctorPath, limitRequests(120), noStore, requireAuth, requireDoctor, controller.ofDoctor);
+  router.get(doctorPath, limitRequests(120), ...guarded(requireAuth, requireDoctor), controller.ofDoctor);
   return router;
 }

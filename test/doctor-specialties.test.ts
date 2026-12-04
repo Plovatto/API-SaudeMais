@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { listDoctors, setupClinic, type Clinic, type DoctorPage } from './support/doctors.js';
+import { catalogIdOf, listDoctors, setupClinic, type Clinic, type DoctorPage } from './support/doctors.js';
 import { anyText } from './support/users.js';
 
 const councilKey = expect.stringMatching(/_council_fkey$/) as unknown;
@@ -11,17 +11,14 @@ let cardiology: string;
 let dermatology: string;
 let nutrition: string;
 
-const idOf = async (name: string) =>
-  (await context.db.execute<{ id: string }>(sql`select id from specialties where name = ${name}`)).rows[0]?.id ?? '';
-
 const constraintOf = (statement: ReturnType<typeof sql>) =>
   expect(context.db.execute(statement)).rejects.toMatchObject({ cause: { constraint: anyText } });
 
 beforeAll(async () => {
   context = await setupClinic();
-  cardiology = await idOf('Cardiologia');
-  dermatology = await idOf('Dermatologia');
-  nutrition = await idOf('Nutrição');
+  cardiology = await catalogIdOf(context.db, 'specialties', 'Cardiologia');
+  dermatology = await catalogIdOf(context.db, 'specialties', 'Dermatologia');
+  nutrition = await catalogIdOf(context.db, 'specialties', 'Nutrição');
   const doctor = await context.db.execute<{ id: string }>(
     sql`select user_id as id from doctor_profiles where specialty_id = ${cardiology} limit 1`,
   );

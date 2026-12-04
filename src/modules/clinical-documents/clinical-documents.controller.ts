@@ -1,5 +1,6 @@
 import type { Response, RequestHandler } from 'express';
 import { idParams } from '../../lib/params.js';
+import { sendFile } from '../../lib/send-file.js';
 import { actorOf } from '../../middleware/auth.js';
 import { localeOf } from '../../middleware/locale.js';
 import {
@@ -11,9 +12,8 @@ import {
 } from './clinical-documents.model.js';
 import type { ClinicalDocumentsService } from './clinical-documents.service.js';
 
-const sendPdf = (res: Response, { fileName, pdf }: { fileName: string; pdf: Buffer }) => {
-  res.type('application/pdf').attachment(fileName).send(pdf);
-};
+const sendPdf = (res: Response, { fileName, pdf }: { fileName: string; pdf: Buffer }) =>
+  sendFile(res, 'application/pdf', fileName, pdf);
 
 export function createClinicalDocumentsController(service: ClinicalDocumentsService) {
   return {

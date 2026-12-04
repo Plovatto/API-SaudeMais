@@ -1,5 +1,6 @@
 import '../../docs/zod-extend.js';
 import { z } from 'zod';
+import { distinct } from '../../lib/collections.js';
 import {
   announcementSeverities,
   MAX_ANNOUNCEMENT_BODY,
@@ -50,8 +51,6 @@ const instant = (description: string, example: string) =>
       offset: true,
       ...localized({ pt: 'Use data e hora no formato ISO 8601.', en: 'Use date and time in ISO 8601 format.' }),
     }).openapi({ description, example });
-
-const distinct = (values: readonly string[]) => new Set(values).size === values.length;
 
 const audienceIds = (noun: Message, description: string, example: string) =>
   z

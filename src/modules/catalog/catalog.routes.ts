@@ -12,7 +12,7 @@ import {
 } from '../../docs/common-schemas.js';
 import { documentOperation, type OperationDoc } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { CatalogController } from './catalog.controller.js';
 import {
@@ -282,7 +282,7 @@ interface CatalogRouterDeps {
 export function createCatalogRouter({ controller, requireAuth, requireAdmin }: CatalogRouterDeps): Router {
   const readLimit = limitRequests(120);
   const adminLimit = limitRequests(120);
-  const adminOnly = [noStore, requireAuth, requireAdmin];
+  const adminOnly = guarded(requireAuth, requireAdmin);
 
   const router = Router();
   router.get('/api/specialties', readLimit, requireAuth, controller.activeSpecialties);

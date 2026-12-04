@@ -3,7 +3,7 @@ import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
 import { agendaHelpers, type Attending } from './support/agenda.js';
-import { slot } from './support/bookings.js';
+import { slot, statusOf } from './support/bookings.js';
 import { createDoctor, setupClinic, type Clinic } from './support/doctors.js';
 import { as, buildUsersApp, HOUR, login, signUp, START } from './support/users.js';
 
@@ -31,9 +31,6 @@ const storedMetrics = async (id: string) =>
       sql`select systolic, diastolic, weight_kg from health_metrics where booking_id = ${id}`,
     )
   ).rows;
-
-const statusOf = async (id: string) =>
-  (await context.db.execute<{ status: string }>(sql`select status from bookings where id = ${id}`)).rows[0]?.status;
 
 describe('POST /api/appointments/:id/complete with metrics', () => {
   it('records pressure and weight with the completion and shows them to both parties', async () => {
@@ -114,7 +111,7 @@ describe('POST /api/appointments/:id/complete with metrics', () => {
       metrics: { weightKg: 70 },
     });
     expect([unknownKey.status, onNoShow.status]).toEqual([400, 400]);
-    expect(await statusOf(awaiting.id)).toBe('confirmed');
+    expect(await statusOf(context.db, awaiting.id)).toBe('confirmed');
     expect(await storedMetrics(awaiting.id)).toEqual([]);
   });
 

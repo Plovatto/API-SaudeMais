@@ -3,7 +3,7 @@ import { forbiddenResponse, notFoundResponse } from '../../docs/common-schemas.j
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import { idParams } from '../../lib/params.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { DoctorsController } from './doctors.controller.js';
 import { doctorNotFound } from './doctors.messages.js';
@@ -49,7 +49,7 @@ interface DoctorsRouterDeps {
 
 export function createDoctorsRouter({ controller, requireAuth, requirePatient }: DoctorsRouterDeps): Router {
   const readLimit = limitRequests(120);
-  const patientOnly = [noStore, requireAuth, requirePatient];
+  const patientOnly = guarded(requireAuth, requirePatient);
   const router = Router();
   router.get('/api/doctors', readLimit, ...patientOnly, controller.page);
   router.get('/api/doctors/:id/availability', readLimit, ...patientOnly, controller.availability);

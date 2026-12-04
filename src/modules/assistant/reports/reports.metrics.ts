@@ -8,6 +8,7 @@ import {
   type AdminReport,
   type OperationTotals,
 } from '../../admin-reports/admin-reports.model.js';
+import { sum } from '../../../lib/collections.js';
 import { addCivilDays, DAY } from '../../../lib/time.js';
 import type { valueFormats } from '../assistant.cards.js';
 
@@ -97,8 +98,6 @@ const bySpecialty = (read: (row: AdminInsights['specialties'][number]) => number
   part: 'insights',
   rows: ranked(specialtiesOf, read),
 });
-
-const sum = (parts: readonly number[]) => parts.reduce((total, part) => total + part, 0);
 
 const statusSeries = (status: 'total' | 'completed' | 'cancelled'): SeriesDefinition => ({
   buckets: ({ report }) => report.series.map((bucket) => ({ start: bucket.start, parts: [bucket[status]] })),

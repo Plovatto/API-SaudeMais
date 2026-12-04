@@ -4,8 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/database/migrate.js';
 import { createDb, type Database } from '@/database/pg-client.js';
 import { fulfilExamRequest, notesFrom, VisitRecordsRepository } from '@/modules/visit-records/visit-records.repository.js';
-import { bookings } from '@/database/schema/bookings.js';
-import { newPublicCode } from '@/modules/exam-bookings/exam-bookings.code.js';
+import { bookings, EXAM_CODE_PREFIX } from '@/database/schema/bookings.js';
+import { newPublicCode } from '@/lib/public-code.js';
 import { buildTestApp } from '../test/support/build-test-app.js';
 import { fixedClock } from '../test/support/fixed-clock.js';
 import { START } from '../test/support/users.js';
@@ -65,7 +65,7 @@ describe('visit records on PostgreSQL', () => {
         kind: 'exam',
         status: 'confirmed',
         patientId: owner,
-        publicCode: newPublicCode(),
+        publicCode: newPublicCode(EXAM_CODE_PREFIX),
         lane: 1,
         startsAt,
         endsAt: new Date(startsAt.getTime() + 10 * 60_000),

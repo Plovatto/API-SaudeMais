@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { forbiddenResponse } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { DoctorAgendaController } from './doctor-agenda.controller.js';
 import { doctorAppointmentPageSchema, doctorAppointmentsQuery, doctorHomeSchema } from './doctor-agenda.model.js';
@@ -44,7 +44,7 @@ interface DoctorAgendaRouterDeps {
 export function createDoctorAgendaRouter({ controller, requireAuth, requireDoctor }: DoctorAgendaRouterDeps): Router {
   const readLimit = limitRequests(120);
   const router = Router();
-  router.get(`${path}/home`, readLimit, noStore, requireAuth, requireDoctor, controller.home);
-  router.get(`${path}/appointments`, readLimit, noStore, requireAuth, requireDoctor, controller.page);
+  router.get(`${path}/home`, readLimit, ...guarded(requireAuth, requireDoctor), controller.home);
+  router.get(`${path}/appointments`, readLimit, ...guarded(requireAuth, requireDoctor), controller.page);
   return router;
 }

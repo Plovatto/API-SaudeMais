@@ -3,7 +3,7 @@ import { errorResponse, forbiddenResponse, notFoundResponse } from '../../docs/c
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
 import { paginationQuery } from '../../lib/pagination.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded, noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { ExamResultsController } from './exam-results.controller.js';
 import { noExamReview, resultNotFound } from './exam-results.messages.js';
@@ -98,9 +98,9 @@ export function createExamResultsRouter({
   const readLimit = limitRequests(120);
   const pdfLimit = limitRequests(20);
   const router = Router();
-  router.get(patientPath, readLimit, noStore, requireAuth, requirePatient, controller.patientResults);
-  router.get(`${patientPath}/:bookingId/pdf`, pdfLimit, noStore, requireAuth, requirePatient, controller.patientPdf);
-  router.get(`${patientPath}/:bookingId`, readLimit, noStore, requireAuth, requirePatient, controller.patientResult);
+  router.get(patientPath, readLimit, ...guarded(requireAuth, requirePatient), controller.patientResults);
+  router.get(`${patientPath}/:bookingId/pdf`, pdfLimit, ...guarded(requireAuth, requirePatient), controller.patientPdf);
+  router.get(`${patientPath}/:bookingId`, readLimit, ...guarded(requireAuth, requirePatient), controller.patientResult);
   router.get(
     `${doctorPath}/:patientId/exam-results`,
     readLimit,

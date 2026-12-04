@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { BRAND, BRAND_COLOR, BRAND_LOGO } from './brand.js';
+import { sum } from './collections.js';
 
 export const PDF_COLORS = {
   brand: BRAND_COLOR,
@@ -204,7 +205,6 @@ export function openPdf(info: PDFKit.DocumentInfo) {
       return { least, ideal: spec.flexible ? Math.max(least, label + CELL_GAP, sample + CELL_GAP) : least };
     };
     const sizes = specs.map(measure);
-    const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
     const growable = specs.some((spec) => spec.flexible);
     const grows = (index: number) => !growable || Boolean(specs[index]?.flexible);
     const ideal = sum(sizes.map(({ ideal: size }) => size));

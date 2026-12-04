@@ -10,6 +10,7 @@ import type { Locale } from '../../lib/locale.js';
 import { doctorActions } from '../bookings/booking-policy.js';
 import {
   actionsAt,
+  appointmentWith,
   bookingColumns,
   eventsOf,
   ofAccount,
@@ -88,8 +89,6 @@ export function insertMetrics(
 ) {
   return tx.insert(healthMetrics).values({ bookingId, ...pressure, weightKg: kg?.toFixed(2), recordedAt });
 }
-
-const appointmentWith = (id: string) => and(eq(bookings.id, id), eq(bookings.kind, 'appointment'));
 
 export class AppointmentsRepository {
   constructor(private readonly db: Database) {}

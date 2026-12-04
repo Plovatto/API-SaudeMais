@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { forbiddenResponse } from '../../docs/common-schemas.js';
 import { documentOperation } from '../../docs/operation.js';
 import { tags } from '../../docs/tags.js';
-import { noStore } from '../../middleware/auth.js';
+import { guarded } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import type { ContentTranslationsController } from './content-translations.controller.js';
 import { suggestTranslationSchema, translationSuggestionSchema } from './content-translations.model.js';
@@ -34,6 +34,6 @@ export function createContentTranslationsRouter({
   requireAdmin,
 }: ContentTranslationsRouterDeps): Router {
   const router = Router();
-  router.post(suggestPath, noStore, requireAuth, requireAdmin, limitRequests(SUGGESTIONS_PER_MINUTE), controller.suggest);
+  router.post(suggestPath, ...guarded(requireAuth, requireAdmin), limitRequests(SUGGESTIONS_PER_MINUTE), controller.suggest);
   return router;
 }

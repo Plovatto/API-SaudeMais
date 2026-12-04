@@ -8,7 +8,8 @@ import {
   SIGNATURE_PATTERN,
   type SignerSnapshot,
 } from '../../database/schema/document-signatures.js';
-import { ed25519PublicKey, keyIdOf, sha256, SPKI_PATTERN } from '../../lib/ed25519.js';
+import { ed25519PublicKey, keyIdOf, SPKI_PATTERN } from '../../lib/ed25519.js';
+import { sha256Hex } from '../../lib/hash.js';
 import { DAY } from '../../lib/time.js';
 
 export const DEMO_CA_NAME = 'AC Demonstração Saúde+';
@@ -51,7 +52,7 @@ export interface DigestSource {
 }
 
 export function documentDigest({ issuedAt, ...source }: DigestSource): string {
-  return sha256(canonicalJson({ v: 1, ...source, issuedAt: issuedAt.toISOString() }));
+  return sha256Hex(canonicalJson({ v: 1, ...source, issuedAt: issuedAt.toISOString() }));
 }
 
 export const signedMessage = (digest: string) => Buffer.from(`${MESSAGE_PREFIX}${digest}`, 'utf8');

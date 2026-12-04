@@ -1,12 +1,13 @@
 import type { AfterCommit, Database, Transaction } from '../../database/pg-client.js';
 import { conflictError, notFound, unprocessableField } from '../../lib/app-error.js';
+import { joinTexts } from '../../lib/text.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { AuditAction } from '../../database/schema/audit-logs.js';
 import { MAX_ADDENDA, MAX_NOTE_VERSIONS } from '../../database/schema/visit-records.js';
 import type { Clock } from '../../lib/clock.js';
 import { currentLocale } from '../../lib/locale-context.js';
 import { civilDate, civilDateIn, CLINIC_TIME_ZONE, DAY } from '../../lib/time.js';
-import { detectSourceLocale, type FreeText, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
+import { detectSourceLocale, sourceLocaleOf, type FreeText, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
 import { appointmentNotFound } from '../appointments/appointments.messages.js';
 import { icdAvailable } from '../clinical-lists/clinical-lists.repository.js';
 import type { VisitProblems } from '../clinical-lists/clinical-lists.service.js';
@@ -75,10 +76,7 @@ const auditNote = (
 ) => recordAudit(db, { ...actor, action, entityType: 'clinical_note', entityId: bookingId, metadata });
 
 const joined = (texts: { [K in keyof NoteTexts]?: string | null | undefined }) =>
-  noteKeys
-    .map((key) => texts[key])
-    .filter((text): text is string => Boolean(text))
-    .join('\n');
+  joinTexts(...noteKeys.map((key) => texts[key]));
 
 const diagnosesOfVersion = (rows: readonly StoredDiagnosis[], version: number) =>
   rows.filter((row) => row.version === version).map(({ icd, verification }) => ({ icd, verification }));
@@ -273,7 +271,7 @@ export class VisitRecordsService {
   }
 
   async addAddendum(bookingId: string, actor: Actor, { text }: AddendumInput): Promise<VisitRecord> {
-    const sourceLocale = (await detectSourceLocale(text)) ?? currentLocale();
+    const sourceLocale = await sourceLocaleOf(text);
     await this.db.transaction(async (tx) => {
       const now = this.clock.now();
       const locked = await this.repository.lockForNote(tx, bookingId, actor.actorId);
@@ -313,7 +311,7 @@ export class VisitRecordsService {
       if (locked.note && sameTexts(current, texts) && sameDiagnoses(currentDiagnoses, diagnoses)) return;
       const version = (locked.note?.version ?? 0) + 1;
       if (version > MAX_NOTE_VERSIONS) throw conflictError(visitRecordConflicts.versionLimit);
-      const sourceLocale = (await detectSourceLocale(joined(texts))) ?? currentLocale();
+      const sourceLocale = await sourceLocaleOf(joined(texts));
       await this.repository.saveNoteVersion(tx, {
         bookingId,
         authorId: actor.actorId,

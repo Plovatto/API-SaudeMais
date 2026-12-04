@@ -144,6 +144,8 @@ export function viewOf<
   };
 }
 
+export const appointmentWith = (id: string) => and(eq(bookings.id, id), eq(bookings.kind, 'appointment'));
+
 export const hasResult = sql<boolean>`exists (select 1 from ${examResults} where ${examResults.bookingId} = ${bookings.id})`;
 
 export const countWhere = (where: SQL | undefined) => sql<number>`count(*) filter (where ${where})`.mapWith(Number);

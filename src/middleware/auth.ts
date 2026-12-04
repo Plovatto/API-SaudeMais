@@ -27,6 +27,12 @@ export const noStore: RequestHandler = (_req, res, next) => {
   next();
 };
 
+export const guarded = (requireAuth: RequestHandler, requireRole: RequestHandler): RequestHandler[] => [
+  noStore,
+  requireAuth,
+  requireRole,
+];
+
 export function createRequireAuth(service: Pick<UserService, 'authenticate'>): RequestHandler {
   return async (req, _res, next) => {
     const token = /^Bearer\s+(\S+)$/i.exec(req.get('authorization') ?? '')?.[1];

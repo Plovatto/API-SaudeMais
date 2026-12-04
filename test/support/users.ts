@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { expect, vi } from 'vitest';
 import type { Database } from '@/database/pg-client.js';
 import { formatCpf, withCheckDigits } from '@/lib/cpf.js';
+import { users } from '@/database/schema/users.js';
 import type { ModulesDeps } from '@/modules/index.js';
 import { loginSchema, normalizeEmail } from '@/modules/users/user.model.js';
 import type { PatientIdentity } from '@/modules/users/user.repository.js';
@@ -134,4 +135,19 @@ export async function createAdmin(context: { auth: UserService; db: Database }, 
     where role = 'patient' and user_id = (select id from users where email = ${email})
   `);
   return token;
+}
+
+export const ADMIN_CREDENTIALS = { email: 'admin@saudemais.test', password: 'admin-segura-123' };
+
+export async function buildAdminApp(deps: Partial<ModulesDeps> = {}) {
+  const context = await buildUsersApp(deps);
+  await context.modules.users.bootstrap(ADMIN_CREDENTIALS);
+  const body = (await login(context.app, ADMIN_CREDENTIALS).expect(200)).body as { token: string; user: { id: string } };
+  return { ...context, admin: { token: body.token, id: body.user.id } };
+}
+
+export async function userIdOf(db: Database, email: string): Promise<string> {
+  const [row] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+  if (!row) throw new Error(`${email} does not exist`);
+  return row.id;
 }

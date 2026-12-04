@@ -1,15 +1,14 @@
-import { createHash, createPublicKey, type KeyObject } from 'node:crypto';
+import { createPublicKey, type KeyObject } from 'node:crypto';
+import { sha256Hex } from './hash.js';
 
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 const ED25519_SPKI_LENGTH = 44;
 
 export const SPKI_PATTERN = /^[A-Za-z0-9+/]{59}=$/;
 
-export const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
-
 export const spkiOf = (key: KeyObject) => key.export({ format: 'der', type: 'spki' });
 
-export const keyIdOf = (key: KeyObject) => sha256(spkiOf(key)).slice(0, 32);
+export const keyIdOf = (key: KeyObject) => sha256Hex(spkiOf(key)).slice(0, 32);
 
 export function ed25519PublicKey(spkiBase64: string): KeyObject | null {
   if (!SPKI_PATTERN.test(spkiBase64)) return null;

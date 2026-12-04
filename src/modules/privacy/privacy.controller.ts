@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { sendFile } from '../../lib/send-file.js';
 import { actorOf, authOf } from '../../middleware/auth.js';
 import { deletionRequestSchema } from './privacy.model.js';
 import type { PrivacyService } from './privacy.service.js';
@@ -10,7 +11,7 @@ export function createPrivacyController(service: PrivacyService) {
     }) satisfies RequestHandler,
     exportData: (async (req, res) => {
       const { fileName, document } = await service.exportData(actorOf(req));
-      res.type('application/json').attachment(fileName).send(JSON.stringify(document, null, 2));
+      sendFile(res, 'application/json', fileName, JSON.stringify(document, null, 2));
     }) satisfies RequestHandler,
     deleteAccount: (async (req, res) => {
       const input = deletionRequestSchema.parse(req.body);

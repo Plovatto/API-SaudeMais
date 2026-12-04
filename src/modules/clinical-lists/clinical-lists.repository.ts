@@ -302,6 +302,32 @@ export async function currentAllergy(tx: Transaction, scope: EntryScope) {
   return row;
 }
 
+type NewAllergy = typeof allergies.$inferInsert;
+type NewMedication = Omit<typeof medications.$inferInsert, 'status'>;
+type MedicationChanges = Partial<typeof medications.$inferInsert>;
+
+export function insertAllergy(tx: Transaction, allergy: NewAllergy) {
+  return tx.insert(allergies).values(allergy).returning({ id: allergies.id });
+}
+
+export function insertMedication(tx: Transaction, medication: NewMedication) {
+  return tx
+    .insert(medications)
+    .values({ ...medication, status: 'in_use' })
+    .returning({ id: medications.id });
+}
+
+export function updateProblem(tx: Transaction, id: string, patientId: string, changes: Partial<typeof problems.$inferInsert>) {
+  return tx
+    .update(problems)
+    .set(changes)
+    .where(and(eq(problems.id, id), activeOf(problems, patientId)));
+}
+
+export function updateMedicationFields(tx: Transaction, id: string, changes: MedicationChanges) {
+  return tx.update(medications).set(changes).where(eq(medications.id, id));
+}
+
 export async function icdAvailable(tx: Transaction, ...icdCodeIds: string[]): Promise<boolean> {
   return (await tx.$count(icdCodes, and(inArray(icdCodes.id, icdCodeIds), currentIcd))) === new Set(icdCodeIds).size;
 }

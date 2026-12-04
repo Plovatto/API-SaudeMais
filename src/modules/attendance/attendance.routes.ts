@@ -11,7 +11,7 @@ import { publicSecurity } from '../../docs/registry.js';
 import { tags } from '../../docs/tags.js';
 import { idParams } from '../../lib/params.js';
 import { MINUTE } from '../../lib/time.js';
-import { authOf, noStore } from '../../middleware/auth.js';
+import { authOf, guarded, noStore } from '../../middleware/auth.js';
 import { limitRequests } from '../../middleware/rate-limit.js';
 import {
   attendanceLinkExpired,
@@ -131,6 +131,6 @@ export function createAttendanceRouter({ service, requireAuth, requirePatient }:
   router.post(`${path}/preview`, previewLimit, noStore, preview);
   router.post(`${path}/confirm`, actionLimit, noStore, confirm);
   router.post(`${path}/cancel`, actionLimit, noStore, cancel);
-  router.post('/api/patient/bookings/:id/attendance', writeLimit, noStore, requireAuth, requirePatient, confirmOwn);
+  router.post('/api/patient/bookings/:id/attendance', writeLimit, ...guarded(requireAuth, requirePatient), confirmOwn);
   return router;
 }
