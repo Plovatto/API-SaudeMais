@@ -21,7 +21,7 @@ import type { Doctor, DoctorsQuery } from './doctors.model.js';
 export type SlotContext = Pick<
   SlotRequest,
   'ranges' | 'unitHours' | 'durationMin' | 'minLeadMinutes' | 'bookingHorizonDays' | 'blockedDates'
-> & { specialtyIds: string[]; closedDates: string[] };
+> & { unitId: string; specialtyIds: string[]; closedDates: string[] };
 
 interface Period {
   from: Date;
@@ -160,6 +160,7 @@ export async function slotContext(
   const closedDates = await closedDatesFrom(db, unitId, window);
   return {
     durationMin,
+    unitId,
     specialtyIds,
     ranges,
     unitHours: await hoursOf(db, unitId),

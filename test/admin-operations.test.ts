@@ -180,6 +180,19 @@ describe('GET /api/admin/reports/operations', () => {
     await operations(PERIOD, context.patient).expect(403);
   });
 
+  it('offers no slots on days the unit is closed', async () => {
+    await context.db.execute(sql`
+      insert into unit_closures (unit_id, starts_on, ends_on, kind, reason)
+      values (null, '2026-11-09', '2026-11-09', 'holiday', 'Holiday')
+    `);
+    try {
+      const body = (await operations(PERIOD).expect(200)).body as Operations;
+      expect(body.doctors.find((row) => row.id === anaId)).toMatchObject({ offered: 0, booked: 5, occupancy: null });
+    } finally {
+      await context.db.execute(sql`delete from unit_closures where starts_on = '2026-11-09'`);
+    }
+  });
+
   it('offers no slots for deactivated doctors', async () => {
     await context.db.execute(sql`update users set deactivated_at = now() where id = ${anaId}`);
     try {

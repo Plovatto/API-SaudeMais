@@ -77,6 +77,10 @@ function offeredSlots(tx: Transaction, { from, to }: Period) {
         on extract(dow from day.at)::int = sd.weekday
       where ${bookable} and not exists (
         select 1 from doctor_time_off t where t.doctor_id = doctor_profiles.user_id and t.date = day.at::date
+      ) and not exists (
+        select 1 from unit_closures c
+        where (c.unit_id = doctor_profiles.unit_id or c.unit_id is null)
+          and day.at::date between c.starts_on and c.ends_on
       )
       group by doctor_profiles.user_id
     )
