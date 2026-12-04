@@ -184,7 +184,7 @@ describe('lab result images', () => {
   });
 
   it('leaves out a stored image that was replaced by a malformed or oversized file instead of crashing', async () => {
-    const stored = (body: BodyInit, headers?: HeadersInit) => {
+    const stored = (body: Uint8Array, headers: Record<string, string> = {}) => {
       vi.stubGlobal('fetch', () => Promise.resolve(new Response(body, { headers })));
     };
 

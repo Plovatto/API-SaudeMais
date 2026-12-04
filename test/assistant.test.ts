@@ -492,10 +492,10 @@ describe('assistant actions', () => {
     expect(actions.executed).toEqual([]);
   });
 
-  it('still returns the result when the conversation is reset while the action runs', async () => {
+  it('refuses to reset the conversation while the action runs and still returns the result', async () => {
     const actionId = await proposeTest();
     actions.outcome = async () => {
-      await reset().expect(204);
+      expect(codeOf((await reset().expect(409)).body)).toBe('ASSISTANT_BUSY');
       return { type: 'result', tone: 'success', title: 'Teste feito' };
     };
 
@@ -505,8 +505,8 @@ describe('assistant actions', () => {
       { type: 'result', tone: 'success', title: 'Teste feito' },
     ]);
     expect(actions.executed).toHaveLength(1);
+    await reset().expect(204);
     expect(await storedAction()).toBeUndefined();
-    expect((await state().expect(200)).body).toMatchObject({ messages: [] });
   });
 
   it('records the failure reason when the action is refused', async () => {

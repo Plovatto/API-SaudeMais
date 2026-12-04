@@ -73,7 +73,7 @@ describe('png validation', () => {
 
   it('refuses broken structure: checksum, missing palette, trailing bytes and unknown critical chunks', async () => {
     const tampered = craftedPng();
-    tampered[20] ^= 0xff;
+    tampered[20] = (tampered[20] ?? 0) ^ 0xff;
     expect(await png(tampered)).toBeNull();
     expect(await png(craftedPng({ colorType: 3, pixels: Buffer.alloc(20) }))).toBeNull();
     expect(await png(Buffer.concat([craftedPng(), Buffer.from([0])]))).toBeNull();
