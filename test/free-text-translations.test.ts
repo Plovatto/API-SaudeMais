@@ -4,9 +4,11 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createSourceLocaleBackfill } from '@/jobs/source-locales.js';
 import { runWithLocale } from '@/lib/locale-context.js';
 import { FreeTextTranslator, type FreeText } from '@/modules/content-translations/content-translations.free-text.js';
+import { hashedField } from '@/modules/content-translations/content-translations.machine.js';
 import { createImageSigner } from '@/modules/exam-results/exam-results.images.js';
 import { localizeVersions } from '@/modules/exam-results/exam-results.texts.js';
 import { TranslationService, type Translator } from '@/translation/index.js';
+import { createFakeObjectStorage } from './support/fake-object-storage.js';
 import { fixedClock } from './support/fixed-clock.js';
 import { availability, createDoctor, setupClinic, type Availability, type Clinic, type Doctor } from './support/doctors.js';
 import { as, createAdmin, createPatient, registration } from './support/users.js';
@@ -352,7 +354,61 @@ describe('lab result items', () => {
         range: { low: 12, high: 16 },
         about: expect.stringMatching(/carries oxygen/) as unknown,
       }),
-      expect.objectContaining({ name: '[en] Pesquisa de sangue oculto', value: 'Negativo', referenceRange: 'Negativo', about: null }),
+      expect.objectContaining({
+        name: '[en] Pesquisa de sangue oculto',
+        value: '[en] Negativo',
+        referenceRange: '[en] Negativo',
+        about: null,
+      }),
+    ]);
+  });
+
+  it('translates the report and the image captions in the same batch as the items', async () => {
+    const batches: FreeText[][] = [];
+    const recording = {
+      translate: (texts: readonly FreeText[]) => {
+        batches.push([...texts]);
+        return Promise.resolve(texts.map((item) => item.text && `[en] ${item.text}`));
+      },
+    } as unknown as FreeTextTranslator;
+    const storage = createFakeObjectStorage();
+    const report = 'Fígado de tamanho normal.\n\nImpressão: exame sem alterações.';
+
+    const [version] = await runWithLocale('en', () =>
+      localizeVersions(
+        recording,
+        [
+          {
+            resultId: '0190a5d2-6b7e-7c3a-9f1e-2d4c6b8a0e13',
+            version: {
+              version: 1,
+              status: 'final',
+              issuedAt: '2026-11-20T11:30:00.000Z',
+              receivedAt: '2026-11-20T11:31:00.000Z',
+              report,
+              images: [
+                {
+                  objectKey: 'results/figado.png',
+                  contentType: 'image/png',
+                  sizeBytes: 1200,
+                  sha256: 'a'.repeat(64),
+                  description: 'Corte longitudinal do fígado',
+                },
+              ],
+              items: null,
+            },
+          },
+        ],
+        createImageSigner(storage),
+      ),
+    );
+
+    expect(version?.report).toBe(`[en] ${report}`);
+    expect(version?.images).toEqual([expect.objectContaining({ description: '[en] Corte longitudinal do fígado' })]);
+    expect(batches).toHaveLength(1);
+    expect(batches[0]?.map((item) => item.field)).toEqual([
+      hashedField('report', report),
+      hashedField('image', 'Corte longitudinal do fígado'),
     ]);
   });
 });

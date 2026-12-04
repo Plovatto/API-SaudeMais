@@ -1,15 +1,34 @@
+import type { HashedPrefix } from '../../database/schema/content-translations.js';
+import type { Locale } from '../../lib/locale.js';
 import { currentLocale } from '../../lib/locale-context.js';
-import type { FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
-import { itemField } from '../content-translations/content-translations.machine.js';
+import { FreeTextBatch, type FreeTextTranslator } from '../content-translations/content-translations.free-text.js';
+import { hashedField } from '../content-translations/content-translations.machine.js';
 import { knownItem } from './exam-results.glossary.js';
 import type { ImageSigner } from './exam-results.images.js';
-import type { ExamResult, ExamResultVersion } from './exam-results.model.js';
-import type { StoredResult, StoredVersion } from './exam-results.repository.js';
+import type { ExamResult, ExamResultVersion, ResultImageView, ResultItemView } from './exam-results.model.js';
+import type { StoredItem, StoredResult, StoredVersion } from './exam-results.repository.js';
 import { formatReferenceRange } from './reference-range.js';
 
 interface OwnedVersion {
   resultId: string;
   version: StoredVersion;
+}
+
+type AskText = (prefix: HashedPrefix<'exam_result'>, text: string | null) => () => string | null;
+
+function localizeItem(item: StoredItem, locale: Locale, ask: AskText): () => ResultItemView {
+  const known = knownItem(item.name, locale);
+  const referenceRange = formatReferenceRange(item.referenceRange, locale);
+  const name = ask('item', known ? null : item.name);
+  const value = ask('value', typeof item.value === 'string' ? item.value : null);
+  const range = ask('range', referenceRange === item.referenceRange ? referenceRange : null);
+  return () => ({
+    ...item,
+    name: known?.name ?? name() ?? item.name,
+    value: value() ?? item.value,
+    referenceRange: range() ?? referenceRange,
+    about: known?.about ?? null,
+  });
 }
 
 export async function localizeVersions(
@@ -18,36 +37,27 @@ export async function localizeVersions(
   signImages: ImageSigner,
 ): Promise<ExamResultVersion[]> {
   const locale = currentLocale();
-  const entries = versions.flatMap(({ resultId, version }) =>
-    (version.items ?? []).map((item) => ({ resultId, item, known: knownItem(item.name, locale) })),
-  );
-  const translated = await freeText.translate(
-    entries.map(({ resultId, item, known }) => ({
-      entity: 'exam_result',
-      id: resultId,
-      field: itemField(item.name),
-      text: known ? null : item.name,
-      sourceLocale: null,
-    })),
-  );
-  const images = await Promise.all(versions.map(({ version }) => signImages(version.images)));
-  let index = 0;
-  return versions.map(({ version }, position) => ({
-    ...version,
-    images: images[position] ?? [],
-    items:
-      version.items?.map((item) => {
-        const known = entries[index]?.known ?? null;
-        const name = translated[index] ?? item.name;
-        index += 1;
-        return {
-          ...item,
-          name: known?.name ?? name,
-          referenceRange: formatReferenceRange(item.referenceRange, locale),
-          about: known?.about ?? null,
-        };
-      }) ?? null,
-  }));
+  const batch = new FreeTextBatch();
+  const localized = versions.map(({ resultId, version }) => {
+    const ask: AskText = (prefix, text) =>
+      text === null
+        ? () => null
+        : batch.add({ entity: 'exam_result', id: resultId, field: hashedField(prefix, text), text, sourceLocale: null });
+    const report = ask('report', version.report);
+    const descriptions = version.images.map((image) => ask('image', image.description));
+    const items = version.items?.map((item) => localizeItem(item, locale, ask)) ?? null;
+    return (images: readonly ResultImageView[]): ExamResultVersion => ({
+      ...version,
+      report: report(),
+      images: images.map((image, index) => ({ ...image, description: descriptions[index]?.() ?? image.description })),
+      items: items?.map((item) => item()) ?? null,
+    });
+  });
+  const [signed] = await Promise.all([
+    Promise.all(versions.map(({ version }) => signImages(version.images))),
+    batch.translate(freeText, locale),
+  ]);
+  return localized.map((finish, index) => finish(signed[index] ?? []));
 }
 
 export async function localizeResults(
