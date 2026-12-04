@@ -2,6 +2,8 @@ import '../docs/zod-extend.js';
 import { z } from 'zod';
 import { localized, type Message } from './messages.js';
 
+export const joinTexts = (...texts: (string | null | undefined)[]) => texts.filter(Boolean).join('\n');
+
 const lineControls = new Set(['\n', '\r', '\t']);
 
 function hasControlCharacter(value: string, multiline = false): boolean {

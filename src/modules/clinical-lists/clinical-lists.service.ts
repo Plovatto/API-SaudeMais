@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/pg-client.js';
+import { joinTexts } from '../../lib/text.js';
 import type { PrescriptionItem } from '../../database/schema/clinical-documents.js';
 import { allergies, medications, problems, type EntrySource } from '../../database/schema/clinical-lists.js';
 import { conflictError, notFound, unprocessableField } from '../../lib/app-error.js';
@@ -119,8 +120,6 @@ const tables = { allergy: allergies, medication: medications, problem: problems 
 const iso = (date: Date) => date.toISOString();
 
 const blank = (value: string | undefined): string | null | undefined => (value === undefined ? undefined : value || null);
-
-const joined = (...texts: (string | null | undefined)[]) => texts.filter(Boolean).join('\n');
 
 function reportedOf<R extends AllergyRow | MedicationRow>(row: R) {
   const { confirmedById, confirmerName, confirmedAt, createdAt, updatedAt, sourceLocale: _locale, ...rest } = row;
@@ -386,7 +385,7 @@ export class ClinicalListsService {
 
   async addAllergy(writer: Writer, input: AllergyInput): Promise<Allergy> {
     const reaction = input.reaction || null;
-    const sourceLocale = await sourceLocaleOf(joined(input.substance, reaction));
+    const sourceLocale = await sourceLocaleOf(joinTexts(input.substance, reaction));
     const id = await this.write(writer, async (tx, now) => {
       await lockPatientLists(tx, writer.patientId);
       const [row] = await withConstraintConflicts(
@@ -422,7 +421,7 @@ export class ClinicalListsService {
       const reaction = blank(input.reaction);
       const texts = { substance: input.substance ?? current.substance, reaction: reaction === undefined ? current.reaction : reaction };
       const changed = input.substance !== undefined || reaction !== undefined;
-      const sourceLocale = changed ? (await sourceLocaleOf(joined(texts.substance, texts.reaction))) : undefined;
+      const sourceLocale = changed ? (await sourceLocaleOf(joinTexts(texts.substance, texts.reaction))) : undefined;
       const updated = await withConstraintConflicts(
         () =>
           updateReported(tx, allergies, scope, definedFields({ ...input, reaction, sourceLocale, updatedAt: now })),

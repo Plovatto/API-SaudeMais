@@ -1,5 +1,6 @@
 import type { AfterCommit, Database, Transaction } from '../../database/pg-client.js';
 import { conflictError, notFound, unprocessableField } from '../../lib/app-error.js';
+import { joinTexts } from '../../lib/text.js';
 import { recordAudit, type Actor } from '../../lib/audit.js';
 import type { AuditAction } from '../../database/schema/audit-logs.js';
 import { MAX_ADDENDA, MAX_NOTE_VERSIONS } from '../../database/schema/visit-records.js';
@@ -75,10 +76,7 @@ const auditNote = (
 ) => recordAudit(db, { ...actor, action, entityType: 'clinical_note', entityId: bookingId, metadata });
 
 const joined = (texts: { [K in keyof NoteTexts]?: string | null | undefined }) =>
-  noteKeys
-    .map((key) => texts[key])
-    .filter((text): text is string => Boolean(text))
-    .join('\n');
+  joinTexts(...noteKeys.map((key) => texts[key]));
 
 const diagnosesOfVersion = (rows: readonly StoredDiagnosis[], version: number) =>
   rows.filter((row) => row.version === version).map(({ icd, verification }) => ({ icd, verification }));
