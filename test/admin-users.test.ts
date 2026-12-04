@@ -10,6 +10,7 @@ import {
   buildAdminApp,
   HOUR,
   login,
+  newRequestKey,
   registerAndVerify,
   registration,
   takeVerificationToken,
@@ -892,6 +893,7 @@ describe('pending sign-up requests', () => {
       registerSchema.parse(registration({ email: 'carla.mendes@email.com' })),
       null,
       'pt',
+      newRequestKey().requestKeyHash,
     );
     const pendingLink = await takeVerificationToken(context, 'carla.mendes@email.com');
 

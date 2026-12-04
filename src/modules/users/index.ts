@@ -33,7 +33,7 @@ export function createUsersModule({ db, clock, policy, sessions }: UsersModuleDe
   });
   const bootstrap = async (admin: InitialAdmin | undefined): Promise<void> => {
     if (!admin) return;
-    await service.ensureAccount({ fullName: 'Administrador', ...admin, roles: ['patient', 'admin'] });
+    await service.bootstrapAdmin({ fullName: 'Administrador', ...admin, roles: ['patient', 'admin'] });
   };
   return { router, requireAuth, service, bootstrap };
 }

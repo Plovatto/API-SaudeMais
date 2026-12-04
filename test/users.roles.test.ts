@@ -113,6 +113,49 @@ describe('initial accounts', () => {
     expect(rows.rows[0]).toEqual({ total: 1, roles: ['admin', 'patient'] });
   });
 
+  it('never gives admin back to the configured account after it was revoked', async () => {
+    const { db, users } = await buildRolesApp();
+    await users.bootstrap(ADMIN);
+    await db.execute(sql`
+      delete from user_roles where role = 'admin' and user_id = (select id from users where email = ${ADMIN.email})
+    `);
+
+    await users.bootstrap(ADMIN);
+
+    const rows = await db.execute<{ total: number }>(
+      sql`select count(*)::int as total from user_roles where role = 'admin'`,
+    );
+    expect(rows.rows[0]?.total).toBe(0);
+  });
+
+  it('never creates the configured admin again once its account is gone', async () => {
+    const { db, users } = await buildRolesApp();
+    await users.bootstrap(ADMIN);
+    await db.execute(sql`delete from users where email = ${ADMIN.email}`);
+
+    await users.bootstrap(ADMIN);
+
+    const rows = await db.execute<{ total: number }>(sql`select count(*)::int as total from users`);
+    expect(rows.rows[0]?.total).toBe(0);
+  });
+
+  it('leaves a database that already has an admin alone, even when the configured password does not match', async () => {
+    const { db, users } = await buildRolesApp();
+    await createPatient({ auth: users.service }, 'outra.admin@email.com');
+    await createPatient({ auth: users.service }, ADMIN.email);
+    await db.execute(sql`
+      insert into user_roles (user_id, role, granted_at)
+      select id, 'admin', now() from users where email = 'outra.admin@email.com'
+    `);
+
+    await expect(users.bootstrap(ADMIN)).resolves.toBeUndefined();
+
+    const rows = await db.execute<{ email: string }>(sql`
+      select u.email from user_roles r join users u on u.id = r.user_id where r.role = 'admin'
+    `);
+    expect(rows.rows).toEqual([{ email: 'outra.admin@email.com' }]);
+  });
+
   it('skips the admin when none is configured', async () => {
     const { db, users } = await buildRolesApp();
 

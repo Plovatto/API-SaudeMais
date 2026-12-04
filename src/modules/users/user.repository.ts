@@ -1,10 +1,12 @@
 import { and, eq, gt, gte, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { runAfterCommit, type AfterCommit, type Database, type Transaction } from '../../database/pg-client.js';
+import { settings } from '../../database/schema/catalog.js';
 import { sessions } from '../../database/schema/sessions.js';
 import { pendingSignUps } from '../../database/schema/sign-ups.js';
 import type { Locale } from '../../database/schema/locales.js';
 import { termsAcceptances, userRoles, users, type Role, type Sex } from '../../database/schema/users.js';
 import { translate } from '../../lib/messages.js';
+import { readSettings } from '../../lib/settings.js';
 import { isoOrNull } from '../../lib/time.js';
 import { deletedAccountName } from './user.messages.js';
 import type { Profile, PublicUser } from './user.model.js';
@@ -43,7 +45,11 @@ export function hasOnlyRole(role: Role): SQL<boolean> {
   return sql<boolean>`${hasRole(role)} and not exists (select 1 from ${userRoles} where ${userRoles.userId} = ${users.id} and ${userRoles.role} <> ${role})`;
 }
 
-export const identityComplete = sql<boolean>`(${users.cpf} is not null and ${users.sex} is not null and ${users.birthDate} is not null)`;
+export const ownCpf = sql<string | null>`coalesce(${users.cpf}, ${users.heldCpf})`;
+
+const firstCpf = (cpf: string) => sql`coalesce(${users.cpf}, case when ${users.heldCpf} is null then ${cpf} end)`;
+
+export const identityComplete = sql<boolean>`(${ownCpf} is not null and ${users.sex} is not null and ${users.birthDate} is not null)`;
 
 const ADMIN_SET_LOCK = 727_003;
 
@@ -103,17 +109,19 @@ export interface NewUser {
   locale?: Locale | undefined;
   grantedBy?: string | undefined;
   identity?: PatientIdentity | undefined;
+  holdCpf?: boolean | undefined;
   now: Date;
 }
 
 export async function insertAccount(
   tx: Transaction,
-  { fullName, email, phone, passwordHash, roles, termsVersion, locale, grantedBy, identity, now }: NewUser,
+  { fullName, email, phone, passwordHash, roles, termsVersion, locale, grantedBy, identity, holdCpf, now }: NewUser,
 ): Promise<PublicUser> {
   await tx.delete(pendingSignUps).where(eq(pendingSignUps.email, email));
+  const stored = identity && holdCpf ? { ...identity, cpf: null, heldCpf: identity.cpf } : identity;
   const [row] = await tx
     .insert(users)
-    .values({ fullName, email, phone, passwordHash, locale, ...identity })
+    .values({ fullName, email, phone, passwordHash, locale, ...stored })
     .returning(userColumns);
   if (!row) throw new Error('User insert returned no row');
   await tx.insert(userRoles).values(roles.map((role) => ({ userId: row.id, role, grantedBy, grantedAt: now })));
@@ -173,6 +181,21 @@ export class UserRepository {
     return user;
   }
 
+  settleAdminBootstrap(now: Date): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      await lockAdminSet(tx);
+      const { bootstrappedAt } = await readSettings(tx, { bootstrappedAt: settings.adminBootstrappedAt });
+      if (bootstrappedAt) return true;
+      if ((await tx.$count(users, hasRole('admin'))) === 0) return false;
+      await tx.update(settings).set({ adminBootstrappedAt: now });
+      return true;
+    });
+  }
+
+  async markAdminBootstrapped(now: Date): Promise<void> {
+    await this.db.update(settings).set({ adminBootstrappedAt: now });
+  }
+
   async grantRoles(userId: string, roles: Role[], now: Date): Promise<void> {
     await this.db
       .insert(userRoles)
@@ -198,7 +221,7 @@ export class UserRepository {
       .select({
         ...publicUserColumns,
         birthDate: users.birthDate,
-        cpf: users.cpf,
+        cpf: ownCpf,
         sex: users.sex,
         identityComplete,
         passwordChangedAt: users.passwordChangedAt,
@@ -216,8 +239,8 @@ export class UserRepository {
   async updateProfile(id: string, changes: ProfileChanges, cpf?: string): Promise<boolean> {
     const updated = await this.db
       .update(users)
-      .set({ ...changes, ...(cpf !== undefined && { cpf }) })
-      .where(and(eq(users.id, id), cpf === undefined ? undefined : or(isNull(users.cpf), eq(users.cpf, cpf))))
+      .set({ ...changes, ...(cpf !== undefined && { cpf: firstCpf(cpf) }) })
+      .where(and(eq(users.id, id), cpf === undefined ? undefined : or(isNull(ownCpf), eq(ownCpf, cpf))))
       .returning({ id: users.id });
     return updated.length > 0;
   }
@@ -246,13 +269,23 @@ export class UserRepository {
       .where(and(eq(sessions.userId, userId), exceptId ? ne(sessions.id, exceptId) : undefined));
   }
 
-  async createSession(session: NewSession): Promise<string> {
-    const [created] = await this.db
-      .insert(sessions)
-      .values({ ...session, lastUsedAt: session.createdAt })
-      .returning({ id: sessions.id });
-    if (!created) throw new Error('Session insert returned no row');
-    return created.id;
+  createSession(session: NewSession, verifiedPasswordHash?: string): Promise<string | undefined> {
+    return this.db.transaction(async (tx) => {
+      if (verifiedPasswordHash !== undefined) {
+        const [current] = await tx
+          .select({ passwordHash: users.passwordHash })
+          .from(users)
+          .where(eq(users.id, session.userId))
+          .for('share');
+        if (current?.passwordHash !== verifiedPasswordHash) return undefined;
+      }
+      const [created] = await tx
+        .insert(sessions)
+        .values({ ...session, lastUsedAt: session.createdAt })
+        .returning({ id: sessions.id });
+      if (!created) throw new Error('Session insert returned no row');
+      return created.id;
+    });
   }
 
   async pruneSessions(userId: string, keepId: string, now: Date, limit: number): Promise<string[]> {

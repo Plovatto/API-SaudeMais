@@ -60,11 +60,8 @@ export class BergamotTranslator implements Translator {
     this.version = options.version;
     this.callTimeoutMs = options.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
     this.loadTimeoutMs = options.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS;
-    this.semaphore = new Semaphore(
-      1,
-      options.maxWaiting ?? DEFAULT_MAX_WAITING,
-      options.maxPerOwner ?? DEFAULT_MAX_PER_OWNER,
-    );
+    const maxWaiting = options.maxWaiting ?? DEFAULT_MAX_WAITING;
+    this.semaphore = new Semaphore(1, maxWaiting, maxWaiting, options.maxPerOwner ?? DEFAULT_MAX_PER_OWNER);
   }
 
   async translate(

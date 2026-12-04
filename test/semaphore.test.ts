@@ -50,7 +50,7 @@ describe('Semaphore', () => {
   });
 
   it('refuses an owner past its own share without blocking anyone else', async () => {
-    const semaphore = new Semaphore(1, 10, 2);
+    const semaphore = new Semaphore(1, 10, 10, 2);
     const gate = deferred();
     const first = semaphore.run(() => gate.promise, { owner: 'mallory' });
     const second = semaphore.run(() => Promise.resolve(), { owner: 'mallory' });
@@ -98,5 +98,26 @@ describe('Semaphore', () => {
     await expect(semaphore.run(() => Promise.resolve(), { signal: controller.signal })).rejects.toBeInstanceOf(
       QueueAbortedError,
     );
+  });
+
+  it('serves the priority line first and keeps a room of its own when the other line is full', async () => {
+    const semaphore = new Semaphore(1, 1, 1);
+    const gate = deferred();
+    const order: string[] = [];
+    const running = semaphore.run(() => gate.promise);
+    const normal = semaphore.run(() => {
+      order.push('normal');
+      return Promise.resolve();
+    });
+    await expect(semaphore.run(() => Promise.resolve())).rejects.toBeInstanceOf(QueueFullError);
+    const priority = semaphore.run(() => {
+      order.push('priority');
+      return Promise.resolve();
+    }, { priority: true });
+
+    gate.resolve();
+    await Promise.all([running, normal, priority]);
+
+    expect(order).toEqual(['priority', 'normal']);
   });
 });
