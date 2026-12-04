@@ -16,6 +16,8 @@ interface OwnedVersion {
 
 type AskText = (prefix: HashedPrefix<'exam_result'>, text: string | null) => () => string | null;
 
+const LABEL_PREFIXES: ReadonlySet<HashedPrefix<'exam_result'>> = new Set(['item', 'value', 'range']);
+
 function localizeItem(item: StoredItem, locale: Locale, ask: AskText): () => ResultItemView {
   const known = knownItem(item.name, locale);
   const referenceRange = formatReferenceRange(item.referenceRange, locale);
@@ -48,7 +50,14 @@ export async function localizeVersions(
     const ask: AskText = (prefix, text) =>
       text === null || (namesOnly && prefix !== 'item')
         ? () => text
-        : batch.add({ entity: 'exam_result', id: resultId, field: hashedField(prefix, text), text, sourceLocale: null });
+        : batch.add({
+            entity: 'exam_result',
+            id: resultId,
+            field: hashedField(prefix, text),
+            text,
+            sourceLocale: null,
+            titleCase: LABEL_PREFIXES.has(prefix),
+          });
     const report = ask('report', version.report);
     const images = (signed[index] ?? []).map((image) => ({ image, description: ask('image', image.description) }));
     const items = version.items?.map((item) => localizeItem(item, locale, ask)) ?? null;

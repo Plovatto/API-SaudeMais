@@ -31,6 +31,7 @@ export interface FreeText {
   sourceLocale: Locale | null;
   authorLocale?: Locale | null | undefined;
   protectedTerms?: readonly (string | null | undefined)[] | undefined;
+  titleCase?: boolean | undefined;
 }
 
 export interface FreeTextOptions {
@@ -61,19 +62,24 @@ export async function detectSourceLocale(
   return detected && isLocale(detected.language) ? detected.language : authorLocale;
 }
 
-function requestKey({ text, sourceLocale, terms }: Pending, locale: Locale, glossary: Glossary): string {
-  return [contentHash(text), sourceLocale ?? '', locale, glossary.version, ...[...terms].sort()].join('\u0000');
+const caseMode = ({ titleCase }: Pending) => (titleCase ? 'title' : 'plain');
+
+function requestKey(item: Pending, locale: Locale, glossary: Glossary): string {
+  const { text, sourceLocale, terms } = item;
+  return [contentHash(text), sourceLocale ?? '', locale, glossary.version, caseMode(item), ...[...terms].sort()].join(
+    '\u0000',
+  );
 }
 
 function pendingOf(item: FreeText, locale: Locale): Pending | null {
   const { text, sourceLocale } = item;
   if (text === null || sourceLocale === locale) return null;
   const terms = [...new Set((item.protectedTerms ?? []).filter((term): term is string => Boolean(term?.trim())))];
-  return isTranslatable(text, terms) ? { ...item, text, terms } : null;
+  return isTranslatable(text, terms, item.titleCase) ? { ...item, text, terms } : null;
 }
 
-function detectionKey({ text, terms }: Pending, author: Locale): string {
-  return [contentHash(text), author, ...[...terms].sort()].join('\u0000');
+function detectionKey(item: Pending, author: Locale): string {
+  return [contentHash(item.text), author, caseMode(item), ...[...item.terms].sort()].join('\u0000');
 }
 
 export class FreeTextBatch {
@@ -136,7 +142,11 @@ export class FreeTextTranslator {
     if (!item || item.sourceLocale) return item;
     const author = item.authorLocale ?? DEFAULT_LOCALE;
     const language = await this.detected.resolve(detectionKey(item, author), async () => {
-      const found = await detectLanguage(item.text, { protectedTerms: item.terms, tieBreaker: author });
+      const found = await detectLanguage(item.text, {
+        protectedTerms: item.terms,
+        tieBreaker: author,
+        titleCase: item.titleCase,
+      });
       return found ? found.language : author;
     });
     if (language === locale) return null;
@@ -207,6 +217,7 @@ export class FreeTextTranslator {
         authorLocale: item.sourceLocale ?? undefined,
         protectedTerms: item.terms,
         glossary,
+        titleCase: item.titleCase,
       })
       .finally(() => this.inFlight.delete(key));
     this.inFlight.set(key, work);
