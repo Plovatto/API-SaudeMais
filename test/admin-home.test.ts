@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { EXAMPLE_PATIENT } from '@/modules/seed/seed.data.js';
-import { as, buildAdminApp, registerAndVerify } from './support/users.js';
+import { as, buildAdminApp, login, registerAndVerify } from './support/users.js';
 
 describe('GET /api/admin/home', () => {
   it('counts only active accounts per role', async () => {

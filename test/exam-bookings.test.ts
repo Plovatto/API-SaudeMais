@@ -411,7 +411,7 @@ describe('POST /api/exam-bookings', () => {
     const before = draws.mock.calls.length;
 
     const response = await book(patient, hemograma, slot('2026-12-01', '13:20'));
-    const leftover = draws();
+    const leftover = draws(EXAM_CODE_PREFIX);
 
     expect(response.status).toBe(500);
     expect(response.body).toMatchObject({ code: 'INTERNAL_ERROR' });
