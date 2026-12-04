@@ -26,6 +26,7 @@ import type { AdminUser, AdminUserDetail, DoctorProfile, UsersQuery } from './ad
 const adminUserColumns = {
   ...publicUserColumns,
   cpf: users.cpf,
+  heldCpf: users.heldCpf,
   deactivatedAt: users.deactivatedAt,
   anonymizedAt: users.anonymizedAt,
   createdAt: users.createdAt,
@@ -58,10 +59,11 @@ export interface ListedSpecialty {
   isActive: boolean;
 }
 
-function toAdminUser({ cpf, deactivatedAt, anonymizedAt, createdAt, exceedsSpecialtyLimit, ...row }: AdminUserRow): AdminUser {
+function toAdminUser({ cpf, heldCpf, deactivatedAt, anonymizedAt, createdAt, exceedsSpecialtyLimit, ...row }: AdminUserRow): AdminUser {
   return {
     ...row,
     cpf: maskedCpfOrNull(cpf),
+    heldCpf: maskedCpfOrNull(heldCpf),
     exceedsSpecialtyLimit: exceedsSpecialtyLimit === true,
     deactivatedAt: isoOrNull(deactivatedAt),
     anonymizedAt: isoOrNull(anonymizedAt),
