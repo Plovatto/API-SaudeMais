@@ -1,7 +1,10 @@
 const MARKS = /\p{M}/gu;
 const WORD = /\p{L}[\p{L}\p{M}'’-]*/gu;
 
+const ASCII_LIMIT = 0x80;
+
 export function foldChar(char: string): string {
+  if (char.charCodeAt(0) < ASCII_LIMIT) return char.toLowerCase();
   return char.normalize('NFD').replace(MARKS, '').toLowerCase().charAt(0) || char;
 }
 

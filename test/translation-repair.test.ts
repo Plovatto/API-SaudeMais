@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { agreeBefore, inflectionOf } from '@/translation/agreement.js';
 import { mask } from '@/translation/masking.js';
 import {
@@ -34,6 +34,43 @@ describe('substituteUntranslated', () => {
       text: 'I am taking metformin.',
       remaining: [],
     });
+  });
+});
+
+describe('repair of a long text with many glossary hits', () => {
+  const repeated = (words: string[], times: number) => Array.from({ length: times }, () => words.join(' ')).join(' ');
+
+  it('does not normalize the whole text again for every hit', () => {
+    const source = repeated(['febre', 'tosse'], 400);
+    const output = repeated(['febre', 'cough'], 400);
+    const normalize = vi.spyOn(String.prototype, 'normalize');
+
+    const missing = missingTerms(source, output, 'pt', 'en');
+    const repaired = substituteUntranslated(source, output, missing, 'en');
+    const calls = normalize.mock.calls.length;
+    normalize.mockRestore();
+
+    expect(missing.length).toBeGreaterThan(0);
+    expect(repaired.text).toContain('fever');
+    expect(calls).toBeLessThan(50);
+  });
+
+  it('looks at no more than a bounded number of hits', () => {
+    const source = repeated(['febre', 'tosse'], 400);
+
+    expect(missingTerms(source, 'nothing useful here', 'pt', 'en').length).toBeLessThanOrEqual(100);
+  });
+
+  it('keeps accented text aligned while substituting several terms', () => {
+    const source = 'Paciente com febre, tosse e dor de cabeça tomando metformina.';
+    const output = 'Pâtient with febre, tosse and dor de cabeça taking metformina.';
+    const missing = missingTerms(source, output, 'pt', 'en');
+    const repaired = substituteUntranslated(source, output, missing, 'en');
+
+    expect(repaired.text).toContain('fever');
+    expect(repaired.text).toContain('Pâtient');
+    expect(repaired.text).toContain('metformin');
+    expect(repaired.text).not.toContain('metformina');
   });
 });
 
