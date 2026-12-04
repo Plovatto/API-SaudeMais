@@ -198,6 +198,7 @@ export function createModules(deps: ModulesDeps) {
     notifications: notifications.service,
     verifier: signatureVerifier,
     medications: clinicalLists.service,
+    freeText,
   });
   const documentSigning = createDocumentSigningModule({
     db: deps.db,
