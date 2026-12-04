@@ -1,10 +1,9 @@
-import { randomBytes } from 'node:crypto';
-import { sha256Hex } from '../../lib/hash.js';
+import { createHash, randomBytes } from 'node:crypto';
 
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export function hashToken(token: string): string {
-  return sha256Hex(token);
+  return createHash('sha256').update(token).digest('hex');
 }
 
 export function createSessionToken(): { token: string; tokenHash: string } {
